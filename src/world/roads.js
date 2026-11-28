@@ -73,29 +73,61 @@ for (let i = 0; i < railPts.length; i += 3){
    Calles: grilla A/B recortada por las vías
    ========================================================= */
 
+// Mapa oficial de superficies de Peyrano (P = pavimento, R = ripio, T = tierra, X = calle inexistente / lote)
+// MAP_A[i][j]: calle A = i*G (0=25 de Mayo .. 10=9 de Julio), cuadra j entre B = j*G y (j+1)*G (0=Iriondo..Bolívar .. 12=Corrientes..3 de Febrero)
+const MAP_A = [
+  'RRRRRRRRRRRRT', // 0: Av. 25 de Mayo
+  'TRRRPPPPRRRRT', // 1: Buenos Aires
+  'TTRRPPPPPPPTT', // 2: Bv. Independencia
+  'PPPPPPPPPRRRR', // 3: Santa Fe
+  'PPPPPPPPPPPRR', // 4: Córdoba
+  'PPPPPPPPPRRRT', // 5: Av. Centenario
+  'RPPPPPPPPPRRR', // 6: Entre Ríos
+  'RPPPPPPPPPTRR', // 7: Mendoza
+  'TTTTTTTRXTTTT', // 8: Bv. Constitución (j=8 Catamarca..Tucumán no existe)
+  'RRRRRRTTTXPPR', // 9: San Juan (j=9 Tucumán..Sgo. del Estero no existe)
+  'TTTTTTTTTTTTT', // 10: Av. 9 de Julio
+];
+// MAP_B[j][i]: calle B = j*G (0=Iriondo .. 13=Av. 3 de Febrero), cuadra i entre A = i*G y (i+1)*G (0=25 de Mayo..BA .. 9=San Juan..9 de Julio)
+const MAP_B = [
+  'RRRRRRRRRR', // 0: Iriondo
+  'RPPPPPRRPP', // 1: Bolívar
+  'RRRRPPPPPP', // 2: Monguillot
+  'TTRPPPRTTT', // 3: Bv. Lavalle
+  'RPPPPPPPPP', // 4: San Luis
+  'PPPPPPPPPP', // 5: Jujuy
+  'PPPPPPPPPP', // 6: Dr. Brunet
+  'PPPPPPPPRR', // 7: La Rioja
+  'XPPPPPPPPP', // 8: Catamarca (i=0 no existe; i=8..9 asfalto)
+  'PPPPPPPPPP', // 9: Tucumán / Maipú
+  'RRRRRRRRPP', // 10: Santiago del Estero
+  'TTTTTTTTTT', // 11: Bv. Gálvez
+  'RRRRRRRRRR', // 12: Corrientes
+  'TTTTTTTTTT', // 13: Av. 3 de Febrero
+];
+function surfCode(axis, v, t){
+  const idx = Math.round(v / G), row = axis === 'A' ? MAP_A[idx] : MAP_B[idx];
+  if (!row) return 'T';
+  const seg = Math.min(row.length - 1, Math.max(0, Math.floor((t - 1e-4) / G)));
+  return row[seg];
+}
 function classify(s){
-  const mid = (s.s0 + s.s1) / 2, a = s.axis === 'A' ? s.v : mid, b = s.axis === 'A' ? mid : s.v;
-  if (s.reg === 'SO'){
-    if (s.axis === 'A' && s.v === 78) return 'pAve';   // Bv. Independencia pavimentado pasando la vía
-    if ((s.axis === 'A' && s.v === 195) || (s.axis === 'B' && s.v === 429)) return 'dAve';
-    return 'dirt';
-  }
-  if (s.axis === 'A'){
-    if (s.v === 195) return b <= 300 ? 'main' : 'paved';
-    if (s.v === 78)  return b < 117 ? 'gAve' : 'pAve';
-    if (s.v === 312) return b < 39 ? 'dirt' : 'gAve';   // Bv. Constitución: entre Bolívar e Iriondo es una calle de tierra simple
-    if (s.v === 0 || s.v === AMAX) return 'gravel';
-  } else {
-    if (s.v === 117) return a < 117 ? 'gAve' : (a <= 234 ? 'pAve' : 'gAve');
-    if (s.v === 0) return 'gravel';
-  }
-  return (a >= 78 && a <= 351 && b >= 39 && b <= 351) ? 'paved' : 'gravel';
+  const mid = (s.s0 + s.s1) / 2, c = surfCode(s.axis, s.v, mid);
+  const isMain = s.axis === 'A' && s.v === 195 && s.reg !== 'SO' && mid <= 300;
+  if (isMain) return 'main';
+  const isBlvd = (s.axis === 'A' && (s.v === 78 || s.v === 312 || (s.v === 195 && s.reg === 'SO'))) ||
+                 (s.axis === 'B' && (s.v === 117 || s.v === 429));
+  if (s.axis === 'A' && s.v === 312 && mid < 39) return 'dirt';   // Bv. Constitución entre Iriondo y Bolívar: calle de tierra simple
+  if (c === 'P') return isBlvd ? 'pAve' : 'paved';
+  if (c === 'R') return isBlvd ? 'gAve' : 'gravel';
+  return isBlvd ? 'dAve' : 'dirt';
 }
 const segs = [];
 function pushSeg(s){ if (s && s.s1 - s.s0 > 2){ s.type = s.type || classify(s); segs.push(s); } }
 function streetReg(axis, v, t){
   const a = axis === 'A' ? v : t, b = axis === 'A' ? t : v;
   if (a < -0.5 || a > AMAX + 0.5 || b < -0.5 || b > BMAX + 0.5) return null;
+  if (surfCode(axis, v, t) === 'X') return null;                       // calle marcada en verde (no existe / parte del lote)
   const [x, z] = W(a, b);
   if (axis === 'A' && v === 0 && b > 260 && b < 291.5) return null;   // Av. 25 de Mayo conecta por PASO_OESTE
   if (axis === 'B' && v === 0 && a > 363) return null;                 // Iriondo termina antes de 9 de Julio: sigue como RP 10-S en diagonal
@@ -159,8 +191,19 @@ for (const n of gridNodes.values()){
     const st = ST[s.type];
     if (!n.best || st.prio > n.best.prio) n.best = st;
   }
+  let prio = n.best.prio;
+  // Excepciones de prioridad en intersecciones pedidas por el usuario:
+  // 1) Iriondo (b=0) y Av. 25 de Mayo (a=0): el ripio se superpone al asfalto
+  if (n.a === 0 || n.b === 0){
+    const g = [...n.A, ...n.B].find(s => s.type === 'gravel' || s.type === 'gAve');
+    if (g && (n.best === ST.paved || n.best === ST.pAve)){ n.best = ST[g.type]; prio = 75; }
+  }
+  // 2) Bv. Lavalle (b=117) y Buenos Aires (a=39): se superpone la tierra
+  if (n.a === 39 && n.b === 117){ n.best = ST.dAve; prio = 75; }
+  // 3) Bv. Gálvez (b=429): la tierra se superpone sobre todo
+  if (n.b === 429){ n.best = ST.dAve; prio = 75; }
   const [x, z] = W(n.a, n.b);
-  roadLayer.addRect(x - n.hA, z - n.hB, x + n.hA, z + n.hB, n.best.prio, n.best.c);
+  roadLayer.addRect(x - n.hA, z - n.hB, x + n.hA, z + n.hB, prio, n.best.c);
 }
 
 const lampSpots = [], streetTreeSpots = [];
@@ -370,15 +413,15 @@ for (const s of segs) drawSeg(s);
     mapRoads.push({ pts, w: st.w, col: st.map, y: top ? 1 : st.y, top });
   };
   drawPolyRoad(BV_FC_NE.slice(0, 7), 'paved', 63, false, true, false);  // Bv. Ferrocarril NE tramo este (Catamarca -> Santa Fe)
-  drawPolyRoad(BV_FC_NE.slice(6), 'gravel', 62, false, false, true);    // Bv. Ferrocarril NE tramo oeste -> RP20-S (ripio/escoria)
-  roadLayer.addRibbon(BV_FC_SO, ST.paved.w, 64, ST.paved.c, 0, true, true); // Bv. Ferrocarril SO (detrás de la vía) todo pavimentado
+  drawPolyRoad(BV_FC_NE.slice(6), 'gravel', 38, false, false, true);    // Bv. Ferrocarril NE tramo oeste -> RP20-S (ripio/escoria)
+  roadLayer.addRibbon(BV_FC_SO, ST.paved.w, 64, ST.paved.c, 0, true, true); // Bv. Ferrocarril SO (asfalto del mismo color que el resto de calles)
   mapRoads.push({ pts: BV_FC_SO.slice(0, 7), w: ST.paved.w, col: ST.paved.map, y: ST.paved.y, top: false });
   mapRoads.push({ pts: BV_FC_SO.slice(6), w: ST.paved.w, col: ST.paved.map, y: 1, top: true });
   drawPolyRoad(PASO_OESTE, 'paved', 64, true);              // Paso a nivel oeste (RP20-S)
   drawPolyRoad(RP20S_PTS, 'dirt', 22);                      // RP 20-S de tierra: bordea la Cooperativa y sigue al NO (OSM)
   drawPolyRoad(RP26S_PTS, 'dirt', 22);                      // RP 26-S de tierra: hacia el oeste, pasa junto al cementerio (OSM)
-  drawPolyRoad(CINCO_ESQ, 'gravel', 32);                    // cruce de 5 esquinas: Dr. Brunet / Maipú / RP 20-S
-  drawPolyRoad(CHACABUCO_PTS, 'dirt', 38);                  // Chacabuco paralela SE del lado SO de las vías
+  drawPolyRoad(CINCO_ESQ, 'gravel', 36);                    // cruce de 5 esquinas: Dr. Brunet / Maipú / RP 20-S
+  drawPolyRoad(CHACABUCO_PTS, 'gravel', 37);                // Chacabuco paralela SE del lado SO de las vías (ripio según plano)
   drawPolyRoad(RP10S_E, 'dirt', 24, false, false, true);    // RP 10-S de tierra: de Iriondo a la Ruta 18 (OSM)
   drawPolyRoad(NUEVE_JULIO_N, 'dirt', 23, false, false, false);   // Av. 9 de Julio de tierra hasta la RP 10-S
   roadLayer.addRibbon(IRIONDO_TIERRA, 6, 21, '#a98a5f', 0, false, false);   // callecita de tierra de Iriondo hasta 9 de Julio

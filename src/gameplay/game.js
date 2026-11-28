@@ -41,7 +41,7 @@ let landT = -9; const BHOP_MAX = 150 / 3.6;   // bunnyhop: momento del último a
 const bhopHud = document.createElement('div');
 bhopHud.style.cssText = 'position:fixed;left:50%;bottom:70px;transform:translateX(-50%);font:bold 22px Arial,sans-serif;text-shadow:0 2px 4px #000;pointer-events:none;display:none;z-index:20';
 document.body.appendChild(bhopHud);
-let yaw = SPAWN[3], pitch = .32, dist = 8, lastMouse = -10;
+let yaw = SPAWN[3], pitch = .32, dist = 6, lastMouse = -10;
 
 /* =========================================================
    Auto
@@ -58,7 +58,7 @@ let driving = false;
 const carCircles = () => [-1.4, 0, 1.4].map(o => ({ x: car.x + Math.sin(car.h) * o, z: car.z + Math.cos(car.h) * o }));
 const nearCar = () => Math.hypot(pos.x - car.x, pos.z - car.z) < 6;
 function toggleCar(){
-  if (!driving){ if (nearCar()){ driving = true; P.g.visible = false; dist = Math.max(dist, 10); } }
+  if (!driving){ if (nearCar()){ driving = true; P.g.visible = false; dist = Math.max(dist, 8); } }
   else if (Math.abs(car.speed) < 4){
     driving = false; P.g.visible = true; car.speed = car.vx = car.vz = 0; car.turbo = false;
     for (const f of CAR.flames) f.visible = false;
@@ -272,7 +272,7 @@ addEventListener('mousemove', e => {
     pitch = Math.min(1.35, Math.max(-.25, pitch + e.movementY * k * (OPT.invY ? -1 : 1)));
   }
 });
-addEventListener('wheel', e => { if (GS === 'play') dist = Math.min(30, Math.max(3, dist * (e.deltaY > 0 ? 1.1 : .9))); }, { passive: true });
+addEventListener('wheel', e => { if (GS === 'play') dist = Math.min(15, Math.max(2.5, dist * (e.deltaY > 0 ? 1.1 : .9))); }, { passive: true });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); pauseDirty = true; });
 
 const lerpAngle = (a, b, t) => { let d = ((b - a + Math.PI) % (Math.PI*2) + Math.PI*2) % (Math.PI*2) - Math.PI; return a + d * t; };
@@ -419,7 +419,7 @@ function toggleComuna(){
   }
   if (nearComunaIn()){
     pos.set(COMUNA_DOOR_OUT[0], 0, COMUNA_DOOR_OUT[1] + 1.5); vel.set(0, 0);
-    facing = 0; yaw = Math.PI; pitch = .32; dist = 8; camDist = 8;
+    facing = 0; yaw = Math.PI; pitch = .32; dist = 6; camDist = 6;
     streetT = 0;
     return true;
   }

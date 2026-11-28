@@ -6,8 +6,9 @@ export function buildManzanaAmfacMalvinas(ctx) {
 
 {
   const FX = 13.6, ZJ = -153.5;   // línea de vereda sobre la avenida y esquina de Jujuy
+  flat.rect(13.42, -224.0, 14.2, -153.0, .204, '#c4bdb0');   // cierra la rendija verde (13.5..13.6) entre la vereda de Av. Centenario y los frentes
   // lot(s0, s1, retiro, fondo): s = metros desde la esquina de Jujuy hacia San Luis
-  const lot = (s0, s1, sb, depth) => { const z0 = ZJ - s1, z1 = ZJ - s0, x = FX + sb; const g = group(x, (z0 + z1) / 2, -Math.PI / 2); if (sb > .5) flat.rect(FX, z0, x, z1, .205, '#c4bdb0'); return { g, w: z1 - z0, d: depth, z0, z1, x, zc: (z0 + z1) / 2 }; };
+  const lot = (s0, s1, sb, depth) => { const z0 = ZJ - s1, z1 = ZJ - s0, x = FX + sb; const g = group(x, (z0 + z1) / 2, -Math.PI / 2); if (sb > .5) flat.rect(13.45, z0 - .05, x + .15, z1 + .05, .205, '#c4bdb0'); return { g, w: z1 - z0, d: depth, z0, z1, x, zc: (z0 + z1) / 2 }; };
   // local: x = a lo largo de la avenida (hacia +z / Jujuy), z = hacia la calle (frente en z = 0), el edificio va hacia -z
   const done = (L, col, label) => { colLocal(L.g, -L.w / 2, -L.d, L.w / 2, 0, col); if (label) mapLabels.push([L.x + L.d / 2, L.zc, label]); };
   const win = (g, x, y, w, h, frame = '#ffffff', glass = '#3b4a55') => { bx(g, x, y - .08, .05, w + .16, h + .16, .08, frame); bx(g, x, y, .1, w, h, .05, glass); };

@@ -956,9 +956,11 @@ export function buildCivic(ctx) {
     const pts = osmPts(w.p); if (pts.length < 3) continue;
     const [cx, cz] = polyCenter(pts);
     if (Math.abs(cx - MX) < 110 && Math.abs(cz - MZ) < 110) continue;
+    const [x0, z0, x1, z1] = bboxOf(pts);
+    if (!w.n && Math.min(x1 - x0, z1 - z0) < 12) continue;   // saltea canteros angostos de bulevares (Bv. Independencia / Bv. Lavalle) ya armados en roads.js
     OSM_PARKS.push(pts);
     fillPoly(pts, -.06, '#5f9140');
-    const [x0, z0, x1, z1] = bboxOf(pts), n = Math.min(60, Math.abs(polyArea(pts)) / 260);
+    const n = Math.min(60, Math.abs(polyArea(pts)) / 260);
     for (let k = 0; k < n; k++){ const x = R(x0, x1), z = R(z0, z1); if (inPoly(x, z, pts) && !overlap(x - 1.5, z - 1.5, x + 1.5, z + 1.5)) treeSpots.push([x, z, R(.9, 1.4), false]); }
     mapRects.push([...bboxOf(pts), '#3f9a3a']); if (w.n) mapLabels.push([cx, cz, w.n]);
   }
