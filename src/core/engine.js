@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { OSM } from '../data/osm.js';
 import { REAL_BUILDINGS } from '../data/overture.js';
+import { MAP_LAMPS } from '../data/lamps.js';
 import * as POLYS from '../data/polygons.js';
 
 const {
@@ -490,7 +491,8 @@ const trunks = new Inst(new THREE.CylinderGeometry(.5,.6,1,6).translate(0,.5,0),
 const crowns = new Inst(new THREE.IcosahedronGeometry(1,0), lam({ flatShading: true }));
 const poles  = new Inst(new THREE.CylinderGeometry(.5,.5,1,6).translate(0,.5,0), lam());
 const sleepers = new Inst(boxGeo, lam());
-const balls  = new Inst(new THREE.SphereGeometry(1, 16, 10), lam({ emissive: 0x3a3a30 }));
+const balls  = new Inst(new THREE.SphereGeometry(1, 16, 10), lam({ emissive: 0x2c343e }));
+const ledHeads = new Inst(boxGeo, lam({ emissive: 0x2a333e }));
 const palmTrunks = new Inst(new THREE.CylinderGeometry(.42, .55, 1, 9).translate(0, .5, 0), lam());
 const palmCrowns = new Inst((() => {
   const parts = [];
@@ -1070,6 +1072,8 @@ export const ctx = {
   poles,
   sleepers,
   balls,
+  ledHeads,
+  MAP_LAMPS,
   palmTrunks,
   palmCrowns,
   bikeWheels,

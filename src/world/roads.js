@@ -355,7 +355,6 @@ function drawSeg(s){
     if (t1 > bCur + 3) drawBlvdSpan(bCur, t1);
   }
   if (st.median){
-    for (let u = t0 + 6; u < t1; u += 24) for (const sg of [-1, 1]) lampSpots.push(P(u, sg * (st.w/2 + .4)));
     if (s.s1 <= 117.5){
       // del mástil hacia afuera: cantero angosto con bolas de luz repartidas de forma pareja
       strip(0, 1.36, t0 + .18, t1 - .18, .225, '#d6d1c6');

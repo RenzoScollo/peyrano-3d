@@ -1,7 +1,7 @@
 // Edificios Overture (REAL_BUILDINGS), Cooperativa, patios/medianeras automáticas, arbolado urbano y optimizador anti z-fighting
 export function buildAutofill(ctx) {
   const {
-    AB, ACOPIO_POLY, AGUA_POLY, AMFAC_INT_POLY, ARIGA_POLY, AVC_O_POLY, BOMB_N_POLY, BRUNET_IND_POLY, BRUNET_N_POLY, BRUNET_S_POLY, BV_FC_NE, BV_FC_SO, CAR_OPEN, CASA1070_POLY, CASA_IRI_POLY, CASITAS_COOP_POLY, CATAMARCA_CONN, CENT_BOL_POLY, CENT_EAST_POLY, CENT_O_BOL_POLY, CHACABUCO_PTS, COMISARIA_POLY, COOP_FP, COOP_POLY, CORDOBA_E_POLY, CORD_BOMB_POLY, CORREO_N_POLY, DIABLITO_S_POLY, ENTRERIOS_O_POLY, ESC186_POLY, ESCEN_E_POLY, ESCEN_N_POLY, ESC_BRUNET_POLY, ESQ_AGUA_POLY, G, GALP26_POLY, HOGAR_POLY, JUJUY_N_POLY, JUJUY_SO_POLY, JUJUY_S_POLY, LAV25_E_POLY, LAV25_POLY, LAV_ER_MONG_POLY, MALV_POLY, MANZANA_BRUNET_POLY, MONG_POLY, MONG_S_POLY, MUSEO_POLY, NA, NB, PASO_OESTE, PLAZA_INM, PLAZA_SE_SUR_POLY, QUINTA_POLY, R, REAL_BUILDINGS, S, SAGARDUY_POLY, SANLUIS_E_POLY, SANLUIS_SO_POLY, SHELL_POLY, TERM_POLY, THREE, W, addBush, addCol, addColOBB, addTree, bboxOf, box, boxGeo, boxIn, bx, colLocal, crowns, cylIn, darks, distToPolyline, extrudePoly, fillPoly, flat, gableIn, ground, group, inOsmPark, inPlaza, inPoly, inRailZone, inTownBox, inYard, inner, isPlaza, lam, lampSpots, mapLabels, mapRects, nearRail, nearRuralRoad, obb, overlap, pick, plazaRects, poleIn, poles, polyArea, polyCenter, railDist, region, regionRect, renderer, rnd, roofs, ruralExcl, ruralTreeSpots, scene, segs, shA, shB, signIn, streetReg, streetTreeSpots, treeSpots, trims, walls, xs
+    AB, ACOPIO_POLY, AGUA_POLY, AMFAC_INT_POLY, ARIGA_POLY, AVC_O_POLY, BOMB_N_POLY, BRUNET_IND_POLY, BRUNET_N_POLY, BRUNET_S_POLY, BV_FC_NE, BV_FC_SO, CAR_OPEN, CASA1070_POLY, CASA_IRI_POLY, CASITAS_COOP_POLY, CATAMARCA_CONN, CENT_BOL_POLY, CENT_EAST_POLY, CENT_O_BOL_POLY, CHACABUCO_PTS, COMISARIA_POLY, COOP_FP, COOP_POLY, CORDOBA_E_POLY, CORD_BOMB_POLY, CORREO_N_POLY, DIABLITO_S_POLY, ENTRERIOS_O_POLY, ESC186_POLY, ESCEN_E_POLY, ESCEN_N_POLY, ESC_BRUNET_POLY, ESQ_AGUA_POLY, G, GALP26_POLY, HOGAR_POLY, JUJUY_N_POLY, JUJUY_SO_POLY, JUJUY_S_POLY, LAV25_E_POLY, LAV25_POLY, LAV_ER_MONG_POLY, MALV_POLY, MANZANA_BRUNET_POLY, MAP_LAMPS, MONG_POLY, MONG_S_POLY, MUSEO_POLY, NA, NB, PASO_OESTE, PLAZA_INM, PLAZA_SE_SUR_POLY, QUINTA_POLY, R, REAL_BUILDINGS, S, SAGARDUY_POLY, SANLUIS_E_POLY, SANLUIS_SO_POLY, SHELL_POLY, TERM_POLY, THREE, W, addBush, addCol, addColOBB, addTree, bboxOf, box, boxGeo, boxIn, bx, colLocal, crowns, cylIn, darks, distToPolyline, extrudePoly, fillPoly, flat, gableIn, ground, group, inOsmPark, inPlaza, inPoly, inRailZone, inTownBox, inYard, inner, isPlaza, lam, lampSpots, ledHeads, mapLabels, mapRects, nearRail, nearRuralRoad, obb, overlap, pick, plazaRects, poleIn, poles, polyArea, polyCenter, railDist, region, regionRect, renderer, rnd, roofs, ruralExcl, ruralTreeSpots, scene, segs, shA, shB, signIn, streetReg, streetTreeSpots, treeSpots, trims, walls, xs
   } = ctx;
 
 function pointOnRoad(x, z){
@@ -618,11 +618,86 @@ const frentePorton = (x, z) => CAR_OPEN.some(([x0, z0, x1, z1]) => x > x0 - 1.8 
   || SIN_ARBOLES.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1);   // nada de árboles delante de un portón
 for (const [x, z, s] of streetTreeSpots) if (!overlap(x - .8, z - .8, x + .8, z + .8) && !frentePorton(x, z)) addTree(x, z, s, false);
 for (const [x, z, s] of ruralTreeSpots) if (!nearRuralRoad(x, z) && !nearRail(x, z, 7) && !inTownBox(x, z, 10) && !ruralExcl.some(r => x > r[0] && x < r[2] && z > r[1] && z < r[3])) addTree(x, z, s, false);
-for (const [x, z] of lampSpots){
-  poles.add(x, 0, z, .22, 7, .22, 0, '#5d6066');
-  trims.add(x, 7, z, 3.4, .2, .4, 0, '#5d6066');
-  trims.add(x - 1.5, 6.85, z, .7, .15, .5, 0, '#fff4c8');
-  trims.add(x + 1.5, 6.85, z, .7, .15, .5, 0, '#fff4c8');
+// Alumbrado público LED según plano oficial de Peyrano:
+// - Av. Centenario y bulevares (Independencia, Lavalle, Constitución, Gálvez): columnas DOBLES en el cantero central
+// - Resto de las calles: columnas SIMPLES en las manzanas/veredas cercanas a la calle, con brazo apuntando hacia la calzada
+{
+  // Calzada real (sin contar la vereda de 3.5 m, porque pointOnRoad incluye veredas)
+  const onCarriageway = (x, z) => {
+    const [a, b] = AB(x, z);
+    if (inRailZone(x, z) || Math.abs(railDist(a, b)) * S < 5.2) return true;
+    const ia = Math.round(a / G), jb = Math.round(b / G);
+    if (ia >= 0 && ia <= NA) {
+      const hw = ia === 5 ? 8.9 : (ia === 2 || ia === 8) ? 8.4 : 4.4;
+      if (Math.abs(a - ia * G) * S < hw && streetReg('A', ia * G, b)) return true;
+    }
+    if (jb >= 0 && jb <= NB) {
+      const hw = (jb === 3 || jb === 11) ? 8.4 : 4.4;
+      if (Math.abs(b - jb * G) * S < hw && streetReg('B', jb * G, a)) return true;
+    }
+    return false;
+  };
+  let nDbl = 0, nSng = 0;
+  const addLedCol = (x, z, dbl, ang) => {
+    const dx = Math.cos(ang), dz = Math.sin(ang), ry = -ang;
+    if (dbl) {
+      // Columna doble LED en cantero central (h = 7.6 m, brazos simétricos a ambos carriles)
+      trims.add(x, .11, z, .34, .32, .34, ry, '#4b5058');
+      poles.add(x, .11, z, .20, 7.5, .20, 0, '#5d636b');
+      trims.add(x, 7.46, z, 3.7, .13, .15, ry, '#5d636b');
+      for (const s of [-1, 1]) {
+        const lx = x + s * dx * 1.72, lz = z + s * dz * 1.72;
+        trims.add(lx, 7.43, lz, .84, .11, .34, ry, '#363c44');
+        ledHeads.add(lx, 7.36, lz, .72, .06, .26, ry, '#f0f8ff');
+      }
+      lampSpots.push([x, z, 1, dx, dz]);
+      nDbl++;
+    } else {
+      // Columna simple LED en la manzana/vereda cercana a la calle (h = 6.8 m, brazo volado hacia la calzada)
+      trims.add(x, .09, z, .26, .26, .26, ry, '#50565e');
+      poles.add(x, .09, z, .16, 6.72, .16, 0, '#646b73');
+      trims.add(x + dx * .86, 6.70, z + dz * .86, 1.76, .11, .13, ry, '#646b73');
+      const lx = x + dx * 1.68, lz = z + dz * 1.68;
+      trims.add(lx, 6.67, lz, .74, .10, .30, ry, '#363c44');
+      ledHeads.add(lx, 6.61, lz, .62, .06, .22, ry, '#f0f8ff');
+      lampSpots.push([lx, lz, 0, dx, dz]);
+      nSng++;
+    }
+  };
+  for (const [rx, rz, dbl, ang] of MAP_LAMPS) {
+    let x = rx, z = rz;
+    const dx = Math.cos(ang), dz = Math.sin(ang);
+    const [a0, b0] = AB(x, z);
+    if (inRailZone(x, z) || Math.abs(railDist(a0, b0)) * S < 5.5) continue;
+    if (dbl) {
+      // Evitar pisar palmeras / troncos / canteros de ladrillo desplazando a lo largo del eje del cantero
+      const tx = -dz, tz = dx;
+      if (overlap(x - .5, z - .5, x + .5, z + .5)) {
+        for (const off of [2.0, -2.0, 4.0, -4.0, 5.8, -5.8, 7.2, -7.2]) {
+          const nx = x + tx * off, nz = z + tz * off;
+          if (!overlap(nx - .45, nz - .45, nx + .45, nz + .45)) { x = nx; z = nz; break; }
+        }
+      }
+      addLedCol(x, z, 1, ang);
+    } else {
+      // Asegurar que quede fuera del asfalto (sobre la vereda/manzana, cercana al cordón)
+      if (onCarriageway(x, z)) { x -= dx * 1.1; z -= dz * 1.1; }
+      if (onCarriageway(x, z)) continue;
+      // Si bloquea un portón (CAR_OPEN) o se mete en una pared/árbol, correr a lo largo de la vereda
+      const bad = (px, pz) => frentePorton(px, pz) || overlap(px - .35, pz - .35, px + .35, pz + .35);
+      if (bad(x, z)) {
+        const tx = -dz, tz = dx;
+        let ok = false;
+        for (const off of [1.8, -1.8, 3.4, -3.4, 5.0, -5.0]) {
+          const nx = x + tx * off, nz = z + tz * off;
+          if (!onCarriageway(nx, nz) && !bad(nx, nz)) { x = nx; z = nz; ok = true; break; }
+        }
+        if (!ok) continue;
+      }
+      addLedCol(x, z, 0, ang);
+    }
+  }
+  console.log(`[luces LED] columnas dobles (avenida/bulevares): ${nDbl} | simples (veredas/manzanas): ${nSng}`);
 }
 
 // Eliminación automática de z-fighting 3D en toda la escena:

@@ -1,6 +1,6 @@
 // Ciclo Día / Tarde / Noche dinámico: cielo, niebla, sol/luna, estrellas, faroles callejeros y faros del auto
 export function initDayNight(ctx) {
-  const { THREE, scene, sun, hemi, setSunDir, balls, lampSpots } = ctx;
+  const { THREE, scene, sun, hemi, setSunDir, balls, ledHeads, lampSpots } = ctx;
 
   // Estado del ciclo (arranca al mediodía y pausado hasta que se destilde en Modo Admin)
   const state = {
@@ -41,12 +41,12 @@ export function initDayNight(ctx) {
   const stars = new THREE.Points(starGeo, starMat);
   skyGroup.add(stars);
 
-  // Pool de 20 luces cálidas dinámicas que siguen a los faroles callejeros más cercanos de noche
-  const LAMP_N = 20;
+  // Pool de 26 luces LED blanco frío dinámicas que siguen a los faroles callejeros más cercanos de noche
+  const LAMP_N = 26;
   const lampLights = [];
   for (let i = 0; i < LAMP_N; i++) {
-    const pl = new THREE.PointLight(0xffc270, 0, 38, 1.5);
-    pl.position.set(0, 6.2, 0);
+    const pl = new THREE.PointLight(0xeaf4ff, 0, 44, 1.45);
+    pl.position.set(0, 6.4, 0);
     scene.add(pl);
     lampLights.push(pl);
   }
@@ -69,8 +69,8 @@ export function initDayNight(ctx) {
   const cSun = new THREE.Color(), cSun2 = new THREE.Color();
   const cH1 = new THREE.Color(), cH1b = new THREE.Color();
   const cH2 = new THREE.Color(), cH2b = new THREE.Color();
-  const lampDayEmissive = new THREE.Color(0x3a3a30);
-  const lampNightEmissive = new THREE.Color(0xffcc66);
+  const lampDayEmissive = new THREE.Color(0x28323c);
+  const lampNightEmissive = new THREE.Color(0xdff3ff);
   let lastLampUpdate = 0;
 
   function applyHour(h) {
@@ -133,10 +133,14 @@ export function initDayNight(ctx) {
     starMat.opacity = Math.max(0, (night - 0.35) / 0.65) * 0.92;
     stars.visible = starMat.opacity > 0.02;
 
-    // Encender las bochas de los faroles callejeros al anochecer
+    // Encender las luminarias LED y bochas al anochecer
     if (balls && balls.mat && balls.mat.emissive) {
       balls.mat.emissive.copy(lampDayEmissive).lerp(lampNightEmissive, night);
-      balls.mat.emissiveIntensity = 0.6 + night * 2.2;
+      balls.mat.emissiveIntensity = 0.5 + night * 2.4;
+    }
+    if (ledHeads && ledHeads.mat && ledHeads.mat.emissive) {
+      ledHeads.mat.emissive.copy(lampDayEmissive).lerp(lampNightEmissive, night);
+      ledHeads.mat.emissiveIntensity = 0.4 + night * 3.1;
     }
   }
 
@@ -152,20 +156,21 @@ export function initDayNight(ctx) {
       const sp = lampSpots[i];
       const dx = sp[0] - cx, dz = sp[1] - cz;
       const d2 = dx * dx + dz * dz;
-      if (d2 > 130 * 130) continue;
+      if (d2 > 145 * 145) continue;
       if (best.length < LAMP_N) {
-        best.push([d2, sp[0], sp[1]]);
+        best.push([d2, sp[0], sp[1], sp[2] || 0]);
         best.sort((u, v) => u[0] - v[0]);
       } else if (d2 < best[LAMP_N - 1][0]) {
-        best[LAMP_N - 1] = [d2, sp[0], sp[1]];
+        best[LAMP_N - 1] = [d2, sp[0], sp[1], sp[2] || 0];
         best.sort((u, v) => u[0] - v[0]);
       }
     }
-    const baseInt = nf * 18;
+    const baseInt = nf * 24;
     for (let i = 0; i < LAMP_N; i++) {
       if (i < best.length) {
-        lampLights[i].position.set(best[i][1], 6.0, best[i][2]);
-        lampLights[i].intensity = baseInt;
+        const dbl = best[i][3];
+        lampLights[i].position.set(best[i][1], dbl ? 7.0 : 6.3, best[i][2]);
+        lampLights[i].intensity = dbl ? baseInt * 1.25 : baseInt;
       } else {
         lampLights[i].intensity = 0;
       }
