@@ -119,7 +119,7 @@ carHeadlight.position.set(0, 0.85, 2.15);
 carHeadlight.target.position.set(0, 0.2, 16);
 CAR.g.add(carHeadlight, carHeadlight.target);
 const car = { x: MX - 24, z: MZ + 3.5, h: -Math.PI/2, vx: 0, vz: 0, speed: 0, slip: 0, steer: 0, fuel: .35, nitro: 1, turbo: false,
-  y: ROAD_Y, vy: 0, air: false, gv: 0, pitch: 0, pitchV: 0, roll: 0, rollV: 0, susp: 0, suspV: 0, flip: 0, rHeld: false };
+  y: ROAD_Y, vy: 0, air: false, gv: 0, gRoll: 0, pitch: 0, pitchV: 0, roll: 0, rollV: 0, susp: 0, suspV: 0, flip: 0, rHeld: false };
 let driving = false;
 const carCircles = () => [-1.4, 0, 1.4].map(o => ({ x: car.x + Math.sin(car.h) * o, z: car.z + Math.cos(car.h) * o, y: car.y + .05 }));
 const nearCar = () => Math.hypot(pos.x - car.x, pos.z - car.z) < 6;
@@ -148,6 +148,7 @@ const nearPump = () => PUMPS.some(p => Math.hypot(car.x - p[0], car.z - p[1]) < 
 const RAMPS = [
   { x: 112, z: -655, ry: Math.PI, L: 8, W: 5, H: 1.6 },
   { x: 124, z: -655, ry: Math.PI, L: 5, W: 4, H: .8 },
+  { x: 112, z: -674.5, ry: Math.PI, L: 4.5, W: 6, H: 1.4 },   // lomo de caída: subida corta del lado del salto
   { x: 112, z: -688, ry: 0, L: 9, W: 6, H: 1.4 }
 ];
 for (const r of RAMPS){
@@ -211,7 +212,7 @@ function updateCar(dt){
   const vF0 = vF;
   const noFuel = car.fuel <= 0, onGround = !car.air && !flipped;
   // turbo (Shift): se gasta en ~4 s y se recarga solo
-  const turbo = onGround && (keys.ShiftLeft || keys.ShiftRight) && thr > 0 && car.nitro > 0 && !noFuel;
+  const turbo = !!(onGround && (keys.ShiftLeft || keys.ShiftRight) && thr > 0 && car.nitro > 0 && !noFuel);   // booleano: si queda undefined, three.js muestra las llamas
   car.turbo = turbo;
   car.nitro = turbo ? Math.max(0, car.nitro - dt / 4) : Math.min(1, car.nitro + dt / 12);
   // ---- motor y frenos (arcade: arranca rápido y frena fuerte) ----
@@ -224,7 +225,7 @@ function updateCar(dt){
       if (vF > 0) vF -= 24 * dt;
       else vF -= 9 * Math.max(0, 1 + vF / 12) * dt;
     } else vF -= Math.sign(vF) * Math.min(Math.abs(vF), (3 + Math.abs(vF) * .02) * dt);
-    if (hand) vF -= Math.sign(vF) * Math.min(Math.abs(vF), 7 * dt);
+    if (hand) vF -= Math.sign(vF) * Math.min(Math.abs(vF), (Math.abs(st) > 0 && Math.abs(vF) > 6 ? 2.2 : 8) * dt);   // derrapando frena poco; recto frena
     if (vF > vmax) vF += (vmax - vF) * Math.min(1, 2 * dt);
   }
   // ---- dirección (respuesta rápida, giro firme también rápido) y agarre ----
@@ -239,22 +240,24 @@ function updateCar(dt){
     yaw = Math.max(-yawMax, Math.min(yawMax, yaw));
     if (drifting) yaw += car.steer * 1.4 * Math.sign(vF);   // con el freno de mano la cola sale y el auto rota más
     // las gomas corrigen la velocidad de costado hasta un límite: al límite el auto se desliza un poco (como en el San Andreas)
-    const corr = Math.min(Math.abs(vL) * 12, drifting ? 5 : 19) * dt;
+    const corr = Math.min(Math.abs(vL) * 12, drifting ? 6 : 19) * dt;
+    if (drifting) vF += Math.sign(vF || 1) * Math.min(Math.abs(vL), corr) * .45;   // parte de la velocidad de costado vuelve hacia adelante
     const dl = Math.sign(vL) * Math.min(Math.abs(vL), corr);
     vL -= dl;
-    if (drifting) vF -= Math.sign(vF) * Math.abs(vL) * .35 * dt;
+    if (drifting) vF -= Math.sign(vF) * Math.abs(vL) * .12 * dt;
     aLat = vF * yaw;
   } else if (flipped){
     const k = Math.exp(-3 * dt); vF *= k; vL *= k;   // volcado: se arrastra hasta frenar
   } else {
-    // en el aire: W/S levantan o bajan la trompa y A/D lo hacen rolar (control en el aire)
-    car.pitchV += ((keys.KeyW || keys.ArrowUp ? -1 : 0) + (keys.KeyS || keys.ArrowDown ? 1 : 0)) * 2.4 * dt;
-    car.rollV += ((keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0)) * 2.4 * dt;
+    // en el aire: A/D lo hacen rolar un poco (W/S no inclinan: uno sigue acelerando al saltar)
+    car.rollV += ((keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0)) * 1.2 * dt;
   }
+  // la velocidad queda en el mundo (con la base de antes de girar): al girar la trompa aparece velocidad de costado
+  // que las gomas corrigen en el cuadro siguiente; al límite, o con el freno de mano, el auto se desliza de verdad
+  if (onGround){ car.vx = fx * vF + lx * vL; car.vz = fz * vF + lz * vL; }   // en el aire conserva la velocidad
   car.h += yaw * dt;
   fx = Math.sin(car.h); fz = Math.cos(car.h); lx = Math.cos(car.h); lz = -Math.sin(car.h);
-  if (onGround){ car.vx = fx * vF + lx * vL; car.vz = fz * vF + lz * vL; }   // en el aire conserva la velocidad
-  else if (flipped){ const k = Math.exp(-3 * dt); car.vx *= k; car.vz *= k; }
+  if (flipped){ const k = Math.exp(-3 * dt); car.vx *= k; car.vz *= k; }
   // nafta: tanque lleno ≈ 9 km, el turbo gasta más
   car.fuel = Math.max(0, car.fuel - Math.abs(vF) * dt / 9000 * (turbo ? 2.5 : 1));
   if (nearPump() && Math.abs(vF) < 1.5 && keys.KeyF) car.fuel = Math.min(1, car.fuel + dt * .2);
@@ -266,7 +269,9 @@ function updateCar(dt){
   const stepDist = Math.hypot(car.vx * dt, car.vz * dt);
   const nSteps = noclip ? 1 : Math.max(1, Math.ceil(stepDist / .4));
   // en el aire es más permisivo: si roza el borde de una rampa o escalón se sube arriba en vez de chocar
-  const blocked = (x, z) => carGround(x, z, car.h, car.y).top > car.y + (car.air ? 1.1 : .5);
+  // pared = el apoyo del auto (ruedas + panza) subiría de golpe en un solo sub-paso; una pendiente sube de a poco y no frena
+  let supY = car.y;
+  const blocked = (x, z) => { const y = carGround(x, z, car.h, supY).y; if (y > supY + (car.air ? 1.1 : .42)) return true; if (!car.air) supY = Math.max(supY, y); return false; };
   let hitSpeed = 0;
   for (let stp = 0; stp < nSteps; stp++){
     const px = car.x, pz = car.z, mx = car.vx * dt / nSteps, mz = car.vz * dt / nSteps;
@@ -301,16 +306,21 @@ function updateCar(dt){
       car.air = true; car.vy = car.gv > .3 ? car.gv * 1.25 + sp * .04 : Math.max(0, car.gv); car.pitchV = 0; car.rollV *= .5;
     } else {
       const dy = gr.y - car.y;
-      if (dy > .03) car.suspV += Math.min(dy, .2) * 24;        // escalón (cordón, cantero): golpe en la suspensión
-      else if (dy < -.03) car.suspV -= Math.min(-dy, .2) * 12;
+      if (dy > .03) car.suspV += Math.min(dy, .2) * 48;        // escalón (cordón, cantero): golpe en la suspensión
+      // derrapando muy de costado contra un cordón: las ruedas de adelante del deslizamiento se traban y el auto se tropieza (puede volcar)
+      const dR = gr.roll - car.gRoll;
+      if (Math.abs(dR) > .025 && Math.sign(dR) === Math.sign(vL) && Math.abs(vL) > 9) car.rollV -= Math.sign(vL) * (Math.abs(vL) - 9) * 1.5;
+      else if (dy < -.03) car.suspV -= Math.min(-dy, .2) * 24;
       car.y = gr.y;
-      car.gv = rampVel(car.x, car.z, car.vx, car.vz);
+      car.gv = rampVel(car.x, car.z, car.vx, car.vz); car.gRoll = gr.roll;
     }
   }
   if (car.air){
     car.vy -= GRAV_AIR * dt; car.y += car.vy * dt;
     car.pitchV *= Math.exp(-.5 * dt); car.rollV *= Math.exp(-.5 * dt);
-    car.pitchV -= .12 * dt;   // la trompa baja de a poco
+    // la trompa sigue la curva del salto (sube al despegar, baja al caer) y el auto se va nivelando de costado: cae parejo
+    { const hs = Math.hypot(car.vx, car.vz), pT = Math.max(-.45, Math.min(.45, Math.atan2(car.vy, Math.max(hs, 4)) * .7));
+      car.pitchV += ((pT - car.pitch) * 6 - car.pitchV * 2.5) * dt; car.rollV += (-car.roll * 3 - car.rollV * 1.5) * dt; }
     car.pitch += car.pitchV * dt; car.roll += car.rollV * dt;
     if (car.y <= gr.y){   // aterrizaje
       const impact = -car.vy;
