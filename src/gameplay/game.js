@@ -110,7 +110,7 @@ function makeKangoo(){
   }
   g.rotation.order = 'YXZ';
   scene.add(g);
-  return { g, wheels, fronts, flames };
+  return { g, wheels, fronts, flames, bodyMat: YEL };
 }
 const CAR = makeKangoo();
 // Faros delanteros del auto (se encienden automáticamente al atardecer y de noche)
@@ -119,7 +119,7 @@ carHeadlight.position.set(0, 0.85, 2.15);
 carHeadlight.target.position.set(0, 0.2, 16);
 CAR.g.add(carHeadlight, carHeadlight.target);
 const car = { x: MX - 24, z: MZ + 3.5, h: -Math.PI/2, vx: 0, vz: 0, speed: 0, slip: 0, steer: 0, fuel: .35, nitro: 1, turbo: false,
-  y: ROAD_Y, vy: 0, air: false, gv: 0, gRoll: 0, pitch: 0, pitchV: 0, roll: 0, rollV: 0, susp: 0, suspV: 0, flip: 0, rHeld: false };
+  y: ROAD_Y, vy: 0, air: false, gv: 0, gRoll: 0, hp: 100, broken: false, hitCd: 0, wPrev: null, pitch: 0, pitchV: 0, roll: 0, rollV: 0, susp: 0, suspV: 0, flip: 0, rHeld: false };
 let driving = false;
 const carCircles = () => [-1.4, 0, 1.4].map(o => ({ x: car.x + Math.sin(car.h) * o, z: car.z + Math.cos(car.h) * o, y: car.y + .05 }));
 const nearCar = () => Math.hypot(pos.x - car.x, pos.z - car.z) < 6;
@@ -200,7 +200,9 @@ for (const f of [-1.95, -1, 0, 1, 1.95]) for (const l of [-.8, 0, .8]) BODY_PTS.
 const floorAt = (x, z, yRef) => Math.max(groundY(x, z, yRef), rampY(x, z));
 function carGround(x, z, h, yRef){
   const fx = Math.sin(h), fz = Math.cos(h), lx = Math.cos(h), lz = -Math.sin(h);
-  const w = [[1.3, .78], [1.3, -.78], [-1.3, .78], [-1.3, -.78]].map(([f, l]) => floorAt(x + fx * f + lx * l, z + fz * f + lz * l, yRef));
+  const WP = [[1.3, .78], [1.3, -.78], [-1.3, .78], [-1.3, -.78]].map(([f, l]) => [x + fx * f + lx * l, z + fz * f + lz * l]);
+  const w = WP.map(([px, pz]) => floorAt(px, pz, yRef));
+  const onRamp = WP.map(([px, pz]) => rampY(px, pz) > 0 || rampY(px - fx * .8, pz - fz * .8) > 0);   // en rampa (pendiente, no es cordón)
   const y0 = (w[0] + w[1] + w[2] + w[3]) / 4, sp = ((w[0] + w[1]) - (w[2] + w[3])) / 2 / WB, sr = ((w[0] + w[2]) - (w[1] + w[3])) / 2 / TRACK;
   let lift = 0, top = Math.max(...w);
   for (const [f, l] of BODY_PTS){
@@ -208,14 +210,82 @@ function carGround(x, z, h, yRef){
     top = Math.max(top, g);
     lift = Math.max(lift, g - (y0 + sp * f + sr * l + CLEAR));
   }
-  return { y: y0 + lift, top, pitch: Math.atan(sp), roll: Math.atan(sr) };
+  return { y: y0 + lift, top, w, onRamp, pitch: Math.atan(sp), roll: Math.atan(sr) };
+}
+
+/* ---------- Chispas de los choques y humo del motor dañado ---------- */
+const SPK_N = 260, spkPos = new Float32Array(SPK_N * 3).fill(-500), spkCol = new Float32Array(SPK_N * 3);
+const spkGeo = new THREE.BufferGeometry();
+spkGeo.setAttribute('position', new THREE.BufferAttribute(spkPos, 3)); spkGeo.setAttribute('color', new THREE.BufferAttribute(spkCol, 3));
+const spkTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 32; const x = c.getContext("2d"), gr = x.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(.45, "rgba(255,255,255,.8)"); gr.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = gr; x.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); })();   // chispa redonda
+const sparks = new THREE.Points(spkGeo, new THREE.PointsMaterial({ size: .3, map: spkTex, vertexColors: true, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
+sparks.frustumCulled = false; scene.add(sparks);
+const spk = []; let spkI = 0;
+function emitSparks(x, y, z, nx, nz, power){
+  const n = Math.min(70, Math.round(14 + power * 3.5));
+  for (let k = 0; k < n; k++){
+    const a = Math.atan2(nz, nx) + (Math.random() - .5) * 3.4, sp = 3 + Math.random() * (4 + power * .5);
+    spk[spkI] = { x, y, z, vx: Math.cos(a) * sp, vy: 1 + Math.random() * 4, vz: Math.sin(a) * sp, life: 0, max: .25 + Math.random() * .45 };
+    spkI = (spkI + 1) % SPK_N;
+  }
+}
+const SMK_N = 90;
+const smoke = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: .55, depthWrite: false, flatShading: true }), SMK_N);
+smoke.frustumCulled = false; scene.add(smoke);
+const smk = []; let smkI = 0, smkT = 0; const smkD = new THREE.Object3D(), smkC = new THREE.Color();
+{ smkD.scale.set(0, 0, 0); smkD.updateMatrix(); for (let i = 0; i < SMK_N; i++){ smoke.setMatrixAt(i, smkD.matrix); smoke.setColorAt(i, smkC.set(0x888888)); } }
+function emitSmoke(x, y, z, dark){
+  smk[smkI] = { x, y, z, vx: (Math.random() - .5) * .5, vy: 1 + Math.random() * .8, vz: (Math.random() - .5) * .5, life: 0, max: 1.3 + Math.random() * 1.1, s: .16 + Math.random() * .12, c: dark ? .015 + Math.random() * .025 : .3 + Math.random() * .15 };
+  smkI = (smkI + 1) % SMK_N;
+}
+let camShake = 0;
+function updateFx(dt){
+  for (let i = 0; i < SPK_N; i++){
+    const p = spk[i];
+    if (!p || p.life >= p.max){ spkPos[i * 3 + 1] = -500; continue; }
+    p.life += dt; p.vy -= 12 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+    if (p.y < .05){ p.y = .05; p.vy *= -.35; p.vx *= .6; p.vz *= .6; }
+    const f = 1 - p.life / p.max;
+    spkPos[i * 3] = p.x; spkPos[i * 3 + 1] = p.y; spkPos[i * 3 + 2] = p.z;
+    spkCol[i * 3] = Math.min(1, f * 1.4 + .3); spkCol[i * 3 + 1] = f * .95; spkCol[i * 3 + 2] = f * .35;
+  }
+  spkGeo.attributes.position.needsUpdate = true; spkGeo.attributes.color.needsUpdate = true;
+  // humo del capó: gris cuando está dañado, negro y tupido cuando está por romperse o roto
+  if (car.hp < 45 && car.flip === 0){
+    const rate = car.hp <= 0 ? 16 : car.hp < 20 ? 11 : 5;
+    smkT += dt * rate;
+    while (smkT > 1){ smkT -= 1; emitSmoke(car.x + Math.sin(car.h) * 1.55 + (Math.random() - .5) * .6, car.y + 1.05, car.z + Math.cos(car.h) * 1.55 + (Math.random() - .5) * .6, car.hp < 20); }
+    if (car.hp < 20 && Math.random() < dt * 2) emitSparks(car.x + Math.sin(car.h) * 1.8, car.y + .8, car.z + Math.cos(car.h) * 1.8, Math.sin(car.h), Math.cos(car.h), 1);
+  }
+  for (let i = 0; i < SMK_N; i++){
+    const p = smk[i];
+    if (!p || p.life >= p.max){ smkD.scale.set(0, 0, 0); smkD.updateMatrix(); smoke.setMatrixAt(i, smkD.matrix); continue; }
+    p.life += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vy *= Math.exp(-.4 * dt);
+    const t = p.life / p.max, s = p.s + t * .75;
+    smkD.position.set(p.x, p.y, p.z); smkD.rotation.set(t * 2, t * 3, 0); smkD.scale.set(s, s, s); smkD.updateMatrix(); smoke.setMatrixAt(i, smkD.matrix);
+    smoke.setColorAt(i, smkC.setScalar(p.c + t * (p.c < .1 ? .06 : .15)));
+  }
+  smoke.instanceMatrix.needsUpdate = true; if (smoke.instanceColor) smoke.instanceColor.needsUpdate = true;
+  camShake *= Math.exp(-7 * dt);
+}
+// Daño: choques de más de 10 km/h, caídas fuertes y vuelcos. La chapa se va oscureciendo; a 0 el auto queda roto
+const BODY_YEL = new THREE.Color(0xf2c40f), BODY_DMG = new THREE.Color(0x5a4a22);
+function damageCar(d){
+  if (d <= 0 || (ADMIN.on && ADMIN.inf)) return;
+  car.hp = Math.max(0, car.hp - d);
+  CAR.bodyMat.color.copy(BODY_YEL).lerp(BODY_DMG, (1 - car.hp / 100) * .7);
+  if (car.hp <= 0) car.broken = true;
+}
+function repairCar(){
+  car.hp = 100; car.broken = false; car.flip = 0; car.pitch = car.roll = car.pitchV = car.rollV = 0;
+  CAR.bodyMat.color.copy(BODY_YEL);
 }
 const GRAV = 19, GRAV_AIR = 10.5, TIP = .85;   // gravedad en el piso, gravedad en el aire (salto liviano, más divertido) y ángulo de vuelco
 function updateCar(dt){
-  const flipped = car.flip !== 0;
-  const thr = flipped ? 0 : (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
-  const st = flipped ? 0 : (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
-  const hand = !flipped && !!keys.Space;
+  const flipped = car.flip !== 0, dead = car.broken;   // roto: no acelera ni dobla (se repara desde el panel Admin)
+  const thr = flipped || dead ? 0 : (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
+  const st = flipped || dead ? 0 : (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
+  const hand = !flipped && (dead || !!keys.Space);
   // R: enderezar el auto (volcado, trabado o dado vuelta)
   if (keys.KeyR && !car.rHeld && (flipped || Math.abs(car.speed) < 3)){
     car.flip = 0; car.pitch = car.roll = car.pitchV = car.rollV = 0; car.vx = car.vz = car.vy = 0; car.air = true; car.y += .8;
@@ -286,16 +356,18 @@ function updateCar(dt){
   // pared = el apoyo del auto (ruedas + panza) subiría de golpe en un solo sub-paso; una pendiente sube de a poco y no frena
   let supY = car.y;
   const blocked = (x, z) => { const y = carGround(x, z, car.h, supY).y; if (y > supY + (car.air ? 1.1 : .42)) return true; if (!car.air) supY = Math.max(supY, y); return false; };
-  let hitSpeed = 0;
+  let hitSpeed = 0, hitX = 0, hitZ = 0, hitNx = 0, hitNz = 0;
+  const hit = (sp, x, z, nx, nz) => { if (sp > hitSpeed){ hitSpeed = sp; hitX = x; hitZ = z; hitNx = nx; hitNz = nz; } };
   for (let stp = 0; stp < nSteps; stp++){
     const px = car.x, pz = car.z, mx = car.vx * dt / nSteps, mz = car.vz * dt / nSteps;
     car.x += mx; car.z += mz;
     if (noclip) continue;
     // escalón alto bajo la carrocería: probar deslizar por x o por z
     if (blocked(car.x, car.z)){
-      if (!blocked(px + mx, pz)){ car.z = pz; hitSpeed = Math.max(hitSpeed, Math.abs(car.vz)); car.vz *= -.1; }
-      else if (!blocked(px, pz + mz)){ car.x = px; hitSpeed = Math.max(hitSpeed, Math.abs(car.vx)); car.vx *= -.1; }
-      else { car.x = px; car.z = pz; hitSpeed = Math.max(hitSpeed, Math.hypot(car.vx, car.vz)); car.vx *= -.15; car.vz *= -.15; }
+      const ml = Math.hypot(mx, mz) || 1, cx = px + mx / ml * 2, cz = pz + mz / ml * 2;
+      if (!blocked(px + mx, pz)){ car.z = pz; hit(Math.abs(car.vz), cx, cz, 0, -Math.sign(car.vz)); car.vz *= -.1; }
+      else if (!blocked(px, pz + mz)){ car.x = px; hit(Math.abs(car.vx), cx, cz, -Math.sign(car.vx), 0); car.vx *= -.1; }
+      else { car.x = px; car.z = pz; hit(Math.hypot(car.vx, car.vz), cx, cz, -mx / ml, -mz / ml); car.vx *= -.15; car.vz *= -.15; }
     }
     for (const p of carCircles()){
       const ox = p.x, oz = p.z;
@@ -303,11 +375,20 @@ function updateCar(dt){
         const nx = p.x - ox, nz = p.z - oz, nl = Math.hypot(nx, nz) || 1, ux = nx / nl, uz = nz / nl;
         car.x += nx; car.z += nz;
         const vn = car.vx * ux + car.vz * uz;
-        if (vn < 0){ hitSpeed = Math.max(hitSpeed, -vn); car.vx -= ux * vn * 1.2; car.vz -= uz * vn * 1.2; }   // saca la parte que va contra la pared
+        if (vn < 0){ hit(-vn, p.x - ux * .95, p.z - uz * .95, ux, uz); car.vx -= ux * vn * 1.2; car.vz -= uz * vn * 1.2; }   // saca la parte que va contra la pared
       }
     }
   }
   if (hitSpeed > 8){ car.vx *= .75; car.vz *= .75; car.suspV += .6; }   // golpe fuerte
+  // choque a más de 10 km/h: chispas, sacudón y daño (con un respiro corto para no contar dos veces el mismo golpe)
+  car.hitCd = Math.max(0, (car.hitCd || 0) - dt);
+  if (hitSpeed * 3.6 > 10 && car.hitCd <= 0){
+    const kmh = hitSpeed * 3.6;
+    emitSparks(hitX, car.y + .45, hitZ, hitNx, hitNz, kmh / 6);
+    camShake = Math.min(1.2, camShake + kmh / 60);
+    damageCar((kmh - 10) * .55);
+    car.hitCd = .25;
+  }
   vF = car.vx * fx + car.vz * fz; vL = car.vx * lx + car.vz * lz;
   car.speed = vF; car.slip = vL;
   // ---- suspensión, saltos y vuelcos ----
@@ -325,6 +406,22 @@ function updateCar(dt){
     } else {
       const dy = gr.y - car.y;
       if (dy > .03) car.suspV += Math.min(dy, .2) * 48;        // escalón (cordón, cantero): golpe en la suspensión
+      // cordones: cada rueda que sube (o baja) un escalón da su propio golpe: la de adelante levanta la trompa, la de atrás la cola,
+      // las de un costado ladean el auto; se pierde un poco de velocidad y la cámara se sacude (incómodo, como en la vida real)
+      if (car.wPrev){
+        const spd = Math.abs(vF), s = .45 + .55 * Math.min(1, spd / 9);
+        let lost = 0;
+        for (let i = 0; i < 4; i++){
+          const d = gr.w[i] - car.wPrev[i];
+          if (Math.abs(d) < .035 || Math.abs(d) > .5 || gr.onRamp[i]) continue;
+          const up = d > 0 ? 1 : -.6, front = i < 2 ? 1 : -1, side = i % 2 === 0 ? 1 : -1;
+          car.pitchV += up * front * 2.6 * s; car.rollV += up * side * 2.4 * s; car.suspV += Math.abs(up) * 1.6 * s;
+          camShake = Math.min(1.2, camShake + Math.abs(up) * .3 * s);
+          if (d > 0) lost += .035 * s;
+        }
+        if (lost > 0 && spd > 2){ const k = 1 - Math.min(.15, lost); car.vx *= k; car.vz *= k; }
+      }
+      car.wPrev = gr.w;
       // derrapando muy de costado contra un cordón: las ruedas de adelante del deslizamiento se traban y el auto se tropieza (puede volcar)
       const dR = gr.roll - car.gRoll;
       if (Math.abs(dR) > .025 && Math.sign(dR) === Math.sign(vL) && Math.abs(vL) > 9) car.rollV -= Math.sign(vL) * (Math.abs(vL) - 9) * 1.5;
@@ -343,9 +440,11 @@ function updateCar(dt){
     if (car.y <= gr.y){   // aterrizaje
       const impact = -car.vy;
       car.y = gr.y; car.vy = 0; car.air = false; car.gv = 0;   // al caer se olvida el impulso del salto (si no, rebota y vuelve a despegar)
-      if (!flipped && (Math.abs(car.roll) > 1.15 || Math.abs(car.pitch) > 1.15)) car.flip = Math.abs(car.pitch) > Math.abs(car.roll) ? 2 : Math.sign(car.roll || 1);
+      car.wPrev = gr.w;
+      if (!flipped && (Math.abs(car.roll) > 1.15 || Math.abs(car.pitch) > 1.15)){ car.flip = Math.abs(car.pitch) > Math.abs(car.roll) ? 2 : Math.sign(car.roll || 1); damageCar(20); }
       car.suspV -= Math.min(impact, 14) * .08; car.pitchV *= .2; car.rollV *= .2;
-      if (impact > 11){ car.vx *= .85; car.vz *= .85; }
+      camShake = Math.min(1.2, camShake + impact * .05);
+      if (impact > 11){ car.vx *= .85; car.vz *= .85; damageCar((impact - 11) * 3); }
     }
   } else if (!flipped){
     // en el piso: la carrocería copia el piso y se inclina al acelerar, frenar y doblar
@@ -581,11 +680,12 @@ function updateFoot(dt){
 }
 const promptEl = document.getElementById('prompt');
 const streetEl = document.getElementById('street'); let streetT = 0;
-const carHud = document.getElementById('carhud'), spdEl = document.getElementById('spd'), fuelEl = document.getElementById('fuel'), nitroEl = document.getElementById('nitro');
+const carHud = document.getElementById('carhud'), spdEl = document.getElementById('spd'), fuelEl = document.getElementById('fuel'), nitroEl = document.getElementById('nitro'), hpEl = document.getElementById('carhp');
 function update(dt){
   if (driving){ updateCar(dt); bhopHud.style.display = 'none'; } else updateFoot(dt);
+  updateFx(dt);
   promptEl.textContent = driving
-    ? (car.flip ? 'Volcaste: apretá R para enderezar el auto' : nearPump() && Math.abs(car.speed) < 1.5 ? (car.fuel < .999 ? (keys.KeyF ? 'Cargando nafta...' : 'Mantené F para cargar nafta') : 'Tanque lleno')
+    ? (car.broken ? 'El auto está roto: no arranca (se repara desde el panel Admin)' : car.flip ? 'Volcaste: apretá R para enderezar el auto' : car.hp < 20 ? '¡El motor está por romperse!' : nearPump() && Math.abs(car.speed) < 1.5 ? (car.fuel < .999 ? (keys.KeyF ? 'Cargando nafta...' : 'Mantené F para cargar nafta') : 'Tanque lleno')
        : car.fuel <= 0 ? '¡Sin nafta! Andá despacio hasta la Shell' : car.fuel < .12 ? 'Queda poca nafta: cargá en la Shell' : '')
     : (nearComunaOut() ? 'E: entrar a la Comuna de Peyrano' : nearComunaIn() ? 'E: salir de la Comuna (volver a la plaza)' : nearCar() ? 'E: subir al auto' : '');
   carHud.style.display = driving ? 'block' : 'none';
@@ -594,6 +694,7 @@ function update(dt){
     spdEl.textContent = Math.round(Math.abs(car.speed) * 3.6);
     fuelEl.style.width = (car.fuel * 100).toFixed(1) + '%'; fuelEl.style.background = car.fuel < .15 ? '#e0453a' : '#f2c21b';
     nitroEl.style.width = (car.nitro * 100).toFixed(1) + '%';
+    hpEl.style.width = car.hp.toFixed(1) + '%'; hpEl.style.background = car.hp > 55 ? '#4cc94c' : car.hp > 25 ? '#e8b923' : '#e0453a';
   }
   const fov = driving && car.turbo ? OPT.fov + 14 : OPT.fov;
   if (Math.abs(camera.fov - fov) > .05){ camera.fov += (fov - camera.fov) * (1 - Math.exp(-5 * dt)); camera.updateProjectionMatrix(); }
@@ -611,6 +712,7 @@ function update(dt){
   camera.position.copy(tgt).addScaledVector(dir, camDist);
   if (camera.position.y < .4) camera.position.y = .4;
   if (isInsideComuna() && camera.position.y > 4.25) camera.position.y = 4.25;
+  if (camShake > .01){ const k = camShake * .22; camera.position.x += (Math.random() - .5) * k; camera.position.y += (Math.random() - .5) * k; camera.position.z += (Math.random() - .5) * k; }   // sacudón de cordones, choques y caídas
   camera.lookAt(tgt);
 
   updateSun(pos.x, pos.z);
@@ -977,6 +1079,7 @@ let bigM = null;
     </span><br>
     <select id="adTp" style="width:100%;margin:4px 0"></select>
     <button id="adGo" style="width:49%">Ir</button> <button id="adCar" style="width:49%">Traer auto</button>
+    <button id="adFix" style="width:100%;margin-top:4px">🔧 Reparar auto</button>
     <div id="adPos" style="font:11px monospace;opacity:.85;margin-top:6px;white-space:pre"></div>
     <small style="opacity:.75">Volando: Espacio sube, C baja, Shift x3.<br>Con el mapa grande (M) abierto, hacé click para teletransportarte.</small>`;
   document.body.appendChild(el);
@@ -1038,6 +1141,7 @@ let bigM = null;
   $('adDusk').onclick = () => setPreset(18.25);
   $('adNight').onclick = () => setPreset(22.5);
   $('adGo').onclick = () => { const p = places()[+$('adTp').value]; if (p) teleport(p[1], p[2]); };
+  $('adFix').onclick = () => repairCar();
   $('adCar').onclick = () => { if (!driving){ car.x = pos.x + 4; car.z = pos.z; car.vx = car.vz = 0; car.h = facing; car.y = pos.y; car.air = true; car.flip = 0; car.pitch = car.roll = car.pitchV = car.rollV = 0; CAR.g.position.set(car.x, car.y, car.z); CAR.g.rotation.set(0, car.h, 0); } };
   addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
@@ -1420,7 +1524,7 @@ function loop(){
     update(dt);
     if (ctx.dayNight) {
       ctx.dayNight.update(dt, pos.x, pos.z);
-      carHeadlight.intensity = ctx.dayNight.state.nightFactor * 42;
+      carHeadlight.intensity = car.broken ? 0 : ctx.dayNight.state.nightFactor * 42;
     }
     for (const a of anims) a(t, dt);
     renderer.render(scene, camera);
@@ -1430,7 +1534,7 @@ function loop(){
     cineFrame(dt);
     if (ctx.dayNight) {
       ctx.dayNight.update(dt, camera.position.x, camera.position.z);
-      carHeadlight.intensity = ctx.dayNight.state.nightFactor * 42;
+      carHeadlight.intensity = car.broken ? 0 : ctx.dayNight.state.nightFactor * 42;
     }
     for (const a of anims) a(t, dt);
     renderer.render(scene, camera);
