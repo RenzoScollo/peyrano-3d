@@ -18,8 +18,9 @@ Juego web de exploración 3D de **Peyrano, Santa Fe, Argentina**, hecho con [Thr
 
 ### En auto
 - **W / S:** acelerar / frenar y reversa
+- **Autos:** en el playón de atrás de la Shell esperan la **Kangoo de la Comuna** (la más básica, sin turbo), el **Renault 12** (suspensión blanda y cola suelta, sin turbo), la **Toyota Supra MK4** (la más rápida, tracción trasera, turbo grande) y la **Ford Ranger 2018** (4x4, pesada, turbo diésel, los choques la dañan menos). Acercate a cualquiera y apretá **E**.
 - **A / D:** doblar
-- **Shift:** turbo (nitro)
+- **Shift:** turbo (solo Supra y Ranger)
 - **Espacio:** freno de mano (derrape)
 - **A / D (volcado):** rolar el auto para volver a ponerlo sobre las ruedas, como en el GTA V
 - **F:** cargar nafta (en la Shell)

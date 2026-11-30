@@ -458,7 +458,7 @@ export function buildNorteIriondoShell(ctx) {
     addCol(18.75, -594.9, 23.25, -593.9);
     bx(g, 13.6, 0, -588.5, .25, 2.0, 5, '#efefea'); addCol(13.4, -591, 13.8, -586);   // tapialito contra la avenida
   }
-  auto(41, -594, 0, '#f2f2f0'); auto(46.5, -602.5, Math.PI / 2, '#b9bdc2'); auto(56, -611.5, Math.PI / 2, '#f4f4f2', true); auto(60.5, -596.5, 0, '#8a1f1f');
+  auto(41, -594, 0, '#f2f2f0'); auto(46.5, -602.5, Math.PI / 2, '#b9bdc2');   // (la camioneta y el auto rojo de al lado se sacaron: ahí esperan los autos manejables)
 
   // ---- antena reticulada entre el taller y los garajes ----
   { const ag = group(42, -599.5), H = 34, legs = [0, 1, 2].map(k => k * Math.PI * 2 / 3 + .3);

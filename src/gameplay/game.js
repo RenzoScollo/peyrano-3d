@@ -114,21 +114,157 @@ function makeKangoo(){
   scene.add(g);
   return { g, wheels, fronts, flames, bodyMat: YEL };
 }
-const CAR = makeKangoo();
-// Faros delanteros del auto (se encienden automáticamente al atardecer y de noche)
+// ---- piezas comunes de los modelos: caja, ruedas (con tazas o llantas), llamas del turbo ----
+function carKit(g){
+  const M = c => lam({ color: c });
+  const b = (w, h, d, m, x, y, z, rx = 0, rz = 0) => { const me = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); me.position.set(x, y, z); me.rotation.set(rx, 0, rz); me.castShadow = true; g.add(me); return me; };
+  const wheels = [], fronts = [];
+  const addWheels = (W, rimCol, rimR, arches) => {
+    const BLK = M(0x1b1c1e), RIM = M(rimCol);
+    for (const [x, z, front] of [[W.x, W.zf, 1], [-W.x, W.zf, 1], [W.x, W.zr, 0], [-W.x, W.zr, 0]]){
+      if (arches) b(.12, W.r * 1.3, W.r * 2.9, arches, Math.sign(x) * (W.x + .03), W.r * 1.15, z);
+      const steer = new THREE.Group(); steer.position.set(x, W.r, z); g.add(steer);
+      const spin = new THREE.Group(); steer.add(spin);
+      const w = new THREE.Mesh(new THREE.CylinderGeometry(W.r, W.r, W.w, 18).rotateZ(Math.PI / 2), BLK); w.castShadow = true; spin.add(w);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(W.r * rimR, W.r * rimR, .03, 14).rotateZ(Math.PI / 2), RIM); cap.position.x = Math.sign(x) * W.w / 2; spin.add(cap);
+      for (let k = 0; k < 5; k++){ const s = new THREE.Mesh(new THREE.BoxGeometry(.03, W.r * rimR * 1.7, .06), RIM); s.position.x = Math.sign(x) * (W.w / 2 + .01); s.rotation.x = k * Math.PI / 5; spin.add(s); }   // rayos
+      wheels.push(spin); if (front) fronts.push(steer);
+    }
+  };
+  const addFlames = (xs, y, z, big = 1) => xs.map(sx => {
+    const fl = new THREE.Mesh(new THREE.ConeGeometry(.15 * big, .85 * big, 10).translate(0, .42 * big, 0).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x6fd0ff, transparent: true, opacity: .85 }));
+    fl.position.set(sx, y, z); fl.visible = false; g.add(fl); return fl; });
+  return { M, b, wheels, fronts, addWheels, addFlames };
+}
+
+// Renault 12 (celeste pálido): sedán de tres cuerpos, cromados, faros rectangulares, parrilla con el rombo
+function makeR12(){
+  const g = new THREE.Group(), K = carKit(g), { M, b } = K;
+  const BODY = M(0x9fb3cf), GLASS = M(0x223140), CHR = M(0xd3d6d9), BLK = M(0x1e1f21);
+  b(1.64, .5, 4.3, BODY, 0, .62, 0);                              // cuerpo
+  b(1.6, .08, 1.15, BODY, 0, .9, 1.55, .04);                      // capó largo
+  b(1.6, .1, .95, BODY, 0, .9, -1.68, -.03);                      // baúl
+  b(1.48, .48, 1.75, BODY, 0, 1.13, -.15);                        // habitáculo
+  b(1.44, .05, 1.6, BODY, 0, 1.39, -.15);                         // techo
+  b(1.4, .04, .62, GLASS, 0, 1.12, .9, .9); b(1.4, .04, .55, GLASS, 0, 1.1, -1.15, -.95);   // parabrisas y luneta inclinados
+  for (const s of [-1, 1]){
+    b(.02, .36, .72, GLASS, s * .75, 1.16, .3); b(.02, .36, .7, GLASS, s * .75, 1.16, -.55);   // ventanillas
+    b(.03, .05, 4.1, CHR, s * .825, .72, 0);                      // moldura cromada
+    b(.02, .52, .02, BLK, s * .822, .64, .05); b(.02, .1, .18, CHR, s * .835, .82, .25); b(.02, .1, .18, CHR, s * .835, .82, -.6);   // corte de puerta y manijas
+    b(.12, .08, .14, CHR, s * .85, 1.0, .7);                      // espejos
+  }
+  b(1.7, .16, .2, CHR, 0, .44, 2.16); b(1.7, .16, .2, CHR, 0, .44, -2.16);   // paragolpes cromados
+  b(1.3, .22, .04, BLK, 0, .7, 2.15); { const r = b(.16, .16, .03, CHR, 0, .72, 2.17); r.rotation.z = Math.PI / 4; }
+  for (const s of [-1, 1]){ b(.34, .2, .05, M(0xfff6d0), s * .55, .72, 2.15); b(.12, .08, .04, M(0xf0a020), s * .66, .52, 2.17); b(.36, .18, .04, M(0xb8261c), s * .56, .72, -2.16); }
+  b(.5, .12, .02, M(0xf4f4f2), 0, .44, 2.27); b(.5, .12, .02, M(0xf4f4f2), 0, .7, -2.16);
+  K.addWheels({ x: .72, zf: 1.25, zr: -1.27, r: .3, w: .18 }, 0xd8dadd, .72, null);
+  g.rotation.order = 'YXZ'; scene.add(g);
+  return { g, wheels: K.wheels, fronts: K.fronts, flames: [], bodyMat: BODY };
+}
+
+// Toyota Supra MK4 (negro): coupé baja de trompa larga, alerón trasero grande, faros redondos y llantas de 5 rayos
+function makeSupra(){
+  const g = new THREE.Group(), K = carKit(g), { M, b } = K;
+  const BODY = M(0x121315), GLASS = M(0x1c2a33), CHR = M(0xc7cacd), BLK = M(0x0b0b0c);
+  b(1.8, .42, 4.4, BODY, 0, .5, 0);                               // cuerpo bajo
+  b(1.74, .12, 1.5, BODY, 0, .74, 1.4, .1);                       // capó largo que baja hacia adelante
+  b(1.7, .12, 1.0, BODY, 0, .76, -1.75, -.06);                    // cola
+  b(1.5, .36, 1.6, BODY, 0, .9, -.25);                            // habitáculo
+  b(1.42, .04, 1.2, BODY, 0, 1.1, -.35);                          // techo
+  b(1.44, .04, .9, GLASS, 0, .95, .65, .55); b(1.36, .04, .95, GLASS, 0, .92, -1.15, -.45);   // parabrisas y luneta muy inclinados
+  for (const s of [-1, 1]){
+    b(.02, .26, 1.2, GLASS, s * .76, .93, -.3);                   // ventanilla
+    b(.04, .2, .55, BLK, s * .9, .55, -.85);                      // toma de aire lateral
+    b(.12, .08, .16, BODY, s * .82, .95, .3);                     // espejos
+    b(.03, .28, .2, BODY, s * .7, 1.0, -2.05);                    // patas del alerón
+  }
+  b(1.75, .05, .32, BODY, 0, 1.16, -2.08, -.08);                  // alerón trasero
+  b(1.84, .22, .22, BODY, 0, .34, 2.2); b(1.84, .22, .22, BODY, 0, .34, -2.2);   // paragolpes
+  b(1.2, .14, .04, BLK, 0, .3, 2.31); b(.6, .1, .03, BLK, 0, .5, 2.28);           // tomas de aire de adelante
+  for (const s of [-1, 1]){
+    for (const dx of [0, .2]){ const f = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, .04, 14).rotateX(Math.PI / 2), M(0xf4f2e6)); f.position.set(s * (.48 + dx), .62, 2.17); g.add(f); }   // faros redondos
+    b(.12, .06, .04, M(0xf0a020), s * .72, .32, 2.31);
+    b(.5, .12, .04, M(0xb8261c), s * .55, .66, -2.24);           // luces traseras largas
+  }
+  K.addWheels({ x: .8, zf: 1.4, zr: -1.32, r: .33, w: .26 }, 0xc9ccd0, .82, null);
+  const flames = K.addFlames([-.35, .35], .3, -2.32, 1.35);       // turbo grande
+  g.rotation.order = 'YXZ'; scene.add(g);
+  return { g, wheels: K.wheels, fronts: K.fronts, flames, bodyMat: BODY };
+}
+
+// Ford Ranger 2018 Limited (gris oscuro): camioneta doble cabina, parrilla cromada grande, barras de techo, caja atrás, estribos y ruedas grandes
+function makeRanger(){
+  const g = new THREE.Group(), K = carKit(g), { M, b } = K;
+  const BODY = M(0x4d5054), GLASS = M(0x1a242c), CHR = M(0xc9ccd0), BLK = M(0x1a1b1d);
+  b(1.86, .62, 5.3, BODY, 0, .95, 0);                             // cuerpo
+  b(1.82, .14, 1.2, BODY, 0, 1.3, 1.95, .06);                     // capó alto
+  b(1.8, .66, 2.1, BODY, 0, 1.6, .25);                            // cabina doble
+  b(1.7, .05, 1.8, BODY, 0, 1.95, .15);                           // techo
+  b(1.6, .04, .75, GLASS, 0, 1.62, 1.35, .75);                    // parabrisas
+  for (const s of [-1, 1]){
+    b(.02, .45, .85, GLASS, s * .9, 1.67, .75); b(.02, .45, .8, GLASS, s * .9, 1.67, -.2);   // ventanillas
+    b(.05, .05, 1.9, M(0x2a2c2f), s * .72, 2.03, .15);            // barras de techo
+    b(.06, .36, 2.0, BODY, s * .9, 1.45, -1.55);                  // costados de la caja
+    b(.32, .05, 1.9, CHR, s * .98, .42, .2);                      // estribos
+    b(.16, .12, .2, CHR, s * .98, 1.6, 1.08);                     // espejos cromados
+    b(.02, .04, .2, CHR, s * .912, 1.32, .55); b(.02, .04, .2, CHR, s * .912, 1.32, -.35);   // manijas
+  }
+  b(1.8, .08, 2.0, M(0x2a2b2e), 0, 1.27, -1.55);                  // piso de la caja
+  b(1.86, .4, .06, BODY, 0, 1.45, -2.6);                          // portón trasero
+  b(1.6, .5, .05, CHR, 0, 1.0, 2.66); for (let y = .82; y < 1.22; y += .1) b(1.55, .03, .03, BLK, 0, y, 2.69);   // parrilla cromada
+  { const ov = new THREE.Mesh(new THREE.CircleGeometry(.12, 18), M(0x1d4f9b)); ov.scale.set(1.6, 1, 1); ov.position.set(0, 1.04, 2.71); g.add(ov); }   // óvalo de Ford
+  for (const s of [-1, 1]){ b(.42, .18, .05, M(0xf4f2e6), s * .68, 1.12, 2.64); b(.14, .32, .05, M(0xb8261c), s * .85, 1.25, -2.62); }
+  b(1.9, .28, .25, M(0x2e3033), 0, .58, 2.7); b(1.9, .22, .2, CHR, 0, .6, -2.68);   // paragolpes
+  b(.5, .12, .02, M(0xf4f4f2), 0, .62, 2.84); b(.5, .12, .02, M(0xf4f4f2), 0, 1.15, -2.64);
+  K.addWheels({ x: .82, zf: 1.65, zr: -1.55, r: .4, w: .28 }, 0xbfc3c7, .7, BLK);
+  const flames = K.addFlames([.55], .45, -2.75, .8);              // un solo escape (turbo diésel)
+  g.rotation.order = 'YXZ'; scene.add(g);
+  return { g, wheels: K.wheels, fronts: K.fronts, flames, bodyMat: BODY };
+}
+
+// ---- Autos disponibles: cada uno con su peso, motor, agarre, suspensión, centro de gravedad y algo que lo distingue ----
+// shapes: cajas de la carrocería [medio ancho, medio alto, medio largo, x, y, z] respecto del centro de masa (chY metros sobre el piso).
+// conn: altura de las ruedas respecto del centro de masa, calculada para que en reposo la rueda apoye justo en el piso.
+const CAR_DEFS = {
+  // la más básica: sin turbo, 120 km/h, tracción delantera; alta, así que vuelca antes que las demás
+  kangoo: { name: 'Renault Kangoo de la Comuna', icon: '🚙', desc: 'La más básica: sin turbo, 120 km/h, tracción delantera; alta, vuelca antes que las demás.', make: makeKangoo, color: 0xf2c40f, mass: 1150, chY: .72, conn: -.145, wheelR: .32, wx: .78, wzf: 1.3, wzr: -1.3,
+    stiff: 38, rest: .32, relax: 2.6, comp: 4.4, travel: .3, shapes: [[.85, .3, 1.98, 0, -.1, 0], [.83, .46, 1.5, 0, .66, -.45]],
+    engine: 5200, vmax: 33, turbo: null, drive: 'fwd', gripF: 1.7, gripR: 1.7, hand: .9, roll: .4, rollFast: .3, rollFrom: 85, steer: .58, dmg: 1, len: 4, light: [.85, 2.15], flipK: 1 },
+  // viejito: suspensión blanda que se hamaca y cola suelta (derrapa fácil); sin turbo, 140 km/h; la chapa se abolla más
+  r12: { name: 'Renault 12', icon: '🚘', desc: 'El viejito: suspensión blanda que se hamaca y cola suelta que derrapa fácil; sin turbo, 140 km/h; se abolla más.', make: makeR12, color: 0x9fb3cf, mass: 950, chY: .62, conn: -.112, wheelR: .3, wx: .72, wzf: 1.25, wzr: -1.27,
+    stiff: 22, rest: .32, relax: 1.5, comp: 2.3, travel: .34, shapes: [[.82, .25, 2.15, 0, 0, 0], [.74, .24, .95, 0, .51, -.15]],
+    engine: 3900, vmax: 39, turbo: null, drive: 'fwd', gripF: 1.65, gripR: 1.3, hand: .8, roll: .45, rollFast: .3, rollFrom: 88, steer: .6, dmg: 1.15, len: 4.4, light: [.72, 2.2], flipK: .85 },
+  // la más rápida: tracción trasera, turbo grande (210 km/h, 260 con turbo), baja y con mucho agarre: casi no vuelca
+  supra: { name: 'Toyota Supra MK4', icon: '🏎️', desc: 'La más rápida: tracción trasera, turbo grande (210 km/h, 260 con turbo), baja y con mucho agarre, casi no vuelca.', make: makeSupra, color: 0x121315, mass: 1500, chY: .5, conn: .035, wheelR: .33, wx: .8, wzf: 1.4, wzr: -1.32,
+    stiff: 55, rest: .25, relax: 3.2, comp: 4.8, travel: .22, shapes: [[.9, .21, 2.25, 0, 0, 0], [.75, .18, .9, 0, .4, -.25]],
+    engine: 10500, vmax: 58, turbo: { vmax: 72, k: 1.6 }, drive: 'rwd', gripF: 2.1, gripR: 2.0, hand: .8, roll: .3, rollFast: .25, rollFrom: 150, steer: .52, dmg: 1, len: 4.6, light: [.62, 2.25], flipK: 1.2 },
+  // la tanque: 4x4, pesada, ruedas grandes y suspensión alta (cordones y rampas sin drama); turbo diésel; los choques la dañan menos
+  ranger: { name: 'Ford Ranger 2018', icon: '🛻', desc: 'La tanque: 4x4, pesada, ruedas grandes y suspensión alta; turbo diésel; los choques la dañan menos.', make: makeRanger, color: 0x4d5054, mass: 2100, chY: .95, conn: -.182, wheelR: .4, wx: .82, wzf: 1.65, wzr: -1.55,
+    stiff: 30, rest: .45, relax: 2.4, comp: 4.2, travel: .4, shapes: [[.93, .31, 2.65, 0, 0, 0], [.9, .33, 1.05, 0, .65, .25], [.06, .2, 1.0, .87, .5, -1.55], [.06, .2, 1.0, -.87, .5, -1.55], [.9, .2, .05, 0, .5, -2.6]],
+    engine: 9000, vmax: 47, turbo: { vmax: 54, k: 1.35 }, drive: 'awd', gripF: 1.9, gripR: 1.9, hand: .95, roll: .25, rollFast: .3, rollFrom: 100, steer: .52, dmg: .55, len: 5.4, light: [1.12, 2.7], flipK: 2.1 }
+};
+const cars = [];
+let cur = null, car = null, CAR = null, chassis = null, vehicle = null;   // el auto actual (el que manejás o el último que manejaste)
+// Faros delanteros (se encienden solos al atardecer y de noche); van en el auto actual
 const carHeadlight = new THREE.SpotLight(0xfff1cc, 0, 48, Math.PI / 4.2, 0.45, 1.4);
-carHeadlight.position.set(0, 0.85, 2.15);
-carHeadlight.target.position.set(0, 0.2, 16);
-CAR.g.add(carHeadlight, carHeadlight.target);
-const car = { x: MX - 24, z: MZ + 3.5, h: -Math.PI/2, vx: 0, vz: 0, speed: 0, slip: 0, steer: 0, fuel: .35, nitro: 1, turbo: false,
-  y: ROAD_Y, vy: 0, air: false, gv: 0, gRoll: 0, hp: 100, broken: false, hitCd: 0, wPrev: null, pitch: 0, pitchV: 0, roll: 0, rollV: 0, susp: 0, suspV: 0, flip: 0, rHeld: false };
+const carNameEl = document.getElementById('carname'), nitroRowEl = document.getElementById('nitroRow');
+function setCurrent(c){
+  cur = c; car = c.state; CAR = c.model; chassis = c.chassis; vehicle = c.vehicle;
+  c.model.g.add(carHeadlight, carHeadlight.target);
+  carHeadlight.position.set(0, c.def.light[0], c.def.light[1]); carHeadlight.target.position.set(0, .2, c.def.light[1] + 14);
+  if (carNameEl) carNameEl.textContent = c.def.name;
+  if (nitroRowEl) nitroRowEl.style.display = c.def.turbo ? '' : 'none';   // el turbo es solo de los autos más piola
+}
 let driving = false, flying = false;
-const carCircles = () => [-1.4, 0, 1.4].map(o => ({ x: car.x + Math.sin(car.h) * o, z: car.z + Math.cos(car.h) * o, y: car.y + .05 }));
-const nearCar = () => Math.hypot(pos.x - car.x, pos.z - car.z) < 6;
+// círculos de choque del personaje contra todos los autos
+const carCircles = () => cars.flatMap(c => { const s = c.state, o = c.def.len * .33; return [-o, 0, o].map(k => ({ x: s.x + Math.sin(s.h) * k, z: s.z + Math.cos(s.h) * k, y: s.y + .05 })); });
+// el auto más cercano al personaje (a menos de ~6 m), o null
+const nearCar = () => { let best = null, bd = 6; for (const c of cars){ const d = Math.hypot(pos.x - c.state.x, pos.z - c.state.z); if (d < bd + c.def.len * .25){ bd = d; best = c; } } return best; };
 function exitCar(){
-  driving = false; P.g.visible = true; car.speed = car.vx = car.vz = 0; car.turbo = false;
+  driving = false; P.g.visible = true; car.turbo = false;
   for (const f of CAR.flames) f.visible = false;
-  pos.set(car.x + Math.cos(car.h) * 2.3, Math.max(0, car.y), car.z - Math.sin(car.h) * 2.3);
+  const side = cur.def.wx + 1.4;
+  pos.set(car.x + Math.cos(car.h) * side, Math.max(0, car.y), car.z - Math.sin(car.h) * side);
   vel.set(0, 0); facing = car.h; collide();
 }
 function exitHeli(){
@@ -136,6 +272,7 @@ function exitHeli(){
   pos.set(heli.x + Math.cos(heli.h) * 2.6, Math.max(0, heli.y), heli.z - Math.sin(heli.h) * 2.6);
   vel.set(0, 0); vy = 0; facing = heli.h; collide();
 }
+function enterCar(c){ setCurrent(c); driving = true; P.g.visible = false; dist = Math.max(dist, c.def.len > 5 ? 9 : 8); }
 function toggleVehicle(){
   if (driving){
     if (Math.abs(car.speed) < 4) exitCar();
@@ -147,13 +284,13 @@ function toggleVehicle(){
   }
   const nc = nearCar(), nh = nearHeli(pos);
   if (nc && nh){
-    const dc = Math.hypot(pos.x - car.x, pos.z - car.z), dh = Math.hypot(pos.x - heli.x, pos.z - heli.z);
+    const dc = Math.hypot(pos.x - nc.state.x, pos.z - nc.state.z), dh = Math.hypot(pos.x - heli.x, pos.z - heli.z);
     if (dh < dc){ flying = true; P.g.visible = false; dist = Math.max(dist, 13.5); }
-    else { driving = true; P.g.visible = false; dist = Math.max(dist, 8); }
+    else enterCar(nc);
   } else if (nh){
     flying = true; P.g.visible = false; dist = Math.max(dist, 13.5);
   } else if (nc){
-    driving = true; P.g.visible = false; dist = Math.max(dist, 8);
+    enterCar(nc);
   }
 }
 // marcas de derrape en el piso
@@ -260,46 +397,50 @@ function streamStatics(x, z, force = false, x2 = null, z2 = null){
   }
 }
 
-// La Kangoo: caja baja + caja alta de la cabina; el origen del cuerpo es el centro de masa (alto: 0,72 m sobre el piso)
-const CH_Y = .72, CONN_Y = -.145, WHEEL_R = .32;
-const chassis = new CANNON.Body({ mass: 1150, material: matChassis, angularDamping: .3, linearDamping: .015 });
-chassis.addShape(new CANNON.Box(new CANNON.Vec3(.85, .3, 1.98)), new CANNON.Vec3(0, -.1, 0));       // parte baja (0,32 a 0,92 m)
-chassis.addShape(new CANNON.Box(new CANNON.Vec3(.83, .46, 1.5)), new CANNON.Vec3(0, .66, -.45));    // cabina alta (0,92 a 1,84 m)
-chassis.kind = 'auto';
-const vehicle = new CANNON.RaycastVehicle({ chassisBody: chassis, indexRightAxis: 0, indexUpAxis: 1, indexForwardAxis: 2 });
-const WHEEL = { radius: WHEEL_R, directionLocal: new CANNON.Vec3(0, -1, 0), suspensionStiffness: 38, suspensionRestLength: .32, frictionSlip: 2.4,
-  dampingRelaxation: 2.6, dampingCompression: 4.4, maxSuspensionForce: 1e6, rollInfluence: .4, axleLocal: new CANNON.Vec3(-1, 0, 0),
-  chassisConnectionPointLocal: new CANNON.Vec3(), maxSuspensionTravel: .3, customSlidingRotationalSpeed: -30, useCustomSlidingRotationalSpeed: true };
-for (const [x, z] of [[.78, 1.3], [-.78, 1.3], [.78, -1.3], [-.78, -1.3]]){ WHEEL.chassisConnectionPointLocal = new CANNON.Vec3(x, CONN_Y, z); vehicle.addWheel({ ...WHEEL }); }
-vehicle.addToWorld(world);
-// en el aire el auto "pesa" menos (salto más largo y liviano, más divertido): se compensa parte de la gravedad en cada paso de la física
+// Cada auto es un cuerpo rígido (cajas de su carrocería, origen en el centro de masa) con 4 ruedas con suspensión (RaycastVehicle)
+function createCar(key, x, z, h){
+  const d = CAR_DEFS[key], model = d.make();
+  const ch = new CANNON.Body({ mass: d.mass, material: matChassis, angularDamping: .3, linearDamping: .015 });
+  for (const [hx, hy, hz, ox, oy, oz] of d.shapes) ch.addShape(new CANNON.Box(new CANNON.Vec3(hx, hy, hz)), new CANNON.Vec3(ox, oy, oz));
+  ch.kind = 'auto';
+  const vh = new CANNON.RaycastVehicle({ chassisBody: ch, indexRightAxis: 0, indexUpAxis: 1, indexForwardAxis: 2 });
+  for (const [wx, wz] of [[d.wx, d.wzf], [-d.wx, d.wzf], [d.wx, d.wzr], [-d.wx, d.wzr]]) vh.addWheel({
+    radius: d.wheelR, directionLocal: new CANNON.Vec3(0, -1, 0), suspensionStiffness: d.stiff, suspensionRestLength: d.rest, frictionSlip: d.gripF,
+    dampingRelaxation: d.relax, dampingCompression: d.comp, maxSuspensionForce: 1e6, rollInfluence: d.roll, axleLocal: new CANNON.Vec3(-1, 0, 0),
+    chassisConnectionPointLocal: new CANNON.Vec3(wx, d.conn, wz), maxSuspensionTravel: d.travel, customSlidingRotationalSpeed: -30, useCustomSlidingRotationalSpeed: true });
+  vh.addToWorld(world);
+  const c = { key, def: d, model, chassis: ch, vehicle: vh, hits: [],
+    state: { x, z, h, y: ROAD_Y, vx: 0, vz: 0, speed: 0, slip: 0, steer: 0, fuel: .8, nitro: 1, nitroLock: false, turbo: false, hp: 100, broken: false, hitCd: 0, flip: 0, flipT: 0, flipInput: 0, flipping: 0, susPrev: null } };
+  // golpes de la carrocería: chispas, sacudón y daño según la velocidad real del impacto
+  ch.addEventListener('collide', e => {
+    const imp = Math.abs(e.contact.getImpactVelocityAlongNormal()), o = e.body;
+    const bi = e.contact.bi === ch, r = bi ? e.contact.ri : e.contact.rj, base = bi ? ch.position : o.position;
+    const n = e.contact.ni, s = bi ? -1 : 1;
+    c.hits.push({ imp, kind: o.kind, x: base.x + r.x, y: base.y + r.y, z: base.z + r.z, nx: n.x * s, nz: n.z * s });
+  });
+  cars.push(c); placeCar(x, ROAD_Y, z, h, c);
+  return c;
+}
+// en el aire el auto "pesa" menos (salto más largo y liviano); al volcar, tope de giro; con A / D se rola el auto volcado
 world.addEventListener('preStep', () => {
-  const q = chassis.quaternion, upY = 1 - 2 * (q.x * q.x + q.z * q.z);
-  // solo en un salto con el auto derecho (no mientras da vueltas al volcar: si no, flota y sale volando)
-  if (upY > .8 && !vehicle.wheelInfos.some(w => w.isInContact)) chassis.applyForce(new CANNON.Vec3(0, chassis.mass * 9.82 * .35, 0));
-  // volcando: los trompos se frenan (tope de giro) y la caja roza el piso en vez de rebotar hacia arriba
-  if (upY < .7){ const av = chassis.angularVelocity, m = av.length(); if (m > TUNE.spinMax) av.scale(TUNE.spinMax / m, av); if (chassis.velocity.y > 3) chassis.velocity.y = 3; }
   cmBody.friction = TUNE.crashFric;
-  // rolar el auto volcado con A / D (de techo hace falta más fuerza: el techo es plano y el auto queda muy estable)
-  if (car.flipInput){ chassis.applyTorque(chassis.quaternion.vmult(new CANNON.Vec3(0, 0, car.flipInput * TUNE.flipTorque * (upY < -.5 ? TUNE.flipRoof : 1)))); car.flipping = 1.2; }
-  // ya casi derecho después de rolarlo: se frena el giro para que se asiente sobre las ruedas (y no siga dando vueltas)
-  if (car.flipping > 0 && upY > .85){ const av = chassis.angularVelocity, yw = av.y; av.scale(.8, av); av.y = yw; }   // solo el rolido/cabeceo, no el giro del volante
+  for (const c of cars){
+    const ch = c.chassis, s = c.state, q = ch.quaternion, upY = 1 - 2 * (q.x * q.x + q.z * q.z);
+    if (upY > .8 && !c.vehicle.wheelInfos.some(w => w.isInContact)) ch.applyForce(new CANNON.Vec3(0, ch.mass * 9.82 * .35, 0));
+    if (upY < .7){ const av = ch.angularVelocity, m = av.length(); if (m > TUNE.spinMax) av.scale(TUNE.spinMax / m, av); if (ch.velocity.y > 3) ch.velocity.y = 3; }
+    if (s.flipInput){ ch.applyTorque(ch.quaternion.vmult(new CANNON.Vec3(0, 0, s.flipInput * TUNE.flipTorque * c.def.flipK * (upY < -.5 ? TUNE.flipRoof : 1)))); s.flipping = 1.2; }
+    if (s.flipping > 0 && upY > .85){ const av = ch.angularVelocity, yw = av.y; av.scale(.8, av); av.y = yw; }   // ya casi derecho: se asienta sobre las ruedas
+  }
 });
-// golpes de la carrocería: chispas, sacudón y daño según la velocidad real del impacto
-let pendingHits = [];
-chassis.addEventListener('collide', e => {
-  const imp = Math.abs(e.contact.getImpactVelocityAlongNormal()), o = e.body;
-  const bi = e.contact.bi === chassis, r = bi ? e.contact.ri : e.contact.rj, base = bi ? chassis.position : o.position;
-  const n = e.contact.ni, s = bi ? -1 : 1;
-  pendingHits.push({ imp, kind: o.kind, x: base.x + r.x, y: base.y + r.y, z: base.z + r.z, nx: n.x * s, nz: n.z * s });
-});
-function placeCar(x, y, z, h){
-  chassis.position.set(x, y + CH_Y + .15, z); chassis.quaternion.setFromAxisAngle(Y_AXIS, h);
-  chassis.velocity.setZero(); chassis.angularVelocity.setZero(); chassis.wakeUp();
-  car.x = x; car.z = z; car.y = y; car.h = h; car.flip = 0; car.flipT = 0;
-  streamStatics(x, z, true);
+function placeCar(x, y, z, h, c = cur){
+  const ch = c.chassis, s = c.state;
+  ch.position.set(x, y + c.def.chY + .15, z); ch.quaternion.setFromAxisAngle(Y_AXIS, h);
+  ch.velocity.setZero(); ch.angularVelocity.setZero(); ch.wakeUp();
+  s.x = x; s.z = z; s.y = y; s.h = h; s.flip = 0; s.flipT = 0;
+  if (c === cur) streamStatics(x, z, true);
 }
 const _fwd = new CANNON.Vec3(), _up = new CANNON.Vec3(), _q = new THREE.Quaternion(), _off = new THREE.Vector3();
+
 
 /* ---------- Chispas de los choques y humo del motor dañado ---------- */
 const SPK_N = 260, spkPos = new Float32Array(SPK_N * 3).fill(-500), spkCol = new Float32Array(SPK_N * 3);
@@ -368,110 +509,134 @@ function updateFx(dt){
   smoke.instanceMatrix.needsUpdate = true; if (smoke.instanceColor) smoke.instanceColor.needsUpdate = true;
   camShake *= Math.exp(-7 * dt);
 }
-// Daño: choques de más de 10 km/h, caídas fuertes y vuelcos. La chapa se va oscureciendo; a 0 el auto queda roto
-const BODY_YEL = new THREE.Color(0xf2c40f), BODY_DMG = new THREE.Color(0x5a4a22);
+// Daño: choques de más de 10 km/h, caídas fuertes y vuelcos. La chapa se va oscureciendo; a 0 el auto queda roto.
+// Cada auto aguanta distinto (la Ranger es un tanque, el 12 se abolla más).
+const BODY_DMG = new THREE.Color(0x3a3020), _bodyCol = new THREE.Color();
 function damageCar(d){
   if (d <= 0 || (ADMIN.on && ADMIN.inf)) return;
-  car.hp = Math.max(0, car.hp - d);
-  CAR.bodyMat.color.copy(BODY_YEL).lerp(BODY_DMG, (1 - car.hp / 100) * .7);
+  car.hp = Math.max(0, car.hp - d * cur.def.dmg);
+  CAR.bodyMat.color.copy(_bodyCol.set(cur.def.color)).lerp(BODY_DMG, (1 - car.hp / 100) * .6);
   if (car.hp <= 0) car.broken = true;
 }
 function repairCar(){
   car.hp = 100; car.broken = false; if (car.flip) placeCar(car.x, Math.max(car.y, 0) + .4, car.z, car.h);
-  CAR.bodyMat.color.copy(BODY_YEL);
+  CAR.bodyMat.color.set(cur.def.color);
 }
 
-// Manejo: acelerador y freno sobre las ruedas, volante en las de adelante; todo lo demás lo calcula el motor de física.
-// Corre siempre (también con el auto estacionado, para que quede apoyado y lo puedan mover los golpes).
+// Manejo: acelerador y freno sobre las ruedas con tracción, volante en las de adelante; todo lo demás lo calcula el motor de física.
+// Corre para todos los autos (los estacionados quedan con el freno de mano puesto, apoyados y se pueden empujar).
 const FWD_SIGN = -1, STEER_SIGN = 1;   // convenciones de cannon-es: fuerza negativa = adelante
-const TUNE = { grip: 1.7, hand: .9, roll: .4, rollFast: .3, rollFrom: 85, rollSpan: 45, engine: 6000, steer: .58, crashFric: .06, spinMax: 6.5, flipTorque: 14000, flipRoof: 1.8 };   // agarre de las gomas, agarre con freno de mano, influencia en el ladeo, motor y volante
-function updateCar(dt){
-  const flipped = car.flip !== 0, dead = car.broken, ctl = driving && !flipped && !dead;
+const TUNE = { crashFric: .06, spinMax: 6.5, flipTorque: 14000, flipRoof: 1.8, rollSpan: 45 };
+const DRIVEN = { fwd: [0, 1], rwd: [2, 3], awd: [0, 1, 2, 3] };
+function controlCar(c, dt, me){
+  const d = c.def, s = c.state, ch = c.chassis, vh = c.vehicle;
+  const flipped = s.flip !== 0, dead = s.broken, ctl = me && !flipped && !dead;
   const thr = ctl ? (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) : 0;
   const st = ctl ? (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0) : 0;
-  const hand = driving && !flipped && !!keys.Space;
-  chassis.quaternion.vmult(new CANNON.Vec3(0, 0, 1), _fwd); chassis.quaternion.vmult(new CANNON.Vec3(0, 1, 0), _up);
-  const speed = chassis.velocity.dot(_fwd);
+  const hand = me && !flipped && !!keys.Space;
+  ch.quaternion.vmult(new CANNON.Vec3(0, 0, 1), _fwd); ch.quaternion.vmult(new CANNON.Vec3(0, 1, 0), _up);
+  const speed = ch.velocity.dot(_fwd);
   // volcado (de costado o de techo) y casi quieto: A / D lo hacen rolar para volver a ponerlo sobre las ruedas, como en el GTA V
-  { const wheelsOn = vehicle.wheelInfos.filter(w => w.isInContact).length;
-    car.flipInput = driving && !dead && _up.y < .7 && chassis.velocity.length() < 6 && wheelsOn < 3 ? (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) : 0; }
-    car.flipping = Math.max(0, (car.flipping || 0) - dt);
-  const noFuel = car.fuel <= 0;
-  if (car.nitro <= 0) car.nitroLock = true; else if (car.nitro >= .25) car.nitroLock = false;   // vacío: no anda hasta recargar el 25 %
-  const turbo = !!(ctl && (keys.ShiftLeft || keys.ShiftRight) && thr > 0 && car.nitro > 0 && !car.nitroLock && !noFuel);
-  car.turbo = turbo;
-  car.nitro = turbo ? Math.max(0, car.nitro - dt / 4) : Math.min(1, car.nitro + dt / 12);
+  const wheelsOn = vh.wheelInfos.filter(w => w.isInContact).length;
+  s.flipInput = me && !dead && _up.y < .7 && ch.velocity.length() < 6 && wheelsOn < 3 ? (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) : 0;
+  s.flipping = Math.max(0, s.flipping - dt);
+  const noFuel = s.fuel <= 0;
+  // turbo: solo los autos que lo tienen; vacío, no anda hasta recargar el 25 %
+  if (s.nitro <= 0) s.nitroLock = true; else if (s.nitro >= .25) s.nitroLock = false;
+  const turbo = !!(d.turbo && ctl && (keys.ShiftLeft || keys.ShiftRight) && thr > 0 && s.nitro > 0 && !s.nitroLock && !noFuel);
+  s.turbo = turbo;
+  if (d.turbo) s.nitro = turbo ? Math.max(0, s.nitro - dt / 4) : Math.min(1, s.nitro + dt / 12);
   // ---- motor y frenos ----
-  const vmax = noFuel ? 5 : turbo ? 50 : 36;
+  const vmax = noFuel ? 5 : turbo ? d.turbo.vmax : d.vmax;
   let force = 0, brake = 0;
-  if (thr > 0){ if (speed < -1) brake = 40; else if (speed < vmax) force = (noFuel ? 700 : turbo ? TUNE.engine * 1.6 : TUNE.engine) * Math.max(.3, 1 - speed / vmax); }
-  else if (thr < 0){ if (speed > 1) brake = 40; else if (speed > -10) force = -2600; }
-  else brake = driving ? 1.6 : 50;   // sin acelerar: freno motor suave; estacionado: freno de mano puesto
-  if (dead) brake = 30;
-  for (let i = 0; i < 4; i++){ vehicle.setBrake(brake, i); vehicle.applyEngineForce(i < 2 ? FWD_SIGN * force / 2 : 0, i); }   // tracción delantera, como la Kangoo
-  // freno de mano: traba las de atrás y les baja el agarre (la cola se suelta para derrapar)
-  // a más velocidad, el agarre de las gomas tira más del auto hacia el costado: doblar a fondo muy rápido lo puede volcar
-  const rollK = TUNE.roll + TUNE.rollFast * Math.min(1, Math.max(0, (Math.abs(speed) * 3.6 - TUNE.rollFrom) / TUNE.rollSpan));
-  vehicle.wheelInfos.forEach((w, i) => { w.frictionSlip = i > 1 && hand ? TUNE.hand : TUNE.grip; w.rollInfluence = rollK; if (i > 1 && hand) vehicle.setBrake(55, i); });
+  if (thr > 0){ if (speed < -1) brake = 40 * d.mass / 1150; else if (speed < vmax) force = (noFuel ? 700 : d.engine * (turbo ? d.turbo.k : 1)) * Math.max(.25, 1 - Math.pow(Math.max(0, speed) / vmax, 3)); }   // el motor tira parejo y afloja recién cerca del tope
+  else if (thr < 0){ if (speed > 1) brake = 40 * d.mass / 1150; else if (speed > -10) force = -d.engine * .5; }
+  else brake = me ? 1.6 * d.mass / 1150 : 50 * d.mass / 1150;   // sin acelerar: freno motor suave; estacionado: freno de mano puesto
+  if (dead) brake = 30 * d.mass / 1150;
+  const drv = DRIVEN[d.drive];
+  for (let i = 0; i < 4; i++){ vh.setBrake(brake, i); vh.applyEngineForce(drv.includes(i) ? FWD_SIGN * force / drv.length : 0, i); }
+  // agarre por eje; con el freno de mano se traban las de atrás y se les baja el agarre (la cola se suelta para derrapar);
+  // a más velocidad el agarre tira más del auto hacia el costado: doblar a fondo muy rápido lo puede volcar
+  const rollK = d.roll + d.rollFast * Math.min(1, Math.max(0, (Math.abs(speed) * 3.6 - d.rollFrom) / TUNE.rollSpan));
+  vh.wheelInfos.forEach((w, i) => { const rear = i > 1; w.frictionSlip = rear ? (hand ? d.hand : d.gripR) : d.gripF; w.rollInfluence = rollK; if (rear && hand) vh.setBrake(55 * d.mass / 1150, i); });
   // volante: rápido de reacción; a más velocidad gira menos
-  const maxSteer = TUNE.steer / (1 + Math.abs(speed) * .035);
-  car.steer += (st * maxSteer - car.steer) * (1 - Math.exp(-(st ? 8 : 12) * dt));
-  vehicle.setSteeringValue(STEER_SIGN * car.steer, 0); vehicle.setSteeringValue(STEER_SIGN * car.steer, 1);
-  // nafta: tanque lleno ≈ 9 km, el turbo gasta más
-  car.fuel = Math.max(0, car.fuel - Math.abs(speed) * dt / 9000 * (turbo ? 2.5 : 1));
-  if (nearPump() && Math.abs(speed) < 1.5 && keys.KeyF) car.fuel = Math.min(1, car.fuel + dt * .2);
-  if (ADMIN.on && ADMIN.inf){ car.fuel = 1; car.nitro = 1; }
-  // ---- simulación ----
+  const maxSteer = d.steer / (1 + Math.abs(speed) * .035);
+  s.steer += (st * maxSteer - s.steer) * (1 - Math.exp(-(st ? 8 : 12) * dt));
+  vh.setSteeringValue(STEER_SIGN * s.steer, 0); vh.setSteeringValue(STEER_SIGN * s.steer, 1);
+  if (me){   // nafta: tanque lleno ≈ 9 km, el turbo gasta más
+    s.fuel = Math.max(0, s.fuel - Math.abs(speed) * dt / 9000 * (turbo ? 2.5 : 1));
+    if (nearPump() && Math.abs(speed) < 1.5 && keys.KeyF) s.fuel = Math.min(1, s.fuel + dt * .2);
+    if (ADMIN.on && ADMIN.inf){ s.fuel = 1; s.nitro = 1; }
+  }
+  c.hand = hand;
+}
+function afterStep(c, dt, me){
+  const d = c.def, s = c.state, ch = c.chassis, vh = c.vehicle, M = c.model;
+  ch.quaternion.vmult(new CANNON.Vec3(0, 0, 1), _fwd); ch.quaternion.vmult(new CANNON.Vec3(0, 1, 0), _up);
+  const speed = ch.velocity.dot(_fwd);
+  if (me){
+    // ---- golpes: chispas, sacudón y daño ----
+    s.hitCd = Math.max(0, s.hitCd - dt);
+    let worst = null;
+    for (const h of c.hits) if (!worst || h.imp > worst.imp) worst = h;
+    if (worst){
+      const kmh = worst.imp * 3.6, piso = worst.kind === 'piso' || worst.kind === 'vereda' || worst.kind === 'rampa';
+      if (!piso && kmh > 10 && s.hitCd <= 0){
+        emitSparks(worst.x, worst.y, worst.z, worst.nx, worst.nz, kmh / 6);
+        camShake = Math.min(1.2, camShake + kmh / 60);
+        damageCar((kmh - 10) * .55); s.hitCd = .25;
+      } else if (piso && worst.imp > 2){   // la carrocería golpeó el piso (caída fuerte, vuelco, panza en un cordón)
+        camShake = Math.min(1.2, camShake + worst.imp * .08);
+        if (worst.imp > 7 && s.hitCd <= 0){ emitSparks(worst.x, worst.y, worst.z, worst.nx, worst.nz, worst.imp); damageCar((worst.imp - 7) * 4); s.hitCd = .25; }
+      }
+    }
+    // sacudón de la suspensión (cordones, pozos, caídas)
+    let jolt = 0;
+    vh.wheelInfos.forEach((w, i) => { if (s.susPrev) jolt += Math.abs(w.suspensionLength - s.susPrev[i]); });
+    s.susPrev = vh.wheelInfos.map(w => w.suspensionLength);
+    if (driving && jolt > .05) camShake = Math.min(1.2, camShake + jolt * 2.2);
+  }
+  // ---- estado ----
+  const p = ch.position;
+  s.x = p.x; s.z = p.z; s.y = p.y - d.chY; s.vx = ch.velocity.x; s.vz = ch.velocity.z;
+  if (Math.hypot(_fwd.x, _fwd.z) > .2) s.h = Math.atan2(_fwd.x, _fwd.z);
+  s.speed = speed; s.slip = ch.velocity.dot(ch.quaternion.vmult(new CANNON.Vec3(1, 0, 0)));
+  // volcado: si quedó de costado o panza arriba y casi quieto, se avisa (A / D lo dan vuelta)
+  s.flipT = _up.y < .4 && ch.velocity.length() < 2.5 ? s.flipT + dt : 0;
+  if (s.flipT > .8 && !s.flip){ s.flip = 1; if (me) damageCar(15); }
+  if (s.flip && _up.y > .8) s.flip = 0;
+  // ---- dibujo: la carrocería copia el cuerpo físico; ruedas, suspensión y volante ----
+  _q.set(ch.quaternion.x, ch.quaternion.y, ch.quaternion.z, ch.quaternion.w);
+  M.g.quaternion.copy(_q);
+  _off.set(0, -d.chY, 0).applyQuaternion(_q);
+  M.g.position.set(p.x + _off.x, p.y + _off.y, p.z + _off.z);
+  M.wheels.forEach((w, i) => { w.rotation.x += speed * dt / d.wheelR; w.parent.position.y = d.chY + d.conn - vh.wheelInfos[i].suspensionLength; });
+  for (const f of M.fronts) f.rotation.y = s.steer;
+  for (const f of M.flames){ f.visible = s.turbo; if (s.turbo){ const k = .8 + Math.random() * .6; f.scale.set(1, 1, k); } }
+  if (me){
+    // marcas de las gomas cuando patinan o con el freno de mano
+    const slide = vh.wheelInfos[2].skidInfo < .6 || vh.wheelInfos[3].skidInfo < .6;
+    if (driving && (slide || (c.hand && Math.abs(speed) > 4)) && vh.wheelInfos[2].isInContact){
+      const ang = Math.atan2(s.vx, s.vz), sp = Math.hypot(s.vx, s.vz);
+      for (const i of [2, 3]){ const t = vh.wheelInfos[i].raycastResult.hitPointWorld; addSkid(t.x, t.y, t.z, ang, sp * dt + .15); }
+    }
+    if (driving){ facing = s.h; pos.set(s.x, s.y, s.z); }
+  }
+}
+function updateCar(dt){
+  for (const c of cars) controlCar(c, dt, c === cur && driving);
   if (flying) streamStatics(heliBody.position.x, heliBody.position.z, false, chassis.position.x, chassis.position.z);
   else streamStatics(chassis.position.x, chassis.position.z, false, heliBody.position.x, heliBody.position.z);
-  pendingHits = [];
+  for (const c of cars) c.hits = [];
   world.step(1 / 60, dt, 5);
-  // ---- golpes: chispas, sacudón y daño ----
-  car.hitCd = Math.max(0, (car.hitCd || 0) - dt);
-  let worst = null;
-  for (const h of pendingHits) if (!worst || h.imp > worst.imp) worst = h;
-  if (worst){
-    const kmh = worst.imp * 3.6, piso = worst.kind === 'piso' || worst.kind === 'vereda' || worst.kind === 'rampa';
-    if (!piso && kmh > 10 && car.hitCd <= 0){
-      emitSparks(worst.x, worst.y, worst.z, worst.nx, worst.nz, kmh / 6);
-      camShake = Math.min(1.2, camShake + kmh / 60);
-      damageCar((kmh - 10) * .55); car.hitCd = .25;
-    } else if (piso && worst.imp > 2){   // la carrocería golpeó el piso (caída fuerte, vuelco, panza en un cordón)
-      camShake = Math.min(1.2, camShake + worst.imp * .08);
-      if (worst.imp > 7 && car.hitCd <= 0){ emitSparks(worst.x, worst.y, worst.z, worst.nx, worst.nz, worst.imp); damageCar((worst.imp - 7) * 4); car.hitCd = .25; }
-    }
-  }
-  // sacudón de la suspensión (cordones, pozos, caídas): cuánto cambió la compresión de cada rueda
-  let jolt = 0;
-  vehicle.wheelInfos.forEach((w, i) => { const l = w.suspensionLength; if (car.susPrev) jolt += Math.abs(l - car.susPrev[i]); });
-  car.susPrev = vehicle.wheelInfos.map(w => w.suspensionLength);
-  if (jolt > .05) camShake = Math.min(1.2, camShake + jolt * 2.2);
-  // ---- estado para el resto del juego (cámara, HUD, humo, minimapa) ----
-  const p = chassis.position;
-  car.x = p.x; car.z = p.z; car.y = p.y - CH_Y; car.vx = chassis.velocity.x; car.vz = chassis.velocity.z;
-  if (Math.hypot(_fwd.x, _fwd.z) > .2) car.h = Math.atan2(_fwd.x, _fwd.z);
-  car.speed = speed; car.slip = chassis.velocity.dot(chassis.quaternion.vmult(new CANNON.Vec3(1, 0, 0)));
-  // volcado: si quedó de costado o panza arriba y casi quieto, se avisa (R lo endereza)
-  car.flipT = _up.y < .4 && chassis.velocity.length() < 2.5 ? (car.flipT || 0) + dt : 0;
-  if (car.flipT > .8 && !car.flip){ car.flip = 1; damageCar(15); }
-  if (car.flip && _up.y > .8) car.flip = 0;
-  // ---- dibujo: la carrocería copia el cuerpo físico; las ruedas, la suspensión y el volante ----
-  _q.set(chassis.quaternion.x, chassis.quaternion.y, chassis.quaternion.z, chassis.quaternion.w);
-  CAR.g.quaternion.copy(_q);
-  _off.set(0, -CH_Y, 0).applyQuaternion(_q);
-  CAR.g.position.set(p.x + _off.x, p.y + _off.y, p.z + _off.z);
-  CAR.wheels.forEach((w, i) => { w.rotation.x += speed * dt / WHEEL_R; w.parent.position.y = CH_Y + CONN_Y - vehicle.wheelInfos[i].suspensionLength; });
-  for (const f of CAR.fronts) f.rotation.y = car.steer;
-  for (const f of CAR.flames){ f.visible = turbo; if (turbo){ const s = .8 + Math.random() * .6; f.scale.set(1, 1, s); } }
-  // marcas de las gomas cuando patinan o con el freno de mano
-  const slide = vehicle.wheelInfos[2].skidInfo < .6 || vehicle.wheelInfos[3].skidInfo < .6;
-  if (driving && (slide || (hand && Math.abs(speed) > 4)) && vehicle.wheelInfos[2].isInContact){
-    const ang = Math.atan2(car.vx, car.vz), sp = Math.hypot(car.vx, car.vz);
-    for (const i of [2, 3]){ const t = vehicle.wheelInfos[i].raycastResult.hitPointWorld; addSkid(t.x, t.y, t.z, ang, sp * dt + .15); }
-  }
-  if (driving){ facing = car.h; pos.set(car.x, car.y, car.z); }
+  for (const c of cars) afterStep(c, dt, c === cur);
 }
-placeCar(car.x, ROAD_Y, car.z, car.h);
+// los autos esperan en el playón de atrás de la Shell (al lado del lubricentro, delante de los garajes), mirando hacia Iriondo
+createCar('kangoo', 55.3, -599.5, Math.PI);
+createCar('r12', 58.4, -599.5, Math.PI);
+createCar('supra', 61.5, -599.5, Math.PI);
+createCar('ranger', 64.8, -599.2, Math.PI);
+setCurrent(cars[0]);
 
 /* =========================================================
    Helicóptero Comunal (modelo 3D + física cannon-es + controles GTA)
@@ -708,11 +873,11 @@ function update(dt){
     if (nearComunaIn()) return 'E: salir de la Comuna (volver a la plaza)';
     const nc = nearCar(), nh = nearHeli(pos);
     if (nc && nh){
-      return Math.hypot(pos.x - heli.x, pos.z - heli.z) < Math.hypot(pos.x - car.x, pos.z - car.z)
-        ? 'E: subir al helicóptero' : 'E: subir al auto';
+      return Math.hypot(pos.x - heli.x, pos.z - heli.z) < Math.hypot(pos.x - nc.state.x, pos.z - nc.state.z)
+        ? 'E: subir al helicóptero' : 'E: manejar ' + nc.def.name;
     }
     if (nh) return 'E: subir al helicóptero';
-    if (nc) return 'E: subir al auto';
+    if (nc) return 'E: manejar ' + nc.def.name;
     return '';
   };
   promptEl.textContent = flying
@@ -1112,7 +1277,7 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
 {
   const el = document.createElement('div');
   el.style.cssText = 'position:fixed;right:12px;top:12px;width:255px;background:rgba(20,24,30,.92);color:#fff;font:13px system-ui,sans-serif;border:2px solid #f2c21b;border-radius:10px;padding:10px 12px;display:none;z-index:20;line-height:1.7';
-  const places = () => [['Mástil (Plaza Colón)', MX, MZ + 12], ['Auto (Kangoo)', car.x + 3, car.z + 3], ['Helicóptero', heli.x + 4, heli.z + 4], ...mapLabels.map(([x, z, t]) => [t, x, z])];
+  const places = () => [['Mástil (Plaza Colón)', MX, MZ + 12], ['Auto (' + cur.def.name + ')', car.x + 3, car.z + 3], ['Helicóptero', heli.x + 4, heli.z + 4], ...mapLabels.map(([x, z, t]) => [t, x, z])];
   el.innerHTML = `<b style="color:#f2c21b">🛠 MODO ADMIN</b> <small style="opacity:.7">(º / F2)</small><br>
     <label><input type="checkbox" id="adFly"> Volar <small>[V]</small></label><br>
     <label><input type="checkbox" id="adClip"> Noclip (atravesar todo) <small>[N]</small></label><br>
@@ -1137,25 +1302,27 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
 
   // ---- Menú de vehículos del Modo Admin (tecla G o botón "Vehículos") ----
   const VEHICLES = [
-    {
-      id: 'kangoo',
-      name: '🚙 Renault Kangoo — Comuna',
-      tag: 'TERRESTRE',
+    // un renglón por cada auto (Kangoo, Renault 12, Supra, Ranger), con su descripción
+    ...cars.map(c => ({
+      id: c.key,
+      name: c.def.icon + ' ' + c.def.name,
+      tag: c.def.turbo ? 'TERRESTRE · TURBO' : 'TERRESTRE',
       tagCls: 'land',
-      desc: 'Física real (cannon-es), suspensión, derrapes, turbo y vuelcos. W/S acelerar · A/D doblar · Shift turbo · Espacio freno de mano.',
+      desc: c.def.desc + ' W/S acelerar · A/D doblar' + (c.def.turbo ? ' · Shift turbo' : '') + ' · Espacio freno de mano.',
       spawn(mount) {
         if (flying) { flying = false; P.g.visible = true; }
-        repairCar();
+        if (driving && cur !== c){ driving = false; car.turbo = false; for (const f of CAR.flames) f.visible = false; }
+        setCurrent(c); repairCar();
         const y0 = Math.max(ROAD_Y, groundY(pos.x, pos.z, pos.y));
         if (mount) {
           placeCar(pos.x, y0, pos.z, facing);
-          driving = true; P.g.visible = false; dist = Math.max(dist, 8); yaw = facing + Math.PI;
+          driving = true; P.g.visible = false; dist = Math.max(dist, c.def.len > 5 ? 9 : 8); yaw = facing + Math.PI;
         } else {
-          const sx = pos.x + Math.sin(facing) * 5, sz = pos.z + Math.cos(facing) * 5;
+          const sx = pos.x + Math.sin(facing) * 6, sz = pos.z + Math.cos(facing) * 6;
           placeCar(sx, Math.max(ROAD_Y, groundY(sx, sz, pos.y)), sz, facing);
         }
       },
-    },
+    })),
     {
       id: 'heli',
       name: '🚁 Helicóptero Comunal (Maverick)',
@@ -1321,7 +1488,7 @@ function mergeStaticMeshes(){
   const t0 = performance.now();
   scene.updateMatrixWorld(true);
   const skip = new Set();
-  for (const root of [P.g, CAR.g, HELI.g]) root.traverse(o => skip.add(o));
+  for (const root of [P.g, HELI.g, ...cars.map(c => c.model.g)]) root.traverse(o => skip.add(o));
   if (ctx.ground) skip.add(ctx.ground);
   const cands = [];
   scene.traverse(o => {
@@ -1687,5 +1854,5 @@ function loop(){
 }
 showMenu('menu');
 loop();
-window.__game = { pos, car, placeCar, chassis, vehicle, heli, placeHeli, heliBody, repairHeli, openVehMenu, TUNE, segs, houses: walls.list.length, trees: trunks.list.length, view: (p, d, y) => { pitch = p; dist = d; yaw = y; } };
+window.__game = { pos, get car(){ return car; }, get chassis(){ return chassis; }, get vehicle(){ return vehicle; }, cars, setCurrent, placeCar, CAR_DEFS, heli, placeHeli, heliBody, repairHeli, openVehMenu, TUNE, segs, houses: walls.list.length, trees: trunks.list.length, view: (p, d, y) => { pitch = p; dist = d; yaw = y; } };
 }
