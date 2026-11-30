@@ -45,18 +45,83 @@ document.body.appendChild(bhopHud);
 let yaw = SPAWN[3], pitch = .32, dist = 6, lastMouse = -10;
 
 /* =========================================================
-   Auto
+   Auto: Renault Kangoo amarilla de la Comuna de Peyrano
+   Manejo con agarre (derrapa solo con el freno de mano), sube cordones y canteros,
+   salta en las rampas y puede volcar (R para enderezarlo)
    ========================================================= */
 
-const CAR = makeCar(0xc0392b);
+// Logo de la Comuna recortado en círculo (assets/logo-comuna.png: el escudo está a la izquierda de la imagen)
+const logoCanvas = document.createElement('canvas'); logoCanvas.width = logoCanvas.height = 256;
+const logoTex = new THREE.CanvasTexture(logoCanvas); logoTex.colorSpace = THREE.SRGBColorSpace;
+{ const c = logoCanvas.getContext('2d'); c.fillStyle = '#ffffff'; c.beginPath(); c.arc(128, 128, 124, 0, Math.PI * 2); c.fill();
+  const img = new Image();
+  img.onload = () => { c.clearRect(0, 0, 256, 256); c.save(); c.beginPath(); c.arc(128, 128, 124, 0, Math.PI * 2); c.clip(); c.fillStyle = '#ffffff'; c.fillRect(0, 0, 256, 256);
+    c.drawImage(img, 7, 2, 96, 96, 0, 0, 256, 256); c.restore(); logoTex.needsUpdate = true; };
+  img.src = './assets/logo-comuna.png'; }
+
+function makeKangoo(){
+  const g = new THREE.Group(), M = c => lam({ color: c });
+  const YEL = M(0xf2c40f), BLK = M(0x1e1f21), GLASS = M(0x1d2a33), GREY = M(0x9a9da1);
+  const b = (w, h, d, m, x, y, z, rx = 0) => { const me = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); me.position.set(x, y, z); me.rotation.x = rx; me.castShadow = true; g.add(me); return me; };
+  // carrocería: parte baja, capó corto inclinado, caja alta y techo
+  b(1.7, .6, 3.92, YEL, 0, .64, 0);
+  b(1.64, .2, .86, YEL, 0, .97, 1.52, .2);
+  b(1.68, .92, 3.05, YEL, 0, 1.38, -.47);
+  b(1.6, .07, 2.9, YEL, 0, 1.87, -.5);
+  for (const s of [-1, 1]) b(.06, .9, .45, YEL, s * .81, 1.36, 1.15, -.5);   // parantes del parabrisas
+  b(1.56, .05, .95, GLASS, 0, 1.4, 1.22, -1.06);                              // parabrisas inclinado
+  // ventanillas: puerta delantera, puerta corrediza y ventanilla de atrás; luneta
+  for (const s of [-1, 1]){
+    for (const [z, l] of [[.62, .78], [-.25, .82], [-1.32, 1.05]]) b(.02, .52, l, GLASS, s * .85, 1.48, z);
+    b(.02, .03, 3.4, BLK, s * .855, 1.18, -.2);                               // burlete
+    b(.04, .14, 3.7, BLK, s * .86, .7, 0);                                    // moldura lateral negra
+    b(.02, .62, .02, BLK, s * .852, 1.1, .2); b(.02, .62, .02, BLK, s * .852, 1.1, -.72);   // cortes de puertas
+    b(.03, .02, .7, GREY, s * .852, 1.07, -.25);                              // riel de la puerta corrediza
+    b(.14, .1, .18, BLK, s * .93, 1.25, 1.02);                                // espejos
+    // logo de la Comuna en las puertas delanteras
+    const lg = new THREE.Mesh(new THREE.CircleGeometry(.27, 28), new THREE.MeshLambertMaterial({ map: logoTex }));
+    lg.position.set(s * .862, .86, .55); lg.rotation.y = s * Math.PI / 2; g.add(lg);
+  }
+  b(1.5, .6, .02, GLASS, 0, 1.5, -1.98);                                      // luneta
+  // paragolpes, parrilla, faros y luces traseras
+  b(1.76, .3, .28, BLK, 0, .46, 1.98); b(1.76, .3, .28, BLK, 0, .46, -1.98);
+  b(.9, .16, .03, BLK, 0, .82, 1.97); { const r = b(.14, .14, .03, GREY, 0, .82, 1.99); r.rotation.z = Math.PI / 4; }
+  for (const s of [-1, 1]){
+    b(.36, .2, .04, M(0xfff6d0), s * .58, .86, 1.96); b(.1, .1, .04, M(0xf0a020), s * .8, .86, 1.95);
+    b(.16, .48, .04, M(0xc0201a), s * .76, 1.15, -1.97);
+  }
+  b(.5, .12, .02, M(0xf4f4f2), 0, .5, 2.13); b(.5, .12, .02, M(0xf4f4f2), 0, .7, -1.99);   // patentes
+  // ruedas con tazas grises y pasaruedas negros
+  const wheels = [], fronts = [];
+  for (const [x, z, front] of [[.78, 1.3, 1], [-.78, 1.3, 1], [.78, -1.3, 0], [-.78, -1.3, 0]]){
+    b(.12, .42, .95, BLK, Math.sign(x) * .8, .5, z);
+    const steer = new THREE.Group(); steer.position.set(x, .32, z); g.add(steer);
+    const spin = new THREE.Group(); steer.add(spin);
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(.32, .32, .2, 16).rotateZ(Math.PI / 2), BLK); w.castShadow = true; spin.add(w);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, .03, 12).rotateZ(Math.PI / 2), M(0xc8cbcf)); cap.position.x = Math.sign(x) * .1; spin.add(cap);
+    const hub = new THREE.Mesh(new THREE.BoxGeometry(.04, .3, .05), GREY); hub.position.x = Math.sign(x) * .12; spin.add(hub);
+    wheels.push(spin); if (front) fronts.push(steer);
+  }
+  // llamas del turbo
+  const flames = [];
+  for (const sx of [-.45, .45]){
+    const fl = new THREE.Mesh(new THREE.ConeGeometry(.15, .85, 10).translate(0, .42, 0).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x6fd0ff, transparent: true, opacity: .85 }));
+    fl.position.set(sx, .36, -2.12); fl.visible = false; g.add(fl); flames.push(fl);
+  }
+  g.rotation.order = 'YXZ';
+  scene.add(g);
+  return { g, wheels, fronts, flames };
+}
+const CAR = makeKangoo();
 // Faros delanteros del auto (se encienden automáticamente al atardecer y de noche)
 const carHeadlight = new THREE.SpotLight(0xfff1cc, 0, 48, Math.PI / 4.2, 0.45, 1.4);
 carHeadlight.position.set(0, 0.85, 2.15);
 carHeadlight.target.position.set(0, 0.2, 16);
 CAR.g.add(carHeadlight, carHeadlight.target);
-const car = { x: MX - 24, z: MZ + 3.5, h: -Math.PI/2, vx: 0, vz: 0, speed: 0, slip: 0, steer: 0, fuel: .35, nitro: 1, turbo: false };
+const car = { x: MX - 24, z: MZ + 3.5, h: -Math.PI/2, vx: 0, vz: 0, speed: 0, slip: 0, steer: 0, fuel: .35, nitro: 1, turbo: false,
+  y: ROAD_Y, vy: 0, air: false, gv: 0, pitch: 0, pitchV: 0, roll: 0, rollV: 0, susp: 0, suspV: 0, flip: 0, rHeld: false };
 let driving = false;
-const carCircles = () => [-1.4, 0, 1.4].map(o => ({ x: car.x + Math.sin(car.h) * o, z: car.z + Math.cos(car.h) * o }));
+const carCircles = () => [-1.4, 0, 1.4].map(o => ({ x: car.x + Math.sin(car.h) * o, z: car.z + Math.cos(car.h) * o, y: car.y + .05 }));
 const nearCar = () => Math.hypot(pos.x - car.x, pos.z - car.z) < 6;
 function toggleCar(){
   if (!driving){ if (nearCar()){ driving = true; P.g.visible = false; dist = Math.max(dist, 8); } }
@@ -73,73 +138,183 @@ const skid = new THREE.InstancedMesh(new THREE.PlaneGeometry(.24, 1).rotateX(-Ma
 { const d = new THREE.Object3D(); d.scale.set(0, 0, 0); d.updateMatrix(); for (let i = 0; i < SKID_N; i++) skid.setMatrixAt(i, d.matrix); }
 skid.frustumCulled = false; scene.add(skid);
 let skidI = 0; const skidD = new THREE.Object3D();
-function addSkid(x, z, ang, len){
-  skidD.position.set(x, .27, z); skidD.rotation.set(0, ang, 0); skidD.scale.set(1, 1, len); skidD.updateMatrix();
+function addSkid(x, y, z, ang, len){
+  skidD.position.set(x, y + .02, z); skidD.rotation.set(0, ang, 0); skidD.scale.set(1, 1, len); skidD.updateMatrix();
   skid.setMatrixAt(skidI, skidD.matrix); skidI = (skidI + 1) % SKID_N; skid.instanceMatrix.needsUpdate = true;
 }
 const nearPump = () => PUMPS.some(p => Math.hypot(car.x - p[0], car.z - p[1]) < 6.5);
+
+// Rampas para saltar con el auto (rampa de tierra con tablones): sube a lo largo del +z local, de 0 a H en L metros
+const RAMPS = [
+  { x: 112, z: -655, ry: Math.PI, L: 8, W: 5, H: 1.6 },
+  { x: 124, z: -655, ry: Math.PI, L: 5, W: 4, H: .8 },
+  { x: 112, z: -690, ry: 0, L: 8, W: 5, H: 1.6 }
+];
+for (const r of RAMPS){
+  const g = group(r.x, r.z, r.ry), ang = Math.atan2(r.H, r.L), Ls = Math.hypot(r.H, r.L);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(r.W, .18, Ls), lam({ color: 0x8a6a48 }));
+  top.position.set(0, r.H / 2 - .07, r.L / 2); top.rotation.x = -ang; top.castShadow = top.receiveShadow = true; g.add(top);
+  for (let k = 0; k < 10; k++){ const u = (k + .5) / 10 * r.L; bx(g, 0, 0, u, r.W - .1, r.H * u / r.L - .05, r.L / 10, k % 2 ? '#6e5236' : '#7a5c3e'); }   // relleno
+  for (const s of [-1, 1]) for (let k = 0; k < 8; k++){ const u = (k + .5) / 8 * r.L; bx(g, s * (r.W / 2 - .12), r.H * u / r.L + .02, u, .24, .08, r.L / 8 - .05, k % 2 ? '#f2c21b' : '#1e1e1e'); }   // bordes pintados
+  mapRects.push([r.x - r.W / 2 - 1, r.z - r.L - 1, r.x + r.W / 2 + 1, r.z + r.L + 1, '#8a6a48']);
+}
+mapLabels.push([118, -672, 'Rampas']);
+function rampY(x, z){
+  let y = -1;
+  for (const r of RAMPS){
+    const dx = x - r.x, dz = z - r.z, s = Math.sin(r.ry), c = Math.cos(r.ry);
+    const u = dx * s + dz * c, v = dx * c - dz * s;
+    if (u >= 0 && u <= r.L && Math.abs(v) <= r.W / 2) y = Math.max(y, r.H * u / r.L);
+  }
+  return y;
+}
+// pendiente de la rampa bajo (x, z) en la dirección (vx, vz): velocidad vertical del piso
+function rampVel(x, z, vx, vz){
+  for (const r of RAMPS){
+    const dx = x - r.x, dz = z - r.z, s = Math.sin(r.ry), c = Math.cos(r.ry);
+    const u = dx * s + dz * c, v = dx * c - dz * s;
+    if (u >= 0 && u <= r.L && Math.abs(v) <= r.W / 2) return (vx * s + vz * c) * r.H / r.L;
+  }
+  return 0;
+}
+// Altura del piso bajo cada rueda (calles, veredas, canteros, escalones bajos y rampas)
+const WB = 2.6, TRACK = 1.56;
+function carGround(x, z, h, yRef){
+  const fx = Math.sin(h), fz = Math.cos(h), lx = Math.cos(h), lz = -Math.sin(h);
+  const w = [[1.3, .78], [1.3, -.78], [-1.3, .78], [-1.3, -.78]].map(([f, l]) => {
+    const wx = x + fx * f + lx * l, wz = z + fz * f + lz * l;
+    return Math.max(groundY(wx, wz, yRef), rampY(wx, wz));
+  });
+  return { y: (w[0] + w[1] + w[2] + w[3]) / 4, max: Math.max(...w), w,
+    pitch: Math.atan2((w[0] + w[1]) / 2 - (w[2] + w[3]) / 2, WB), roll: Math.atan2((w[0] + w[2]) / 2 - (w[1] + w[3]) / 2, TRACK) };
+}
+const GRAV = 19, TIP = .78;   // gravedad y ángulo a partir del cual el auto se vuelca
 function updateCar(dt){
-  const thr = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
-  const st = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
-  const hand = !!keys.Space;
+  const flipped = car.flip !== 0;
+  const thr = flipped ? 0 : (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
+  const st = flipped ? 0 : (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
+  const hand = !flipped && !!keys.Space;
+  // R: enderezar el auto (volcado, trabado o dado vuelta)
+  if (keys.KeyR && !car.rHeld && (flipped || Math.abs(car.speed) < 3)){
+    car.flip = 0; car.pitch = car.roll = car.pitchV = car.rollV = 0; car.vx = car.vz = car.vy = 0; car.air = true; car.y += .6;
+  }
+  car.rHeld = !!keys.KeyR;
   const fx = Math.sin(car.h), fz = Math.cos(car.h), lx = Math.cos(car.h), lz = -Math.sin(car.h);
   let vF = car.vx * fx + car.vz * fz, vL = car.vx * lx + car.vz * lz;
-  const noFuel = car.fuel <= 0;
+  const vF0 = vF;
+  const noFuel = car.fuel <= 0, onGround = !car.air && !flipped;
   // turbo (Shift): se gasta en ~4 s y se recarga solo
-  const turbo = (keys.ShiftLeft || keys.ShiftRight) && thr > 0 && car.nitro > 0 && !noFuel;
+  const turbo = onGround && (keys.ShiftLeft || keys.ShiftRight) && thr > 0 && car.nitro > 0 && !noFuel;
   car.turbo = turbo;
   car.nitro = turbo ? Math.max(0, car.nitro - dt / 4) : Math.min(1, car.nitro + dt / 12);
-  if (thr > 0) vF += (vF < 0 ? 16 : noFuel ? 1.5 : turbo ? 17 : 10) * dt;
-  else if (thr < 0) vF -= (vF > 0 ? 18 : 7) * dt;
-  else vF -= Math.sign(vF) * Math.min(Math.abs(vF), 2.5 * dt);
-  if (hand) vF -= Math.sign(vF) * Math.min(Math.abs(vF), 6 * dt);
-  const vmax = noFuel ? 5 : turbo ? 55 : 33;
-  if (vF > vmax) vF += (vmax - vF) * Math.min(1, 1.5 * dt);
-  vF = Math.min(55, Math.max(-9, vF - vF * .04 * dt));
-  // dirección y derrape
-  const maxSteer = .6 / (1 + Math.abs(vF) * .045);
-  car.steer += (st * maxSteer - car.steer) * (1 - Math.exp(-9 * dt));
-  let yaw = vF / 2.7 * Math.tan(car.steer);
+  if (onGround){
+    if (thr > 0) vF += (vF < 0 ? 16 : noFuel ? 1.5 : turbo ? 16 : 9.5) * dt;
+    else if (thr < 0) vF -= (vF > 0 ? 17 : 7) * dt;
+    else vF -= Math.sign(vF) * Math.min(Math.abs(vF), 2.8 * dt);
+    if (hand) vF -= Math.sign(vF) * Math.min(Math.abs(vF), 6 * dt);
+    const vmax = noFuel ? 5 : turbo ? 50 : 30;
+    if (vF > vmax) vF += (vmax - vF) * Math.min(1, 1.5 * dt);
+    vF = Math.min(50, Math.max(-9, vF - vF * .04 * dt));
+  }
+  // dirección: el giro depende de la velocidad y está limitado por el agarre de las gomas (no patina solo)
+  const maxSteer = .62 / (1 + Math.abs(vF) * .05);
+  car.steer += (st * maxSteer - car.steer) * (1 - Math.exp(-7 * dt));
+  let yaw = 0, aLat = 0;
   const drifting = hand && Math.abs(vF) > 7;
-  if (drifting) yaw *= 1.8;
-  const grip = drifting ? 1.1 : (Math.abs(yaw * vF) > 15 ? 3.5 : 11);
-  const k = 1 - Math.exp(-grip * dt), dl = vL * k;
-  vL -= dl; vF += Math.sign(vF || 1) * Math.abs(dl) * .7;
+  if (onGround){
+    yaw = vF / WB * Math.tan(car.steer);
+    const yawMax = (drifting ? 22 : 11) / Math.max(4, Math.abs(vF));
+    yaw = Math.max(-yawMax, Math.min(yawMax, yaw));
+    if (drifting) yaw *= 1.5;
+    // agarre lateral: firme siempre; solo con el freno de mano la cola se suelta
+    const grip = drifting ? 1.6 : 16;
+    const k = 1 - Math.exp(-grip * dt), dl = vL * k;
+    aLat = vF * yaw + dl / Math.max(dt, 1e-3) * .15;
+    vL -= dl; if (drifting) vF += Math.sign(vF || 1) * Math.abs(dl) * .5;
+  } else if (flipped){
+    const k = Math.exp(-3 * dt); vF *= k; vL *= k;   // volcado: se arrastra hasta frenar
+  }
   car.vx = fx * vF + lx * vL; car.vz = fz * vF + lz * vL;
   car.h += yaw * dt;
   // nafta: tanque lleno ≈ 9 km, el turbo gasta más
   car.fuel = Math.max(0, car.fuel - Math.abs(vF) * dt / 9000 * (turbo ? 2.5 : 1));
   if (nearPump() && Math.abs(vF) < 1.5 && keys.KeyF) car.fuel = Math.min(1, car.fuel + dt * .2);
   if (ADMIN.on && ADMIN.inf){ car.fuel = 1; car.nitro = 1; }
-  // Sub-pasos de movimiento y choques (máx 0.45 m por paso para que el auto nunca atraviese tapiales ni paredes a alta velocidad)
+  // Sub-pasos de movimiento y choques (máx 0.45 m por paso). Cordones, veredas y canteros ya no frenan: el auto se sube.
+  // Lo que es más alto que un cordón (escaleras, tarimas, el costado de una rampa) frena como una pared.
+  const noclip = ADMIN.on && ADMIN.noclip;
   const stepDist = Math.hypot(car.vx * dt, car.vz * dt);
-  const nSteps = (ADMIN.on && ADMIN.noclip) ? 1 : Math.max(1, Math.ceil(stepDist / .45));
+  const nSteps = noclip ? 1 : Math.max(1, Math.ceil(stepDist / .45));
   let hit = false;
   for (let stp = 0; stp < nSteps; stp++){
+    const px = car.x, pz = car.z;
     car.x += car.vx * dt / nSteps;
     car.z += car.vz * dt / nSteps;
-    if (!(ADMIN.on && ADMIN.noclip)){
-      for (const p of carCircles()){
-        const ox = p.x, oz = p.z;
-        const h1 = pushOut(p, .95), h2 = pushOut(p, .95, carHash);
-        if (h1 || h2){ hit = true; car.x += p.x - ox; car.z += p.z - oz; }
-      }
-      if (hit) break;
+    if (noclip) continue;
+    for (const p of carCircles()){
+      const ox = p.x, oz = p.z;
+      if (pushOut(p, .95)){ hit = true; car.x += p.x - ox; car.z += p.z - oz; }
+    }
+    if (carGround(car.x, car.z, car.h, car.y).max > car.y + .45){ car.x = px; car.z = pz; hit = true; }
+    if (hit) break;
+  }
+  if (hit){ const f = Math.hypot(car.vx, car.vz) > 3 ? -.25 : .5; car.vx *= f; car.vz *= f; vF *= f; }
+  car.speed = vF; car.slip = vL;
+  // ---- suspensión, saltos y vuelcos ----
+  const gr = carGround(car.x, car.z, car.h, car.y);
+  const aLong = (vF - vF0) / Math.max(dt, 1e-3);
+  if (!car.air){
+    if (gr.y < car.y - .25){   // se terminó el piso (borde de rampa, bajada fuerte): sale volando
+      car.air = true; car.vy = Math.max(0, car.gv);
+    } else {
+      const dy = gr.y - car.y;
+      if (dy > .03){   // escalón (cordón, cantero): golpe en la suspensión y, si iba de costado rápido, se tropieza
+        car.suspV += Math.min(dy, .2) * 26;
+        const sideStep = gr.roll - car.roll;
+        if (Math.abs(vL) > 6 && Math.abs(sideStep) > .02) car.rollV -= Math.sign(vL) * Math.abs(vL) * .32;
+      } else if (dy < -.03) car.suspV -= Math.min(-dy, .2) * 12;
+      car.y = gr.y;
+      car.gv = rampVel(car.x, car.z, car.vx, car.vz);
     }
   }
-  car.speed = vF; car.slip = vL;
-  if (hit){ const f = Math.hypot(car.vx, car.vz) > 3 ? -.25 : .5; car.vx *= f; car.vz *= f; }
-  // marcas de las ruedas traseras
-  if ((Math.abs(vL) > 2.2 || drifting) && Math.abs(vF) > 3){
-    const sp = Math.hypot(car.vx, car.vz), ang = Math.atan2(car.vx, car.vz);
-    for (const s of [-.86, .86]) addSkid(car.x - fx * 1.35 + lx * s, car.z - fz * 1.35 + lz * s, ang, sp * dt + .15);
+  if (car.air){
+    car.vy -= GRAV * dt; car.y += car.vy * dt;
+    car.pitchV += (-.35 - car.pitchV * .3) * dt;   // en el aire la trompa baja de a poco
+    car.pitch += car.pitchV * dt; car.roll += car.rollV * dt;
+    if (car.y <= gr.y){   // aterrizaje
+      const impact = -car.vy;
+      car.y = gr.y; car.vy = 0; car.air = false;
+      if (!flipped && (Math.abs(car.roll) > 1.0 || Math.abs(car.pitch) > 1.05)) car.flip = Math.abs(car.pitch) > 1.05 ? 2 : Math.sign(car.roll || 1);
+      car.suspV -= Math.min(impact, 14) * .09; car.pitchV *= .3; car.rollV *= .3;
+      if (impact > 10){ car.vx *= .8; car.vz *= .8; }
+    }
+  } else if (!flipped){
+    // en el piso: la carrocería copia el piso y se inclina al acelerar, frenar y doblar
+    const pT = gr.pitch + Math.max(-.06, Math.min(.06, aLong * .006)), rT = gr.roll - Math.max(-.1, Math.min(.1, aLat * .01));
+    car.pitchV += ((pT - car.pitch) * 70 - car.pitchV * 10) * dt; car.pitch += car.pitchV * dt;
+    if (Math.abs(car.roll) < TIP) car.rollV += ((rT - car.roll) * 60 - car.rollV * 7) * dt;
+    else car.rollV += Math.sign(car.roll) * 16 * dt;   // pasó el punto de vuelco: se cae de costado
+    car.roll += car.rollV * dt;
+    if (Math.abs(car.roll) > 1.45){ car.flip = Math.sign(car.roll); }
+    if (Math.abs(car.pitch) > 1.15){ car.flip = 2; }
   }
-  const carY = pointOnRoad(car.x, car.z) ? ROAD_Y : .06;
-  CAR.g.position.set(car.x, carY, car.z); CAR.g.rotation.y = car.h;
-  for (const w of CAR.wheels) w.rotation.x += vF * dt / .36;
+  if (car.flip !== 0 && !car.air){   // volcado: queda de costado o patas para arriba
+    const tr = car.flip === 2 ? Math.PI : car.flip * Math.PI / 2;
+    car.roll += (tr - car.roll) * (1 - Math.exp(-6 * dt)); car.pitch += (0 - car.pitch) * (1 - Math.exp(-6 * dt)); car.rollV = car.pitchV = 0;
+  }
+  car.suspV += (-car.susp * 140 - car.suspV * 11) * dt; car.susp = Math.max(-.12, Math.min(.12, car.susp + car.suspV * dt));
+  // marcas de las ruedas traseras
+  if (onGround && (Math.abs(vL) > 2.2 || drifting) && Math.abs(vF) > 3){
+    const sp = Math.hypot(car.vx, car.vz), ang = Math.atan2(car.vx, car.vz);
+    for (const s of [-.78, .78]) addSkid(car.x - fx * 1.3 + lx * s, car.y, car.z - fz * 1.3 + lz * s, ang, sp * dt + .15);
+  }
+  const lift = car.flip === 2 ? 1.85 : 0;
+  CAR.g.position.set(car.x, car.y + car.susp + lift, car.z);
+  CAR.g.rotation.set(-car.pitch, car.h, car.roll);
+  for (const w of CAR.wheels) w.rotation.x += vF * dt / .32;
   for (const f of CAR.fronts) f.rotation.y = car.steer;
   for (const f of CAR.flames){ f.visible = turbo; if (turbo){ const s = .8 + Math.random() * .6; f.scale.set(1, 1, s); } }
-  facing = car.h; pos.set(car.x, carY, car.z);
+  facing = car.h; pos.set(car.x, car.y, car.z);
 }
 CAR.g.position.set(car.x, ROAD_Y, car.z); CAR.g.rotation.y = car.h;
 
@@ -804,7 +979,7 @@ let bigM = null;
   $('adDusk').onclick = () => setPreset(18.25);
   $('adNight').onclick = () => setPreset(22.5);
   $('adGo').onclick = () => { const p = places()[+$('adTp').value]; if (p) teleport(p[1], p[2]); };
-  $('adCar').onclick = () => { if (!driving){ car.x = pos.x + 4; car.z = pos.z; car.vx = car.vz = 0; car.h = facing; CAR.g.position.set(car.x, 0, car.z); CAR.g.rotation.y = car.h; } };
+  $('adCar').onclick = () => { if (!driving){ car.x = pos.x + 4; car.z = pos.z; car.vx = car.vz = 0; car.h = facing; car.y = pos.y; car.air = true; car.flip = 0; car.pitch = car.roll = car.pitchV = car.rollV = 0; CAR.g.position.set(car.x, car.y, car.z); CAR.g.rotation.set(0, car.h, 0); } };
   addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
     if (e.code === 'Backquote' || e.code === 'F2'){ e.preventDefault(); toggle(); }
