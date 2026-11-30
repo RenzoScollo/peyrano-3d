@@ -154,7 +154,9 @@ const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -9.82, 0) });
 world.broadphase = new CANNON.SAPBroadphase(world);
 world.solver.iterations = 12;
 const matGround = new CANNON.Material('suelo'), matChassis = new CANNON.Material('chasis');
-world.addContactMaterial(new CANNON.ContactMaterial(matGround, matChassis, { friction: .25, restitution: .08 }));
+world.addContactMaterial(new CANNON.ContactMaterial(matGround, matChassis, { friction: .4, restitution: 0 }));   // la chapa contra el piso: roza y frena, no rebota
+const matRamp = new CANNON.Material('rampa');
+world.addContactMaterial(new CANNON.ContactMaterial(matRamp, matChassis, { friction: .02, restitution: 0 }));   // si la trompa roza la rampa al subir, resbala en vez de frenar
 // piso general (calles a ROAD_Y)
 { const b = new CANNON.Body({ mass: 0, material: matGround }); b.addShape(new CANNON.Plane()); b.quaternion.setFromEuler(-Math.PI / 2, 0, 0); b.position.set(0, ROAD_Y, 0); b.kind = 'piso'; world.addBody(b); }
 
@@ -179,7 +181,7 @@ for (const r of RAMPS){
   const U = r.L + r.T + r.B, Bw = r.W / 2 + r.S, w = r.W / 2, LT = r.L + r.T;
   const V = [[-Bw, 0, 0], [Bw, 0, 0], [Bw, 0, U], [-Bw, 0, U], [-w, r.H, r.L], [w, r.H, r.L], [w, r.H, LT], [-w, r.H, LT]];
   const F = [[0, 1, 2, 3], [4, 7, 6, 5], [0, 4, 5, 1], [2, 6, 7, 3], [1, 5, 6, 2], [0, 3, 7, 4]];   // caras con la normal hacia afuera
-  const body = new CANNON.Body({ mass: 0, material: matGround });
+  const body = new CANNON.Body({ mass: 0, material: matRamp });
   body.addShape(new CANNON.ConvexPolyhedron({ vertices: V.map(p => new CANNON.Vec3(...p)), faces: F }));
   body.position.set(r.x, 0, r.z); body.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), r.ry); body.kind = 'rampa'; world.addBody(body);
   // malla visible con la misma forma
@@ -238,7 +240,13 @@ const WHEEL = { radius: WHEEL_R, directionLocal: new CANNON.Vec3(0, -1, 0), susp
 for (const [x, z] of [[.78, 1.3], [-.78, 1.3], [.78, -1.3], [-.78, -1.3]]){ WHEEL.chassisConnectionPointLocal = new CANNON.Vec3(x, CONN_Y, z); vehicle.addWheel({ ...WHEEL }); }
 vehicle.addToWorld(world);
 // en el aire el auto "pesa" menos (salto más largo y liviano, más divertido): se compensa parte de la gravedad en cada paso de la física
-world.addEventListener('preStep', () => { if (!vehicle.wheelInfos.some(w => w.isInContact)) chassis.applyForce(new CANNON.Vec3(0, chassis.mass * 9.82 * .35, 0)); });   // en el centro de masa (el segundo parámetro es relativo, no la posición)
+world.addEventListener('preStep', () => {
+  const q = chassis.quaternion, upY = 1 - 2 * (q.x * q.x + q.z * q.z);
+  // solo en un salto con el auto derecho (no mientras da vueltas al volcar: si no, flota y sale volando)
+  if (upY > .8 && !vehicle.wheelInfos.some(w => w.isInContact)) chassis.applyForce(new CANNON.Vec3(0, chassis.mass * 9.82 * .35, 0));
+  // volcando: los trompos se frenan (tope de giro) y la caja roza el piso en vez de rebotar hacia arriba
+  if (upY < .7){ const av = chassis.angularVelocity, m = av.length(); if (m > 4.5) av.scale(4.5 / m, av); if (chassis.velocity.y > 2.5) chassis.velocity.y = 2.5; }
+});
 // golpes de la carrocería: chispas, sacudón y daño según la velocidad real del impacto
 let pendingHits = [];
 chassis.addEventListener('collide', e => {
@@ -326,7 +334,7 @@ function repairCar(){
 // Manejo: acelerador y freno sobre las ruedas, volante en las de adelante; todo lo demás lo calcula el motor de física.
 // Corre siempre (también con el auto estacionado, para que quede apoyado y lo puedan mover los golpes).
 const FWD_SIGN = -1, STEER_SIGN = 1;   // convenciones de cannon-es: fuerza negativa = adelante
-const TUNE = { grip: 1.7, hand: .9, roll: .45, rollFast: .27, engine: 6000, steer: .58 };   // agarre de las gomas, agarre con freno de mano, influencia en el ladeo, motor y volante
+const TUNE = { grip: 1.7, hand: .9, roll: .4, rollFast: .3, rollFrom: 85, rollSpan: 45, engine: 6000, steer: .58 };   // agarre de las gomas, agarre con freno de mano, influencia en el ladeo, motor y volante
 function updateCar(dt){
   const flipped = car.flip !== 0, dead = car.broken, ctl = driving && !flipped && !dead;
   const thr = ctl ? (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) : 0;
@@ -338,7 +346,8 @@ function updateCar(dt){
   if (driving && keys.KeyR && !car.rHeld && (flipped || Math.abs(speed) < 3)) placeCar(car.x, Math.max(car.y, 0) + .4, car.z, car.h);
   car.rHeld = !!keys.KeyR;
   const noFuel = car.fuel <= 0;
-  const turbo = !!(ctl && (keys.ShiftLeft || keys.ShiftRight) && thr > 0 && car.nitro > 0 && !noFuel);
+  if (car.nitro <= 0) car.nitroLock = true; else if (car.nitro >= .25) car.nitroLock = false;   // vacío: no anda hasta recargar el 25 %
+  const turbo = !!(ctl && (keys.ShiftLeft || keys.ShiftRight) && thr > 0 && car.nitro > 0 && !car.nitroLock && !noFuel);
   car.turbo = turbo;
   car.nitro = turbo ? Math.max(0, car.nitro - dt / 4) : Math.min(1, car.nitro + dt / 12);
   // ---- motor y frenos ----
@@ -351,7 +360,7 @@ function updateCar(dt){
   for (let i = 0; i < 4; i++){ vehicle.setBrake(brake, i); vehicle.applyEngineForce(i < 2 ? FWD_SIGN * force / 2 : 0, i); }   // tracción delantera, como la Kangoo
   // freno de mano: traba las de atrás y les baja el agarre (la cola se suelta para derrapar)
   // a más velocidad, el agarre de las gomas tira más del auto hacia el costado: doblar a fondo muy rápido lo puede volcar
-  const rollK = TUNE.roll + TUNE.rollFast * Math.min(1, Math.max(0, (Math.abs(speed) * 3.6 - 55) / 45));
+  const rollK = TUNE.roll + TUNE.rollFast * Math.min(1, Math.max(0, (Math.abs(speed) * 3.6 - TUNE.rollFrom) / TUNE.rollSpan));
   vehicle.wheelInfos.forEach((w, i) => { w.frictionSlip = i > 1 && hand ? TUNE.hand : TUNE.grip; w.rollInfluence = rollK; if (i > 1 && hand) vehicle.setBrake(55, i); });
   // volante: rápido de reacción; a más velocidad gira menos
   const maxSteer = TUNE.steer / (1 + Math.abs(speed) * .035);
@@ -630,7 +639,7 @@ function update(dt){
   if (driving){
     spdEl.textContent = Math.round(Math.abs(car.speed) * 3.6);
     fuelEl.style.width = (car.fuel * 100).toFixed(1) + '%'; fuelEl.style.background = car.fuel < .15 ? '#e0453a' : '#f2c21b';
-    nitroEl.style.width = (car.nitro * 100).toFixed(1) + '%';
+    nitroEl.style.width = (car.nitro * 100).toFixed(1) + '%'; nitroEl.style.background = car.nitroLock ? '#7d8a94' : '#5ec8ff';   // gris: recargando, todavía no se puede usar
     hpEl.style.width = car.hp.toFixed(1) + '%'; hpEl.style.background = car.hp > 55 ? '#4cc94c' : car.hp > 25 ? '#e8b923' : '#e0453a';
   }
   const fov = driving && car.turbo ? OPT.fov + 14 : OPT.fov;
