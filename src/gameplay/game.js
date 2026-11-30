@@ -1,4 +1,5 @@
 // Jugador, auto, físicas/bunnyhop, interior de la Comuna, opciones, minimapa, mapa grande, modo admin y loop principal
+import * as CANNON from 'cannon-es';
 export function startGame(ctx) {
   const {
     AB, AGUA_POLY, CELL, COMISARIA_POLY, G, MX, MZ, PLAZA_INM, PUMPS, REAL_BUILDINGS, ROAD_Y, S, SPAWN, THREE, TX0, TX1, TZ0, TZ1, W, abToLatLon, addCol, anims, balls, bikeWheels, boxIn, bx, camera, canvas, carHash, crowns, cylIn, darks, flat, group, hash, hk, inPlaza, inRailZone, inTownBox, lam, ledHeads, makeCar, mapFields, mapLabels, mapRects, mapRoads, mapStreetNames, palmCrowns, palmTrunks, pointOnRoad, poleIn, poles, renderer, roadLayer, roofs, scene, segs, signIn, sleepers, streetAt, sun, trims, trunks, updateSun, walkHash, walls
@@ -144,13 +145,24 @@ function addSkid(x, y, z, ang, len){
 }
 const nearPump = () => PUMPS.some(p => Math.hypot(car.x - p[0], car.z - p[1]) < 6.5);
 
-// Rampas para saltar con el auto: lomas de tierra con pendiente en los CUATRO lados (no tienen ninguna cara vertical, así que
-// no hay contra qué chocar, se llegue de donde se llegue). Perfil a lo largo del +z local: sube en L metros hasta H, sigue
-// plano T metros y baja en B metros; a los costados, desde el ancho W, baja en S metros. Se salta subiendo por el lado largo.
+/* =========================================================
+   Física real del auto (motor de física cannon-es)
+   El auto es un cuerpo rígido de ~1.150 kg con su caja (hitbox), centro de gravedad alto (es una utilitaria)
+   y 4 ruedas con suspensión. Los choques, los cordones, los saltos y los vuelcos salen solos de la simulación.
+   ========================================================= */
+const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -9.82, 0) });
+world.broadphase = new CANNON.SAPBroadphase(world);
+world.solver.iterations = 12;
+const matGround = new CANNON.Material('suelo'), matChassis = new CANNON.Material('chasis');
+world.addContactMaterial(new CANNON.ContactMaterial(matGround, matChassis, { friction: .25, restitution: .08 }));
+// piso general (calles a ROAD_Y)
+{ const b = new CANNON.Body({ mass: 0, material: matGround }); b.addShape(new CANNON.Plane()); b.quaternion.setFromEuler(-Math.PI / 2, 0, 0); b.position.set(0, ROAD_Y, 0); b.kind = 'piso'; world.addBody(b); }
+
+// Rampas para saltar: lomas de tierra con pendiente en los cuatro lados (sólidos convexos: sin caras contra las que trabarse).
+// Perfil a lo largo del +z local: sube en L metros hasta H, sigue plano T metros y baja en B; a los costados, desde el ancho W, baja en S.
 const RAMPS = [
-  { x: 112, z: -652, ry: Math.PI, L: 9, T: 0, B: 4, W: 5, S: 4.2, H: 1.5 },       // rampa grande
-  { x: 128, z: -652, ry: Math.PI, L: 6, T: 0, B: 3, W: 4, S: 3, H: .8 },          // rampa chica
-  { x: 112, z: -674, ry: Math.PI, L: 4.5, T: 2, B: 9, W: 7, S: 4.2, H: 1.4 }      // loma de caída (bajada larga del otro lado)
+  { x: 112, z: -702, ry: Math.PI, L: 8, T: .6, B: 5, W: 5, S: 4.5, H: 2.2 },        // rampa grande
+  { x: 128, z: -702, ry: Math.PI, L: 6, T: .4, B: 3.5, W: 4, S: 3, H: 1.1 }         // rampa chica (se cae en el campo, sin loma enfrente)
 ];
 const rampLocal = (r, x, z) => { const dx = x - r.x, dz = z - r.z, s = Math.sin(r.ry), c = Math.cos(r.ry); return [dx * s + dz * c, dx * c - dz * s]; };
 function rampH(r, u, v){
@@ -163,55 +175,85 @@ function rampY(x, z){
   for (const r of RAMPS){ const [u, v] = rampLocal(r, x, z); const h = rampH(r, u, v); if (h > 0) y = Math.max(y, h); }
   return y;
 }
-// velocidad vertical del piso de la rampa bajo (x, z) andando a (vx, vz): derivada de la altura en la dirección de marcha
-function rampVel(x, z, vx, vz){
-  const e = .05, y0 = Math.max(0, rampY(x, z)), y1 = Math.max(0, rampY(x + vx * e, z + vz * e));
-  return y0 > 0 || y1 > 0 ? (y1 - y0) / e : 0;
-}
-// qué tan alineado va el auto con el sentido de salto de la rampa que tiene abajo (1 = de frente, 0 = de costado)
-function rampAlign(x, z, vx, vz){
-  const sp = Math.hypot(vx, vz) || 1;
-  for (const r of RAMPS){ const [u, v] = rampLocal(r, x, z); if (u > -1 && u < r.L + r.T + r.B + 1 && Math.abs(v) < r.W / 2 + r.S + 1) return Math.abs((vx * Math.sin(r.ry) + vz * Math.cos(r.ry)) / sp); }
-  return 1;
-}
-// malla de cada loma (grilla con la misma altura que usa la física) y franja pintada en el borde de salto
 for (const r of RAMPS){
-  const U = r.L + r.T + r.B, V = r.W + 2 * r.S, nu = Math.ceil(U / .5), nv = Math.ceil(V / .5);
-  const geo = new THREE.PlaneGeometry(V, U, nv, nu).rotateX(-Math.PI / 2);
-  const p = geo.attributes.position, cols = [];
-  for (let i = 0; i < p.count; i++){
-    const v = p.getX(i), u = p.getZ(i) + U / 2, h = rampH(r, u, v);
-    p.setZ(i, u); p.setY(i, h + .02);
-    const k = .82 + ((Math.floor(u * 1.2) + Math.floor(v * .8)) % 2) * .1;   // tierra con un poco de variación
-    cols.push(.3 * k, .19 * k, .1 * k);
-  }
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.computeVertexNormals();
-  const m = new THREE.Mesh(geo, lam({ vertexColors: true, flatShading: true })); m.receiveShadow = m.castShadow = true;
+  const U = r.L + r.T + r.B, Bw = r.W / 2 + r.S, w = r.W / 2, LT = r.L + r.T;
+  const V = [[-Bw, 0, 0], [Bw, 0, 0], [Bw, 0, U], [-Bw, 0, U], [-w, r.H, r.L], [w, r.H, r.L], [w, r.H, LT], [-w, r.H, LT]];
+  const F = [[0, 1, 2, 3], [4, 7, 6, 5], [0, 4, 5, 1], [2, 6, 7, 3], [1, 5, 6, 2], [0, 3, 7, 4]];   // caras con la normal hacia afuera
+  const body = new CANNON.Body({ mass: 0, material: matGround });
+  body.addShape(new CANNON.ConvexPolyhedron({ vertices: V.map(p => new CANNON.Vec3(...p)), faces: F }));
+  body.position.set(r.x, 0, r.z); body.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), r.ry); body.kind = 'rampa'; world.addBody(body);
+  // malla visible con la misma forma
+  const pos = [], cols = [];
+  F.forEach((f, fi) => { if (fi === 0) return; const k = fi === 1 ? 1 : fi < 4 ? .85 : .72;
+    for (const t of [[f[0], f[1], f[2]], [f[0], f[2], f[3]]]) for (const i of t){ pos.push(...V[i]); cols.push(.3 * k, .19 * k, .1 * k); } });
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, lam({ vertexColors: true, flatShading: true, side: THREE.DoubleSide })); m.castShadow = m.receiveShadow = true;
   const g = group(r.x, r.z, r.ry); g.add(m);
-  for (let k = 0; k < 10; k++) bx(g, -r.W / 2 + (k + .5) * r.W / 10, r.H - .03, r.L - .12, r.W / 10, .07, .25, k % 2 ? '#f2c21b' : '#1e1e1e');   // borde de salto
-  const ex = Math.max(U, V) / 2 + 1; mapRects.push([r.x - ex, r.z - ex, r.x + ex, r.z + ex, '#8a6a48']);
+  for (let k = 0; k < 10; k++) bx(g, -w + (k + .5) * r.W / 10, r.H, r.L + .05, r.W / 10, .05, .3, k % 2 ? '#f2c21b' : '#1e1e1e');   // borde de salto pintado
+  const ex = Math.max(U, 2 * Bw) / 2 + 1; mapRects.push([r.x - ex, r.z - ex, r.x + ex, r.z + ex, '#8a6a48']);
 }
-mapLabels.push([118, -668, 'Rampas']);
-// Piso bajo el auto: 4 ruedas (apoyo e inclinación) + una grilla de puntos bajo la carrocería, que no deja que el auto
-// atraviese el borde de una rampa, un cantero o un escalón que quede entre las ruedas (el auto queda apoyado "de panza")
-const WB = 2.6, TRACK = 1.56, CLEAR = .3;
-const BODY_PTS = [];
-for (const f of [-1.95, -1, 0, 1, 1.95]) for (const l of [-.8, 0, .8]) BODY_PTS.push([f, l]);
-const floorAt = (x, z, yRef) => Math.max(groundY(x, z, yRef), rampY(x, z));
-function carGround(x, z, h, yRef){
-  const fx = Math.sin(h), fz = Math.cos(h), lx = Math.cos(h), lz = -Math.sin(h);
-  const WP = [[1.3, .78], [1.3, -.78], [-1.3, .78], [-1.3, -.78]].map(([f, l]) => [x + fx * f + lx * l, z + fz * f + lz * l]);
-  const w = WP.map(([px, pz]) => floorAt(px, pz, yRef));
-  const onRamp = WP.map(([px, pz]) => rampY(px, pz) > 0 || rampY(px - fx * .8, pz - fz * .8) > 0);   // en rampa (pendiente, no es cordón)
-  const y0 = (w[0] + w[1] + w[2] + w[3]) / 4, sp = ((w[0] + w[1]) - (w[2] + w[3])) / 2 / WB, sr = ((w[0] + w[2]) - (w[1] + w[3])) / 2 / TRACK;
-  let lift = 0, top = Math.max(...w);
-  for (const [f, l] of BODY_PTS){
-    const g = floorAt(x + fx * f + lx * l, z + fz * f + lz * l, yRef);
-    top = Math.max(top, g);
-    lift = Math.max(lift, g - (y0 + sp * f + sr * l + CLEAR));
+mapLabels.push([118, -718, 'Rampas']);
+
+// Objetos sólidos del pueblo: se cargan al motor de física solo los que están cerca del auto (paredes, árboles, postes,
+// bolas de la avenida, veredas, cordones, canteros y escalones), y se sacan cuando el auto se aleja
+const statics = new Map();
+const Y_AXIS = new CANNON.Vec3(0, 1, 0);
+function staticBody(b, top, kind){
+  const h = Math.max(.04, top) / 2, body = new CANNON.Body({ mass: 0, material: matGround });
+  if (b.obb){ body.addShape(new CANNON.Box(new CANNON.Vec3(b.hx, h, b.hz))); body.position.set(b.cx, h, b.cz); body.quaternion.setFromAxisAngle(Y_AXIS, Math.atan2(b.s, b.c)); }
+  else { body.addShape(new CANNON.Box(new CANNON.Vec3((b.x1 - b.x0) / 2, h, (b.z1 - b.z0) / 2))); body.position.set((b.x0 + b.x1) / 2, h, (b.z0 + b.z1) / 2); }
+  body.kind = kind; world.addBody(body); return body;
+}
+const centerOf = b => b.obb ? [b.cx, b.cz] : [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2];
+const radiusOf = b => b.obb ? Math.hypot(b.hx, b.hz) : Math.hypot(b.x1 - b.x0, b.z1 - b.z0) / 2;
+let streamT = 0;
+function streamStatics(x, z, force = false){
+  if (!force && (streamT -= 1) > 0) return; streamT = 6;
+  const R = 55, n = Math.ceil(R / CELL), ci = Math.floor(x / CELL), cj = Math.floor(z / CELL), seen = new Set();
+  for (const [H, kind] of [[hash, 'pared'], [walkHash, 'vereda']]){
+    for (let i = ci - n; i <= ci + n; i++) for (let j = cj - n; j <= cj + n; j++){
+      const l = H.get(hk(i, j)); if (!l) continue;
+      for (const b of l){
+        if (seen.has(b)) continue; seen.add(b);
+        const [bx0, bz0] = centerOf(b); if (Math.hypot(bx0 - x, bz0 - z) - radiusOf(b) > R) continue;
+        if (statics.has(b)) continue;
+        if (kind === 'vereda'){ if (b.topY <= ROAD_Y + .02 || b.topY > 1.5) continue; statics.set(b, staticBody(b, b.topY, 'vereda')); }
+        else statics.set(b, staticBody(b, b.maxY || 7.5, 'pared'));
+      }
+    }
   }
-  return { y: y0 + lift, top, w, onRamp, pitch: Math.atan(sp), roll: Math.atan(sr) };
+  for (const [b, body] of statics){ const [bx0, bz0] = centerOf(b); if (Math.hypot(bx0 - x, bz0 - z) - radiusOf(b) > R + 25){ world.removeBody(body); statics.delete(b); } }
 }
+
+// La Kangoo: caja baja + caja alta de la cabina; el origen del cuerpo es el centro de masa (alto: 0,72 m sobre el piso)
+const CH_Y = .72, CONN_Y = -.145, WHEEL_R = .32;
+const chassis = new CANNON.Body({ mass: 1150, material: matChassis, angularDamping: .3, linearDamping: .015 });
+chassis.addShape(new CANNON.Box(new CANNON.Vec3(.85, .3, 1.98)), new CANNON.Vec3(0, -.1, 0));       // parte baja (0,32 a 0,92 m)
+chassis.addShape(new CANNON.Box(new CANNON.Vec3(.83, .46, 1.5)), new CANNON.Vec3(0, .66, -.45));    // cabina alta (0,92 a 1,84 m)
+chassis.kind = 'auto';
+const vehicle = new CANNON.RaycastVehicle({ chassisBody: chassis, indexRightAxis: 0, indexUpAxis: 1, indexForwardAxis: 2 });
+const WHEEL = { radius: WHEEL_R, directionLocal: new CANNON.Vec3(0, -1, 0), suspensionStiffness: 38, suspensionRestLength: .32, frictionSlip: 2.4,
+  dampingRelaxation: 2.6, dampingCompression: 4.4, maxSuspensionForce: 1e6, rollInfluence: .4, axleLocal: new CANNON.Vec3(-1, 0, 0),
+  chassisConnectionPointLocal: new CANNON.Vec3(), maxSuspensionTravel: .3, customSlidingRotationalSpeed: -30, useCustomSlidingRotationalSpeed: true };
+for (const [x, z] of [[.78, 1.3], [-.78, 1.3], [.78, -1.3], [-.78, -1.3]]){ WHEEL.chassisConnectionPointLocal = new CANNON.Vec3(x, CONN_Y, z); vehicle.addWheel({ ...WHEEL }); }
+vehicle.addToWorld(world);
+// en el aire el auto "pesa" menos (salto más largo y liviano, más divertido): se compensa parte de la gravedad en cada paso de la física
+world.addEventListener('preStep', () => { if (!vehicle.wheelInfos.some(w => w.isInContact)) chassis.applyForce(new CANNON.Vec3(0, chassis.mass * 9.82 * .35, 0)); });   // en el centro de masa (el segundo parámetro es relativo, no la posición)
+// golpes de la carrocería: chispas, sacudón y daño según la velocidad real del impacto
+let pendingHits = [];
+chassis.addEventListener('collide', e => {
+  const imp = Math.abs(e.contact.getImpactVelocityAlongNormal()), o = e.body;
+  const bi = e.contact.bi === chassis, r = bi ? e.contact.ri : e.contact.rj, base = bi ? chassis.position : o.position;
+  const n = e.contact.ni, s = bi ? -1 : 1;
+  pendingHits.push({ imp, kind: o.kind, x: base.x + r.x, y: base.y + r.y, z: base.z + r.z, nx: n.x * s, nz: n.z * s });
+});
+function placeCar(x, y, z, h){
+  chassis.position.set(x, y + CH_Y + .15, z); chassis.quaternion.setFromAxisAngle(Y_AXIS, h);
+  chassis.velocity.setZero(); chassis.angularVelocity.setZero(); chassis.wakeUp();
+  car.x = x; car.z = z; car.y = y; car.h = h; car.flip = 0; car.flipT = 0;
+  streamStatics(x, z, true);
+}
+const _fwd = new CANNON.Vec3(), _up = new CANNON.Vec3(), _q = new THREE.Quaternion(), _off = new THREE.Vector3();
 
 /* ---------- Chispas de los choques y humo del motor dañado ---------- */
 const SPK_N = 260, spkPos = new Float32Array(SPK_N * 3).fill(-500), spkCol = new Float32Array(SPK_N * 3);
@@ -277,204 +319,98 @@ function damageCar(d){
   if (car.hp <= 0) car.broken = true;
 }
 function repairCar(){
-  car.hp = 100; car.broken = false; car.flip = 0; car.pitch = car.roll = car.pitchV = car.rollV = 0;
+  car.hp = 100; car.broken = false; if (car.flip) placeCar(car.x, Math.max(car.y, 0) + .4, car.z, car.h);
   CAR.bodyMat.color.copy(BODY_YEL);
 }
-const GRAV = 19, GRAV_AIR = 10.5, TIP = .85;   // gravedad en el piso, gravedad en el aire (salto liviano, más divertido) y ángulo de vuelco
+
+// Manejo: acelerador y freno sobre las ruedas, volante en las de adelante; todo lo demás lo calcula el motor de física.
+// Corre siempre (también con el auto estacionado, para que quede apoyado y lo puedan mover los golpes).
+const FWD_SIGN = -1, STEER_SIGN = 1;   // convenciones de cannon-es: fuerza negativa = adelante
+const TUNE = { grip: 1.7, hand: .9, roll: .45, rollFast: .27, engine: 6000, steer: .58 };   // agarre de las gomas, agarre con freno de mano, influencia en el ladeo, motor y volante
 function updateCar(dt){
-  const flipped = car.flip !== 0, dead = car.broken;   // roto: no acelera ni dobla (se repara desde el panel Admin)
-  const thr = flipped || dead ? 0 : (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
-  const st = flipped || dead ? 0 : (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
-  const hand = !flipped && (dead || !!keys.Space);
-  // R: enderezar el auto (volcado, trabado o dado vuelta)
-  if (keys.KeyR && !car.rHeld && (flipped || Math.abs(car.speed) < 3)){
-    car.flip = 0; car.pitch = car.roll = car.pitchV = car.rollV = 0; car.vx = car.vz = car.vy = 0; car.air = true; car.y += .8;
-  }
+  const flipped = car.flip !== 0, dead = car.broken, ctl = driving && !flipped && !dead;
+  const thr = ctl ? (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) : 0;
+  const st = ctl ? (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0) : 0;
+  const hand = driving && !flipped && !!keys.Space;
+  chassis.quaternion.vmult(new CANNON.Vec3(0, 0, 1), _fwd); chassis.quaternion.vmult(new CANNON.Vec3(0, 1, 0), _up);
+  const speed = chassis.velocity.dot(_fwd);
+  // R: enderezar el auto (volcado, de costado o trabado): lo levanta y lo deja derecho mirando para el mismo lado
+  if (driving && keys.KeyR && !car.rHeld && (flipped || Math.abs(speed) < 3)) placeCar(car.x, Math.max(car.y, 0) + .4, car.z, car.h);
   car.rHeld = !!keys.KeyR;
-  let fx = Math.sin(car.h), fz = Math.cos(car.h), lx = Math.cos(car.h), lz = -Math.sin(car.h);
-  let vF = car.vx * fx + car.vz * fz, vL = car.vx * lx + car.vz * lz;
-  const vF0 = vF;
-  const noFuel = car.fuel <= 0, onGround = !car.air && !flipped;
-  // turbo (Shift): se gasta en ~4 s y se recarga solo
-  const turbo = !!(onGround && (keys.ShiftLeft || keys.ShiftRight) && thr > 0 && car.nitro > 0 && !noFuel);   // booleano: si queda undefined, three.js muestra las llamas
+  const noFuel = car.fuel <= 0;
+  const turbo = !!(ctl && (keys.ShiftLeft || keys.ShiftRight) && thr > 0 && car.nitro > 0 && !noFuel);
   car.turbo = turbo;
   car.nitro = turbo ? Math.max(0, car.nitro - dt / 4) : Math.min(1, car.nitro + dt / 12);
-  // ---- motor y frenos (arcade: arranca rápido y frena fuerte) ----
-  if (onGround){
-    const vmax = noFuel ? 5 : turbo ? 52 : 38;
-    if (thr > 0){
-      if (vF < 0) vF += 24 * dt;
-      else vF += (noFuel ? 1.5 : turbo ? 20 : 13) * Math.max(.25, 1 - vF / vmax) * dt;
-    } else if (thr < 0){
-      if (vF > 0) vF -= 24 * dt;
-      else vF -= 9 * Math.max(0, 1 + vF / 12) * dt;
-    } else vF -= Math.sign(vF) * Math.min(Math.abs(vF), (3 + Math.abs(vF) * .02) * dt);
-    if (hand) vF -= Math.sign(vF) * Math.min(Math.abs(vF), (Math.abs(st) > 0 && Math.abs(vF) > 6 ? 2.2 : 8) * dt);   // derrapando frena poco; recto frena
-    if (vF > vmax) vF += (vmax - vF) * Math.min(1, 2 * dt);
-  }
-  // ---- dirección (respuesta rápida, giro firme también rápido) y agarre ----
-  const maxSteer = .66 / (1 + Math.abs(vF) * .028);
-  const sRate = st !== 0 ? 10 : 14;
-  car.steer += (st * maxSteer - car.steer) * (1 - Math.exp(-sRate * dt));
-  let yaw = 0, aLat = 0;
-  const drifting = hand && Math.abs(vF) > 6;
-  if (onGround){
-    yaw = vF / WB * Math.tan(car.steer);
-    const yawMax = (drifting ? 32 : 17) / Math.max(3, Math.abs(vF));
-    yaw = Math.max(-yawMax, Math.min(yawMax, yaw));
-    if (drifting) yaw += car.steer * 1.4 * Math.sign(vF);   // con el freno de mano la cola sale y el auto rota más
-    // las gomas corrigen la velocidad de costado hasta un límite: al límite el auto se desliza un poco (como en el San Andreas)
-    const corr = Math.min(Math.abs(vL) * 12, drifting ? 6 : 19) * dt;
-    if (drifting) vF += Math.sign(vF || 1) * Math.min(Math.abs(vL), corr) * .45;   // parte de la velocidad de costado vuelve hacia adelante
-    const dl = Math.sign(vL) * Math.min(Math.abs(vL), corr);
-    vL -= dl;
-    if (drifting) vF -= Math.sign(vF) * Math.abs(vL) * .12 * dt;
-    aLat = vF * yaw;
-  } else if (flipped){
-    const k = Math.exp(-3 * dt); vF *= k; vL *= k;   // volcado: se arrastra hasta frenar
-  } else {
-    // en el aire: A/D lo hacen rolar un poco (W/S no inclinan: uno sigue acelerando al saltar)
-    car.rollV += ((keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0)) * 1.2 * dt;
-  }
-  // la velocidad queda en el mundo (con la base de antes de girar): al girar la trompa aparece velocidad de costado
-  // que las gomas corrigen en el cuadro siguiente; al límite, o con el freno de mano, el auto se desliza de verdad
-  if (onGround){ car.vx = fx * vF + lx * vL; car.vz = fz * vF + lz * vL; }   // en el aire conserva la velocidad
-  car.h += yaw * dt;
-  fx = Math.sin(car.h); fz = Math.cos(car.h); lx = Math.cos(car.h); lz = -Math.sin(car.h);
-  if (flipped){ const k = Math.exp(-3 * dt); car.vx *= k; car.vz *= k; }
+  // ---- motor y frenos ----
+  const vmax = noFuel ? 5 : turbo ? 50 : 36;
+  let force = 0, brake = 0;
+  if (thr > 0){ if (speed < -1) brake = 40; else if (speed < vmax) force = (noFuel ? 700 : turbo ? TUNE.engine * 1.6 : TUNE.engine) * Math.max(.3, 1 - speed / vmax); }
+  else if (thr < 0){ if (speed > 1) brake = 40; else if (speed > -10) force = -2600; }
+  else brake = driving ? 1.6 : 50;   // sin acelerar: freno motor suave; estacionado: freno de mano puesto
+  if (dead) brake = 30;
+  for (let i = 0; i < 4; i++){ vehicle.setBrake(brake, i); vehicle.applyEngineForce(i < 2 ? FWD_SIGN * force / 2 : 0, i); }   // tracción delantera, como la Kangoo
+  // freno de mano: traba las de atrás y les baja el agarre (la cola se suelta para derrapar)
+  // a más velocidad, el agarre de las gomas tira más del auto hacia el costado: doblar a fondo muy rápido lo puede volcar
+  const rollK = TUNE.roll + TUNE.rollFast * Math.min(1, Math.max(0, (Math.abs(speed) * 3.6 - 55) / 45));
+  vehicle.wheelInfos.forEach((w, i) => { w.frictionSlip = i > 1 && hand ? TUNE.hand : TUNE.grip; w.rollInfluence = rollK; if (i > 1 && hand) vehicle.setBrake(55, i); });
+  // volante: rápido de reacción; a más velocidad gira menos
+  const maxSteer = TUNE.steer / (1 + Math.abs(speed) * .035);
+  car.steer += (st * maxSteer - car.steer) * (1 - Math.exp(-(st ? 8 : 12) * dt));
+  vehicle.setSteeringValue(STEER_SIGN * car.steer, 0); vehicle.setSteeringValue(STEER_SIGN * car.steer, 1);
   // nafta: tanque lleno ≈ 9 km, el turbo gasta más
-  car.fuel = Math.max(0, car.fuel - Math.abs(vF) * dt / 9000 * (turbo ? 2.5 : 1));
-  if (nearPump() && Math.abs(vF) < 1.5 && keys.KeyF) car.fuel = Math.min(1, car.fuel + dt * .2);
+  car.fuel = Math.max(0, car.fuel - Math.abs(speed) * dt / 9000 * (turbo ? 2.5 : 1));
+  if (nearPump() && Math.abs(speed) < 1.5 && keys.KeyF) car.fuel = Math.min(1, car.fuel + dt * .2);
   if (ADMIN.on && ADMIN.inf){ car.fuel = 1; car.nitro = 1; }
-  // ---- movimiento en sub-pasos y choques ----
-  // Cordones, veredas y canteros no frenan: el auto se sube. Lo más alto que un cordón (el costado de una rampa,
-  // escalones, tarimas) es pared para la carrocería. Contra las paredes el auto se desliza en vez de rebotar.
-  const noclip = ADMIN.on && ADMIN.noclip;
-  const stepDist = Math.hypot(car.vx * dt, car.vz * dt);
-  const nSteps = noclip ? 1 : Math.max(1, Math.ceil(stepDist / .4));
-  // en el aire es más permisivo: si roza el borde de una rampa o escalón se sube arriba en vez de chocar
-  // pared = el apoyo del auto (ruedas + panza) subiría de golpe en un solo sub-paso; una pendiente sube de a poco y no frena
-  let supY = car.y;
-  const blocked = (x, z) => { const y = carGround(x, z, car.h, supY).y; if (y > supY + (car.air ? 1.1 : .42)) return true; if (!car.air) supY = Math.max(supY, y); return false; };
-  let hitSpeed = 0, hitX = 0, hitZ = 0, hitNx = 0, hitNz = 0;
-  const hit = (sp, x, z, nx, nz) => { if (sp > hitSpeed){ hitSpeed = sp; hitX = x; hitZ = z; hitNx = nx; hitNz = nz; } };
-  for (let stp = 0; stp < nSteps; stp++){
-    const px = car.x, pz = car.z, mx = car.vx * dt / nSteps, mz = car.vz * dt / nSteps;
-    car.x += mx; car.z += mz;
-    if (noclip) continue;
-    // escalón alto bajo la carrocería: probar deslizar por x o por z
-    if (blocked(car.x, car.z)){
-      const ml = Math.hypot(mx, mz) || 1, cx = px + mx / ml * 2, cz = pz + mz / ml * 2;
-      if (!blocked(px + mx, pz)){ car.z = pz; hit(Math.abs(car.vz), cx, cz, 0, -Math.sign(car.vz)); car.vz *= -.1; }
-      else if (!blocked(px, pz + mz)){ car.x = px; hit(Math.abs(car.vx), cx, cz, -Math.sign(car.vx), 0); car.vx *= -.1; }
-      else { car.x = px; car.z = pz; hit(Math.hypot(car.vx, car.vz), cx, cz, -mx / ml, -mz / ml); car.vx *= -.15; car.vz *= -.15; }
-    }
-    for (const p of carCircles()){
-      const ox = p.x, oz = p.z;
-      if (pushOut(p, .95)){
-        const nx = p.x - ox, nz = p.z - oz, nl = Math.hypot(nx, nz) || 1, ux = nx / nl, uz = nz / nl;
-        car.x += nx; car.z += nz;
-        const vn = car.vx * ux + car.vz * uz;
-        if (vn < 0){ hit(-vn, p.x - ux * .95, p.z - uz * .95, ux, uz); car.vx -= ux * vn * 1.2; car.vz -= uz * vn * 1.2; }   // saca la parte que va contra la pared
-      }
-    }
-  }
-  if (hitSpeed > 8){ car.vx *= .75; car.vz *= .75; car.suspV += .6; }   // golpe fuerte
-  // choque a más de 10 km/h: chispas, sacudón y daño (con un respiro corto para no contar dos veces el mismo golpe)
+  // ---- simulación ----
+  streamStatics(chassis.position.x, chassis.position.z);
+  pendingHits = [];
+  world.step(1 / 60, dt, 5);
+  // ---- golpes: chispas, sacudón y daño ----
   car.hitCd = Math.max(0, (car.hitCd || 0) - dt);
-  if (hitSpeed * 3.6 > 10 && car.hitCd <= 0){
-    const kmh = hitSpeed * 3.6;
-    emitSparks(hitX, car.y + .45, hitZ, hitNx, hitNz, kmh / 6);
-    camShake = Math.min(1.2, camShake + kmh / 60);
-    damageCar((kmh - 10) * .55);
-    car.hitCd = .25;
-  }
-  vF = car.vx * fx + car.vz * fz; vL = car.vx * lx + car.vz * lz;
-  car.speed = vF; car.slip = vL;
-  // ---- suspensión, saltos y vuelcos ----
-  const gr = carGround(car.x, car.z, car.h, car.y);
-  const aLong = (vF - vF0) / Math.max(dt, 1e-3);
-  if (!car.air){
-    const rv = rampVel(car.x, car.z, car.vx, car.vz);
-    // despegue: se terminó el piso (bajada fuerte) o se pasó la cresta de una rampa subiendo rápido (la subida se corta de golpe)
-    if (gr.y < car.y - .25 || (car.gv > 1.2 && rv < car.gv - 1.5)){
-      // salto: cuanto más rápido llegás a la rampa, más alto y más lejos sale
-      const sp = Math.hypot(car.vx, car.vz);
-      // de frente salta fuerte; cruzando la rampa de costado, apenas un saltito
-      const al = rampAlign(car.x, car.z, car.vx, car.vz), k = .35 + .65 * al * al;
-      car.air = true; car.vy = car.gv > .3 ? Math.min(car.gv * 1.25 + sp * .05, 2.5 + sp * .2) * k : Math.max(0, car.gv); car.pitchV = 0; car.rollV *= .5;
-    } else {
-      const dy = gr.y - car.y;
-      if (dy > .03) car.suspV += Math.min(dy, .2) * 48;        // escalón (cordón, cantero): golpe en la suspensión
-      // cordones: cada rueda que sube (o baja) un escalón da su propio golpe: la de adelante levanta la trompa, la de atrás la cola,
-      // las de un costado ladean el auto; se pierde un poco de velocidad y la cámara se sacude (incómodo, como en la vida real)
-      if (car.wPrev){
-        const spd = Math.abs(vF), s = .45 + .55 * Math.min(1, spd / 9);
-        let lost = 0;
-        for (let i = 0; i < 4; i++){
-          const d = gr.w[i] - car.wPrev[i];
-          if (Math.abs(d) < .035 || Math.abs(d) > .5 || gr.onRamp[i]) continue;
-          const up = d > 0 ? 1 : -.6, front = i < 2 ? 1 : -1, side = i % 2 === 0 ? 1 : -1;
-          car.pitchV += up * front * 2.6 * s; car.rollV += up * side * 2.4 * s; car.suspV += Math.abs(up) * 1.6 * s;
-          camShake = Math.min(1.2, camShake + Math.abs(up) * .3 * s);
-          if (d > 0) lost += .035 * s;
-        }
-        if (lost > 0 && spd > 2){ const k = 1 - Math.min(.15, lost); car.vx *= k; car.vz *= k; }
-      }
-      car.wPrev = gr.w;
-      // derrapando muy de costado contra un cordón: las ruedas de adelante del deslizamiento se traban y el auto se tropieza (puede volcar)
-      const dR = gr.roll - car.gRoll;
-      if (Math.abs(dR) > .025 && Math.sign(dR) === Math.sign(vL) && Math.abs(vL) > 9) car.rollV -= Math.sign(vL) * (Math.abs(vL) - 9) * 1.5;
-      if (dy < -.03) car.suspV -= Math.min(-dy, .2) * 24;
-      car.y = gr.y;
-      car.gv = rv; car.gRoll = gr.roll;
+  let worst = null;
+  for (const h of pendingHits) if (!worst || h.imp > worst.imp) worst = h;
+  if (worst){
+    const kmh = worst.imp * 3.6, piso = worst.kind === 'piso' || worst.kind === 'vereda' || worst.kind === 'rampa';
+    if (!piso && kmh > 10 && car.hitCd <= 0){
+      emitSparks(worst.x, worst.y, worst.z, worst.nx, worst.nz, kmh / 6);
+      camShake = Math.min(1.2, camShake + kmh / 60);
+      damageCar((kmh - 10) * .55); car.hitCd = .25;
+    } else if (piso && worst.imp > 2){   // la carrocería golpeó el piso (caída fuerte, vuelco, panza en un cordón)
+      camShake = Math.min(1.2, camShake + worst.imp * .08);
+      if (worst.imp > 7 && car.hitCd <= 0){ emitSparks(worst.x, worst.y, worst.z, worst.nx, worst.nz, worst.imp); damageCar((worst.imp - 7) * 4); car.hitCd = .25; }
     }
   }
-  if (car.air){
-    car.vy -= GRAV_AIR * dt; car.y += car.vy * dt;
-    car.pitchV *= Math.exp(-.5 * dt); car.rollV *= Math.exp(-.5 * dt);
-    // la trompa sigue la curva del salto (sube al despegar, baja al caer) y el auto se va nivelando de costado: cae parejo
-    { const hs = Math.hypot(car.vx, car.vz), pT = Math.max(-.45, Math.min(.45, Math.atan2(car.vy, Math.max(hs, 4)) * .7));
-      car.pitchV += ((pT - car.pitch) * 6 - car.pitchV * 2.5) * dt; car.rollV += (-car.roll * 3 - car.rollV * 1.5) * dt; }
-    car.pitch += car.pitchV * dt; car.roll += car.rollV * dt;
-    if (car.y <= gr.y){   // aterrizaje
-      const impact = -car.vy;
-      car.y = gr.y; car.vy = 0; car.air = false; car.gv = 0;   // al caer se olvida el impulso del salto (si no, rebota y vuelve a despegar)
-      car.wPrev = gr.w;
-      if (!flipped && (Math.abs(car.roll) > 1.15 || Math.abs(car.pitch) > 1.15)){ car.flip = Math.abs(car.pitch) > Math.abs(car.roll) ? 2 : Math.sign(car.roll || 1); damageCar(20); }
-      car.suspV -= Math.min(impact, 14) * .08; car.pitchV *= .2; car.rollV *= .2;
-      camShake = Math.min(1.2, camShake + impact * .05);
-      if (impact > 11){ car.vx *= .85; car.vz *= .85; damageCar((impact - 11) * 3); }
-    }
-  } else if (!flipped){
-    // en el piso: la carrocería copia el piso y se inclina al acelerar, frenar y doblar
-    const pT = gr.pitch + Math.max(-.05, Math.min(.05, aLong * .005)), rT = gr.roll - Math.max(-.08, Math.min(.08, aLat * .006));
-    car.pitchV += ((pT - car.pitch) * 80 - car.pitchV * 12) * dt; car.pitch += car.pitchV * dt;
-    if (Math.abs(car.roll) < TIP) car.rollV += ((rT - car.roll) * 70 - car.rollV * 9) * dt;
-    else car.rollV += Math.sign(car.roll) * 14 * dt;   // quedó muy inclinado (mal aterrizaje): se cae de costado
-    car.roll += car.rollV * dt;
-    if (Math.abs(car.roll) > 1.45) car.flip = Math.sign(car.roll);
-    if (Math.abs(car.pitch) > 1.2) car.flip = 2;
-  }
-  if (car.flip !== 0 && !car.air){   // volcado: queda de costado o patas para arriba
-    const tr = car.flip === 2 ? Math.PI : car.flip * Math.PI / 2;
-    car.roll += (tr - car.roll) * (1 - Math.exp(-6 * dt)); car.pitch += (0 - car.pitch) * (1 - Math.exp(-6 * dt)); car.rollV = car.pitchV = 0;
-  }
-  car.suspV += (-car.susp * 140 - car.suspV * 11) * dt; car.susp = Math.max(-.12, Math.min(.12, car.susp + car.suspV * dt));
-  // marcas de las ruedas traseras
-  if (onGround && (Math.abs(vL) > 2.5 || drifting) && Math.abs(vF) > 3){
-    const sp = Math.hypot(car.vx, car.vz), ang = Math.atan2(car.vx, car.vz);
-    for (const s of [-.78, .78]) addSkid(car.x - fx * 1.3 + lx * s, car.y, car.z - fz * 1.3 + lz * s, ang, sp * dt + .15);
-  }
-  const lift = car.flip === 2 ? 1.85 : 0;
-  CAR.g.position.set(car.x, car.y + car.susp + lift, car.z);
-  CAR.g.rotation.set(-car.pitch, car.h, car.roll);
-  for (const w of CAR.wheels) w.rotation.x += vF * dt / .32;
+  // sacudón de la suspensión (cordones, pozos, caídas): cuánto cambió la compresión de cada rueda
+  let jolt = 0;
+  vehicle.wheelInfos.forEach((w, i) => { const l = w.suspensionLength; if (car.susPrev) jolt += Math.abs(l - car.susPrev[i]); });
+  car.susPrev = vehicle.wheelInfos.map(w => w.suspensionLength);
+  if (jolt > .05) camShake = Math.min(1.2, camShake + jolt * 2.2);
+  // ---- estado para el resto del juego (cámara, HUD, humo, minimapa) ----
+  const p = chassis.position;
+  car.x = p.x; car.z = p.z; car.y = p.y - CH_Y; car.vx = chassis.velocity.x; car.vz = chassis.velocity.z;
+  if (Math.hypot(_fwd.x, _fwd.z) > .2) car.h = Math.atan2(_fwd.x, _fwd.z);
+  car.speed = speed; car.slip = chassis.velocity.dot(chassis.quaternion.vmult(new CANNON.Vec3(1, 0, 0)));
+  // volcado: si quedó de costado o panza arriba y casi quieto, se avisa (R lo endereza)
+  car.flipT = _up.y < .4 && chassis.velocity.length() < 2.5 ? (car.flipT || 0) + dt : 0;
+  if (car.flipT > .8 && !car.flip){ car.flip = 1; damageCar(15); }
+  if (car.flip && _up.y > .8) car.flip = 0;
+  // ---- dibujo: la carrocería copia el cuerpo físico; las ruedas, la suspensión y el volante ----
+  _q.set(chassis.quaternion.x, chassis.quaternion.y, chassis.quaternion.z, chassis.quaternion.w);
+  CAR.g.quaternion.copy(_q);
+  _off.set(0, -CH_Y, 0).applyQuaternion(_q);
+  CAR.g.position.set(p.x + _off.x, p.y + _off.y, p.z + _off.z);
+  CAR.wheels.forEach((w, i) => { w.rotation.x += speed * dt / WHEEL_R; w.parent.position.y = CH_Y + CONN_Y - vehicle.wheelInfos[i].suspensionLength; });
   for (const f of CAR.fronts) f.rotation.y = car.steer;
   for (const f of CAR.flames){ f.visible = turbo; if (turbo){ const s = .8 + Math.random() * .6; f.scale.set(1, 1, s); } }
-  facing = car.h; pos.set(car.x, car.y, car.z);
+  // marcas de las gomas cuando patinan o con el freno de mano
+  const slide = vehicle.wheelInfos[2].skidInfo < .6 || vehicle.wheelInfos[3].skidInfo < .6;
+  if (driving && (slide || (hand && Math.abs(speed) > 4)) && vehicle.wheelInfos[2].isInContact){
+    const ang = Math.atan2(car.vx, car.vz), sp = Math.hypot(car.vx, car.vz);
+    for (const i of [2, 3]){ const t = vehicle.wheelInfos[i].raycastResult.hitPointWorld; addSkid(t.x, t.y, t.z, ang, sp * dt + .15); }
+  }
+  if (driving){ facing = car.h; pos.set(car.x, car.y, car.z); }
 }
-CAR.g.position.set(car.x, ROAD_Y, car.z); CAR.g.rotation.y = car.h;
+placeCar(car.x, ROAD_Y, car.z, car.h);
 
 // Altura del suelo caminable bajo (x, z): calles (ROAD_Y = 0.015), veredas y edificios/manzanas al mismo nivel (0.095), escaleras con step-up automático
 function groundY(x, z, curY = 0){
@@ -499,7 +435,7 @@ function groundY(x, z, curY = 0){
       }
     }
   }
-  return gy;
+  return Math.max(gy, rampY(x, z));   // también se puede caminar por arriba de las rampas
 }
 
 function collide(){
@@ -682,7 +618,8 @@ const promptEl = document.getElementById('prompt');
 const streetEl = document.getElementById('street'); let streetT = 0;
 const carHud = document.getElementById('carhud'), spdEl = document.getElementById('spd'), fuelEl = document.getElementById('fuel'), nitroEl = document.getElementById('nitro'), hpEl = document.getElementById('carhp');
 function update(dt){
-  if (driving){ updateCar(dt); bhopHud.style.display = 'none'; } else updateFoot(dt);
+  updateCar(dt);
+  if (driving) bhopHud.style.display = 'none'; else updateFoot(dt);
   updateFx(dt);
   promptEl.textContent = driving
     ? (car.broken ? 'El auto está roto: no arranca (se repara desde el panel Admin)' : car.flip ? 'Volcaste: apretá R para enderezar el auto' : car.hp < 20 ? '¡El motor está por romperse!' : nearPump() && Math.abs(car.speed) < 1.5 ? (car.fuel < .999 ? (keys.KeyF ? 'Cargando nafta...' : 'Mantené F para cargar nafta') : 'Tanque lleno')
@@ -1094,7 +1031,7 @@ let bigM = null;
   const sync = () => { $('adFly').checked = ADMIN.fly; $('adClip').checked = ADMIN.noclip; $('adInf').checked = ADMIN.inf; $('adSpd').value = ADMIN.speed; $('adSpdV').textContent = ADMIN.speed + ' m/s'; syncTime(); };
   const fillTp = () => { $('adTp').innerHTML = places().map((p, i) => `<option value="${i}">${p[0]}</option>`).join(''); };
   const teleport = (x, z) => {
-    if (driving){ car.x = x; car.z = z; car.vx = car.vz = 0; }
+    if (driving) placeCar(x, 0, z, car.h);
     else { pos.set(x, ADMIN.fly ? Math.max(pos.y, 0) : 0, z); vel.set(0, 0); }
   };
   const toggle = () => {
@@ -1142,7 +1079,7 @@ let bigM = null;
   $('adNight').onclick = () => setPreset(22.5);
   $('adGo').onclick = () => { const p = places()[+$('adTp').value]; if (p) teleport(p[1], p[2]); };
   $('adFix').onclick = () => repairCar();
-  $('adCar').onclick = () => { if (!driving){ car.x = pos.x + 4; car.z = pos.z; car.vx = car.vz = 0; car.h = facing; car.y = pos.y; car.air = true; car.flip = 0; car.pitch = car.roll = car.pitchV = car.rollV = 0; CAR.g.position.set(car.x, car.y, car.z); CAR.g.rotation.set(0, car.h, 0); } };
+  $('adCar').onclick = () => { if (!driving) placeCar(pos.x + 4, pos.y, pos.z, facing); };
   addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
     if (e.code === 'Backquote' || e.code === 'F2'){ e.preventDefault(); toggle(); }
@@ -1546,5 +1483,5 @@ function loop(){
 }
 showMenu('menu');
 loop();
-window.__game = { pos, car, segs, houses: walls.list.length, trees: trunks.list.length, view: (p, d, y) => { pitch = p; dist = d; yaw = y; } };
+window.__game = { pos, car, placeCar, chassis, vehicle, TUNE, segs, houses: walls.list.length, trees: trunks.list.length, view: (p, d, y) => { pitch = p; dist = d; yaw = y; } };
 }

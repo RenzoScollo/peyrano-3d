@@ -38,7 +38,7 @@ Juego web de exploración 3D de **Peyrano, Santa Fe, Argentina**, hecho con [Thr
 - `src/blocks/` — Manzanas y cuadras modeladas a mano, **un archivo por sector** para trabajar en equipo sin conflictos en Git:
   - `norte_iriondo_shell.js` · `centro_oeste_brunet.js` · `festival_monguillot.js` · `sur_clubes_diablito.js`
   - `oeste_ferrocarril_rural.js` · `plaza_se_agua.js` · `manzana_amfac_malvinas.js` · `sur_terminal_quinta.js`
-- [`src/gameplay/game.js`](./src/gameplay/game.js) — Jugador, auto, físicas/bunnyhop, interior de la Comuna, opciones, minimapa, mapa grande, modo admin y loop principal.
+- [`src/gameplay/game.js`](./src/gameplay/game.js) — Jugador, auto (vehículo con física real de [cannon-es](https://github.com/pmndrs/cannon-es): cuerpo rígido con ruedas y suspensión, choques con chispas, daño, humo y vuelcos), bunnyhop, interior de la Comuna, opciones, minimapa, mapa grande, modo admin y loop principal.
 
 ## Ejecutar localmente
 
