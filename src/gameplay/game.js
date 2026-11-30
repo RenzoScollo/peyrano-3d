@@ -69,7 +69,7 @@ function makeKangoo(){
   b(1.68, .92, 3.05, YEL, 0, 1.38, -.47);
   b(1.6, .07, 2.9, YEL, 0, 1.87, -.5);
   for (const s of [-1, 1]) b(.06, .9, .45, YEL, s * .81, 1.36, 1.15, -.5);   // parantes del parabrisas
-  b(1.56, .05, .95, GLASS, 0, 1.4, 1.22, -1.06);                              // parabrisas inclinado
+  b(1.56, .05, .95, GLASS, 0, 1.4, 1.22, 1.06);                               // parabrisas inclinado (abajo adelante, arriba atrás)
   // ventanillas: puerta delantera, puerta corrediza y ventanilla de atrás; luneta
   for (const s of [-1, 1]){
     for (const [z, l] of [[.62, .78], [-.25, .82], [-1.32, 1.05]]) b(.02, .52, l, GLASS, s * .85, 1.48, z);
@@ -79,8 +79,8 @@ function makeKangoo(){
     b(.03, .02, .7, GREY, s * .852, 1.07, -.25);                              // riel de la puerta corrediza
     b(.14, .1, .18, BLK, s * .93, 1.25, 1.02);                                // espejos
     // logo de la Comuna en las puertas delanteras
-    const lg = new THREE.Mesh(new THREE.CircleGeometry(.27, 28), new THREE.MeshLambertMaterial({ map: logoTex }));
-    lg.position.set(s * .862, .86, .55); lg.rotation.y = s * Math.PI / 2; g.add(lg);
+    const lg = new THREE.Mesh(new THREE.CircleGeometry(.2, 28), new THREE.MeshLambertMaterial({ map: logoTex, polygonOffset: true, polygonOffsetFactor: -2 }));
+    lg.position.set(s * .895, .99, .58); lg.rotation.y = s * Math.PI / 2; g.add(lg);   // en la puerta, arriba de la moldura negra
   }
   b(1.5, .6, .02, GLASS, 0, 1.5, -1.98);                                      // luneta
   // paragolpes, parrilla, faros y luces traseras
@@ -177,18 +177,25 @@ function rampVel(x, z, vx, vz){
   }
   return 0;
 }
-// Altura del piso bajo cada rueda (calles, veredas, canteros, escalones bajos y rampas)
-const WB = 2.6, TRACK = 1.56;
+// Piso bajo el auto: 4 ruedas (apoyo e inclinación) + una grilla de puntos bajo la carrocería, que no deja que el auto
+// atraviese el borde de una rampa, un cantero o un escalón que quede entre las ruedas (el auto queda apoyado "de panza")
+const WB = 2.6, TRACK = 1.56, CLEAR = .3;
+const BODY_PTS = [];
+for (const f of [-1.95, -1, 0, 1, 1.95]) for (const l of [-.8, 0, .8]) BODY_PTS.push([f, l]);
+const floorAt = (x, z, yRef) => Math.max(groundY(x, z, yRef), rampY(x, z));
 function carGround(x, z, h, yRef){
   const fx = Math.sin(h), fz = Math.cos(h), lx = Math.cos(h), lz = -Math.sin(h);
-  const w = [[1.3, .78], [1.3, -.78], [-1.3, .78], [-1.3, -.78]].map(([f, l]) => {
-    const wx = x + fx * f + lx * l, wz = z + fz * f + lz * l;
-    return Math.max(groundY(wx, wz, yRef), rampY(wx, wz));
-  });
-  return { y: (w[0] + w[1] + w[2] + w[3]) / 4, max: Math.max(...w), w,
-    pitch: Math.atan2((w[0] + w[1]) / 2 - (w[2] + w[3]) / 2, WB), roll: Math.atan2((w[0] + w[2]) / 2 - (w[1] + w[3]) / 2, TRACK) };
+  const w = [[1.3, .78], [1.3, -.78], [-1.3, .78], [-1.3, -.78]].map(([f, l]) => floorAt(x + fx * f + lx * l, z + fz * f + lz * l, yRef));
+  const y0 = (w[0] + w[1] + w[2] + w[3]) / 4, sp = ((w[0] + w[1]) - (w[2] + w[3])) / 2 / WB, sr = ((w[0] + w[2]) - (w[1] + w[3])) / 2 / TRACK;
+  let lift = 0, top = Math.max(...w);
+  for (const [f, l] of BODY_PTS){
+    const g = floorAt(x + fx * f + lx * l, z + fz * f + lz * l, yRef);
+    top = Math.max(top, g);
+    lift = Math.max(lift, g - (y0 + sp * f + sr * l + CLEAR));
+  }
+  return { y: y0 + lift, top, pitch: Math.atan(sp), roll: Math.atan(sr) };
 }
-const GRAV = 19, TIP = .78;   // gravedad y ángulo a partir del cual el auto se vuelca
+const GRAV = 19, TIP = .85;   // gravedad y ángulo a partir del cual el auto se vuelca
 function updateCar(dt){
   const flipped = car.flip !== 0;
   const thr = flipped ? 0 : (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
@@ -196,10 +203,10 @@ function updateCar(dt){
   const hand = !flipped && !!keys.Space;
   // R: enderezar el auto (volcado, trabado o dado vuelta)
   if (keys.KeyR && !car.rHeld && (flipped || Math.abs(car.speed) < 3)){
-    car.flip = 0; car.pitch = car.roll = car.pitchV = car.rollV = 0; car.vx = car.vz = car.vy = 0; car.air = true; car.y += .6;
+    car.flip = 0; car.pitch = car.roll = car.pitchV = car.rollV = 0; car.vx = car.vz = car.vy = 0; car.air = true; car.y += .8;
   }
   car.rHeld = !!keys.KeyR;
-  const fx = Math.sin(car.h), fz = Math.cos(car.h), lx = Math.cos(car.h), lz = -Math.sin(car.h);
+  let fx = Math.sin(car.h), fz = Math.cos(car.h), lx = Math.cos(car.h), lz = -Math.sin(car.h);
   let vF = car.vx * fx + car.vz * fz, vL = car.vx * lx + car.vz * lz;
   const vF0 = vF;
   const noFuel = car.fuel <= 0, onGround = !car.air && !flipped;
@@ -207,96 +214,117 @@ function updateCar(dt){
   const turbo = onGround && (keys.ShiftLeft || keys.ShiftRight) && thr > 0 && car.nitro > 0 && !noFuel;
   car.turbo = turbo;
   car.nitro = turbo ? Math.max(0, car.nitro - dt / 4) : Math.min(1, car.nitro + dt / 12);
+  // ---- motor y frenos (arcade: arranca rápido y frena fuerte) ----
   if (onGround){
-    if (thr > 0) vF += (vF < 0 ? 16 : noFuel ? 1.5 : turbo ? 16 : 9.5) * dt;
-    else if (thr < 0) vF -= (vF > 0 ? 17 : 7) * dt;
-    else vF -= Math.sign(vF) * Math.min(Math.abs(vF), 2.8 * dt);
-    if (hand) vF -= Math.sign(vF) * Math.min(Math.abs(vF), 6 * dt);
-    const vmax = noFuel ? 5 : turbo ? 50 : 30;
-    if (vF > vmax) vF += (vmax - vF) * Math.min(1, 1.5 * dt);
-    vF = Math.min(50, Math.max(-9, vF - vF * .04 * dt));
+    const vmax = noFuel ? 5 : turbo ? 52 : 38;
+    if (thr > 0){
+      if (vF < 0) vF += 24 * dt;
+      else vF += (noFuel ? 1.5 : turbo ? 20 : 13) * Math.max(.25, 1 - vF / vmax) * dt;
+    } else if (thr < 0){
+      if (vF > 0) vF -= 24 * dt;
+      else vF -= 9 * Math.max(0, 1 + vF / 12) * dt;
+    } else vF -= Math.sign(vF) * Math.min(Math.abs(vF), (3 + Math.abs(vF) * .02) * dt);
+    if (hand) vF -= Math.sign(vF) * Math.min(Math.abs(vF), 7 * dt);
+    if (vF > vmax) vF += (vmax - vF) * Math.min(1, 2 * dt);
   }
-  // dirección: el giro depende de la velocidad y está limitado por el agarre de las gomas (no patina solo)
-  const maxSteer = .62 / (1 + Math.abs(vF) * .05);
-  car.steer += (st * maxSteer - car.steer) * (1 - Math.exp(-7 * dt));
+  // ---- dirección (respuesta rápida, giro firme también rápido) y agarre ----
+  const maxSteer = .66 / (1 + Math.abs(vF) * .028);
+  const sRate = st !== 0 ? 10 : 14;
+  car.steer += (st * maxSteer - car.steer) * (1 - Math.exp(-sRate * dt));
   let yaw = 0, aLat = 0;
-  const drifting = hand && Math.abs(vF) > 7;
+  const drifting = hand && Math.abs(vF) > 6;
   if (onGround){
     yaw = vF / WB * Math.tan(car.steer);
-    const yawMax = (drifting ? 22 : 11) / Math.max(4, Math.abs(vF));
+    const yawMax = (drifting ? 32 : 17) / Math.max(3, Math.abs(vF));
     yaw = Math.max(-yawMax, Math.min(yawMax, yaw));
-    if (drifting) yaw *= 1.5;
-    // agarre lateral: firme siempre; solo con el freno de mano la cola se suelta
-    const grip = drifting ? 1.6 : 16;
-    const k = 1 - Math.exp(-grip * dt), dl = vL * k;
-    aLat = vF * yaw + dl / Math.max(dt, 1e-3) * .15;
-    vL -= dl; if (drifting) vF += Math.sign(vF || 1) * Math.abs(dl) * .5;
+    if (drifting) yaw += car.steer * 1.4 * Math.sign(vF);   // con el freno de mano la cola sale y el auto rota más
+    // las gomas corrigen la velocidad de costado hasta un límite: al límite el auto se desliza un poco (como en el San Andreas)
+    const corr = Math.min(Math.abs(vL) * 12, drifting ? 5 : 19) * dt;
+    const dl = Math.sign(vL) * Math.min(Math.abs(vL), corr);
+    vL -= dl;
+    if (drifting) vF -= Math.sign(vF) * Math.abs(vL) * .35 * dt;
+    aLat = vF * yaw;
   } else if (flipped){
     const k = Math.exp(-3 * dt); vF *= k; vL *= k;   // volcado: se arrastra hasta frenar
+  } else {
+    // en el aire: W/S levantan o bajan la trompa y A/D lo hacen rolar (control en el aire)
+    car.pitchV += ((keys.KeyW || keys.ArrowUp ? -1 : 0) + (keys.KeyS || keys.ArrowDown ? 1 : 0)) * 2.4 * dt;
+    car.rollV += ((keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0)) * 2.4 * dt;
   }
-  car.vx = fx * vF + lx * vL; car.vz = fz * vF + lz * vL;
   car.h += yaw * dt;
+  fx = Math.sin(car.h); fz = Math.cos(car.h); lx = Math.cos(car.h); lz = -Math.sin(car.h);
+  if (onGround){ car.vx = fx * vF + lx * vL; car.vz = fz * vF + lz * vL; }   // en el aire conserva la velocidad
+  else if (flipped){ const k = Math.exp(-3 * dt); car.vx *= k; car.vz *= k; }
   // nafta: tanque lleno ≈ 9 km, el turbo gasta más
   car.fuel = Math.max(0, car.fuel - Math.abs(vF) * dt / 9000 * (turbo ? 2.5 : 1));
   if (nearPump() && Math.abs(vF) < 1.5 && keys.KeyF) car.fuel = Math.min(1, car.fuel + dt * .2);
   if (ADMIN.on && ADMIN.inf){ car.fuel = 1; car.nitro = 1; }
-  // Sub-pasos de movimiento y choques (máx 0.45 m por paso). Cordones, veredas y canteros ya no frenan: el auto se sube.
-  // Lo que es más alto que un cordón (escaleras, tarimas, el costado de una rampa) frena como una pared.
+  // ---- movimiento en sub-pasos y choques ----
+  // Cordones, veredas y canteros no frenan: el auto se sube. Lo más alto que un cordón (el costado de una rampa,
+  // escalones, tarimas) es pared para la carrocería. Contra las paredes el auto se desliza en vez de rebotar.
   const noclip = ADMIN.on && ADMIN.noclip;
   const stepDist = Math.hypot(car.vx * dt, car.vz * dt);
-  const nSteps = noclip ? 1 : Math.max(1, Math.ceil(stepDist / .45));
-  let hit = false;
+  const nSteps = noclip ? 1 : Math.max(1, Math.ceil(stepDist / .4));
+  const blocked = (x, z) => carGround(x, z, car.h, car.y).top > car.y + .5;
+  let hitSpeed = 0;
   for (let stp = 0; stp < nSteps; stp++){
-    const px = car.x, pz = car.z;
-    car.x += car.vx * dt / nSteps;
-    car.z += car.vz * dt / nSteps;
+    const px = car.x, pz = car.z, mx = car.vx * dt / nSteps, mz = car.vz * dt / nSteps;
+    car.x += mx; car.z += mz;
     if (noclip) continue;
+    // escalón alto bajo la carrocería: probar deslizar por x o por z
+    if (blocked(car.x, car.z)){
+      if (!blocked(px + mx, pz)){ car.z = pz; hitSpeed = Math.max(hitSpeed, Math.abs(car.vz)); car.vz *= -.1; }
+      else if (!blocked(px, pz + mz)){ car.x = px; hitSpeed = Math.max(hitSpeed, Math.abs(car.vx)); car.vx *= -.1; }
+      else { car.x = px; car.z = pz; hitSpeed = Math.max(hitSpeed, Math.hypot(car.vx, car.vz)); car.vx *= -.15; car.vz *= -.15; }
+    }
     for (const p of carCircles()){
       const ox = p.x, oz = p.z;
-      if (pushOut(p, .95)){ hit = true; car.x += p.x - ox; car.z += p.z - oz; }
+      if (pushOut(p, .95)){
+        const nx = p.x - ox, nz = p.z - oz, nl = Math.hypot(nx, nz) || 1, ux = nx / nl, uz = nz / nl;
+        car.x += nx; car.z += nz;
+        const vn = car.vx * ux + car.vz * uz;
+        if (vn < 0){ hitSpeed = Math.max(hitSpeed, -vn); car.vx -= ux * vn * 1.2; car.vz -= uz * vn * 1.2; }   // saca la parte que va contra la pared
+      }
     }
-    if (carGround(car.x, car.z, car.h, car.y).max > car.y + .45){ car.x = px; car.z = pz; hit = true; }
-    if (hit) break;
   }
-  if (hit){ const f = Math.hypot(car.vx, car.vz) > 3 ? -.25 : .5; car.vx *= f; car.vz *= f; vF *= f; }
+  if (hitSpeed > 8){ car.vx *= .75; car.vz *= .75; car.suspV += .6; }   // golpe fuerte
+  vF = car.vx * fx + car.vz * fz; vL = car.vx * lx + car.vz * lz;
   car.speed = vF; car.slip = vL;
   // ---- suspensión, saltos y vuelcos ----
   const gr = carGround(car.x, car.z, car.h, car.y);
   const aLong = (vF - vF0) / Math.max(dt, 1e-3);
   if (!car.air){
     if (gr.y < car.y - .25){   // se terminó el piso (borde de rampa, bajada fuerte): sale volando
-      car.air = true; car.vy = Math.max(0, car.gv);
+      car.air = true; car.vy = Math.max(0, car.gv); car.pitchV = 0; car.rollV *= .5;
     } else {
       const dy = gr.y - car.y;
-      if (dy > .03){   // escalón (cordón, cantero): golpe en la suspensión y, si iba de costado rápido, se tropieza
-        car.suspV += Math.min(dy, .2) * 26;
-        const sideStep = gr.roll - car.roll;
-        if (Math.abs(vL) > 6 && Math.abs(sideStep) > .02) car.rollV -= Math.sign(vL) * Math.abs(vL) * .32;
-      } else if (dy < -.03) car.suspV -= Math.min(-dy, .2) * 12;
+      if (dy > .03) car.suspV += Math.min(dy, .2) * 24;        // escalón (cordón, cantero): golpe en la suspensión
+      else if (dy < -.03) car.suspV -= Math.min(-dy, .2) * 12;
       car.y = gr.y;
       car.gv = rampVel(car.x, car.z, car.vx, car.vz);
     }
   }
   if (car.air){
     car.vy -= GRAV * dt; car.y += car.vy * dt;
-    car.pitchV += (-.35 - car.pitchV * .3) * dt;   // en el aire la trompa baja de a poco
+    car.pitchV *= Math.exp(-.8 * dt); car.rollV *= Math.exp(-.8 * dt);
+    car.pitchV -= .25 * dt;   // la trompa baja de a poco
     car.pitch += car.pitchV * dt; car.roll += car.rollV * dt;
     if (car.y <= gr.y){   // aterrizaje
       const impact = -car.vy;
       car.y = gr.y; car.vy = 0; car.air = false;
-      if (!flipped && (Math.abs(car.roll) > 1.0 || Math.abs(car.pitch) > 1.05)) car.flip = Math.abs(car.pitch) > 1.05 ? 2 : Math.sign(car.roll || 1);
-      car.suspV -= Math.min(impact, 14) * .09; car.pitchV *= .3; car.rollV *= .3;
-      if (impact > 10){ car.vx *= .8; car.vz *= .8; }
+      if (!flipped && (Math.abs(car.roll) > 1.15 || Math.abs(car.pitch) > 1.15)) car.flip = Math.abs(car.pitch) > Math.abs(car.roll) ? 2 : Math.sign(car.roll || 1);
+      car.suspV -= Math.min(impact, 14) * .08; car.pitchV *= .2; car.rollV *= .2;
+      if (impact > 11){ car.vx *= .85; car.vz *= .85; }
     }
   } else if (!flipped){
     // en el piso: la carrocería copia el piso y se inclina al acelerar, frenar y doblar
-    const pT = gr.pitch + Math.max(-.06, Math.min(.06, aLong * .006)), rT = gr.roll - Math.max(-.1, Math.min(.1, aLat * .01));
-    car.pitchV += ((pT - car.pitch) * 70 - car.pitchV * 10) * dt; car.pitch += car.pitchV * dt;
-    if (Math.abs(car.roll) < TIP) car.rollV += ((rT - car.roll) * 60 - car.rollV * 7) * dt;
-    else car.rollV += Math.sign(car.roll) * 16 * dt;   // pasó el punto de vuelco: se cae de costado
+    const pT = gr.pitch + Math.max(-.05, Math.min(.05, aLong * .005)), rT = gr.roll - Math.max(-.08, Math.min(.08, aLat * .006));
+    car.pitchV += ((pT - car.pitch) * 80 - car.pitchV * 12) * dt; car.pitch += car.pitchV * dt;
+    if (Math.abs(car.roll) < TIP) car.rollV += ((rT - car.roll) * 70 - car.rollV * 9) * dt;
+    else car.rollV += Math.sign(car.roll) * 14 * dt;   // quedó muy inclinado (mal aterrizaje): se cae de costado
     car.roll += car.rollV * dt;
-    if (Math.abs(car.roll) > 1.45){ car.flip = Math.sign(car.roll); }
-    if (Math.abs(car.pitch) > 1.15){ car.flip = 2; }
+    if (Math.abs(car.roll) > 1.45) car.flip = Math.sign(car.roll);
+    if (Math.abs(car.pitch) > 1.2) car.flip = 2;
   }
   if (car.flip !== 0 && !car.air){   // volcado: queda de costado o patas para arriba
     const tr = car.flip === 2 ? Math.PI : car.flip * Math.PI / 2;
@@ -304,7 +332,7 @@ function updateCar(dt){
   }
   car.suspV += (-car.susp * 140 - car.suspV * 11) * dt; car.susp = Math.max(-.12, Math.min(.12, car.susp + car.suspV * dt));
   // marcas de las ruedas traseras
-  if (onGround && (Math.abs(vL) > 2.2 || drifting) && Math.abs(vF) > 3){
+  if (onGround && (Math.abs(vL) > 2.5 || drifting) && Math.abs(vF) > 3){
     const sp = Math.hypot(car.vx, car.vz), ang = Math.atan2(car.vx, car.vz);
     for (const s of [-.78, .78]) addSkid(car.x - fx * 1.3 + lx * s, car.y, car.z - fz * 1.3 + lz * s, ang, sp * dt + .15);
   }
@@ -526,7 +554,7 @@ const carHud = document.getElementById('carhud'), spdEl = document.getElementByI
 function update(dt){
   if (driving){ updateCar(dt); bhopHud.style.display = 'none'; } else updateFoot(dt);
   promptEl.textContent = driving
-    ? (nearPump() && Math.abs(car.speed) < 1.5 ? (car.fuel < .999 ? (keys.KeyF ? 'Cargando nafta...' : 'Mantené F para cargar nafta') : 'Tanque lleno')
+    ? (car.flip ? 'Volcaste: apretá R para enderezar el auto' : nearPump() && Math.abs(car.speed) < 1.5 ? (car.fuel < .999 ? (keys.KeyF ? 'Cargando nafta...' : 'Mantené F para cargar nafta') : 'Tanque lleno')
        : car.fuel <= 0 ? '¡Sin nafta! Andá despacio hasta la Shell' : car.fuel < .12 ? 'Queda poca nafta: cargá en la Shell' : '')
     : (nearComunaOut() ? 'E: entrar a la Comuna de Peyrano' : nearComunaIn() ? 'E: salir de la Comuna (volver a la plaza)' : nearCar() ? 'E: subir al auto' : '');
   carHud.style.display = driving ? 'block' : 'none';
