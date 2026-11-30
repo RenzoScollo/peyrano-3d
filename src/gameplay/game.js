@@ -154,7 +154,8 @@ const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -9.82, 0) });
 world.broadphase = new CANNON.SAPBroadphase(world);
 world.solver.iterations = 12;
 const matGround = new CANNON.Material('suelo'), matChassis = new CANNON.Material('chasis');
-world.addContactMaterial(new CANNON.ContactMaterial(matGround, matChassis, { friction: .4, restitution: 0 }));   // la chapa contra el piso: roza y frena, no rebota
+const cmBody = new CANNON.ContactMaterial(matGround, matChassis, { friction: .06, restitution: .05 });   // la chapa contra el piso: resbala (volcado sigue de largo, derrapando)
+world.addContactMaterial(cmBody);
 const matRamp = new CANNON.Material('rampa');
 world.addContactMaterial(new CANNON.ContactMaterial(matRamp, matChassis, { friction: .02, restitution: 0 }));   // si la trompa roza la rampa al subir, resbala en vez de frenar
 // piso general (calles a ROAD_Y)
@@ -245,7 +246,8 @@ world.addEventListener('preStep', () => {
   // solo en un salto con el auto derecho (no mientras da vueltas al volcar: si no, flota y sale volando)
   if (upY > .8 && !vehicle.wheelInfos.some(w => w.isInContact)) chassis.applyForce(new CANNON.Vec3(0, chassis.mass * 9.82 * .35, 0));
   // volcando: los trompos se frenan (tope de giro) y la caja roza el piso en vez de rebotar hacia arriba
-  if (upY < .7){ const av = chassis.angularVelocity, m = av.length(); if (m > 4.5) av.scale(4.5 / m, av); if (chassis.velocity.y > 2.5) chassis.velocity.y = 2.5; }
+  if (upY < .7){ const av = chassis.angularVelocity, m = av.length(); if (m > TUNE.spinMax) av.scale(TUNE.spinMax / m, av); if (chassis.velocity.y > 3) chassis.velocity.y = 3; }
+  cmBody.friction = TUNE.crashFric;
 });
 // golpes de la carrocería: chispas, sacudón y daño según la velocidad real del impacto
 let pendingHits = [];
@@ -334,7 +336,7 @@ function repairCar(){
 // Manejo: acelerador y freno sobre las ruedas, volante en las de adelante; todo lo demás lo calcula el motor de física.
 // Corre siempre (también con el auto estacionado, para que quede apoyado y lo puedan mover los golpes).
 const FWD_SIGN = -1, STEER_SIGN = 1;   // convenciones de cannon-es: fuerza negativa = adelante
-const TUNE = { grip: 1.7, hand: .9, roll: .4, rollFast: .3, rollFrom: 85, rollSpan: 45, engine: 6000, steer: .58 };   // agarre de las gomas, agarre con freno de mano, influencia en el ladeo, motor y volante
+const TUNE = { grip: 1.7, hand: .9, roll: .4, rollFast: .3, rollFrom: 85, rollSpan: 45, engine: 6000, steer: .58, crashFric: .06, spinMax: 6.5 };   // agarre de las gomas, agarre con freno de mano, influencia en el ladeo, motor y volante
 function updateCar(dt){
   const flipped = car.flip !== 0, dead = car.broken, ctl = driving && !flipped && !dead;
   const thr = ctl ? (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) : 0;
