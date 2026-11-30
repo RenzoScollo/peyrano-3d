@@ -144,40 +144,54 @@ function addSkid(x, y, z, ang, len){
 }
 const nearPump = () => PUMPS.some(p => Math.hypot(car.x - p[0], car.z - p[1]) < 6.5);
 
-// Rampas para saltar con el auto (rampa de tierra con tablones): sube a lo largo del +z local, de 0 a H en L metros
+// Rampas para saltar con el auto: lomas de tierra con pendiente en los CUATRO lados (no tienen ninguna cara vertical, así que
+// no hay contra qué chocar, se llegue de donde se llegue). Perfil a lo largo del +z local: sube en L metros hasta H, sigue
+// plano T metros y baja en B metros; a los costados, desde el ancho W, baja en S metros. Se salta subiendo por el lado largo.
 const RAMPS = [
-  { x: 112, z: -655, ry: Math.PI, L: 8, W: 5, H: 1.6 },
-  { x: 124, z: -655, ry: Math.PI, L: 5, W: 4, H: .8 },
-  { x: 112, z: -674.5, ry: Math.PI, L: 4.5, W: 6, H: 1.4 },   // lomo de caída: subida corta del lado del salto
-  { x: 112, z: -688, ry: 0, L: 9, W: 6, H: 1.4 }
+  { x: 112, z: -652, ry: Math.PI, L: 9, T: 0, B: 4, W: 5, S: 4.2, H: 1.5 },       // rampa grande
+  { x: 128, z: -652, ry: Math.PI, L: 6, T: 0, B: 3, W: 4, S: 3, H: .8 },          // rampa chica
+  { x: 112, z: -674, ry: Math.PI, L: 4.5, T: 2, B: 9, W: 7, S: 4.2, H: 1.4 }      // loma de caída (bajada larga del otro lado)
 ];
-for (const r of RAMPS){
-  const g = group(r.x, r.z, r.ry), ang = Math.atan2(r.H, r.L), Ls = Math.hypot(r.H, r.L);
-  const top = new THREE.Mesh(new THREE.BoxGeometry(r.W, .18, Ls), lam({ color: 0x8a6a48 }));
-  top.position.set(0, r.H / 2 - .07, r.L / 2); top.rotation.x = -ang; top.castShadow = top.receiveShadow = true; g.add(top);
-  for (let k = 0; k < 10; k++){ const u = (k + .5) / 10 * r.L; bx(g, 0, 0, u, r.W - .1, r.H * u / r.L - .05, r.L / 10, k % 2 ? '#6e5236' : '#7a5c3e'); }   // relleno
-  for (const s of [-1, 1]) for (let k = 0; k < 8; k++){ const u = (k + .5) / 8 * r.L; bx(g, s * (r.W / 2 - .12), r.H * u / r.L + .02, u, .24, .08, r.L / 8 - .05, k % 2 ? '#f2c21b' : '#1e1e1e'); }   // bordes pintados
-  mapRects.push([r.x - r.W / 2 - 1, r.z - r.L - 1, r.x + r.W / 2 + 1, r.z + r.L + 1, '#8a6a48']);
+const rampLocal = (r, x, z) => { const dx = x - r.x, dz = z - r.z, s = Math.sin(r.ry), c = Math.cos(r.ry); return [dx * s + dz * c, dx * c - dz * s]; };
+function rampH(r, u, v){
+  const fu = u <= 0 ? 0 : u < r.L ? u / r.L : u <= r.L + r.T ? 1 : u < r.L + r.T + r.B ? 1 - (u - r.L - r.T) / r.B : 0;
+  const av = Math.abs(v), fv = av <= r.W / 2 ? 1 : av < r.W / 2 + r.S ? 1 - (av - r.W / 2) / r.S : 0;
+  return r.H * Math.min(fu, fv);
 }
-mapLabels.push([118, -672, 'Rampas']);
 function rampY(x, z){
   let y = -1;
-  for (const r of RAMPS){
-    const dx = x - r.x, dz = z - r.z, s = Math.sin(r.ry), c = Math.cos(r.ry);
-    const u = dx * s + dz * c, v = dx * c - dz * s;
-    if (u >= 0 && u <= r.L && Math.abs(v) <= r.W / 2) y = Math.max(y, r.H * u / r.L);
-  }
+  for (const r of RAMPS){ const [u, v] = rampLocal(r, x, z); const h = rampH(r, u, v); if (h > 0) y = Math.max(y, h); }
   return y;
 }
-// pendiente de la rampa bajo (x, z) en la dirección (vx, vz): velocidad vertical del piso
+// velocidad vertical del piso de la rampa bajo (x, z) andando a (vx, vz): derivada de la altura en la dirección de marcha
 function rampVel(x, z, vx, vz){
-  for (const r of RAMPS){
-    const dx = x - r.x, dz = z - r.z, s = Math.sin(r.ry), c = Math.cos(r.ry);
-    const u = dx * s + dz * c, v = dx * c - dz * s;
-    if (u >= 0 && u <= r.L && Math.abs(v) <= r.W / 2) return (vx * s + vz * c) * r.H / r.L;
-  }
-  return 0;
+  const e = .05, y0 = Math.max(0, rampY(x, z)), y1 = Math.max(0, rampY(x + vx * e, z + vz * e));
+  return y0 > 0 || y1 > 0 ? (y1 - y0) / e : 0;
 }
+// qué tan alineado va el auto con el sentido de salto de la rampa que tiene abajo (1 = de frente, 0 = de costado)
+function rampAlign(x, z, vx, vz){
+  const sp = Math.hypot(vx, vz) || 1;
+  for (const r of RAMPS){ const [u, v] = rampLocal(r, x, z); if (u > -1 && u < r.L + r.T + r.B + 1 && Math.abs(v) < r.W / 2 + r.S + 1) return Math.abs((vx * Math.sin(r.ry) + vz * Math.cos(r.ry)) / sp); }
+  return 1;
+}
+// malla de cada loma (grilla con la misma altura que usa la física) y franja pintada en el borde de salto
+for (const r of RAMPS){
+  const U = r.L + r.T + r.B, V = r.W + 2 * r.S, nu = Math.ceil(U / .5), nv = Math.ceil(V / .5);
+  const geo = new THREE.PlaneGeometry(V, U, nv, nu).rotateX(-Math.PI / 2);
+  const p = geo.attributes.position, cols = [];
+  for (let i = 0; i < p.count; i++){
+    const v = p.getX(i), u = p.getZ(i) + U / 2, h = rampH(r, u, v);
+    p.setZ(i, u); p.setY(i, h + .02);
+    const k = .82 + ((Math.floor(u * 1.2) + Math.floor(v * .8)) % 2) * .1;   // tierra con un poco de variación
+    cols.push(.3 * k, .19 * k, .1 * k);
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, lam({ vertexColors: true, flatShading: true })); m.receiveShadow = m.castShadow = true;
+  const g = group(r.x, r.z, r.ry); g.add(m);
+  for (let k = 0; k < 10; k++) bx(g, -r.W / 2 + (k + .5) * r.W / 10, r.H - .03, r.L - .12, r.W / 10, .07, .25, k % 2 ? '#f2c21b' : '#1e1e1e');   // borde de salto
+  const ex = Math.max(U, V) / 2 + 1; mapRects.push([r.x - ex, r.z - ex, r.x + ex, r.z + ex, '#8a6a48']);
+}
+mapLabels.push([118, -668, 'Rampas']);
 // Piso bajo el auto: 4 ruedas (apoyo e inclinación) + una grilla de puntos bajo la carrocería, que no deja que el auto
 // atraviese el borde de una rampa, un cantero o un escalón que quede entre las ruedas (el auto queda apoyado "de panza")
 const WB = 2.6, TRACK = 1.56, CLEAR = .3;
@@ -300,19 +314,23 @@ function updateCar(dt){
   const gr = carGround(car.x, car.z, car.h, car.y);
   const aLong = (vF - vF0) / Math.max(dt, 1e-3);
   if (!car.air){
-    if (gr.y < car.y - .25){   // se terminó el piso (borde de rampa, bajada fuerte): sale volando
+    const rv = rampVel(car.x, car.z, car.vx, car.vz);
+    // despegue: se terminó el piso (bajada fuerte) o se pasó la cresta de una rampa subiendo rápido (la subida se corta de golpe)
+    if (gr.y < car.y - .25 || (car.gv > 1.2 && rv < car.gv - 1.5)){
       // salto: cuanto más rápido llegás a la rampa, más alto y más lejos sale
       const sp = Math.hypot(car.vx, car.vz);
-      car.air = true; car.vy = car.gv > .3 ? car.gv * 1.25 + sp * .04 : Math.max(0, car.gv); car.pitchV = 0; car.rollV *= .5;
+      // de frente salta fuerte; cruzando la rampa de costado, apenas un saltito
+      const al = rampAlign(car.x, car.z, car.vx, car.vz), k = .35 + .65 * al * al;
+      car.air = true; car.vy = car.gv > .3 ? Math.min(car.gv * 1.25 + sp * .05, 2.5 + sp * .2) * k : Math.max(0, car.gv); car.pitchV = 0; car.rollV *= .5;
     } else {
       const dy = gr.y - car.y;
       if (dy > .03) car.suspV += Math.min(dy, .2) * 48;        // escalón (cordón, cantero): golpe en la suspensión
       // derrapando muy de costado contra un cordón: las ruedas de adelante del deslizamiento se traban y el auto se tropieza (puede volcar)
       const dR = gr.roll - car.gRoll;
       if (Math.abs(dR) > .025 && Math.sign(dR) === Math.sign(vL) && Math.abs(vL) > 9) car.rollV -= Math.sign(vL) * (Math.abs(vL) - 9) * 1.5;
-      else if (dy < -.03) car.suspV -= Math.min(-dy, .2) * 24;
+      if (dy < -.03) car.suspV -= Math.min(-dy, .2) * 24;
       car.y = gr.y;
-      car.gv = rampVel(car.x, car.z, car.vx, car.vz); car.gRoll = gr.roll;
+      car.gv = rv; car.gRoll = gr.roll;
     }
   }
   if (car.air){
