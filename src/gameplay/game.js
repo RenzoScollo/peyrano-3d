@@ -661,9 +661,10 @@ function afterStep(c, dt, me){
 }
 function updateCar(dt){
   for (const c of cars) controlCar(c, dt, c === cur && driving);
+  const hx2 = heli.spawned ? heliBody.position.x : null, hz2 = heli.spawned ? heliBody.position.z : null;
   if (flying) streamStatics(heliBody.position.x, heliBody.position.z, false, chassis ? chassis.position.x : null, chassis ? chassis.position.z : null);
-  else if (chassis) streamStatics(chassis.position.x, chassis.position.z, false, heliBody.position.x, heliBody.position.z);
-  else streamStatics(pos.x, pos.z, false, heliBody.position.x, heliBody.position.z);
+  else if (chassis) streamStatics(chassis.position.x, chassis.position.z, false, hx2, hz2);
+  else streamStatics(pos.x, pos.z, false, hx2, hz2);
   for (const c of cars) c.hits = [];
   world.step(1 / 60, dt, 5);
   for (const c of cars) afterStep(c, dt, c === cur);
@@ -741,7 +742,7 @@ function spawnFromBay(b){
    Helicóptero Comunal (modelo 3D + física cannon-es + controles GTA)
    ========================================================= */
 const {
-  HELI, heli, heliBody, placeHeli, repairHeli, damageHeli, updateHeli, nearHeli, heliCircles
+  HELI, heli, heliBody, placeHeli, despawnHeli, repairHeli, damageHeli, updateHeli, nearHeli, heliCircles
 } = createHelicopter({
   THREE, CANNON, lam, scene, world, matGround, matRamp, matChassis, ROAD_Y,
   logoTex, emitSparks, emitSmoke,
@@ -750,6 +751,21 @@ const {
   onCrash: (p, m) => audio.playCrash(p, m),
   onBump: k => audio.playBump(k),
 });
+function clearAllVehicles(){
+  if (driving) exitCar();
+  if (flying) exitHeli();
+  audio.setHorn(false);
+  carHeadlight.intensity = 0;
+  if (carHeadlight.parent) carHeadlight.parent.remove(carHeadlight, carHeadlight.target);
+  for (const c of cars){
+    try { c.vehicle.removeFromWorld(world); } catch (e) {}
+    if (world.bodies.includes(c.chassis)) world.removeBody(c.chassis);
+    scene.remove(c.model.g);
+  }
+  cars.length = 0;
+  cur = car = CAR = chassis = vehicle = null;
+  despawnHeli();
+}
 streamStatics(pos.x, pos.z, true, heli.x, heli.z);
 
 // Altura del suelo caminable bajo (x, z): calles (ROAD_Y = 0.015), veredas y edificios/manzanas al mismo nivel (0.095), escaleras con step-up automático
@@ -853,14 +869,14 @@ const keys = {};
 // estado del juego: 'menu' (pantalla de inicio con cinemática) · 'play' · 'pause' (ESC: mismo cartel con REANUDAR y fondo borroso)
 let GS = 'menu', pauseDirty = true, skipPause = false;
 // OPCIONES (se guardan en el navegador)
-const OPT_DEF = { sens: 1, invY: false, fov: 60, view: 1700, res: 1.5, shadows: 2048, vol: 70, mute: false, mini: true, help: true, street: true };
+const OPT_DEF = { sens: 1, invY: false, fov: 60, view: 1700, res: 1.5, shadows: 2048, vol: 70, volVeh: 80, volAmb: 70, mute: false, mini: true, help: true, street: true };
 const OPT = Object.assign({}, OPT_DEF, (() => { try { return JSON.parse(localStorage.getItem('peyrano-opciones') || '{}'); } catch (e) { return {}; } })());
 function applyOpts(save = true){
   renderer.setPixelRatio(Math.min(devicePixelRatio, OPT.res)); renderer.setSize(innerWidth, innerHeight);
   scene.fog.far = OPT.view; scene.fog.near = Math.min(250, OPT.view * .15); camera.far = OPT.view + 500; camera.fov = OPT.fov; camera.updateProjectionMatrix();
   sun.castShadow = OPT.shadows > 0;
   if (OPT.shadows > 0 && sun.shadow.mapSize.x !== OPT.shadows){ sun.shadow.mapSize.set(OPT.shadows, OPT.shadows); if (sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map = null; } }
-  audio.setVolume((OPT.vol ?? 70) / 100, !!OPT.mute);
+  audio.setVolumes({ master: (OPT.vol ?? 70) / 100, vehicles: (OPT.volVeh ?? 80) / 100, ambient: (OPT.volAmb ?? 70) / 100, muted: !!OPT.mute });
   document.body.classList.toggle('nomini', !OPT.mini); document.body.classList.toggle('nohelp', !OPT.help); document.body.classList.toggle('nostreet', !OPT.street);
   if (save) try { localStorage.setItem('peyrano-opciones', JSON.stringify(OPT)); } catch (e) {}
   pauseDirty = true;
@@ -944,7 +960,7 @@ function updateFoot(dt){
       pos.y = gy; vy = 0;
     } else {
       vy -= 20 * dt; pos.y += vy * dt;
-      if (pos.y <= gy){ if (!onGround){ landT = now; if (vy < -4) audio.playBump(Math.min(.55, -vy / 16)); } pos.y = gy; vy = 0; onGround = true; }
+      if (pos.y <= gy){ if (!onGround){ landT = now; if (vy < -4) audio.playBump(Math.min(.55, -vy / 16), false); } pos.y = gy; vy = 0; onGround = true; }
       else onGround = false;
     }
   }
@@ -1004,9 +1020,9 @@ function update(dt){
     throttle: cur ? (cur.thr || 0) : 0,
     skid: cur ? (cur.skidLvl || 0) : 0,
     refueling: cur ? !!cur.refueling : false,
-    heli,
+    heli: heli.spawned ? heli : null,
     heliColl: heli.inColl,
-    heliDist: Math.hypot(pos.x - heli.x, pos.z - heli.z),
+    heliDist: heli.spawned ? Math.hypot(pos.x - heli.x, pos.z - heli.z) : 999,
     onGround,
     adminFly: !!(ADMIN.on && ADMIN.fly),
     footSpeed: vel.length(),
@@ -1316,7 +1332,7 @@ function drawMini(){
     if (l > 88){ if (c !== cur) continue; cx *= 88 / l; cz *= 88 / l; }
     mc.fillStyle = c === cur ? '#e0302a' : '#f2c21b'; mc.strokeStyle = '#fff'; mc.lineWidth = 2; mc.fillRect(cx - 5, cz - 5, 10, 10); mc.strokeRect(cx - 5, cz - 5, 10, 10);
   }
-  if (!flying){    // el helicóptero en el minimapa (círculo celeste)
+  if (!flying && heli.spawned){    // el helicóptero en el minimapa (círculo celeste)
     let hx = (heli.x - pos.x) / OSC, hz = (heli.z - pos.z) / OSC; const l = Math.hypot(hx, hz);
     if (l > 88){ hx *= 88 / l; hz *= 88 / l; }
     mc.fillStyle = '#38bdf8'; mc.strokeStyle = '#fff'; mc.lineWidth = 2;
@@ -1359,7 +1375,7 @@ function drawBig(){
     if (driving && c === cur) continue;
     bc.fillStyle = c === cur ? '#e0302a' : '#f2c21b'; bc.fillRect(c.state.x / OSC - 6 / k, c.state.z / OSC - 6 / k, 12 / k, 12 / k);
   }
-  if (!flying){ bc.fillStyle = '#38bdf8'; bc.beginPath(); bc.arc(heli.x / OSC, heli.z / OSC, 7 / k, 0, Math.PI * 2); bc.fill(); }
+  if (!flying && heli.spawned){ bc.fillStyle = '#38bdf8'; bc.beginPath(); bc.arc(heli.x / OSC, heli.z / OSC, 7 / k, 0, Math.PI * 2); bc.fill(); }
   drawArrow(bc, pos.x / OSC, pos.z / OSC, 10 / k);
   const M = bc.getTransform(); bigM = M;
   bc.restore();
@@ -1414,7 +1430,7 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
     ['Mástil (Plaza Colón)', MX, MZ + 12],
     ['Playón Shell (autos)', 60, -606],
     ...(cur ? [['Auto (' + cur.def.name + ')', car.x + 3, car.z + 3]] : []),
-    ['Helicóptero', heli.x + 4, heli.z + 4],
+    ...(heli.spawned ? [['Helicóptero', heli.x + 4, heli.z + 4]] : []),
     ...mapLabels.map(([x, z, t]) => [t, x, z]),
   ];
   el.innerHTML = `<b style="color:#f2c21b">🛠 MODO ADMIN</b> <small style="opacity:.7">(º / F2)</small><br>
@@ -1434,6 +1450,7 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
     <select id="adTp" style="width:100%;margin:4px 0"></select>
     <button id="adGo" style="width:49%">Ir</button> <button id="adVeh" style="width:49%;background:#f2c21b;color:#141b24;border:1px solid #f2c21b;font-weight:700;cursor:pointer;border-radius:4px">🚗 Vehículos [G]</button>
     <button id="adFix" style="width:100%;margin-top:4px">🔧 Reparar vehículos</button>
+    <button id="adClearVeh" style="width:100%;margin-top:4px;background:#7f2320;color:#fff;border:1px solid #c94642;border-radius:4px;cursor:pointer;padding:2px 6px">🗑 Borrar todos los vehículos</button>
     <div id="adPos" style="font:11px monospace;opacity:.85;margin-top:6px;white-space:pre"></div>
     <small style="opacity:.75">Volando: Espacio sube, C baja, Shift x3 · [G] Menú de vehículos.<br>Con el mapa grande (M) abierto, hacé click para teletransportarte.</small>`;
   document.body.appendChild(el);
@@ -1500,6 +1517,7 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
         </div>
       </div>`).join('')}
     </div>
+    <button id="vmClear" style="width:100%;margin-top:10px;padding:7px 10px;border-radius:7px;border:1px solid #c94642;background:#7f2320;color:#fff;font-weight:600;font-size:13px;cursor:pointer">🗑 Borrar todos los vehículos</button>
     <div class="vm-foot">Apretá <b>G</b> o <b>Esc</b> para cerrar · <b>E</b> para subir/bajar de cualquier vehículo cercano</div>
   </div>`;
   document.body.appendChild(vm);
@@ -1518,6 +1536,7 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
   };
   vm.addEventListener('click', e => {
     if (e.target === vm || e.target.id === 'vmClose') { closeVehMenu(); return; }
+    if (e.target.id === 'vmClear') { clearAllVehicles(); fillTp(); closeVehMenu(true); return; }
     const btn = e.target.closest('button[data-vi]');
     if (!btn) return;
     const v = VEHICLES[+btn.dataset.vi];
@@ -1586,6 +1605,7 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
   $('adNight').onclick = () => setPreset(22.5);
   $('adGo').onclick = () => { const p = places()[+$('adTp').value]; if (p) teleport(p[1], p[2]); };
   $('adFix').onclick = () => { repairCar(); repairHeli(); };
+  $('adClearVeh').onclick = () => { clearAllVehicles(); fillTp(); };
   $('adVeh').onclick = () => { if (vehMenuOpen) closeVehMenu(); else openVehMenu(); };
   addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
@@ -1748,7 +1768,7 @@ const DBG = (() => {
       `Modo: ${flying ? 'helicóptero' : driving ? 'manejando' : 'a pie'}${ADMIN.on ? `  ·  ADMIN${ADMIN.fly ? ' volar' : ''}${ADMIN.noclip ? ' noclip' : ''}` : ''}`,
       `Velocidad: ${kmh.toFixed(0)} km/h`,
       car ? `Auto (${cur.def.name}): ${car.x.toFixed(1)} / ${car.z.toFixed(1)}  ·  nafta ${(car.fuel * 100).toFixed(0)}%  ·  turbo ${(car.nitro * 100).toFixed(0)}%${driving && Math.abs(car.slip) > 2 ? '  ·  derrapando' : ''}` : 'Auto: ninguno (sacalo en la Shell o con G en Admin)',
-      `Heli: ${heli.x.toFixed(1)} / ${heli.z.toFixed(1)}  ·  alt ${heli.alt.toFixed(0)} m  ·  rotor ${(heli.rpm * 100).toFixed(0)}%  ·  vida ${heli.hp.toFixed(0)}%`,
+      heli.spawned ? `Heli: ${heli.x.toFixed(1)} / ${heli.z.toFixed(1)}  ·  alt ${heli.alt.toFixed(0)} m  ·  rotor ${(heli.rpm * 100).toFixed(0)}%  ·  vida ${heli.hp.toFixed(0)}%` : 'Heli: ninguno (invocalo con G en Admin)',
     ];
     const right = [
       `GPU: ${gpu}`,
@@ -1956,11 +1976,14 @@ document.getElementById('byeBack').onclick = () => { byeEl.style.display = 'none
     $('oView').value = OPT.view; $('oViewV').textContent = OPT.view + ' m';
     $('oRes').value = String(OPT.res); $('oSh').value = String(OPT.shadows);
     $('oVol').value = OPT.vol; $('oVolV').textContent = OPT.vol + '%';
+    $('oVolVeh').value = OPT.volVeh; $('oVolVehV').textContent = OPT.volVeh + '%';
+    $('oVolAmb').value = OPT.volAmb; $('oVolAmbV').textContent = OPT.volAmb + '%';
     $('oMute').checked = !!OPT.mute;
     $('oMini').checked = OPT.mini; $('oHelp').checked = OPT.help; $('oStreet').checked = OPT.street;
   };
   const bind = (id, key, conv, ev = 'input') => $(id).addEventListener(ev, e => { OPT[key] = conv(e.target); applyOpts(); fill(); });
-  bind('oSens', 'sens', t => +t.value); bind('oFov', 'fov', t => +t.value); bind('oView', 'view', t => +t.value); bind('oVol', 'vol', t => +t.value);
+  bind('oSens', 'sens', t => +t.value); bind('oFov', 'fov', t => +t.value); bind('oView', 'view', t => +t.value);
+  bind('oVol', 'vol', t => +t.value); bind('oVolVeh', 'volVeh', t => +t.value); bind('oVolAmb', 'volAmb', t => +t.value);
   bind('oInv', 'invY', t => t.checked, 'change'); bind('oRes', 'res', t => +t.value, 'change'); bind('oSh', 'shadows', t => +t.value, 'change'); bind('oMute', 'mute', t => t.checked, 'change');
   bind('oMini', 'mini', t => t.checked, 'change'); bind('oHelp', 'help', t => t.checked, 'change'); bind('oStreet', 'street', t => t.checked, 'change');
   $('mOpts').onclick = () => { fill(); mainCard.style.display = 'none'; optsEl.style.display = 'block'; };
@@ -1977,7 +2000,7 @@ function loop(){
     if (ctx.dayNight) {
       ctx.dayNight.update(dt, pos.x, pos.z);
       carHeadlight.intensity = (!car || car.broken) ? 0 : ctx.dayNight.state.nightFactor * 42;
-      HELI.light.intensity = heli.broken ? 0 : ctx.dayNight.state.nightFactor * 75;
+      HELI.light.intensity = (!heli.spawned || heli.broken) ? 0 : ctx.dayNight.state.nightFactor * 75;
     }
     for (const a of anims) a(t, dt);
     renderer.render(scene, camera);
@@ -1988,7 +2011,7 @@ function loop(){
     if (ctx.dayNight) {
       ctx.dayNight.update(dt, camera.position.x, camera.position.z);
       carHeadlight.intensity = (!car || car.broken) ? 0 : ctx.dayNight.state.nightFactor * 42;
-      HELI.light.intensity = heli.broken ? 0 : ctx.dayNight.state.nightFactor * 75;
+      HELI.light.intensity = (!heli.spawned || heli.broken) ? 0 : ctx.dayNight.state.nightFactor * 75;
     }
     for (const a of anims) a(t, dt);
     renderer.render(scene, camera);
@@ -2000,5 +2023,5 @@ function loop(){
 }
 showMenu('menu');
 loop();
-window.__game = { pos, get car(){ return car; }, get chassis(){ return chassis; }, get vehicle(){ return vehicle; }, cars, SHELL_BAYS, getOrSpawnCar, setCurrent, placeCar, CAR_DEFS, heli, placeHeli, heliBody, repairHeli, openVehMenu, audio, TUNE, segs, houses: walls.list.length, trees: trunks.list.length, view: (p, d, y) => { pitch = p; dist = d; yaw = y; } };
+window.__game = { pos, get car(){ return car; }, get chassis(){ return chassis; }, get vehicle(){ return vehicle; }, cars, SHELL_BAYS, getOrSpawnCar, clearAllVehicles, setCurrent, placeCar, CAR_DEFS, heli, placeHeli, despawnHeli, heliBody, repairHeli, openVehMenu, audio, TUNE, segs, houses: walls.list.length, trees: trunks.list.length, view: (p, d, y) => { pitch = p; dist = d; yaw = y; } };
 }

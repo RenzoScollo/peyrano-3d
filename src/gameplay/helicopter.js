@@ -182,7 +182,7 @@ export function createHelicopter(env) {
     x: 92, y: ROAD_Y, z: -702, h: Math.PI,
     vx: 0, vy: 0, vz: 0, speed: 0, alt: 0,
     rpm: 0, hp: 100, broken: false, hitCd: 0,
-    grounded: true, flip: 0,
+    grounded: true, flip: 0, spawned: true,
     // Entradas actuales (actualizadas cada frame para el preStep de física a 60 Hz)
     inColl: 0, inYaw: 0, inPitch: 0, inRoll: 0, active: false,
   };
@@ -216,7 +216,27 @@ export function createHelicopter(env) {
     if (_hUp.y < .7) placeHeli(heli.x, Math.max(heli.y, ROAD_Y) + .4, heli.z, heli.h);
   }
 
+  function ensureHeli() {
+    if (heli.spawned) return;
+    heli.spawned = true;
+    HELI.g.visible = true;
+    if (!world.bodies.includes(heliBody)) world.addBody(heliBody);
+  }
+
+  function despawnHeli() {
+    if (!heli.spawned) return;
+    heli.spawned = false;
+    heli.active = false;
+    heli.rpm = 0;
+    heli.inColl = heli.inYaw = heli.inPitch = heli.inRoll = 0;
+    HELI.g.visible = false;
+    HELI.light.intensity = 0;
+    heliHits = [];
+    if (world.bodies.includes(heliBody)) world.removeBody(heliBody);
+  }
+
   function placeHeli(x, y, z, h, idleRpm = 0) {
+    ensureHeli();
     heliBody.position.set(x, Math.max(y, ROAD_Y) + HELI_CY + .06, z);
     heliBody.quaternion.setFromAxisAngle(W_UP, h);
     heliBody.velocity.setZero();
@@ -230,6 +250,7 @@ export function createHelicopter(env) {
 
   // ---- Dinámica de vuelo estilo GTA V en cada paso de 60 Hz de cannon-es ----
   world.addEventListener('preStep', () => {
+    if (!heli.spawned) return;
     const q = heliBody.quaternion;
     q.vmult(W_UP, _hUp);
     q.inverse(_invQ);
@@ -311,6 +332,7 @@ export function createHelicopter(env) {
   let hSmkT = 0;
 
   function updateHeli(dt, flying, keys, t) {
+    if (!heli.spawned) return;
     heli.active = flying;
 
     // ---- Leer controles GTA V (PC + soporte completo para teclado sin numpad) ----
@@ -412,14 +434,14 @@ export function createHelicopter(env) {
     HELI.beaconMat.color.setHex(blink ? 0xff2a2a : 0x5a1010);
   }
 
-  const nearHeli = pos => Math.hypot(pos.x - heli.x, pos.z - heli.z) < 7.5 && Math.abs(pos.y - heli.y) < 4.5;
-  const heliCircles = () => [-2.4, -.5, 1.4].map(o => ({
+  const nearHeli = pos => heli.spawned && Math.hypot(pos.x - heli.x, pos.z - heli.z) < 7.5 && Math.abs(pos.y - heli.y) < 4.5;
+  const heliCircles = () => heli.spawned ? [-2.4, -.5, 1.4].map(o => ({
     x: heli.x + Math.sin(heli.h) * o,
     z: heli.z + Math.cos(heli.h) * o,
     y: heli.y + .2,
-  }));
+  })) : [];
 
   placeHeli(heli.x, ROAD_Y, heli.z, heli.h, 0);
 
-  return { HELI, heli, heliBody, placeHeli, repairHeli, damageHeli, updateHeli, nearHeli, heliCircles };
+  return { HELI, heli, heliBody, placeHeli, despawnHeli, repairHeli, damageHeli, updateHeli, nearHeli, heliCircles };
 }

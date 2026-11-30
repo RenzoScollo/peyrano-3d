@@ -1,16 +1,16 @@
 // Motor de sonido procedural en tiempo real (Web Audio API) para Peyrano 3D
-// Soporta motores distintos por auto, helicóptero (turbina + palas), derrape, choques, bocina, pasos y ambiente día/noche.
+// Soporta motores distintos por auto, helicóptero (turbina + palas), derrape, choques, bocina, pasos y ambiente con canales de volumen independientes.
 export function createAudioEngine() {
-  let ctx = null, master = null, comp = null;
+  let ctx = null, master = null, vehBus = null, ambBus = null, comp = null;
   let noiseBuf = null, brownBuf = null;
-  let ready = false, vol = .7, muted = false, paused = false;
+  let ready = false, vol = .7, volVeh = .8, volAmb = .7, muted = false, paused = false;
 
   // Nodos continuos (se arman al primer gesto del usuario)
   let carOsc1, carOsc2, carOsc3, carFilt, carGain, carSubGain;
   let turboOsc, turboGain, nitroFilt, nitroGain;
   let skidFilt1, skidFilt2, skidGain;
   let heliTurbOsc, heliTurbGain, heliChopFilt, heliChopGain, heliLfo, heliLfoGain;
-  let windFilt, windGain, cricketOsc, cricketLfo, cricketLfoGain, cricketGain;
+  let windFilt, windGain;
   let fuelFilt, fuelGain;
   let hornOsc1 = null, hornOsc2 = null, hornGain = null, hornActive = false;
 
@@ -47,8 +47,11 @@ export function createAudioEngine() {
 
   function applyMaster() {
     if (!master || !ctx) return;
+    const t = ctx.currentTime;
     const target = (muted || paused) ? 0 : Math.max(0, Math.min(1, vol)) * .85;
-    master.gain.setTargetAtTime(target, ctx.currentTime, .05);
+    master.gain.setTargetAtTime(target, t, .05);
+    if (vehBus) vehBus.gain.setTargetAtTime(Math.max(0, Math.min(1, volVeh)), t, .05);
+    if (ambBus) ambBus.gain.setTargetAtTime(Math.max(0, Math.min(1, volAmb)), t, .05);
   }
 
   function init() {
@@ -68,6 +71,9 @@ export function createAudioEngine() {
     master.connect(comp);
     comp.connect(ctx.destination);
 
+    vehBus = ctx.createGain(); vehBus.gain.value = volVeh; vehBus.connect(master);
+    ambBus = ctx.createGain(); ambBus.gain.value = volAmb; ambBus.connect(master);
+
     noiseBuf = makeNoiseBuffer(ctx, false);
     brownBuf = makeNoiseBuffer(ctx, true);
 
@@ -82,19 +88,19 @@ export function createAudioEngine() {
     carOsc1.connect(carFilt);
     carOsc2.connect(carSubGain); carSubGain.connect(carFilt);
     carOsc3.connect(g3); g3.connect(carFilt);
-    carFilt.connect(carGain); carGain.connect(master);
+    carFilt.connect(carGain); carGain.connect(vehBus);
     carOsc1.start(); carOsc2.start(); carOsc3.start();
 
     // Silbido del turbo + bramido del nitro
     turboOsc = ctx.createOscillator(); turboOsc.type = 'sine'; turboOsc.frequency.value = 1100;
     turboGain = ctx.createGain(); turboGain.gain.value = 0;
-    turboOsc.connect(turboGain); turboGain.connect(master);
+    turboOsc.connect(turboGain); turboGain.connect(vehBus);
     turboOsc.start();
 
     const nitroSrc = loopNoise(ctx, brownBuf);
     nitroFilt = ctx.createBiquadFilter(); nitroFilt.type = 'bandpass'; nitroFilt.frequency.value = 260; nitroFilt.Q.value = 1.2;
     nitroGain = ctx.createGain(); nitroGain.gain.value = 0;
-    nitroSrc.connect(nitroFilt); nitroFilt.connect(nitroGain); nitroGain.connect(master);
+    nitroSrc.connect(nitroFilt); nitroFilt.connect(nitroGain); nitroGain.connect(vehBus);
 
     // ---- 2) Chirrido de cubiertas (derrape / freno de mano) ----
     const skidSrc = loopNoise(ctx, noiseBuf);
@@ -103,13 +109,13 @@ export function createAudioEngine() {
     skidGain = ctx.createGain(); skidGain.gain.value = 0;
     skidSrc.connect(skidFilt1); skidSrc.connect(skidFilt2);
     skidFilt1.connect(skidGain); skidFilt2.connect(skidGain);
-    skidGain.connect(master);
+    skidGain.connect(vehBus);
 
     // ---- 3) Helicóptero: silbido de turbina + chop-chop de palas ----
     heliTurbOsc = ctx.createOscillator(); heliTurbOsc.type = 'triangle'; heliTurbOsc.frequency.value = 420;
     const heliTurbFilt = ctx.createBiquadFilter(); heliTurbFilt.type = 'bandpass'; heliTurbFilt.frequency.value = 720; heliTurbFilt.Q.value = 1.8;
     heliTurbGain = ctx.createGain(); heliTurbGain.gain.value = 0;
-    heliTurbOsc.connect(heliTurbFilt); heliTurbFilt.connect(heliTurbGain); heliTurbGain.connect(master);
+    heliTurbOsc.connect(heliTurbFilt); heliTurbFilt.connect(heliTurbGain); heliTurbGain.connect(vehBus);
     heliTurbOsc.start();
 
     const chopSrc = loopNoise(ctx, brownBuf);
@@ -119,29 +125,20 @@ export function createAudioEngine() {
     heliLfo = ctx.createOscillator(); heliLfo.type = 'sine'; heliLfo.frequency.value = 12;
     heliLfoGain = ctx.createGain(); heliLfoGain.gain.value = .45;
     heliLfo.connect(heliLfoGain); heliLfoGain.connect(chopMod.gain);
-    chopSrc.connect(heliChopFilt); heliChopFilt.connect(chopMod); chopMod.connect(heliChopGain); heliChopGain.connect(master);
+    chopSrc.connect(heliChopFilt); heliChopFilt.connect(chopMod); chopMod.connect(heliChopGain); heliChopGain.connect(vehBus);
     heliLfo.start();
 
     // ---- 4) Carga de nafta en la Shell ----
     const fuelSrc = loopNoise(ctx, noiseBuf);
     fuelFilt = ctx.createBiquadFilter(); fuelFilt.type = 'bandpass'; fuelFilt.frequency.value = 650; fuelFilt.Q.value = 3;
     fuelGain = ctx.createGain(); fuelGain.gain.value = 0;
-    fuelSrc.connect(fuelFilt); fuelFilt.connect(fuelGain); fuelGain.connect(master);
+    fuelSrc.connect(fuelFilt); fuelFilt.connect(fuelGain); fuelGain.connect(vehBus);
 
-    // ---- 5) Ambiente del pueblo (viento suave + grillos nocturnos) ----
+    // ---- 5) Ambiente del pueblo (viento suave + pájaros de día) ----
     const windSrc = loopNoise(ctx, brownBuf);
     windFilt = ctx.createBiquadFilter(); windFilt.type = 'lowpass'; windFilt.frequency.value = 260;
     windGain = ctx.createGain(); windGain.gain.value = 0;
-    windSrc.connect(windFilt); windFilt.connect(windGain); windGain.connect(master);
-
-    cricketOsc = ctx.createOscillator(); cricketOsc.type = 'sine'; cricketOsc.frequency.value = 4350;
-    const crMod = ctx.createGain(); crMod.gain.value = .5;
-    cricketLfo = ctx.createOscillator(); cricketLfo.type = 'square'; cricketLfo.frequency.value = 4.2;
-    cricketLfoGain = ctx.createGain(); cricketLfoGain.gain.value = .5;
-    cricketLfo.connect(cricketLfoGain); cricketLfoGain.connect(crMod.gain);
-    cricketGain = ctx.createGain(); cricketGain.gain.value = 0;
-    cricketOsc.connect(crMod); crMod.connect(cricketGain); cricketGain.connect(master);
-    cricketOsc.start(); cricketLfo.start();
+    windSrc.connect(windFilt); windFilt.connect(windGain); windGain.connect(ambBus);
 
     ready = true;
     applyMaster();
@@ -163,7 +160,7 @@ export function createAudioEngine() {
     g.gain.setValueAtTime(.001, t);
     g.gain.linearRampToValueAtTime(.14 * Math.min(1, strength), t + .02);
     g.gain.exponentialRampToValueAtTime(.0008, t + .3);
-    src.connect(bp); bp.connect(g); g.connect(master);
+    src.connect(bp); bp.connect(g); g.connect(vehBus);
     src.start(t); src.stop(t + .32);
   }
 
@@ -177,7 +174,7 @@ export function createAudioEngine() {
     const og = ctx.createGain();
     og.gain.setValueAtTime(.32 * p, t);
     og.gain.exponentialRampToValueAtTime(.001, t + .28);
-    osc.connect(og); og.connect(master);
+    osc.connect(og); og.connect(vehBus);
     osc.start(t); osc.stop(t + .3);
 
     // Crujido de choque / chispas
@@ -190,11 +187,11 @@ export function createAudioEngine() {
     const ng = ctx.createGain();
     ng.gain.setValueAtTime(.28 * p, t);
     ng.gain.exponentialRampToValueAtTime(.001, t + .35);
-    src.connect(f); f.connect(ng); ng.connect(master);
+    src.connect(f); f.connect(ng); ng.connect(vehBus);
     src.start(t); src.stop(t + .37);
   }
 
-  function playBump(intensity = .5) {
+  function playBump(intensity = .5, isVehicle = true) {
     if (!ready || muted || paused) return;
     const t = ctx.currentTime, k = Math.max(.1, Math.min(1, intensity));
     const osc = ctx.createOscillator(); osc.type = 'sine';
@@ -203,7 +200,7 @@ export function createAudioEngine() {
     const g = ctx.createGain();
     g.gain.setValueAtTime(.22 * k, t);
     g.gain.exponentialRampToValueAtTime(.001, t + .13);
-    osc.connect(g); g.connect(master);
+    osc.connect(g); g.connect(isVehicle ? vehBus : ambBus);
     osc.start(t); osc.stop(t + .14);
   }
 
@@ -219,7 +216,7 @@ export function createAudioEngine() {
     const amp = (running ? .075 : .045) * (surface === 'grass' ? .75 : 1);
     g.gain.setValueAtTime(amp, t);
     g.gain.exponentialRampToValueAtTime(.001, t + (surface === 'gravel' ? .075 : .055));
-    src.connect(f); f.connect(g); g.connect(master);
+    src.connect(f); f.connect(g); g.connect(ambBus);
     src.start(t); src.stop(t + .085);
   }
 
@@ -230,7 +227,7 @@ export function createAudioEngine() {
     osc.frequency.setValueAtTime(140, t); osc.frequency.exponentialRampToValueAtTime(260, t + .09);
     const g = ctx.createGain();
     g.gain.setValueAtTime(.055, t); g.gain.exponentialRampToValueAtTime(.001, t + .1);
-    osc.connect(g); g.connect(master);
+    osc.connect(g); g.connect(ambBus);
     osc.start(t); osc.stop(t + .11);
   }
 
@@ -242,7 +239,7 @@ export function createAudioEngine() {
     osc.frequency.exponentialRampToValueAtTime(enter ? 65 : 50, t + .09);
     const g = ctx.createGain();
     g.gain.setValueAtTime(.18, t); g.gain.exponentialRampToValueAtTime(.001, t + .11);
-    osc.connect(g); g.connect(master);
+    osc.connect(g); g.connect(vehBus);
     osc.start(t); osc.stop(t + .12);
   }
 
@@ -256,7 +253,7 @@ export function createAudioEngine() {
       g.gain.setValueAtTime(.001, t + dt0);
       g.gain.linearRampToValueAtTime(.12, t + dt0 + .015);
       g.gain.exponentialRampToValueAtTime(.001, t + dt0 + .16);
-      o.connect(g); g.connect(master);
+      o.connect(g); g.connect(vehBus);
       o.start(t + dt0); o.stop(t + dt0 + .18);
     }
   }
@@ -274,7 +271,7 @@ export function createAudioEngine() {
       g.gain.setValueAtTime(.0005, t0);
       g.gain.linearRampToValueAtTime(.018, t0 + .02);
       g.gain.exponentialRampToValueAtTime(.0005, t0 + .11);
-      o.connect(g); g.connect(master);
+      o.connect(g); g.connect(ambBus);
       o.start(t0); o.stop(t0 + .12);
     }
   }
@@ -289,7 +286,7 @@ export function createAudioEngine() {
       const filt = ctx.createBiquadFilter(); filt.type = 'lowpass'; filt.frequency.value = 1650;
       hornGain = ctx.createGain(); hornGain.gain.setValueAtTime(.001, ctx.currentTime);
       hornGain.gain.linearRampToValueAtTime(.14, ctx.currentTime + .025);
-      hornOsc1.connect(filt); hornOsc2.connect(filt); filt.connect(hornGain); hornGain.connect(master);
+      hornOsc1.connect(filt); hornOsc2.connect(filt); filt.connect(hornGain); hornGain.connect(vehBus);
       hornOsc1.start(); hornOsc2.start();
       hornActive = true;
     } else if (!on && hornActive) {
@@ -389,7 +386,7 @@ export function createAudioEngine() {
       stepDist = 0;
     }
 
-    // 6) Ambiente día/noche (viento suave + grillos de noche + pájaros de día)
+    // 6) Ambiente del pueblo (viento suave + pájaros de día)
     const inside = !!st.insideComuna;
     const altWind = st.flying ? Math.min(.11, (st.heli?.alt || 0) * .0012 + (st.heli?.speed || 0) * .0015) : 0;
     const carWind = st.driving ? Math.min(.07, Math.abs(st.car?.speed || 0) * .0012) : 0;
@@ -397,8 +394,6 @@ export function createAudioEngine() {
     windFilt.frequency.setTargetAtTime(220 + (altWind + carWind) * 2800, t, .15);
 
     const nf = st.nightFactor || 0;
-    cricketGain.gain.setTargetAtTime(!inside && !st.flying && nf > .42 ? (nf - .42) * .028 : 0, t, .4);
-
     if (!inside && !st.flying && nf < .35) {
       birdTimer -= dt;
       if (birdTimer <= 0) {
@@ -412,6 +407,13 @@ export function createAudioEngine() {
     unlock,
     update,
     setVolume(v, m = muted) { vol = v; muted = !!m; applyMaster(); },
+    setVolumes(o = {}) {
+      if (o.master !== undefined) vol = o.master;
+      if (o.vehicles !== undefined) volVeh = o.vehicles;
+      if (o.ambient !== undefined) volAmb = o.ambient;
+      if (o.muted !== undefined) muted = !!o.muted;
+      applyMaster();
+    },
     setPaused(p) { paused = !!p; if (paused && hornActive) setHorn(false); applyMaster(); },
     setHorn,
     playCrash,
