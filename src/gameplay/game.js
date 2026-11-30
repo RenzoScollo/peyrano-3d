@@ -342,7 +342,7 @@ function updateCar(dt){
     car.pitch += car.pitchV * dt; car.roll += car.rollV * dt;
     if (car.y <= gr.y){   // aterrizaje
       const impact = -car.vy;
-      car.y = gr.y; car.vy = 0; car.air = false;
+      car.y = gr.y; car.vy = 0; car.air = false; car.gv = 0;   // al caer se olvida el impulso del salto (si no, rebota y vuelve a despegar)
       if (!flipped && (Math.abs(car.roll) > 1.15 || Math.abs(car.pitch) > 1.15)) car.flip = Math.abs(car.pitch) > Math.abs(car.roll) ? 2 : Math.sign(car.roll || 1);
       car.suspV -= Math.min(impact, 14) * .08; car.pitchV *= .2; car.rollV *= .2;
       if (impact > 11){ car.vx *= .85; car.vz *= .85; }
