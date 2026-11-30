@@ -21,7 +21,7 @@ Juego web de exploración 3D de **Peyrano, Santa Fe, Argentina**, hecho con [Thr
 - **A / D:** doblar
 - **Shift:** turbo (nitro)
 - **Espacio:** freno de mano (derrape)
-- **R:** enderezar el auto si se vuelca
+- **A / D (volcado):** rolar el auto para volver a ponerlo sobre las ruedas, como en el GTA V
 - **F:** cargar nafta (en la Shell)
 - **E:** bajar del auto
 

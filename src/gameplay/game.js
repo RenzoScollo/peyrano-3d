@@ -248,6 +248,10 @@ world.addEventListener('preStep', () => {
   // volcando: los trompos se frenan (tope de giro) y la caja roza el piso en vez de rebotar hacia arriba
   if (upY < .7){ const av = chassis.angularVelocity, m = av.length(); if (m > TUNE.spinMax) av.scale(TUNE.spinMax / m, av); if (chassis.velocity.y > 3) chassis.velocity.y = 3; }
   cmBody.friction = TUNE.crashFric;
+  // rolar el auto volcado con A / D (de techo hace falta más fuerza: el techo es plano y el auto queda muy estable)
+  if (car.flipInput){ chassis.applyTorque(chassis.quaternion.vmult(new CANNON.Vec3(0, 0, car.flipInput * TUNE.flipTorque * (upY < -.5 ? TUNE.flipRoof : 1)))); car.flipping = 1.2; }
+  // ya casi derecho después de rolarlo: se frena el giro para que se asiente sobre las ruedas (y no siga dando vueltas)
+  if (car.flipping > 0 && upY > .85){ const av = chassis.angularVelocity, yw = av.y; av.scale(.8, av); av.y = yw; }   // solo el rolido/cabeceo, no el giro del volante
 });
 // golpes de la carrocería: chispas, sacudón y daño según la velocidad real del impacto
 let pendingHits = [];
@@ -336,7 +340,7 @@ function repairCar(){
 // Manejo: acelerador y freno sobre las ruedas, volante en las de adelante; todo lo demás lo calcula el motor de física.
 // Corre siempre (también con el auto estacionado, para que quede apoyado y lo puedan mover los golpes).
 const FWD_SIGN = -1, STEER_SIGN = 1;   // convenciones de cannon-es: fuerza negativa = adelante
-const TUNE = { grip: 1.7, hand: .9, roll: .4, rollFast: .3, rollFrom: 85, rollSpan: 45, engine: 6000, steer: .58, crashFric: .06, spinMax: 6.5 };   // agarre de las gomas, agarre con freno de mano, influencia en el ladeo, motor y volante
+const TUNE = { grip: 1.7, hand: .9, roll: .4, rollFast: .3, rollFrom: 85, rollSpan: 45, engine: 6000, steer: .58, crashFric: .06, spinMax: 6.5, flipTorque: 14000, flipRoof: 1.8 };   // agarre de las gomas, agarre con freno de mano, influencia en el ladeo, motor y volante
 function updateCar(dt){
   const flipped = car.flip !== 0, dead = car.broken, ctl = driving && !flipped && !dead;
   const thr = ctl ? (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) : 0;
@@ -344,9 +348,10 @@ function updateCar(dt){
   const hand = driving && !flipped && !!keys.Space;
   chassis.quaternion.vmult(new CANNON.Vec3(0, 0, 1), _fwd); chassis.quaternion.vmult(new CANNON.Vec3(0, 1, 0), _up);
   const speed = chassis.velocity.dot(_fwd);
-  // R: enderezar el auto (volcado, de costado o trabado): lo levanta y lo deja derecho mirando para el mismo lado
-  if (driving && keys.KeyR && !car.rHeld && (flipped || Math.abs(speed) < 3)) placeCar(car.x, Math.max(car.y, 0) + .4, car.z, car.h);
-  car.rHeld = !!keys.KeyR;
+  // volcado (de costado o de techo) y casi quieto: A / D lo hacen rolar para volver a ponerlo sobre las ruedas, como en el GTA V
+  { const wheelsOn = vehicle.wheelInfos.filter(w => w.isInContact).length;
+    car.flipInput = driving && !dead && _up.y < .7 && chassis.velocity.length() < 6 && wheelsOn < 3 ? (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) : 0; }
+    car.flipping = Math.max(0, (car.flipping || 0) - dt);
   const noFuel = car.fuel <= 0;
   if (car.nitro <= 0) car.nitroLock = true; else if (car.nitro >= .25) car.nitroLock = false;   // vacío: no anda hasta recargar el 25 %
   const turbo = !!(ctl && (keys.ShiftLeft || keys.ShiftRight) && thr > 0 && car.nitro > 0 && !car.nitroLock && !noFuel);
@@ -633,7 +638,7 @@ function update(dt){
   if (driving) bhopHud.style.display = 'none'; else updateFoot(dt);
   updateFx(dt);
   promptEl.textContent = driving
-    ? (car.broken ? 'El auto está roto: no arranca (se repara desde el panel Admin)' : car.flip ? 'Volcaste: apretá R para enderezar el auto' : car.hp < 20 ? '¡El motor está por romperse!' : nearPump() && Math.abs(car.speed) < 1.5 ? (car.fuel < .999 ? (keys.KeyF ? 'Cargando nafta...' : 'Mantené F para cargar nafta') : 'Tanque lleno')
+    ? (car.broken ? 'El auto está roto: no arranca (se repara desde el panel Admin)' : car.flip ? 'Volcaste: usá A / D para darlo vuelta' : car.hp < 20 ? '¡El motor está por romperse!' : nearPump() && Math.abs(car.speed) < 1.5 ? (car.fuel < .999 ? (keys.KeyF ? 'Cargando nafta...' : 'Mantené F para cargar nafta') : 'Tanque lleno')
        : car.fuel <= 0 ? '¡Sin nafta! Andá despacio hasta la Shell' : car.fuel < .12 ? 'Queda poca nafta: cargá en la Shell' : '')
     : (nearComunaOut() ? 'E: entrar a la Comuna de Peyrano' : nearComunaIn() ? 'E: salir de la Comuna (volver a la plaza)' : nearCar() ? 'E: subir al auto' : '');
   carHud.style.display = driving ? 'block' : 'none';
