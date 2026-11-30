@@ -148,7 +148,7 @@ const nearPump = () => PUMPS.some(p => Math.hypot(car.x - p[0], car.z - p[1]) < 
 const RAMPS = [
   { x: 112, z: -655, ry: Math.PI, L: 8, W: 5, H: 1.6 },
   { x: 124, z: -655, ry: Math.PI, L: 5, W: 4, H: .8 },
-  { x: 112, z: -690, ry: 0, L: 8, W: 5, H: 1.6 }
+  { x: 112, z: -688, ry: 0, L: 9, W: 6, H: 1.4 }
 ];
 for (const r of RAMPS){
   const g = group(r.x, r.z, r.ry), ang = Math.atan2(r.H, r.L), Ls = Math.hypot(r.H, r.L);
@@ -195,7 +195,7 @@ function carGround(x, z, h, yRef){
   }
   return { y: y0 + lift, top, pitch: Math.atan(sp), roll: Math.atan(sr) };
 }
-const GRAV = 19, TIP = .85;   // gravedad y ángulo a partir del cual el auto se vuelca
+const GRAV = 19, GRAV_AIR = 10.5, TIP = .85;   // gravedad en el piso, gravedad en el aire (salto liviano, más divertido) y ángulo de vuelco
 function updateCar(dt){
   const flipped = car.flip !== 0;
   const thr = flipped ? 0 : (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
@@ -265,7 +265,8 @@ function updateCar(dt){
   const noclip = ADMIN.on && ADMIN.noclip;
   const stepDist = Math.hypot(car.vx * dt, car.vz * dt);
   const nSteps = noclip ? 1 : Math.max(1, Math.ceil(stepDist / .4));
-  const blocked = (x, z) => carGround(x, z, car.h, car.y).top > car.y + .5;
+  // en el aire es más permisivo: si roza el borde de una rampa o escalón se sube arriba en vez de chocar
+  const blocked = (x, z) => carGround(x, z, car.h, car.y).top > car.y + (car.air ? 1.1 : .5);
   let hitSpeed = 0;
   for (let stp = 0; stp < nSteps; stp++){
     const px = car.x, pz = car.z, mx = car.vx * dt / nSteps, mz = car.vz * dt / nSteps;
@@ -295,7 +296,9 @@ function updateCar(dt){
   const aLong = (vF - vF0) / Math.max(dt, 1e-3);
   if (!car.air){
     if (gr.y < car.y - .25){   // se terminó el piso (borde de rampa, bajada fuerte): sale volando
-      car.air = true; car.vy = Math.max(0, car.gv); car.pitchV = 0; car.rollV *= .5;
+      // salto: cuanto más rápido llegás a la rampa, más alto y más lejos sale
+      const sp = Math.hypot(car.vx, car.vz);
+      car.air = true; car.vy = car.gv > .3 ? car.gv * 1.25 + sp * .04 : Math.max(0, car.gv); car.pitchV = 0; car.rollV *= .5;
     } else {
       const dy = gr.y - car.y;
       if (dy > .03) car.suspV += Math.min(dy, .2) * 24;        // escalón (cordón, cantero): golpe en la suspensión
@@ -305,9 +308,9 @@ function updateCar(dt){
     }
   }
   if (car.air){
-    car.vy -= GRAV * dt; car.y += car.vy * dt;
-    car.pitchV *= Math.exp(-.8 * dt); car.rollV *= Math.exp(-.8 * dt);
-    car.pitchV -= .25 * dt;   // la trompa baja de a poco
+    car.vy -= GRAV_AIR * dt; car.y += car.vy * dt;
+    car.pitchV *= Math.exp(-.5 * dt); car.rollV *= Math.exp(-.5 * dt);
+    car.pitchV -= .12 * dt;   // la trompa baja de a poco
     car.pitch += car.pitchV * dt; car.roll += car.rollV * dt;
     if (car.y <= gr.y){   // aterrizaje
       const impact = -car.vy;
