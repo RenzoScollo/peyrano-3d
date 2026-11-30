@@ -280,8 +280,10 @@ export function createMultiplayer(env) {
       roomCode = cleanCode;
       room = mod.joinRoom({ appId: 'peyrano-3d-v1', rtcConfig: { iceServers: ICE_SERVERS } }, cleanCode);
 
-      [sendState, onState] = room.makeAction('st');
-      [sendEvt, onEvt] = room.makeAction('ev');
+      const [stSend, onState] = room.makeAction('st');
+      const [evSend, onEvt] = room.makeAction('ev');
+      sendState = stSend;
+      sendEvt = evSend;
 
       onState((d, id) => {
         const p = ensurePeer(id);
