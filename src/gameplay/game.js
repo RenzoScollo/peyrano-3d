@@ -2,6 +2,7 @@
 import * as CANNON from 'cannon-es';
 import { createHelicopter } from './helicopter.js';
 import { createAudioEngine } from './audio.js';
+import { createMultiplayer } from './multiplayer.js';
 export function startGame(ctx) {
   const {
     AB, AGUA_POLY, CELL, COMISARIA_POLY, G, MX, MZ, PLAZA_INM, PUMPS, REAL_BUILDINGS, ROAD_Y, S, SPAWN, THREE, TX0, TX1, TZ0, TZ1, W, abToLatLon, addCol, anims, balls, bikeWheels, boxIn, bx, camera, canvas, carHash, crowns, cylIn, darks, flat, group, hash, hk, inPlaza, inRailZone, inTownBox, lam, ledHeads, makeCar, mapFields, mapLabels, mapRects, mapRoads, mapStreetNames, palmCrowns, palmTrunks, pointOnRoad, poleIn, poles, renderer, roadLayer, roofs, scene, segs, signIn, sleepers, streetAt, sun, trims, trunks, updateSun, walkHash, walls
@@ -37,7 +38,7 @@ function makePlayer(){
   const armL = limb(-.33, 1.4), armR = limb(.33, 1.4);
   for (const A of [armL, armR]){ part(.14, .55, .17, shirt, 0, -.27, 0, A); part(.13, .14, .14, skin, 0, -.62, 0, A); }
   scene.add(g);
-  return { g, legL, legR, armL, armR };
+  return { g, legL, legR, armL, armR, shirtMat: shirt };
 }
 const P = makePlayer();
 const pos = new THREE.Vector3(SPAWN[0], 0, SPAWN[1]);
@@ -608,6 +609,7 @@ function afterStep(c, dt, me){
         emitSparks(worst.x, worst.y, worst.z, worst.nx, worst.nz, kmh / 6);
         camShake = Math.min(1.2, camShake + kmh / 60);
         audio.playCrash(Math.min(1.3, kmh / 55), true);
+        mp.broadcastSfx('crash', worst.x, worst.z, Math.min(1.3, kmh / 55));
         damageCar((kmh - 10) * .55); s.hitCd = .25;
       } else if (piso && worst.imp > 2){   // la carrocería golpeó el piso (caída fuerte, vuelco, panza en un cordón)
         camShake = Math.min(1.2, camShake + worst.imp * .08);
@@ -748,7 +750,7 @@ const {
   logoTex, emitSparks, emitSmoke,
   addCamShake: v => { camShake = Math.min(1.2, camShake + v); },
   isAdminInf: () => !!(ADMIN.on && ADMIN.inf),
-  onCrash: (p, m) => audio.playCrash(p, m),
+  onCrash: (p, m) => { audio.playCrash(p, m); mp.broadcastSfx('crash', heli.x, heli.z, p); },
   onBump: k => audio.playBump(k),
 });
 function clearAllVehicles(){
@@ -766,6 +768,27 @@ function clearAllVehicles(){
   cur = car = CAR = chassis = vehicle = null;
   despawnHeli();
 }
+
+/* =========================================================
+   Multijugador P2P (WebRTC sin servidor — Trystero/MQTT)
+   ========================================================= */
+let mpStatusCb = null;
+const mp = createMultiplayer({
+  THREE, CANNON, lam, scene, world, matChassis, logoTex, CAR_DEFS, audio,
+  getLocalState: () => {
+    if (flying) return { mode: 'heli', x: HELI.g.position.x, y: HELI.g.position.y, z: HELI.g.position.z, q: HELI.g.quaternion, facing: heli.h, speed: heli.speed, rpm: heli.rpm, onGround: heli.grounded };
+    if (driving && cur) return { mode: 'car', carKey: cur.key, x: CAR.g.position.x, y: CAR.g.position.y, z: CAR.g.position.z, q: CAR.g.quaternion, facing: car.h, speed: car.speed, steer: car.steer, turbo: car.turbo, onGround: true };
+    return { mode: 'foot', x: pos.x, y: pos.y, z: pos.z, facing, speed: vel.length(), onGround };
+  },
+  getLocalTime: () => ctx.dayNight ? { hour: ctx.dayNight.state.hour, paused: ctx.dayNight.state.paused } : { hour: 13, paused: false },
+  onRemoteTime: (h, p) => { if (!ctx.dayNight) return; ctx.dayNight.applyHour(h); ctx.dayNight.state.paused = p; ctx.dayNight.updateLamps(pos.x, pos.z); updateSun(pos.x, pos.z); },
+  onStatusChange: st => mpStatusCb?.(st),
+  onChatLock: (open, relock) => {
+    if (open) { for (const k in keys) keys[k] = false; if (document.pointerLockElement) { skipPause = true; document.exitPointerLock?.(); } }
+    else if (relock && GS === 'play') lockMouse();
+  },
+});
+P.shirtMat.color.set(mp.playerColor);
 streamStatics(pos.x, pos.z, true, heli.x, heli.z);
 
 // Altura del suelo caminable bajo (x, z): calles (ROAD_Y = 0.015), veredas y edificios/manzanas al mismo nivel (0.095), escaleras con step-up automático
@@ -885,12 +908,14 @@ applyOpts(false);
 addEventListener('pointerdown', () => audio.unlock(), { passive: true });
 addEventListener('keydown', () => audio.unlock(), { passive: true });
 document.addEventListener('pointerlockchange', () => {
-  if (document.pointerLockElement !== canvas && GS === 'play'){ if (skipPause) skipPause = false; else if (!vehMenuOpen) openPause(); }
+  if (document.pointerLockElement !== canvas && GS === 'play'){ if (skipPause) skipPause = false; else if (!vehMenuOpen && !mp.chatOpen) openPause(); }
 });
 addEventListener('keydown', e => {
-  if (GS !== 'play'){ if (e.code === 'Escape') menuEsc(); if (e.code === 'Space') e.preventDefault(); return; }
+  if (GS !== 'play'){ if (e.code === 'Escape') menuEsc(); if (e.code === 'Space' && e.target.tagName !== 'INPUT') e.preventDefault(); return; }
+  if (mp.chatOpen) return;
   if (vehMenuOpen){ if (e.code === 'Escape') closeVehMenu(); return; }
   if (e.code === 'Escape' && document.pointerLockElement !== canvas){ openPause(); return; }
+  if (e.code === 'KeyT' && !e.repeat && mp.connected){ e.preventDefault(); mp.openChat(); return; }
   keys[e.code] = true; if (e.code === 'KeyM') toggleBig(); if (e.code === 'KeyE' && !e.repeat){ if (!toggleComuna()) toggleVehicle(); } if (e.code === 'Space') e.preventDefault(); });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
@@ -898,15 +923,15 @@ let dragging = false;
 canvas.addEventListener('mousedown', () => { dragging = true; });
 addEventListener('mouseup', () => { dragging = false; });
 const lockMouse = () => { try { const p = canvas.requestPointerLock?.(); p?.catch?.(() => {}); } catch (e) {} };
-canvas.addEventListener('click', () => { if (GS === 'play' && !vehMenuOpen && document.pointerLockElement !== canvas) lockMouse(); });
+canvas.addEventListener('click', () => { if (GS === 'play' && !vehMenuOpen && !mp.chatOpen && document.pointerLockElement !== canvas) lockMouse(); });
 addEventListener('mousemove', e => {
-  if (GS === 'play' && !vehMenuOpen && (document.pointerLockElement === canvas || dragging)){
+  if (GS === 'play' && !vehMenuOpen && !mp.chatOpen && (document.pointerLockElement === canvas || dragging)){
     const k = .0025 * OPT.sens;
     yaw -= e.movementX * k; lastMouse = performance.now() / 1000;
     pitch = Math.min(1.35, Math.max(-.45, pitch + e.movementY * k * (OPT.invY ? -1 : 1)));
   }
 });
-addEventListener('wheel', e => { if (GS === 'play' && !vehMenuOpen) dist = Math.min(flying ? 26 : 15, Math.max(2.5, dist * (e.deltaY > 0 ? 1.1 : .9))); }, { passive: true });
+addEventListener('wheel', e => { if (GS === 'play' && !vehMenuOpen && !mp.chatOpen) dist = Math.min(flying ? 26 : 15, Math.max(2.5, dist * (e.deltaY > 0 ? 1.1 : .9))); }, { passive: true });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); pauseDirty = true; });
 
 const lerpAngle = (a, b, t) => { let d = ((b - a + Math.PI) % (Math.PI*2) + Math.PI*2) % (Math.PI*2) - Math.PI; return a + d * t; };
@@ -1069,6 +1094,7 @@ function update(dt){
   camera.lookAt(tgt);
 
   updateSun(pos.x, pos.z);
+  mp.update(dt, clock.elapsedTime);
 }
 
 /* =========================================================
@@ -1338,6 +1364,12 @@ function drawMini(){
     mc.fillStyle = '#38bdf8'; mc.strokeStyle = '#fff'; mc.lineWidth = 2;
     mc.beginPath(); mc.arc(hx, hz, 5.5, 0, Math.PI * 2); mc.fill(); mc.stroke();
   }
+  for (const rm of mp.getRemoteMarkers()){
+    let rx = (rm.x - pos.x) / OSC, rz = (rm.z - pos.z) / OSC; const l = Math.hypot(rx, rz);
+    if (l > 88){ rx *= 88 / l; rz *= 88 / l; }
+    mc.fillStyle = rm.color; mc.strokeStyle = '#fff'; mc.lineWidth = 2;
+    mc.beginPath(); mc.arc(rx, rz, 6, 0, Math.PI * 2); mc.fill(); mc.stroke();
+  }
   drawArrow(mc, 0, 0, 9);
   mc.restore();
 }
@@ -1376,6 +1408,10 @@ function drawBig(){
     bc.fillStyle = c === cur ? '#e0302a' : '#f2c21b'; bc.fillRect(c.state.x / OSC - 6 / k, c.state.z / OSC - 6 / k, 12 / k, 12 / k);
   }
   if (!flying && heli.spawned){ bc.fillStyle = '#38bdf8'; bc.beginPath(); bc.arc(heli.x / OSC, heli.z / OSC, 7 / k, 0, Math.PI * 2); bc.fill(); }
+  for (const rm of mp.getRemoteMarkers()){
+    bc.fillStyle = rm.color; bc.strokeStyle = '#fff'; bc.lineWidth = 2 / k;
+    bc.beginPath(); bc.arc(rm.x / OSC, rm.z / OSC, 7.5 / k, 0, Math.PI * 2); bc.fill(); bc.stroke();
+  }
   drawArrow(bc, pos.x / OSC, pos.z / OSC, 10 / k);
   const M = bc.getTransform(); bigM = M;
   bc.restore();
@@ -1597,9 +1633,9 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
   };
   $('adCol').onchange = e => { colVis = e.target.checked; rebuildColVis(); pauseDirty = true; };
   $('adSpd').oninput = e => { ADMIN.speed = +e.target.value; sync(); };
-  $('adTime').oninput = e => { if (!dn) return; dn.applyHour(+e.target.value); dn.updateLamps(pos.x, pos.z); updateSun(pos.x, pos.z); syncTime(); pauseDirty = true; };
-  $('adPauseT').onchange = e => { if (!dn) return; dn.state.paused = e.target.checked; syncTime(); };
-  const setPreset = h => { if (!dn) return; dn.applyHour(h); dn.updateLamps(pos.x, pos.z); updateSun(pos.x, pos.z); syncTime(); pauseDirty = true; };
+  $('adTime').oninput = e => { if (!dn) return; dn.applyHour(+e.target.value); dn.updateLamps(pos.x, pos.z); updateSun(pos.x, pos.z); mp.broadcastTime(dn.state.hour, dn.state.paused); syncTime(); pauseDirty = true; };
+  $('adPauseT').onchange = e => { if (!dn) return; dn.state.paused = e.target.checked; mp.broadcastTime(dn.state.hour, dn.state.paused); syncTime(); };
+  const setPreset = h => { if (!dn) return; dn.applyHour(h); dn.updateLamps(pos.x, pos.z); updateSun(pos.x, pos.z); mp.broadcastTime(dn.state.hour, dn.state.paused); syncTime(); pauseDirty = true; };
   $('adDay').onclick = () => setPreset(13.0);
   $('adDusk').onclick = () => setPreset(18.25);
   $('adNight').onclick = () => setPreset(22.5);
@@ -1935,9 +1971,11 @@ function cineFrame(dt){
 function showMenu(mode){
   GS = mode;
   closeVehMenu();
+  mp.closeChat(false);
   audio.setPaused(true);
   menuEl.className = mode === 'pause' ? 'pause' : 'title'; menuEl.style.display = 'flex';
   mainCard.style.display = 'block'; optsEl.style.display = 'none';
+  const mpCardEl = document.getElementById('mpCard'); if (mpCardEl) mpCardEl.style.display = 'none';
   mPlay.textContent = mode === 'pause' ? 'REANUDAR' : 'JUGAR';
   document.body.classList.add('nohud'); bhopHud.style.display = 'none';
   for (const k in keys) keys[k] = false;
@@ -1957,6 +1995,8 @@ function startPlay(){
   GS = 'play'; clock.getDelta(); lockMouse();
 }
 function menuEsc(){
+  const mpCardEl = document.getElementById('mpCard');
+  if (mpCardEl && mpCardEl.style.display !== 'none'){ mpCardEl.style.display = 'none'; mainCard.style.display = 'block'; return; }
   if (optsEl.style.display !== 'none'){ optsEl.style.display = 'none'; mainCard.style.display = 'block'; return; }
   if (GS === 'pause' && performance.now() - pausedAt > 400) startPlay();   // (el mismo ESC que abrió la pausa no la cierra)
 }
@@ -1989,6 +2029,65 @@ document.getElementById('byeBack').onclick = () => { byeEl.style.display = 'none
   $('mOpts').onclick = () => { fill(); mainCard.style.display = 'none'; optsEl.style.display = 'block'; };
   $('oBack').onclick = () => { optsEl.style.display = 'none'; mainCard.style.display = 'block'; };
   $('oReset').onclick = () => { Object.assign(OPT, OPT_DEF); applyOpts(); fill(); };
+}
+// panel de MULTIJUGADOR (WebRTC P2P)
+{
+  const $ = id => document.getElementById(id);
+  const mpCard = $('mpCard'), nameIn = $('mpName'), roomIn = $('mpRoom'), colsEl = $('mpColors'), stEl = $('mpStatus');
+  const joinBtn = $('mpJoin'), copyBtn = $('mpCopy'), leaveBtn = $('mpLeave');
+  let selColor = mp.playerColor;
+  const renderSwatches = () => {
+    colsEl.innerHTML = mp.SHIRT_COLORS.map(c => `<button type="button" class="mp-sw${c === selColor ? ' sel' : ''}" data-c="${c}" style="background:${c}"></button>`).join('');
+  };
+  colsEl.addEventListener('click', e => {
+    const sw = e.target.closest('.mp-sw'); if (!sw) return;
+    selColor = sw.dataset.c; P.shirtMat.color.set(selColor); renderSwatches();
+  });
+  const syncMpUi = (st = {}) => {
+    const conn = st.connected ?? mp.connected;
+    const ing = st.connecting ?? mp.connecting;
+    leaveBtn.style.display = conn ? 'block' : 'none';
+    joinBtn.disabled = !!ing;
+    joinBtn.textContent = ing ? 'CONECTANDO...' : conn ? 'CAMBIAR SALA' : 'ENTRAR';
+    if (st.error) stEl.textContent = '⚠ ' + st.error;
+    else if (ing) stEl.textContent = 'Conectando a la sala "' + (st.roomCode || roomIn.value) + '"...';
+    else if (conn) stEl.textContent = `🟢 Conectado a "${mp.roomCode}" (${1 + mp.peerCount} en sala)`;
+    else stEl.textContent = 'Elegí un código de sala igual que tus amigos.';
+  };
+  mpStatusCb = syncMpUi;
+  const openMpPanel = () => {
+    nameIn.value = mp.playerName;
+    if (!roomIn.value) roomIn.value = mp.roomCode || new URLSearchParams(location.search).get('sala') || 'peyrano';
+    renderSwatches();
+    syncMpUi();
+    mainCard.style.display = 'none'; optsEl.style.display = 'none'; mpCard.style.display = 'block';
+  };
+  $('mMp').onclick = openMpPanel;
+  $('mpBack').onclick = () => { mpCard.style.display = 'none'; mainCard.style.display = 'block'; };
+  copyBtn.onclick = () => {
+    const code = (roomIn.value || 'peyrano').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'peyrano';
+    roomIn.value = code;
+    const url = mp.getInviteUrl(code);
+    navigator.clipboard?.writeText(url).catch(() => {});
+    stEl.textContent = '✓ Link copiado: ' + url;
+  };
+  leaveBtn.onclick = () => { mp.leave(); syncMpUi(); };
+  joinBtn.onclick = async () => {
+    const code = (roomIn.value || 'peyrano').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'peyrano';
+    roomIn.value = code;
+    P.shirtMat.color.set(selColor);
+    const res = await mp.join(code, nameIn.value, selColor);
+    if (res.ok) {
+      try { const u = new URL(location.href); u.searchParams.set('sala', code); history.replaceState(null, '', u); } catch (e) {}
+      startPlay();
+    } else syncMpUi({ error: res.error });
+  };
+  // Si entraron por link de invitación (?sala=codigo), abrir directo el panel con el código precargado
+  const urlRoom = new URLSearchParams(location.search).get('sala');
+  if (urlRoom) {
+    roomIn.value = urlRoom;
+    setTimeout(() => { if (GS === 'menu') openMpPanel(); }, 0);
+  }
 }
 
 const clock = new THREE.Clock();
@@ -2023,5 +2122,5 @@ function loop(){
 }
 showMenu('menu');
 loop();
-window.__game = { pos, get car(){ return car; }, get chassis(){ return chassis; }, get vehicle(){ return vehicle; }, cars, SHELL_BAYS, getOrSpawnCar, clearAllVehicles, setCurrent, placeCar, CAR_DEFS, heli, placeHeli, despawnHeli, heliBody, repairHeli, openVehMenu, audio, TUNE, segs, houses: walls.list.length, trees: trunks.list.length, view: (p, d, y) => { pitch = p; dist = d; yaw = y; } };
+window.__game = { pos, get car(){ return car; }, get chassis(){ return chassis; }, get vehicle(){ return vehicle; }, cars, SHELL_BAYS, getOrSpawnCar, clearAllVehicles, setCurrent, placeCar, CAR_DEFS, heli, placeHeli, despawnHeli, heliBody, repairHeli, openVehMenu, audio, mp, TUNE, segs, houses: walls.list.length, trees: trunks.list.length, view: (p, d, y) => { pitch = p; dist = d; yaw = y; } };
 }

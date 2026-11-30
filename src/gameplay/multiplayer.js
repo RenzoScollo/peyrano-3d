@@ -1,0 +1,484 @@
+// Multijugador Peer-to-Peer por WebRTC (Trystero/MQTT — sin servidor propio, compatible con GitHub Pages)
+// Sincroniza jugadores a pie, autos y helicópteros con interpolación suave, colisiones cinemáticas en cannon-es,
+// etiquetas flotantes, chat rápido (T), marcadores en minimapa/mapa grande y hora del día.
+import { buildHeliMesh } from './helicopter.js';
+
+const TRYSTERO_URLS = [
+  'https://cdn.jsdelivr.net/npm/trystero@0.22.0/mqtt/+esm',
+  'https://esm.sh/trystero@0.22.0/mqtt',
+];
+const ICE_SERVERS = [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'stun:stun1.l.google.com:19302' },
+  { urls: 'stun:stun.cloudflare.com:3478' },
+];
+const SHIRT_COLORS = ['#2f6fb5', '#d9483b', '#2e9a55', '#e6a817', '#8b5cf6', '#ec4899'];
+
+export function createMultiplayer(env) {
+  const {
+    THREE, CANNON, lam, scene, world, matChassis, logoTex, CAR_DEFS,
+    getLocalState, onRemoteTime, getLocalTime, onStatusChange, onChatLock,
+    audio,
+  } = env;
+
+  let trysteroMod = null;
+  let room = null, sendState = null, sendEvt = null, selfId = '';
+  let roomCode = '', connected = false, connecting = false;
+  let playerName = localStorage.getItem('peyrano-mp-name') || ('Vecino_' + Math.floor(100 + Math.random() * 900));
+  let playerColor = localStorage.getItem('peyrano-mp-color') || SHIRT_COLORS[Math.floor(Math.random() * SHIRT_COLORS.length)];
+
+  const peers = new Map(); // peerId -> { id, name, color, mode, carKey, avatar, veh, body, tag, ... }
+  let sendAcc = 0, chatOpen = false;
+  const SEND_HZ = 20;
+
+  // ---- Helpers 3D para avatares y nametags remotos ----
+  function makeRemoteAvatar(hexCol) {
+    const g = new THREE.Group();
+    const M = c => lam({ color: c });
+    const skin = M(0xe0b08a), shirt = M(hexCol), pants = M(0x2b2f3a), shoe = M(0x1f1f1f), hair = M(0x3a2616);
+    const part = (w, h, d, m, x, y, z, parent = g) => {
+      const me = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+      me.position.set(x, y, z); me.castShadow = true; parent.add(me); return me;
+    };
+    part(.5, .62, .28, shirt, 0, 1.12, 0);
+    part(.48, .12, .27, pants, 0, .82, 0);
+    part(.3, .32, .3, skin, 0, 1.63, 0);
+    part(.32, .1, .32, hair, 0, 1.82, -.01);
+    part(.32, .2, .06, hair, 0, 1.7, -.16);
+    part(.06, .05, .02, M(0x111111), -.07, 1.66, .155);
+    part(.06, .05, .02, M(0x111111),  .07, 1.66, .155);
+    const limb = (x, y) => { const p = new THREE.Group(); p.position.set(x, y, 0); g.add(p); return p; };
+    const legL = limb(-.13, .8), legR = limb(.13, .8);
+    for (const L of [legL, legR]) { part(.21, .7, .23, pants, 0, -.35, 0, L); part(.22, .1, .32, shoe, 0, -.75, .04, L); }
+    const armL = limb(-.33, 1.4), armR = limb(.33, 1.4);
+    for (const A of [armL, armR]) { part(.14, .55, .17, shirt, 0, -.27, 0, A); part(.13, .14, .14, skin, 0, -.62, 0, A); }
+    scene.add(g);
+    return { g, legL, legR, armL, armR, shirtMat: shirt };
+  }
+
+  function makeNameTag(text, dotColor) {
+    const cv = document.createElement('canvas'); cv.width = 320; cv.height = 72;
+    const c = cv.getContext('2d');
+    const draw = (t, col) => {
+      c.clearRect(0, 0, 320, 72);
+      c.font = 'bold 26px system-ui, Segoe UI, sans-serif';
+      const tw = Math.min(250, c.measureText(t).width);
+      const w = tw + 46, x = (320 - w) / 2;
+      c.fillStyle = 'rgba(14, 20, 28, 0.78)';
+      c.beginPath(); c.roundRect(x, 12, w, 46, 23); c.fill();
+      c.strokeStyle = 'rgba(255,255,255,0.28)'; c.lineWidth = 2; c.stroke();
+      c.fillStyle = col || '#f2c21b';
+      c.beginPath(); c.arc(x + 22, 35, 7, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#ffffff'; c.textAlign = 'left'; c.textBaseline = 'middle';
+      c.fillText(t.slice(0, 18), x + 36, 36);
+    };
+    draw(text, dotColor);
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+    sp.scale.set(2.8, .63, 1);
+    sp.renderOrder = 10;
+    scene.add(sp);
+    return { sp, tex, update(t, col) { draw(t, col); tex.needsUpdate = true; } };
+  }
+
+  // ---- UI: HUD de sala (arriba a la derecha) + Chat rápido (abajo izquierda/centro) ----
+  const hudEl = document.createElement('div');
+  hudEl.id = 'mpHud';
+  hudEl.innerHTML = `
+    <div class="mph-row">
+      <span class="mph-dot"></span>
+      <span id="mphTitle">Sala</span>
+      <button id="mphCopy" title="Copiar link de invitación">🔗 Copiar link</button>
+    </div>
+    <div id="mphPeers" class="mph-peers"></div>
+    <div class="mph-hint"><b>T</b>: chat · <b>Esc</b>: menú</div>`;
+  document.body.appendChild(hudEl);
+
+  const chatWrap = document.createElement('div');
+  chatWrap.id = 'mpChat';
+  chatWrap.innerHTML = `<div id="mpLog"></div><input id="mpIn" type="text" maxlength="120" placeholder="Escribí un mensaje y apretá Enter...">`;
+  document.body.appendChild(chatWrap);
+  const logEl = chatWrap.querySelector('#mpLog');
+  const inEl = chatWrap.querySelector('#mpIn');
+
+  function pushChat(who, msg, col = '#f2c21b') {
+    const line = document.createElement('div');
+    line.className = 'mpc-line';
+    line.innerHTML = who
+      ? `<b style="color:${col}">${esc(who)}:</b> ${esc(msg)}`
+      : `<span class="mpc-sys">${esc(msg)}</span>`;
+    logEl.appendChild(line);
+    while (logEl.children.length > 7) logEl.removeChild(logEl.firstChild);
+    setTimeout(() => { line.style.opacity = '0'; setTimeout(() => line.remove(), 600); }, 13000);
+  }
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  function refreshHud() {
+    if (!connected) { hudEl.style.display = 'none'; chatWrap.style.display = 'none'; return; }
+    hudEl.style.display = 'block';
+    chatWrap.style.display = 'flex';
+    const count = 1 + peers.size;
+    hudEl.querySelector('#mphTitle').textContent = `Sala: ${roomCode} · ${count} ${count === 1 ? 'jugador' : 'jugadores'}`;
+    const list = [`<span style="color:${playerColor}">●</span> ${esc(playerName)} (vos)`];
+    for (const p of peers.values()) list.push(`<span style="color:${p.color}">●</span> ${esc(p.name)}`);
+    hudEl.querySelector('#mphPeers').innerHTML = list.join('<br>');
+    onStatusChange?.({ connected, connecting, roomCode, count });
+  }
+
+  hudEl.querySelector('#mphCopy').onclick = () => copyInviteLink(hudEl.querySelector('#mphCopy'));
+
+  function getInviteUrl(code = roomCode) {
+    const url = new URL(location.href);
+    url.searchParams.set('sala', code);
+    return url.toString();
+  }
+
+  function copyInviteLink(btn) {
+    const code = (roomCode || '').trim();
+    if (!code) return;
+    const url = getInviteUrl(code);
+    navigator.clipboard?.writeText(url).catch(() => {});
+    if (btn) {
+      const old = btn.textContent;
+      btn.textContent = '✓ ¡Copiado!';
+      setTimeout(() => { btn.textContent = old; }, 1600);
+    }
+    pushChat('', 'Link de invitación copiado: ' + url);
+  }
+
+  function openChat() {
+    if (!connected || chatOpen) return;
+    chatOpen = true;
+    inEl.style.display = 'block';
+    inEl.value = '';
+    inEl.focus();
+    onChatLock?.(true);
+  }
+
+  function closeChat(relock = true) {
+    if (!chatOpen) return;
+    chatOpen = false;
+    inEl.blur();
+    inEl.style.display = 'none';
+    onChatLock?.(false, relock);
+  }
+
+  inEl.addEventListener('keydown', e => {
+    e.stopPropagation();
+    if (e.code === 'Escape') { e.preventDefault(); closeChat(true); }
+    else if (e.code === 'Enter') {
+      e.preventDefault();
+      const txt = inEl.value.trim();
+      if (txt && sendEvt) {
+        sendEvt({ t: 'chat', n: playerName, c: playerColor, m: txt });
+        pushChat(playerName, txt, playerColor);
+      }
+      closeChat(true);
+    }
+  });
+
+  // ---- Manejo de peers remotos ----
+  function destroyPeerVehicle(p) {
+    if (p.veh) {
+      scene.remove(p.veh.g);
+      p.veh = null;
+    }
+    if (p.body) {
+      if (world.bodies.includes(p.body)) world.removeBody(p.body);
+      p.body = null;
+    }
+    p.vehType = '';
+  }
+
+  function setPeerVehicle(p, mode, carKey) {
+    const want = mode === 'heli' ? 'heli' : (mode === 'car' && CAR_DEFS[carKey] ? carKey : '');
+    if (p.vehType === want) return;
+    destroyPeerVehicle(p);
+    p.vehType = want;
+    if (!want) {
+      p.avatar.g.visible = true;
+      return;
+    }
+    p.avatar.g.visible = false;
+    if (want === 'heli') {
+      p.veh = buildHeliMesh({ THREE, lam, scene, logoTex, withLight: false });
+      const b = new CANNON.Body({ mass: 0, type: CANNON.Body.KINEMATIC, material: matChassis });
+      b.addShape(new CANNON.Box(new CANNON.Vec3(.98, .75, 1.9)), new CANNON.Vec3(0, 1.15, .15));
+      b.kind = 'remote';
+      world.addBody(b);
+      p.body = b;
+    } else {
+      const def = CAR_DEFS[want];
+      p.veh = def.make();
+      const b = new CANNON.Body({ mass: 0, type: CANNON.Body.KINEMATIC, material: matChassis });
+      b.addShape(new CANNON.Box(new CANNON.Vec3(def.wx + .12, .55, def.len / 2)), new CANNON.Vec3(0, .75, 0));
+      b.kind = 'remote';
+      world.addBody(b);
+      p.body = b;
+    }
+  }
+
+  function ensurePeer(id) {
+    let p = peers.get(id);
+    if (p) return p;
+    const col = SHIRT_COLORS[Math.abs(id.split('').reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7)) % SHIRT_COLORS.length];
+    p = {
+      id, name: 'Jugador', color: col,
+      mode: 'foot', carKey: '', vehType: '', veh: null, body: null,
+      avatar: makeRemoteAvatar(col),
+      tag: makeNameTag('Jugador', col),
+      pos: new THREE.Vector3(0, -100, 0), tgtPos: new THREE.Vector3(0, -100, 0),
+      q: new THREE.Quaternion(), tgtQ: new THREE.Quaternion(),
+      facing: 0, tgtFacing: 0, speed: 0, steer: 0, turbo: false, rpm: 0,
+      onGround: true, phase: 0, hasState: false, lastSeen: performance.now(),
+    };
+    peers.set(id, p);
+    refreshHud();
+    return p;
+  }
+
+  function removePeer(id) {
+    const p = peers.get(id);
+    if (!p) return;
+    pushChat('', `${p.name} salió de la sala`);
+    destroyPeerVehicle(p);
+    scene.remove(p.avatar.g);
+    scene.remove(p.tag.sp);
+    p.tag.tex.dispose();
+    peers.delete(id);
+    refreshHud();
+  }
+
+  // ---- Conexión / Desconexión WebRTC (Trystero MQTT) ----
+  async function loadTrystero() {
+    if (trysteroMod) return trysteroMod;
+    for (const url of TRYSTERO_URLS) {
+      try {
+        trysteroMod = await import(url);
+        if (trysteroMod && trysteroMod.joinRoom) return trysteroMod;
+      } catch (e) { console.warn('[MP] Falló CDN:', url, e); }
+    }
+    throw new Error('No se pudo cargar el módulo WebRTC (revisá tu conexión a internet)');
+  }
+
+  async function join(code, name, color) {
+    const cleanCode = String(code || 'peyrano').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 24) || 'peyrano';
+    playerName = String(name || playerName).trim().slice(0, 18) || 'Vecino';
+    if (color) playerColor = color;
+    try {
+      localStorage.setItem('peyrano-mp-name', playerName);
+      localStorage.setItem('peyrano-mp-color', playerColor);
+    } catch (e) {}
+
+    leave(true);
+    connecting = true;
+    onStatusChange?.({ connected: false, connecting: true, roomCode: cleanCode, count: 1 });
+
+    try {
+      const mod = await loadTrystero();
+      selfId = mod.selfId;
+      roomCode = cleanCode;
+      room = mod.joinRoom({ appId: 'peyrano-3d-v1', rtcConfig: { iceServers: ICE_SERVERS } }, cleanCode);
+
+      [sendState, onState] = room.makeAction('st');
+      [sendEvt, onEvt] = room.makeAction('ev');
+
+      onState((d, id) => {
+        const p = ensurePeer(id);
+        p.lastSeen = performance.now();
+        if (d.n && (d.n !== p.name || d.c !== p.color)) {
+          p.name = String(d.n).slice(0, 18);
+          if (d.c) { p.color = d.c; p.avatar.shirtMat.color.set(d.c); }
+          p.tag.update(p.name, p.color);
+          refreshHud();
+        }
+        p.mode = d.m || 'foot';
+        p.carKey = d.k || '';
+        setPeerVehicle(p, p.mode, p.carKey);
+        p.tgtPos.set(d.x || 0, d.y || 0, d.z || 0);
+        if (d.q) p.tgtQ.set(d.q[0], d.q[1], d.q[2], d.q[3]);
+        p.tgtFacing = d.f || 0;
+        p.speed = d.s || 0;
+        p.steer = d.st || 0;
+        p.turbo = !!d.tb;
+        p.rpm = d.r || 0;
+        p.onGround = d.g !== 0;
+        if (!p.hasState) {
+          p.pos.copy(p.tgtPos);
+          p.q.copy(p.tgtQ);
+          p.facing = p.tgtFacing;
+          p.hasState = true;
+        }
+      });
+
+      onEvt((e, id) => {
+        const p = ensurePeer(id);
+        if (e.t === 'hi') {
+          if (e.n) { p.name = String(e.n).slice(0, 18); }
+          if (e.c) { p.color = e.c; p.avatar.shirtMat.color.set(e.c); }
+          p.tag.update(p.name, p.color);
+          pushChat('', `${p.name} entró a Peyrano`);
+          refreshHud();
+        } else if (e.t === 'chat' && e.m) {
+          pushChat(e.n || p.name, e.m, e.c || p.color);
+        } else if (e.t === 'time' && typeof e.h === 'number') {
+          onRemoteTime?.(e.h, !!e.p);
+        } else if (e.t === 'sfx' && audio) {
+          const loc = getLocalState();
+          const dist = Math.hypot((e.x || 0) - loc.x, (e.z || 0) - loc.z);
+          if (dist < 75) {
+            const k = Math.max(.1, 1 - dist / 75);
+            if (e.k === 'crash') audio.playCrash((e.v || .8) * k, true);
+            else if (e.k === 'spawn') audio.playSpawn();
+          }
+        }
+      });
+
+      room.onPeerJoin(id => {
+        ensurePeer(id);
+        sendEvt({ t: 'hi', n: playerName, c: playerColor }, id);
+        // El jugador con menor selfId sincroniza la hora del día con el recién llegado
+        const allIds = [selfId, ...peers.keys()].sort();
+        if (allIds[0] === selfId && getLocalTime) {
+          const tm = getLocalTime();
+          sendEvt({ t: 'time', h: tm.hour, p: tm.paused }, id);
+        }
+        refreshHud();
+      });
+
+      room.onPeerLeave(id => removePeer(id));
+
+      connected = true;
+      connecting = false;
+      pushChat('', `Conectado a la sala "${cleanCode}". Compartí el link para jugar con amigos.`);
+      refreshHud();
+      return { ok: true, roomCode: cleanCode };
+    } catch (err) {
+      connecting = false;
+      connected = false;
+      onStatusChange?.({ connected: false, connecting: false, roomCode: '', count: 1, error: err.message });
+      return { ok: false, error: err.message };
+    }
+  }
+
+  function leave(silent = false) {
+    closeChat(false);
+    if (room) {
+      try { room.leave(); } catch (e) {}
+      room = null; sendState = null; sendEvt = null;
+    }
+    for (const id of [...peers.keys()]) removePeer(id);
+    connected = false; connecting = false; roomCode = '';
+    if (!silent) refreshHud();
+  }
+
+  function broadcastTime(hour, paused) {
+    if (connected && sendEvt) sendEvt({ t: 'time', h: hour, p: !!paused });
+  }
+
+  function broadcastSfx(kind, x, z, val = 1) {
+    if (connected && sendEvt) sendEvt({ t: 'sfx', k: kind, x, z, v: val });
+  }
+
+  const lerpAngle = (a, b, t) => {
+    const d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+    return a + d * t;
+  };
+
+  function update(dt, elapsed) {
+    if (!connected) return;
+
+    // 1) Enviar estado local a 20 Hz
+    sendAcc += dt;
+    if (sendAcc >= 1 / SEND_HZ && sendState && peers.size > 0) {
+      sendAcc = 0;
+      const s = getLocalState();
+      sendState({
+        n: playerName, c: playerColor,
+        m: s.mode, k: s.carKey || '',
+        x: +s.x.toFixed(2), y: +s.y.toFixed(2), z: +s.z.toFixed(2),
+        f: +s.facing.toFixed(3),
+        q: s.q ? [+s.q.x.toFixed(4), +s.q.y.toFixed(4), +s.q.z.toFixed(4), +s.q.w.toFixed(4)] : null,
+        s: +s.speed.toFixed(2),
+        st: +(s.steer || 0).toFixed(3),
+        tb: s.turbo ? 1 : 0,
+        r: +(s.rpm || 0).toFixed(2),
+        g: s.onGround ? 1 : 0,
+      });
+    }
+
+    // 2) Interpolar y animar todos los jugadores remotos a 60 FPS
+    const k = 1 - Math.exp(-14 * dt);
+    for (const p of peers.values()) {
+      if (!p.hasState) continue;
+      p.pos.lerp(p.tgtPos, k);
+      p.q.slerp(p.tgtQ, k);
+      p.facing = lerpAngle(p.facing, p.tgtFacing, k);
+
+      if (p.mode === 'foot') {
+        p.phase += dt * Math.abs(p.speed) * 2.1;
+        const amp = Math.min(Math.abs(p.speed) / 5, 1) * .8;
+        const sw = p.onGround ? Math.sin(p.phase) * amp : .5;
+        p.avatar.legL.rotation.x = sw;
+        p.avatar.legR.rotation.x = p.onGround ? -sw : -.3;
+        p.avatar.armL.rotation.x = p.onGround ? -sw * .8 : -2.4;
+        p.avatar.armR.rotation.x = p.onGround ? sw * .8 : -2.4;
+        p.avatar.g.position.set(p.pos.x, p.pos.y + (p.onGround ? Math.abs(Math.cos(p.phase)) * amp * .08 : 0), p.pos.z);
+        p.avatar.g.rotation.y = p.facing;
+        p.tag.sp.position.set(p.pos.x, p.pos.y + 2.35, p.pos.z);
+      } else if (p.veh) {
+        p.veh.g.position.copy(p.pos);
+        p.veh.g.quaternion.copy(p.q);
+        if (p.body) {
+          p.body.position.set(p.pos.x, p.pos.y, p.pos.z);
+          p.body.quaternion.set(p.q.x, p.q.y, p.q.z, p.q.w);
+        }
+        if (p.mode === 'heli') {
+          const spin = p.rpm * 26 * dt;
+          p.veh.mainRotor.rotation.y += spin;
+          p.veh.tailRotor.rotation.x += spin * 3.8;
+          p.veh.blurMat.opacity = Math.max(0, Math.min(.28, (p.rpm - .45) * .55));
+          const blink = p.rpm > .15 && (Math.floor(elapsed * 2.4) % 2 === 0);
+          p.veh.beaconMat.color.setHex(blink ? 0xff2a2a : 0x5a1010);
+          p.tag.sp.position.set(p.pos.x, p.pos.y + 3.6, p.pos.z);
+        } else {
+          const wr = (CAR_DEFS[p.carKey] && CAR_DEFS[p.carKey].wheelR) || .32;
+          for (const w of p.veh.wheels) w.rotation.x += p.speed * dt / wr;
+          for (const f of p.veh.fronts) f.rotation.y = p.steer;
+          for (const f of p.veh.flames) { f.visible = p.turbo; if (p.turbo) f.scale.set(1, 1, .8 + Math.random() * .6); }
+          p.tag.sp.position.set(p.pos.x, p.pos.y + 2.55, p.pos.z);
+        }
+      }
+    }
+  }
+
+  function getRemoteMarkers() {
+    const out = [];
+    for (const p of peers.values()) {
+      if (!p.hasState) continue;
+      out.push({ x: p.pos.x, z: p.pos.z, name: p.name, color: p.color, mode: p.mode });
+    }
+    return out;
+  }
+
+  return {
+    SHIRT_COLORS,
+    get connected() { return connected; },
+    get connecting() { return connecting; },
+    get roomCode() { return roomCode; },
+    get playerName() { return playerName; },
+    get playerColor() { return playerColor; },
+    get chatOpen() { return chatOpen; },
+    get peerCount() { return peers.size; },
+    join,
+    leave,
+    update,
+    openChat,
+    closeChat,
+    copyInviteLink,
+    getInviteUrl,
+    broadcastTime,
+    broadcastSfx,
+    getRemoteMarkers,
+  };
+}

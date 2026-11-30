@@ -34,7 +34,11 @@ Juego web de exploración 3D de **Peyrano, Santa Fe, Argentina**, hecho con [Thr
 - **E:** bajar del helicóptero (frenado o en tierra)
 
 ### Modo Admin
-- **F2 / º:** abrir panel Admin (volar con `V`, noclip con `N`, **Menú de Vehículos con `G`** o botón **Vehículos**, ciclo **Día / Tarde / Noche** con barra de hora y pausa, visor de colisiones, teletransporte, reparar vehículos y nafta/vida/turbo infinitos).
+- **F2 / º:** abrir panel Admin (volar con `V`, noclip con `N`, **Menú de Vehículos con `G`** o botón **Vehículos**, borrar todos los vehículos, ciclo **Día / Tarde / Noche** con barra de hora y pausa, visor de colisiones, teletransporte, reparar vehículos y nafta/vida/turbo infinitos).
+
+### Multijugador P2P (WebRTC)
+- Desde el menú principal (o pausa) entrá a **MULTIJUGADOR**, elegí tu nombre, color de remera y un **código de sala** (o compartí el link `?sala=...` con **COPIAR LINK**).
+- Funciona directo en GitHub Pages sin servidor propio (Trystero/MQTT + WebRTC): sincroniza jugadores a pie, los 4 autos y el helicóptero con colisiones cinemáticas, etiquetas con nombre, marcadores en el minimapa/mapa grande, hora del día y **chat rápido con `T`**.
 
 ## Arquitectura del proyecto
 

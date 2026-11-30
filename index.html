@@ -48,8 +48,25 @@
   <div class="card" id="mainCard">
     <h1>PEYRANO</h1><div class="sub">SANTA FE · ARGENTINA</div>
     <button class="mb" id="mPlay">JUGAR</button>
+    <button class="mb" id="mMp">MULTIJUGADOR</button>
     <button class="mb" id="mOpts">OPCIONES</button>
     <button class="mb" id="mExit">SALIR</button>
+  </div>
+  <div class="card" id="mpCard" style="display:none">
+    <h2>MULTIJUGADOR</h2>
+    <div class="mp-sub">P2P directo por WebRTC · sin servidor</div>
+    <div class="row"><span>Tu nombre</span><input type="text" id="mpName" maxlength="18" placeholder="Ej: Renzo"></div>
+    <div class="row"><span>Remera</span><div id="mpColors" class="mp-cols"></div></div>
+    <div class="row"><span>Código de sala</span><input type="text" id="mpRoom" maxlength="24" placeholder="peyrano"></div>
+    <div id="mpStatus" class="mp-status"></div>
+    <div class="btns">
+      <button class="mb sm" id="mpJoin">ENTRAR</button>
+      <button class="mb sm" id="mpCopy">COPIAR LINK</button>
+    </div>
+    <div class="btns">
+      <button class="mb sm" id="mpLeave" style="display:none;background:rgba(224,69,58,.28);border-color:#e0453a">DESCONECTAR</button>
+      <button class="mb sm" id="mpBack">VOLVER</button>
+    </div>
   </div>
   <div class="card" id="opts" style="display:none">
     <h2>OPCIONES</h2>

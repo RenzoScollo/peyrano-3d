@@ -26,7 +26,7 @@
   #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:48;transition:opacity .7s}
   #bye{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#0d151f;color:#fff;z-index:60;font-size:22px}
   #bye button{padding:10px 22px;font-size:16px;border-radius:8px;border:1px solid #fff;background:none;color:#fff;cursor:pointer}
-  body.nohud #hud,body.nohud #street,body.nohud #mini,body.nohud #prompt,body.nohud #carhud,body.nohud #helihud{display:none !important}
+  body.nohud #hud,body.nohud #street,body.nohud #mini,body.nohud #prompt,body.nohud #carhud,body.nohud #helihud,body.nohud #mpHud,body.nohud #mpChat{display:none !important}
   body.nomini #mini,body.nohelp #hud,body.nostreet #street{display:none !important}
   #prompt{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);color:#fff;background:rgba(0,0,0,.55);padding:8px 16px;border-radius:20px;font-size:16px;display:none;pointer-events:none}
   #street{position:fixed;left:50%;top:12px;transform:translateX(-50%);color:#fff;background:rgba(29,79,145,.85);padding:6px 16px;border-radius:6px;font-size:16px;font-weight:600;pointer-events:none;white-space:nowrap}
@@ -58,6 +58,30 @@
   #vehMenu .vm-btns button.pri:hover{background:#ffd747}
   #vehMenu .vm-btns button:not(.pri):hover{background:rgba(255,255,255,.2)}
   #vehMenu .vm-foot{margin-top:10px;font-size:11px;opacity:.7;text-align:center}
+  /* Multijugador (menú de sala, HUD en partida y chat rápido) */
+  #mpCard{width:410px !important;text-align:left !important}
+  #mpCard h2{text-align:center;margin-bottom:4px}
+  #mpCard .mp-sub{text-align:center;font-size:12px;opacity:.78;margin-bottom:14px}
+  #mpCard .row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0;font-size:14px}
+  #mpCard input[type=text]{width:205px;background:#162230;color:#fff;border:1px solid rgba(255,255,255,.32);border-radius:7px;padding:6px 10px;font-size:14px;outline:none}
+  #mpCard input[type=text]:focus{border-color:#f2c21b}
+  #mpCard .mp-cols{display:flex;gap:8px}
+  #mpCard .mp-sw{width:24px;height:24px;border-radius:50%;border:2px solid rgba(255,255,255,.35);cursor:pointer;padding:0}
+  #mpCard .mp-sw.sel{border-color:#f2c21b;transform:scale(1.16);box-shadow:0 0 0 2px rgba(242,194,27,.4)}
+  #mpCard .mp-status{min-height:18px;font-size:12px;text-align:center;margin:8px 0 4px;color:#fde047}
+  #mpCard .btns{display:flex;gap:10px}
+  #mpHud{position:fixed;left:12px;top:92px;display:none;background:rgba(14,20,28,.72);border:1px solid rgba(255,255,255,.2);border-radius:9px;padding:7px 11px;color:#fff;font-size:12px;line-height:1.45;z-index:18;min-width:190px;max-width:255px}
+  #mpHud .mph-row{display:flex;align-items:center;gap:6px;font-weight:700}
+  #mpHud .mph-dot{width:8px;height:8px;border-radius:50%;background:#3fd16a;box-shadow:0 0 6px #3fd16a;flex:none}
+  #mpHud #mphCopy{margin-left:auto;background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:5px;padding:2px 6px;font-size:11px;cursor:pointer}
+  #mpHud #mphCopy:hover{background:#f2c21b;color:#141b24;border-color:#f2c21b}
+  #mpHud .mph-peers{margin-top:4px;opacity:.9;font-size:11px}
+  #mpHud .mph-hint{margin-top:4px;opacity:.68;font-size:10px}
+  #mpChat{position:fixed;left:12px;bottom:168px;display:none;flex-direction:column;gap:4px;width:300px;max-width:calc(100vw - 24px);z-index:25;pointer-events:none}
+  #mpLog{display:flex;flex-direction:column;gap:3px}
+  #mpLog .mpc-line{background:rgba(12,18,26,.68);color:#fff;padding:4px 8px;border-radius:6px;font-size:12px;line-height:1.35;transition:opacity .5s;word-break:break-word}
+  #mpLog .mpc-sys{color:#93c5fd;font-style:italic}
+  #mpIn{display:none;pointer-events:auto;width:100%;box-sizing:border-box;background:rgba(12,18,26,.92);color:#fff;border:1.5px solid #f2c21b;border-radius:7px;padding:6px 10px;font-size:13px;outline:none}
   #mini{position:fixed;right:12px;bottom:12px;border:2px solid rgba(255,255,255,.85);border-radius:50%;background:#2c3a22}
   #bigwrap{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.6)}
   #big{border:2px solid #fff;border-radius:8px;background:#2c3a22}
