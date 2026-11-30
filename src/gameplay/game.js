@@ -274,8 +274,8 @@ const SPK_N = 260, spkPos = new Float32Array(SPK_N * 3).fill(-500), spkCol = new
 const spkGeo = new THREE.BufferGeometry();
 spkGeo.setAttribute('position', new THREE.BufferAttribute(spkPos, 3)); spkGeo.setAttribute('color', new THREE.BufferAttribute(spkCol, 3));
 const spkTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 32; const x = c.getContext("2d"), gr = x.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(.45, "rgba(255,255,255,.8)"); gr.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = gr; x.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); })();   // chispa redonda
-const sparks = new THREE.Points(spkGeo, new THREE.PointsMaterial({ size: .3, map: spkTex, vertexColors: true, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
-sparks.frustumCulled = false; scene.add(sparks);
+const sparks = new THREE.Points(spkGeo, new THREE.PointsMaterial({ size: .3, map: spkTex, vertexColors: true, transparent: true, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending }));
+sparks.frustumCulled = false; sparks.visible = false; scene.add(sparks);
 const spk = []; let spkI = 0;
 function emitSparks(x, y, z, nx, nz, power){
   const n = Math.min(70, Math.round(14 + power * 3.5));
@@ -296,15 +296,27 @@ function emitSmoke(x, y, z, dark){
 }
 let camShake = 0;
 function updateFx(dt){
+  let anySpk = false;
   for (let i = 0; i < SPK_N; i++){
     const p = spk[i];
-    if (!p || p.life >= p.max){ spkPos[i * 3 + 1] = -500; continue; }
+    if (!p || p.life >= p.max){
+      spkPos[i * 3 + 1] = -1e6;
+      spkCol[i * 3] = spkCol[i * 3 + 1] = spkCol[i * 3 + 2] = 0;
+      continue;
+    }
     p.life += dt; p.vy -= 12 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
     if (p.y < .05){ p.y = .05; p.vy *= -.35; p.vx *= .6; p.vz *= .6; }
-    const f = 1 - p.life / p.max;
+    const f = Math.max(0, 1 - p.life / p.max);
+    if (f <= 0){
+      spkPos[i * 3 + 1] = -1e6;
+      spkCol[i * 3] = spkCol[i * 3 + 1] = spkCol[i * 3 + 2] = 0;
+      continue;
+    }
+    anySpk = true;
     spkPos[i * 3] = p.x; spkPos[i * 3 + 1] = p.y; spkPos[i * 3 + 2] = p.z;
-    spkCol[i * 3] = Math.min(1, f * 1.4 + .3); spkCol[i * 3 + 1] = f * .95; spkCol[i * 3 + 2] = f * .35;
+    spkCol[i * 3] = Math.min(1, f * 1.6); spkCol[i * 3 + 1] = f * .95; spkCol[i * 3 + 2] = f * .35;
   }
+  sparks.visible = anySpk;
   spkGeo.attributes.position.needsUpdate = true; spkGeo.attributes.color.needsUpdate = true;
   // humo del capó: gris cuando está dañado, negro y tupido cuando está por romperse o roto
   if (car.hp < 45 && car.flip === 0){
