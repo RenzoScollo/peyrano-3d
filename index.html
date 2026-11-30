@@ -22,7 +22,7 @@
   <div class="row">⛽ <div class="bar"><i id="fuel"></i></div></div>
   <div class="row" id="nitroRow">🔥 <div class="bar"><i id="nitro" style="background:#5ec8ff"></i></div></div>
   <div class="row">🔧 <div class="bar"><i id="carhp" style="background:#4cc94c;width:100%"></i></div></div>
-  <small>W/S acelerar · A/D doblar · Shift turbo · Espacio freno de mano (derrape) · A/D dar vuelta si volcás · F cargar nafta · E bajar</small>
+  <small>W/S acelerar · A/D doblar · Shift turbo · Espacio freno de mano · H bocina · A/D dar vuelta si volcás · F cargar nafta · E bajar</small>
 </div>
 <div id="helihud">
   <div class="hhead"><div><span id="hspd">0</span> <small>km/h</small></div><div><span id="halt">0</span> <small>m alt</small></div></div>
@@ -59,6 +59,8 @@
     <div class="row"><span>Distancia de vista</span><span><input type="range" id="oView" min="400" max="2000" step="100"> <span class="val" id="oViewV"></span></span></div>
     <div class="row"><span>Resolución</span><select id="oRes"><option value="0.6">Baja (más FPS)</option><option value="1">Media</option><option value="1.5">Alta</option><option value="2">Máxima</option></select></div>
     <div class="row"><span>Sombras</span><select id="oSh"><option value="0">Apagadas (más FPS)</option><option value="1024">Bajas</option><option value="2048">Altas</option></select></div>
+    <div class="row"><span>Volumen de sonido</span><span><input type="range" id="oVol" min="0" max="100" step="5"> <span class="val" id="oVolV"></span></span></div>
+    <div class="row"><span>Silenciar sonido</span><input type="checkbox" id="oMute"></div>
     <div class="row"><span>Minimapa</span><input type="checkbox" id="oMini"></div>
     <div class="row"><span>Ayuda de controles</span><input type="checkbox" id="oHelp"></div>
     <div class="row"><span>Cartel con el nombre de la calle</span><input type="checkbox" id="oStreet"></div>

@@ -1,10 +1,13 @@
-// Jugador, auto, helicóptero, físicas/bunnyhop, interior de la Comuna, opciones, minimapa, mapa grande, modo admin y loop principal
+// Jugador, auto, helicóptero, motor de sonido, físicas/bunnyhop, interior de la Comuna, opciones, minimapa, mapa grande, modo admin y loop principal
 import * as CANNON from 'cannon-es';
 import { createHelicopter } from './helicopter.js';
+import { createAudioEngine } from './audio.js';
 export function startGame(ctx) {
   const {
     AB, AGUA_POLY, CELL, COMISARIA_POLY, G, MX, MZ, PLAZA_INM, PUMPS, REAL_BUILDINGS, ROAD_Y, S, SPAWN, THREE, TX0, TX1, TZ0, TZ1, W, abToLatLon, addCol, anims, balls, bikeWheels, boxIn, bx, camera, canvas, carHash, crowns, cylIn, darks, flat, group, hash, hk, inPlaza, inRailZone, inTownBox, lam, ledHeads, makeCar, mapFields, mapLabels, mapRects, mapRoads, mapStreetNames, palmCrowns, palmTrunks, pointOnRoad, poleIn, poles, renderer, roadLayer, roofs, scene, segs, signIn, sleepers, streetAt, sun, trims, trunks, updateSun, walkHash, walls
   } = ctx;
+
+const audio = createAudioEngine();
 
 
 roadLayer.build();
@@ -266,13 +269,16 @@ function exitCar(){
   const side = cur.def.wx + 1.4;
   pos.set(car.x + Math.cos(car.h) * side, Math.max(0, car.y), car.z - Math.sin(car.h) * side);
   vel.set(0, 0); facing = car.h; collide();
+  audio.setHorn(false);
+  audio.playDoor(false);
 }
 function exitHeli(){
   flying = false; P.g.visible = true;
   pos.set(heli.x + Math.cos(heli.h) * 2.6, Math.max(0, heli.y), heli.z - Math.sin(heli.h) * 2.6);
   vel.set(0, 0); vy = 0; facing = heli.h; collide();
+  audio.playDoor(false);
 }
-function enterCar(c){ setCurrent(c); driving = true; P.g.visible = false; dist = Math.max(dist, c.def.len > 5 ? 9 : 8); }
+function enterCar(c){ setCurrent(c); driving = true; P.g.visible = false; dist = Math.max(dist, c.def.len > 5 ? 9 : 8); audio.playDoor(true); }
 function toggleVehicle(){
   if (driving){
     if (Math.abs(car.speed) < 4) exitCar();
@@ -282,15 +288,17 @@ function toggleVehicle(){
     if (heli.speed < 4.5 && Math.abs(heli.vy) < 3.5) exitHeli();
     return;
   }
-  const nc = nearCar(), nh = nearHeli(pos);
+  const nc = nearCar(), nh = nearHeli(pos), nb = nearBay();
   if (nc && nh){
     const dc = Math.hypot(pos.x - nc.state.x, pos.z - nc.state.z), dh = Math.hypot(pos.x - heli.x, pos.z - heli.z);
-    if (dh < dc){ flying = true; P.g.visible = false; dist = Math.max(dist, 13.5); }
+    if (dh < dc){ flying = true; P.g.visible = false; dist = Math.max(dist, 13.5); audio.playDoor(true); }
     else enterCar(nc);
   } else if (nh){
-    flying = true; P.g.visible = false; dist = Math.max(dist, 13.5);
+    flying = true; P.g.visible = false; dist = Math.max(dist, 13.5); audio.playDoor(true);
   } else if (nc){
     enterCar(nc);
+  } else if (nb){
+    spawnFromBay(nb);
   }
 }
 // marcas de derrape en el piso
@@ -303,7 +311,7 @@ function addSkid(x, y, z, ang, len){
   skidD.position.set(x, y + .02, z); skidD.rotation.set(0, ang, 0); skidD.scale.set(1, 1, len); skidD.updateMatrix();
   skid.setMatrixAt(skidI, skidD.matrix); skidI = (skidI + 1) % SKID_N; skid.instanceMatrix.needsUpdate = true;
 }
-const nearPump = () => PUMPS.some(p => Math.hypot(car.x - p[0], car.z - p[1]) < 6.5);
+const nearPump = () => cur ? PUMPS.some(p => Math.hypot(car.x - p[0], car.z - p[1]) < 6.5) : false;
 
 /* =========================================================
    Física real del auto (motor de física cannon-es)
@@ -433,11 +441,20 @@ world.addEventListener('preStep', () => {
   }
 });
 function placeCar(x, y, z, h, c = cur){
+  if (!c) return;
   const ch = c.chassis, s = c.state;
   ch.position.set(x, y + c.def.chY + .15, z); ch.quaternion.setFromAxisAngle(Y_AXIS, h);
   ch.velocity.setZero(); ch.angularVelocity.setZero(); ch.wakeUp();
   s.x = x; s.z = z; s.y = y; s.h = h; s.flip = 0; s.flipT = 0;
-  if (c === cur) streamStatics(x, z, true);
+  if (c === cur) streamStatics(x, z, true, heli ? heli.x : null, heli ? heli.z : null);
+}
+function getOrSpawnCar(key, x, z, h){
+  let c = cars.find(v => v.key === key);
+  if (!c) c = createCar(key, x, z, h);
+  else placeCar(x, ROAD_Y, z, h, c);
+  setCurrent(c);
+  repairCar();
+  return c;
 }
 const _fwd = new CANNON.Vec3(), _up = new CANNON.Vec3(), _q = new THREE.Quaternion(), _off = new THREE.Vector3();
 
@@ -492,7 +509,7 @@ function updateFx(dt){
   sparks.visible = anySpk;
   spkGeo.attributes.position.needsUpdate = true; spkGeo.attributes.color.needsUpdate = true;
   // humo del capó: gris cuando está dañado, negro y tupido cuando está por romperse o roto
-  if (car.hp < 45 && car.flip === 0){
+  if (car && car.hp < 45 && car.flip === 0){
     const rate = car.hp <= 0 ? 16 : car.hp < 20 ? 11 : 5;
     smkT += dt * rate;
     while (smkT > 1){ smkT -= 1; emitSmoke(car.x + Math.sin(car.h) * 1.55 + (Math.random() - .5) * .6, car.y + 1.05, car.z + Math.cos(car.h) * 1.55 + (Math.random() - .5) * .6, car.hp < 20); }
@@ -513,12 +530,13 @@ function updateFx(dt){
 // Cada auto aguanta distinto (la Ranger es un tanque, el 12 se abolla más).
 const BODY_DMG = new THREE.Color(0x3a3020), _bodyCol = new THREE.Color();
 function damageCar(d){
-  if (d <= 0 || (ADMIN.on && ADMIN.inf)) return;
+  if (!cur || d <= 0 || (ADMIN.on && ADMIN.inf)) return;
   car.hp = Math.max(0, car.hp - d * cur.def.dmg);
   CAR.bodyMat.color.copy(_bodyCol.set(cur.def.color)).lerp(BODY_DMG, (1 - car.hp / 100) * .6);
   if (car.hp <= 0) car.broken = true;
 }
 function repairCar(){
+  if (!cur) return;
   car.hp = 100; car.broken = false; if (car.flip) placeCar(car.x, Math.max(car.y, 0) + .4, car.z, car.h);
   CAR.bodyMat.color.set(cur.def.color);
 }
@@ -565,9 +583,14 @@ function controlCar(c, dt, me){
   vh.setSteeringValue(STEER_SIGN * s.steer, 0); vh.setSteeringValue(STEER_SIGN * s.steer, 1);
   if (me){   // nafta: tanque lleno ≈ 9 km, el turbo gasta más
     s.fuel = Math.max(0, s.fuel - Math.abs(speed) * dt / 9000 * (turbo ? 2.5 : 1));
-    if (nearPump() && Math.abs(speed) < 1.5 && keys.KeyF) s.fuel = Math.min(1, s.fuel + dt * .2);
+    const refuel = !!(nearPump() && Math.abs(speed) < 1.5 && keys.KeyF && s.fuel < .999);
+    if (refuel) s.fuel = Math.min(1, s.fuel + dt * .2);
+    c.refueling = refuel;
     if (ADMIN.on && ADMIN.inf){ s.fuel = 1; s.nitro = 1; }
+  } else {
+    c.refueling = false;
   }
+  c.thr = thr;
   c.hand = hand;
 }
 function afterStep(c, dt, me){
@@ -575,7 +598,7 @@ function afterStep(c, dt, me){
   ch.quaternion.vmult(new CANNON.Vec3(0, 0, 1), _fwd); ch.quaternion.vmult(new CANNON.Vec3(0, 1, 0), _up);
   const speed = ch.velocity.dot(_fwd);
   if (me){
-    // ---- golpes: chispas, sacudón y daño ----
+    // ---- golpes: chispas, sacudón, sonido y daño ----
     s.hitCd = Math.max(0, s.hitCd - dt);
     let worst = null;
     for (const h of c.hits) if (!worst || h.imp > worst.imp) worst = h;
@@ -584,17 +607,28 @@ function afterStep(c, dt, me){
       if (!piso && kmh > 10 && s.hitCd <= 0){
         emitSparks(worst.x, worst.y, worst.z, worst.nx, worst.nz, kmh / 6);
         camShake = Math.min(1.2, camShake + kmh / 60);
+        audio.playCrash(Math.min(1.3, kmh / 55), true);
         damageCar((kmh - 10) * .55); s.hitCd = .25;
       } else if (piso && worst.imp > 2){   // la carrocería golpeó el piso (caída fuerte, vuelco, panza en un cordón)
         camShake = Math.min(1.2, camShake + worst.imp * .08);
-        if (worst.imp > 7 && s.hitCd <= 0){ emitSparks(worst.x, worst.y, worst.z, worst.nx, worst.nz, worst.imp); damageCar((worst.imp - 7) * 4); s.hitCd = .25; }
+        if (worst.imp > 7 && s.hitCd <= 0){
+          emitSparks(worst.x, worst.y, worst.z, worst.nx, worst.nz, worst.imp);
+          audio.playCrash(Math.min(1.1, worst.imp / 11), true);
+          damageCar((worst.imp - 7) * 4); s.hitCd = .25;
+        } else if (worst.imp > 3 && s.hitCd <= 0){
+          audio.playBump(Math.min(.9, worst.imp / 7));
+          s.hitCd = .16;
+        }
       }
     }
     // sacudón de la suspensión (cordones, pozos, caídas)
     let jolt = 0;
     vh.wheelInfos.forEach((w, i) => { if (s.susPrev) jolt += Math.abs(w.suspensionLength - s.susPrev[i]); });
     s.susPrev = vh.wheelInfos.map(w => w.suspensionLength);
-    if (driving && jolt > .05) camShake = Math.min(1.2, camShake + jolt * 2.2);
+    if (driving && jolt > .05){
+      camShake = Math.min(1.2, camShake + jolt * 2.2);
+      if (jolt > .14) audio.playBump(Math.min(.85, jolt * 2.4));
+    }
   }
   // ---- estado ----
   const p = ch.position;
@@ -614,9 +648,11 @@ function afterStep(c, dt, me){
   for (const f of M.fronts) f.rotation.y = s.steer;
   for (const f of M.flames){ f.visible = s.turbo; if (s.turbo){ const k = .8 + Math.random() * .6; f.scale.set(1, 1, k); } }
   if (me){
-    // marcas de las gomas cuando patinan o con el freno de mano
+    // marcas de las gomas y chirrido cuando patinan o con el freno de mano
     const slide = vh.wheelInfos[2].skidInfo < .6 || vh.wheelInfos[3].skidInfo < .6;
-    if (driving && (slide || (c.hand && Math.abs(speed) > 4)) && vh.wheelInfos[2].isInContact){
+    const skidding = driving && (slide || (c.hand && Math.abs(speed) > 4)) && vh.wheelInfos[2].isInContact;
+    c.skidLvl = skidding ? Math.min(1, (Math.abs(s.slip) * .16 + (c.hand ? .55 : .25)) * Math.min(1, Math.abs(speed) / 6)) : 0;
+    if (skidding){
       const ang = Math.atan2(s.vx, s.vz), sp = Math.hypot(s.vx, s.vz);
       for (const i of [2, 3]){ const t = vh.wheelInfos[i].raycastResult.hitPointWorld; addSkid(t.x, t.y, t.z, ang, sp * dt + .15); }
     }
@@ -625,18 +661,81 @@ function afterStep(c, dt, me){
 }
 function updateCar(dt){
   for (const c of cars) controlCar(c, dt, c === cur && driving);
-  if (flying) streamStatics(heliBody.position.x, heliBody.position.z, false, chassis.position.x, chassis.position.z);
-  else streamStatics(chassis.position.x, chassis.position.z, false, heliBody.position.x, heliBody.position.z);
+  if (flying) streamStatics(heliBody.position.x, heliBody.position.z, false, chassis ? chassis.position.x : null, chassis ? chassis.position.z : null);
+  else if (chassis) streamStatics(chassis.position.x, chassis.position.z, false, heliBody.position.x, heliBody.position.z);
+  else streamStatics(pos.x, pos.z, false, heliBody.position.x, heliBody.position.z);
   for (const c of cars) c.hits = [];
   world.step(1 / 60, dt, 5);
   for (const c of cars) afterStep(c, dt, c === cur);
 }
-// los autos esperan en el playón de atrás de la Shell (al lado del lubricentro, delante de los garajes), mirando hacia Iriondo
-createCar('kangoo', 55.3, -599.5, Math.PI);
-createCar('r12', 58.4, -599.5, Math.PI);
-createCar('supra', 61.5, -599.5, Math.PI);
-createCar('ranger', 64.8, -599.2, Math.PI);
-setCurrent(cars[0]);
+// Plazas interactivas en el playón de la Shell: los autos NO spawnean por defecto; hay que acercarse y apretar E para sacarlos
+const SHELL_BAYS = [
+  { key: 'kangoo', short: 'KANGOO',     x: 55.3, z: -599.5, h: Math.PI },
+  { key: 'r12',    short: 'RENAULT 12', x: 58.4, z: -599.5, h: Math.PI },
+  { key: 'supra',  short: 'SUPRA MK4',  x: 61.5, z: -599.5, h: Math.PI },
+  { key: 'ranger', short: 'RANGER 4×4', x: 64.8, z: -599.2, h: Math.PI },
+];
+const bayVisuals = new THREE.Group();
+scene.add(bayVisuals);
+{
+  const lineMat = new THREE.MeshBasicMaterial({ color: 0xf4f2ea });
+  const ringGeo = new THREE.RingGeometry(.72, .94, 28);
+  const dotGeo = new THREE.CircleGeometry(.22, 16);
+  for (const b of SHELL_BAYS){
+    const bg = new THREE.Group();
+    bg.position.set(b.x, 0, b.z);
+    // Líneas pintadas de la cochera (ancho 2.7 m × largo 5.4 m)
+    for (const sx of [-1.35, 1.35]){
+      const ln = new THREE.Mesh(new THREE.PlaneGeometry(.1, 5.4).rotateX(-Math.PI / 2), lineMat);
+      ln.position.set(sx, .092, 0); bg.add(ln);
+    }
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(2.8, .12).rotateX(-Math.PI / 2), lineMat);
+    back.position.set(0, .092, 2.7); bg.add(back);
+    // Cartel indicador atrás de la plaza (contra la línea de los garajes, no estorba al salir)
+    const post = new THREE.Mesh(new THREE.BoxGeometry(.08, 1.45, .08), lam({ color: 0x3b4046 }));
+    post.position.set(0, .725, 3.05); post.castShadow = true; bg.add(post);
+    signIn(bg, b.short, 0, 1.58, 2.98, 1.85, .44, '#1b2838', '#f2c21b', Math.PI);
+    // Anillo interactivo pulsante en el suelo (se oculta mientras el auto está estacionado en la plaza)
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xf2c21b, transparent: true, opacity: .85, side: THREE.DoubleSide, depthWrite: false });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.rotation.x = -Math.PI / 2; ring.position.set(0, .105, -.35);
+    const dot = new THREE.Mesh(dotGeo, ringMat);
+    dot.rotation.x = -Math.PI / 2; dot.position.set(0, .106, -.35);
+    bg.add(ring, dot);
+    b.ring = ring; b.dot = dot; b.ringMat = ringMat;
+    bayVisuals.add(bg);
+  }
+  anims.push(t => {
+    for (let i = 0; i < SHELL_BAYS.length; i++){
+      const b = SHELL_BAYS[i];
+      const occupied = cars.some(c => Math.hypot(c.state.x - b.x, c.state.z - b.z) < 3.4);
+      b.ring.visible = b.dot.visible = !occupied;
+      if (!occupied){
+        const p = .92 + Math.sin(t * 3.2 + i * .9) * .1;
+        b.ring.scale.set(p, p, 1);
+        b.ringMat.opacity = .55 + Math.sin(t * 3.2 + i * .9) * .25;
+      }
+    }
+  });
+}
+function nearBay(){
+  let best = null, bd = 3.6;
+  for (const b of SHELL_BAYS){
+    if (cars.some(c => Math.hypot(c.state.x - b.x, c.state.z - b.z) < 3.4)) continue;
+    const d = Math.hypot(pos.x - b.x, pos.z - b.z);
+    if (d < bd){ bd = d; best = b; }
+  }
+  return best;
+}
+function spawnFromBay(b){
+  const c = getOrSpawnCar(b.key, b.x, b.z, b.h);
+  // Si el jugador estaba parado justo en el medio de la plaza, correrlo al costado para que no se trabe
+  if (Math.hypot(pos.x - b.x, pos.z - b.z) < 2.4){
+    pos.set(b.x - (c.def.wx + 1.3), pos.y, b.z - .4);
+    collide();
+  }
+  audio.playSpawn();
+}
 
 /* =========================================================
    Helicóptero Comunal (modelo 3D + física cannon-es + controles GTA)
@@ -648,8 +747,10 @@ const {
   logoTex, emitSparks, emitSmoke,
   addCamShake: v => { camShake = Math.min(1.2, camShake + v); },
   isAdminInf: () => !!(ADMIN.on && ADMIN.inf),
+  onCrash: (p, m) => audio.playCrash(p, m),
+  onBump: k => audio.playBump(k),
 });
-streamStatics(car.x, car.z, true, heli.x, heli.z);
+streamStatics(pos.x, pos.z, true, heli.x, heli.z);
 
 // Altura del suelo caminable bajo (x, z): calles (ROAD_Y = 0.015), veredas y edificios/manzanas al mismo nivel (0.095), escaleras con step-up automático
 function groundY(x, z, curY = 0){
@@ -752,18 +853,21 @@ const keys = {};
 // estado del juego: 'menu' (pantalla de inicio con cinemática) · 'play' · 'pause' (ESC: mismo cartel con REANUDAR y fondo borroso)
 let GS = 'menu', pauseDirty = true, skipPause = false;
 // OPCIONES (se guardan en el navegador)
-const OPT_DEF = { sens: 1, invY: false, fov: 60, view: 1700, res: 1.5, shadows: 2048, mini: true, help: true, street: true };
+const OPT_DEF = { sens: 1, invY: false, fov: 60, view: 1700, res: 1.5, shadows: 2048, vol: 70, mute: false, mini: true, help: true, street: true };
 const OPT = Object.assign({}, OPT_DEF, (() => { try { return JSON.parse(localStorage.getItem('peyrano-opciones') || '{}'); } catch (e) { return {}; } })());
 function applyOpts(save = true){
   renderer.setPixelRatio(Math.min(devicePixelRatio, OPT.res)); renderer.setSize(innerWidth, innerHeight);
   scene.fog.far = OPT.view; scene.fog.near = Math.min(250, OPT.view * .15); camera.far = OPT.view + 500; camera.fov = OPT.fov; camera.updateProjectionMatrix();
   sun.castShadow = OPT.shadows > 0;
   if (OPT.shadows > 0 && sun.shadow.mapSize.x !== OPT.shadows){ sun.shadow.mapSize.set(OPT.shadows, OPT.shadows); if (sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map = null; } }
+  audio.setVolume((OPT.vol ?? 70) / 100, !!OPT.mute);
   document.body.classList.toggle('nomini', !OPT.mini); document.body.classList.toggle('nohelp', !OPT.help); document.body.classList.toggle('nostreet', !OPT.street);
   if (save) try { localStorage.setItem('peyrano-opciones', JSON.stringify(OPT)); } catch (e) {}
   pauseDirty = true;
 }
 applyOpts(false);
+addEventListener('pointerdown', () => audio.unlock(), { passive: true });
+addEventListener('keydown', () => audio.unlock(), { passive: true });
 document.addEventListener('pointerlockchange', () => {
   if (document.pointerLockElement !== canvas && GS === 'play'){ if (skipPause) skipPause = false; else if (!vehMenuOpen) openPause(); }
 });
@@ -824,6 +928,7 @@ function updateFoot(dt){
   } else {
     if (keys.Space && onGround){
       vy = 6.5; onGround = false;
+      audio.playJump();
       const hv = Math.hypot(vel.x, vel.y);
       if (now - landT < .2 && hv > 3){   // salto encadenado: bunnyhop
         const ns = Math.min(BHOP_MAX, Math.max(hv, sp) * 1.1 + .3);
@@ -839,7 +944,7 @@ function updateFoot(dt){
       pos.y = gy; vy = 0;
     } else {
       vy -= 20 * dt; pos.y += vy * dt;
-      if (pos.y <= gy){ if (!onGround) landT = now; pos.y = gy; vy = 0; onGround = true; }
+      if (pos.y <= gy){ if (!onGround){ landT = now; if (vy < -4) audio.playBump(Math.min(.55, -vy / 16)); } pos.y = gy; vy = 0; onGround = true; }
       else onGround = false;
     }
   }
@@ -878,6 +983,8 @@ function update(dt){
     }
     if (nh) return 'E: subir al helicóptero';
     if (nc) return 'E: manejar ' + nc.def.name;
+    const nb = nearBay();
+    if (nb) return 'E: sacar ' + CAR_DEFS[nb.key].name;
     return '';
   };
   promptEl.textContent = flying
@@ -886,6 +993,28 @@ function update(dt){
     ? (car.broken ? 'El auto está roto: no arranca (se repara desde el panel Admin)' : car.flip ? 'Volcaste: usá A / D para darlo vuelta' : car.hp < 20 ? '¡El motor está por romperse!' : nearPump() && Math.abs(car.speed) < 1.5 ? (car.fuel < .999 ? (keys.KeyF ? 'Cargando nafta...' : 'Mantené F para cargar nafta') : 'Tanque lleno')
        : car.fuel <= 0 ? '¡Sin nafta! Andá despacio hasta la Shell' : car.fuel < .12 ? 'Queda poca nafta: cargá en la Shell' : '')
     : footPrompt();
+  // Motor de sonido en tiempo real
+  audio.setHorn(!!(driving && cur && !car.broken && keys.KeyH), cur ? cur.key : 'kangoo');
+  const surf = pointOnRoad && pointOnRoad(pos.x, pos.z) ? 'asphalt' : (inTownBox(pos.x, pos.z, 15) && !inRailZone(pos.x, pos.z) ? 'gravel' : 'grass');
+  audio.update(dt, {
+    driving, flying,
+    car: cur ? cur.state : null,
+    carKey: cur ? cur.key : 'kangoo',
+    carVmax: cur ? cur.def.vmax : 36,
+    throttle: cur ? (cur.thr || 0) : 0,
+    skid: cur ? (cur.skidLvl || 0) : 0,
+    refueling: cur ? !!cur.refueling : false,
+    heli,
+    heliColl: heli.inColl,
+    heliDist: Math.hypot(pos.x - heli.x, pos.z - heli.z),
+    onGround,
+    adminFly: !!(ADMIN.on && ADMIN.fly),
+    footSpeed: vel.length(),
+    running: !!(keys.ShiftLeft || keys.ShiftRight),
+    surface: surf,
+    insideComuna: isInsideComuna(),
+    nightFactor: ctx.dayNight ? ctx.dayNight.state.nightFactor : 0,
+  });
   carHud.style.display = driving ? 'block' : 'none';
   heliHud.style.display = flying ? 'block' : 'none';
   if ((streetT -= dt) <= 0){ streetT = .25; streetEl.textContent = '📍 ' + streetAt(pos.x, pos.z); }
@@ -1181,10 +1310,11 @@ function drawMini(){
   mc.translate(100, 100); mc.rotate(MAPROT);
   const px = (pos.x + OFF/2) / OSC, pz = (pos.z + OFF/2) / OSC, Rm = 150;
   mc.drawImage(off, px - Rm, pz - Rm, 2 * Rm, 2 * Rm, -Rm, -Rm, 2 * Rm, 2 * Rm);
-  if (!driving){   // el auto en el minimapa (si está lejos, queda en el borde)
-    let cx = (car.x - pos.x) / OSC, cz = (car.z - pos.z) / OSC; const l = Math.hypot(cx, cz);
-    if (l > 88){ cx *= 88 / l; cz *= 88 / l; }
-    mc.fillStyle = '#e0302a'; mc.strokeStyle = '#fff'; mc.lineWidth = 2; mc.fillRect(cx - 5, cz - 5, 10, 10); mc.strokeRect(cx - 5, cz - 5, 10, 10);
+  for (const c of cars){   // autos spawneados en el minimapa (si el actual está lejos, queda en el borde)
+    if (driving && c === cur) continue;
+    let cx = (c.state.x - pos.x) / OSC, cz = (c.state.z - pos.z) / OSC; const l = Math.hypot(cx, cz);
+    if (l > 88){ if (c !== cur) continue; cx *= 88 / l; cz *= 88 / l; }
+    mc.fillStyle = c === cur ? '#e0302a' : '#f2c21b'; mc.strokeStyle = '#fff'; mc.lineWidth = 2; mc.fillRect(cx - 5, cz - 5, 10, 10); mc.strokeRect(cx - 5, cz - 5, 10, 10);
   }
   if (!flying){    // el helicóptero en el minimapa (círculo celeste)
     let hx = (heli.x - pos.x) / OSC, hz = (heli.z - pos.z) / OSC; const l = Math.hypot(hx, hz);
@@ -1225,7 +1355,10 @@ function drawBig(){
   bc.save(); bc.fillStyle = '#5a7a3a'; bc.fillRect(0, 0, s, s);
   bc.translate(s/2 + bigPanX, s/2 + bigPanY); bc.rotate(MAPROT); bc.scale(k, k);
   bc.drawImage(off, -OFF/2/OSC, -OFF/2/OSC);
-  if (!driving){ bc.fillStyle = '#e0302a'; bc.fillRect(car.x / OSC - 6 / k, car.z / OSC - 6 / k, 12 / k, 12 / k); }
+  for (const c of cars){
+    if (driving && c === cur) continue;
+    bc.fillStyle = c === cur ? '#e0302a' : '#f2c21b'; bc.fillRect(c.state.x / OSC - 6 / k, c.state.z / OSC - 6 / k, 12 / k, 12 / k);
+  }
   if (!flying){ bc.fillStyle = '#38bdf8'; bc.beginPath(); bc.arc(heli.x / OSC, heli.z / OSC, 7 / k, 0, Math.PI * 2); bc.fill(); }
   drawArrow(bc, pos.x / OSC, pos.z / OSC, 10 / k);
   const M = bc.getTransform(); bigM = M;
@@ -1277,7 +1410,13 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
 {
   const el = document.createElement('div');
   el.style.cssText = 'position:fixed;right:12px;top:12px;width:255px;background:rgba(20,24,30,.92);color:#fff;font:13px system-ui,sans-serif;border:2px solid #f2c21b;border-radius:10px;padding:10px 12px;display:none;z-index:20;line-height:1.7';
-  const places = () => [['Mástil (Plaza Colón)', MX, MZ + 12], ['Auto (' + cur.def.name + ')', car.x + 3, car.z + 3], ['Helicóptero', heli.x + 4, heli.z + 4], ...mapLabels.map(([x, z, t]) => [t, x, z])];
+  const places = () => [
+    ['Mástil (Plaza Colón)', MX, MZ + 12],
+    ['Playón Shell (autos)', 60, -606],
+    ...(cur ? [['Auto (' + cur.def.name + ')', car.x + 3, car.z + 3]] : []),
+    ['Helicóptero', heli.x + 4, heli.z + 4],
+    ...mapLabels.map(([x, z, t]) => [t, x, z]),
+  ];
   el.innerHTML = `<b style="color:#f2c21b">🛠 MODO ADMIN</b> <small style="opacity:.7">(º / F2)</small><br>
     <label><input type="checkbox" id="adFly"> Volar <small>[V]</small></label><br>
     <label><input type="checkbox" id="adClip"> Noclip (atravesar todo) <small>[N]</small></label><br>
@@ -1302,24 +1441,24 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
 
   // ---- Menú de vehículos del Modo Admin (tecla G o botón "Vehículos") ----
   const VEHICLES = [
-    // un renglón por cada auto (Kangoo, Renault 12, Supra, Ranger), con su descripción
-    ...cars.map(c => ({
-      id: c.key,
-      name: c.def.icon + ' ' + c.def.name,
-      tag: c.def.turbo ? 'TERRESTRE · TURBO' : 'TERRESTRE',
+    // un renglón por cada auto (Kangoo, Renault 12, Supra, Ranger), spawneable bajo demanda
+    ...Object.entries(CAR_DEFS).map(([key, def]) => ({
+      id: key,
+      name: def.icon + ' ' + def.name,
+      tag: def.turbo ? 'TERRESTRE · TURBO' : 'TERRESTRE',
       tagCls: 'land',
-      desc: c.def.desc + ' W/S acelerar · A/D doblar' + (c.def.turbo ? ' · Shift turbo' : '') + ' · Espacio freno de mano.',
+      desc: def.desc + ' W/S acelerar · A/D doblar' + (def.turbo ? ' · Shift turbo' : '') + ' · Espacio freno de mano · H bocina.',
       spawn(mount) {
         if (flying) { flying = false; P.g.visible = true; }
-        if (driving && cur !== c){ driving = false; car.turbo = false; for (const f of CAR.flames) f.visible = false; }
-        setCurrent(c); repairCar();
-        const y0 = Math.max(ROAD_Y, groundY(pos.x, pos.z, pos.y));
+        if (driving && cur && cur.key !== key){ driving = false; car.turbo = false; for (const f of CAR.flames) f.visible = false; }
+        const sx = mount ? pos.x : pos.x + Math.sin(facing) * 6;
+        const sz = mount ? pos.z : pos.z + Math.cos(facing) * 6;
+        const y0 = Math.max(ROAD_Y, groundY(sx, sz, pos.y));
+        const c = getOrSpawnCar(key, sx, sz, facing);
+        placeCar(sx, y0, sz, facing, c);
+        audio.playSpawn();
         if (mount) {
-          placeCar(pos.x, y0, pos.z, facing);
-          driving = true; P.g.visible = false; dist = Math.max(dist, c.def.len > 5 ? 9 : 8); yaw = facing + Math.PI;
-        } else {
-          const sx = pos.x + Math.sin(facing) * 6, sz = pos.z + Math.cos(facing) * 6;
-          placeCar(sx, Math.max(ROAD_Y, groundY(sx, sz, pos.y)), sz, facing);
+          driving = true; P.g.visible = false; dist = Math.max(dist, def.len > 5 ? 9 : 8); yaw = facing + Math.PI;
         }
       },
     })),
@@ -1332,15 +1471,17 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
       spawn(mount) {
         if (driving) { driving = false; P.g.visible = true; car.turbo = false; for (const f of CAR.flames) f.visible = false; }
         repairHeli();
+        audio.playSpawn();
+        const cx2 = chassis ? chassis.position.x : null, cz2 = chassis ? chassis.position.z : null;
         if (mount) {
           const y0 = Math.max(ROAD_Y, pos.y);
           placeHeli(pos.x, y0, pos.z, facing, y0 > 1.5 ? .92 : .72);
-          streamStatics(pos.x, pos.z, true, chassis.position.x, chassis.position.z);
+          streamStatics(pos.x, pos.z, true, cx2, cz2);
           flying = true; P.g.visible = false; dist = Math.max(dist, 13.5); yaw = facing + Math.PI;
         } else {
           const sx = pos.x + Math.sin(facing) * 8.5, sz = pos.z + Math.cos(facing) * 8.5;
           placeHeli(sx, Math.max(ROAD_Y, groundY(sx, sz, pos.y)), sz, facing, .35);
-          streamStatics(sx, sz, true, chassis.position.x, chassis.position.z);
+          streamStatics(sx, sz, true, cx2, cz2);
         }
       },
     },
@@ -1396,8 +1537,8 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
   const sync = () => { $('adFly').checked = ADMIN.fly; $('adClip').checked = ADMIN.noclip; $('adInf').checked = ADMIN.inf; $('adSpd').value = ADMIN.speed; $('adSpdV').textContent = ADMIN.speed + ' m/s'; syncTime(); };
   const fillTp = () => { $('adTp').innerHTML = places().map((p, i) => `<option value="${i}">${p[0]}</option>`).join(''); };
   const teleport = (x, z) => {
-    if (flying) { placeHeli(x, Math.max(pos.y, ROAD_Y + 2), z, heli.h, heli.rpm); streamStatics(x, z, true, chassis.position.x, chassis.position.z); }
-    else if (driving) placeCar(x, 0, z, car.h);
+    if (flying) { placeHeli(x, Math.max(pos.y, ROAD_Y + 2), z, heli.h, heli.rpm); streamStatics(x, z, true, chassis ? chassis.position.x : null, chassis ? chassis.position.z : null); }
+    else if (driving && cur) placeCar(x, 0, z, car.h);
     else { pos.set(x, ADMIN.fly ? Math.max(pos.y, 0) : 0, z); vel.set(0, 0); }
   };
   const toggle = () => {
@@ -1488,7 +1629,7 @@ function mergeStaticMeshes(){
   const t0 = performance.now();
   scene.updateMatrixWorld(true);
   const skip = new Set();
-  for (const root of [P.g, HELI.g, ...cars.map(c => c.model.g)]) root.traverse(o => skip.add(o));
+  for (const root of [P.g, HELI.g, bayVisuals, ...cars.map(c => c.model.g)]) root.traverse(o => skip.add(o));
   if (ctx.ground) skip.add(ctx.ground);
   const cands = [];
   scene.traverse(o => {
@@ -1606,7 +1747,7 @@ const DBG = (() => {
       '',
       `Modo: ${flying ? 'helicóptero' : driving ? 'manejando' : 'a pie'}${ADMIN.on ? `  ·  ADMIN${ADMIN.fly ? ' volar' : ''}${ADMIN.noclip ? ' noclip' : ''}` : ''}`,
       `Velocidad: ${kmh.toFixed(0)} km/h`,
-      `Auto: ${car.x.toFixed(1)} / ${car.z.toFixed(1)}  ·  nafta ${(car.fuel * 100).toFixed(0)}%  ·  turbo ${(car.nitro * 100).toFixed(0)}%${driving && Math.abs(car.slip) > 2 ? '  ·  derrapando' : ''}`,
+      car ? `Auto (${cur.def.name}): ${car.x.toFixed(1)} / ${car.z.toFixed(1)}  ·  nafta ${(car.fuel * 100).toFixed(0)}%  ·  turbo ${(car.nitro * 100).toFixed(0)}%${driving && Math.abs(car.slip) > 2 ? '  ·  derrapando' : ''}` : 'Auto: ninguno (sacalo en la Shell o con G en Admin)',
       `Heli: ${heli.x.toFixed(1)} / ${heli.z.toFixed(1)}  ·  alt ${heli.alt.toFixed(0)} m  ·  rotor ${(heli.rpm * 100).toFixed(0)}%  ·  vida ${heli.hp.toFixed(0)}%`,
     ];
     const right = [
@@ -1774,6 +1915,7 @@ function cineFrame(dt){
 function showMenu(mode){
   GS = mode;
   closeVehMenu();
+  audio.setPaused(true);
   menuEl.className = mode === 'pause' ? 'pause' : 'title'; menuEl.style.display = 'flex';
   mainCard.style.display = 'block'; optsEl.style.display = 'none';
   mPlay.textContent = mode === 'pause' ? 'REANUDAR' : 'JUGAR';
@@ -1787,6 +1929,8 @@ function showMenu(mode){
 let pausedAt = 0;
 function openPause(){ if (GS === 'play'){ pausedAt = performance.now(); showMenu('pause'); } }
 function startPlay(){
+  audio.unlock();
+  audio.setPaused(false);
   menuEl.style.display = 'none'; capEl.style.opacity = 0; fadeEl.style.opacity = 0;
   document.body.classList.remove('nohud');
   camera.fov = OPT.fov; camera.updateProjectionMatrix();
@@ -1811,11 +1955,13 @@ document.getElementById('byeBack').onclick = () => { byeEl.style.display = 'none
     $('oFov').value = OPT.fov; $('oFovV').textContent = OPT.fov + '°';
     $('oView').value = OPT.view; $('oViewV').textContent = OPT.view + ' m';
     $('oRes').value = String(OPT.res); $('oSh').value = String(OPT.shadows);
+    $('oVol').value = OPT.vol; $('oVolV').textContent = OPT.vol + '%';
+    $('oMute').checked = !!OPT.mute;
     $('oMini').checked = OPT.mini; $('oHelp').checked = OPT.help; $('oStreet').checked = OPT.street;
   };
   const bind = (id, key, conv, ev = 'input') => $(id).addEventListener(ev, e => { OPT[key] = conv(e.target); applyOpts(); fill(); });
-  bind('oSens', 'sens', t => +t.value); bind('oFov', 'fov', t => +t.value); bind('oView', 'view', t => +t.value);
-  bind('oInv', 'invY', t => t.checked, 'change'); bind('oRes', 'res', t => +t.value, 'change'); bind('oSh', 'shadows', t => +t.value, 'change');
+  bind('oSens', 'sens', t => +t.value); bind('oFov', 'fov', t => +t.value); bind('oView', 'view', t => +t.value); bind('oVol', 'vol', t => +t.value);
+  bind('oInv', 'invY', t => t.checked, 'change'); bind('oRes', 'res', t => +t.value, 'change'); bind('oSh', 'shadows', t => +t.value, 'change'); bind('oMute', 'mute', t => t.checked, 'change');
   bind('oMini', 'mini', t => t.checked, 'change'); bind('oHelp', 'help', t => t.checked, 'change'); bind('oStreet', 'street', t => t.checked, 'change');
   $('mOpts').onclick = () => { fill(); mainCard.style.display = 'none'; optsEl.style.display = 'block'; };
   $('oBack').onclick = () => { optsEl.style.display = 'none'; mainCard.style.display = 'block'; };
@@ -1830,7 +1976,7 @@ function loop(){
     update(dt);
     if (ctx.dayNight) {
       ctx.dayNight.update(dt, pos.x, pos.z);
-      carHeadlight.intensity = car.broken ? 0 : ctx.dayNight.state.nightFactor * 42;
+      carHeadlight.intensity = (!car || car.broken) ? 0 : ctx.dayNight.state.nightFactor * 42;
       HELI.light.intensity = heli.broken ? 0 : ctx.dayNight.state.nightFactor * 75;
     }
     for (const a of anims) a(t, dt);
@@ -1841,7 +1987,7 @@ function loop(){
     cineFrame(dt);
     if (ctx.dayNight) {
       ctx.dayNight.update(dt, camera.position.x, camera.position.z);
-      carHeadlight.intensity = car.broken ? 0 : ctx.dayNight.state.nightFactor * 42;
+      carHeadlight.intensity = (!car || car.broken) ? 0 : ctx.dayNight.state.nightFactor * 42;
       HELI.light.intensity = heli.broken ? 0 : ctx.dayNight.state.nightFactor * 75;
     }
     for (const a of anims) a(t, dt);
@@ -1854,5 +2000,5 @@ function loop(){
 }
 showMenu('menu');
 loop();
-window.__game = { pos, get car(){ return car; }, get chassis(){ return chassis; }, get vehicle(){ return vehicle; }, cars, setCurrent, placeCar, CAR_DEFS, heli, placeHeli, heliBody, repairHeli, openVehMenu, TUNE, segs, houses: walls.list.length, trees: trunks.list.length, view: (p, d, y) => { pitch = p; dist = d; yaw = y; } };
+window.__game = { pos, get car(){ return car; }, get chassis(){ return chassis; }, get vehicle(){ return vehicle; }, cars, SHELL_BAYS, getOrSpawnCar, setCurrent, placeCar, CAR_DEFS, heli, placeHeli, heliBody, repairHeli, openVehMenu, audio, TUNE, segs, houses: walls.list.length, trees: trunks.list.length, view: (p, d, y) => { pitch = p; dist = d; yaw = y; } };
 }

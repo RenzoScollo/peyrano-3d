@@ -2,7 +2,7 @@
 export function createHelicopter(env) {
   const {
     THREE, CANNON, lam, scene, world, matGround, matRamp, matChassis, ROAD_Y,
-    logoTex, emitSparks, emitSmoke, addCamShake, isAdminInf,
+    logoTex, emitSparks, emitSmoke, addCamShake, isAdminInf, onCrash, onBump,
   } = env;
 
   /* =========================================================
@@ -345,17 +345,20 @@ export function createHelicopter(env) {
       if ((hardLand || wallHit) && heli.hitCd <= 0) {
         emitSparks(worst.x, worst.y, worst.z, worst.nx, worst.nz, worst.imp * 1.4);
         addCamShake(Math.min(1.2, worst.imp * .09));
+        onCrash?.(Math.min(1.3, worst.imp / 10), wallHit || _hUp.y < .75);
         const dmg = wallHit ? (worst.imp - 2.5) * 4.5 : (worst.imp - 5.5) * 5.2;
         damageHeli(Math.max(0, dmg));
         heli.hitCd = .3;
       } else if (piso && worst.imp > 2.2) {
         addCamShake(Math.min(.35, worst.imp * .04));
+        onBump?.(Math.min(1, worst.imp / 6));
       }
     }
     // Si vuelca de costado con las palas girando, las aspas rozan el suelo
     if (_hUp.y < .45 && heli.rpm > .35 && heli.alt < 2.2 && heli.hitCd <= 0) {
       emitSparks(heli.x, Math.max(.3, heli.y + 1.2), heli.z, Math.random() - .5, Math.random() - .5, 8);
       addCamShake(.6);
+      onCrash?.(.85, true);
       damageHeli(18);
       heli.rpm = Math.max(0, heli.rpm - .4);
       heli.hitCd = .35;

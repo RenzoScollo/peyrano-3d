@@ -1,0 +1,424 @@
+// Motor de sonido procedural en tiempo real (Web Audio API) para Peyrano 3D
+// Soporta motores distintos por auto, helicóptero (turbina + palas), derrape, choques, bocina, pasos y ambiente día/noche.
+export function createAudioEngine() {
+  let ctx = null, master = null, comp = null;
+  let noiseBuf = null, brownBuf = null;
+  let ready = false, vol = .7, muted = false, paused = false;
+
+  // Nodos continuos (se arman al primer gesto del usuario)
+  let carOsc1, carOsc2, carOsc3, carFilt, carGain, carSubGain;
+  let turboOsc, turboGain, nitroFilt, nitroGain;
+  let skidFilt1, skidFilt2, skidGain;
+  let heliTurbOsc, heliTurbGain, heliChopFilt, heliChopGain, heliLfo, heliLfoGain;
+  let windFilt, windGain, cricketOsc, cricketLfo, cricketLfoGain, cricketGain;
+  let fuelFilt, fuelGain;
+  let hornOsc1 = null, hornOsc2 = null, hornGain = null, hornActive = false;
+
+  // Estado suavizado para evitar saltos bruscos
+  let curRpm = 0, prevBoost = 0, lastCarKey = '', birdTimer = 2.5, stepDist = 0;
+
+  const CAR_PROFILES = {
+    kangoo: { f0: 50, f1: 175, wave1: 'sawtooth', wave2: 'triangle', h2: .5, h3: 2.0, g3: .14, lp0: 360, lp1: 1150, gears: 5, turbo: 0, horn: [415, 520] },
+    r12:    { f0: 44, f1: 165, wave1: 'sawtooth', wave2: 'square',   h2: .5, h3: 1.5, g3: .18, lp0: 320, lp1: 1050, gears: 4, turbo: 0, horn: [365, 440] },
+    supra:  { f0: 66, f1: 295, wave1: 'sawtooth', wave2: 'sawtooth', h2: 1.5, h3: 2.0, g3: .24, lp0: 520, lp1: 2450, gears: 6, turbo: 1, horn: [440, 554] },
+    ranger: { f0: 36, f1: 122, wave1: 'sawtooth', wave2: 'triangle', h2: .5, h3: 1.0, g3: .22, lp0: 260, lp1: 880,  gears: 5, turbo: .55, horn: [262, 330] },
+  };
+
+  function makeNoiseBuffer(ac, brown = false) {
+    const len = ac.sampleRate * 2;
+    const buf = ac.createBuffer(1, len, ac.sampleRate);
+    const d = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) {
+      const w = Math.random() * 2 - 1;
+      if (brown) { last = (last + .06 * w) / 1.06; d[i] = last * 3.2; }
+      else d[i] = w;
+    }
+    return buf;
+  }
+
+  function loopNoise(ac, buf) {
+    const src = ac.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    src.start();
+    return src;
+  }
+
+  function applyMaster() {
+    if (!master || !ctx) return;
+    const target = (muted || paused) ? 0 : Math.max(0, Math.min(1, vol)) * .85;
+    master.gain.setTargetAtTime(target, ctx.currentTime, .05);
+  }
+
+  function init() {
+    if (ready) {
+      if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+      return;
+    }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    try { ctx = new AC(); } catch (e) { return; }
+
+    comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -14; comp.knee.value = 18; comp.ratio.value = 6;
+    comp.attack.value = .005; comp.release.value = .15;
+    master = ctx.createGain();
+    master.gain.value = 0;
+    master.connect(comp);
+    comp.connect(ctx.destination);
+
+    noiseBuf = makeNoiseBuffer(ctx, false);
+    brownBuf = makeNoiseBuffer(ctx, true);
+
+    // ---- 1) Motor de auto (3 osciladores + filtro paso-bajo dinámico) ----
+    carGain = ctx.createGain(); carGain.gain.value = 0;
+    carFilt = ctx.createBiquadFilter(); carFilt.type = 'lowpass'; carFilt.frequency.value = 400; carFilt.Q.value = 2.2;
+    carOsc1 = ctx.createOscillator(); carOsc1.type = 'sawtooth'; carOsc1.frequency.value = 55;
+    carOsc2 = ctx.createOscillator(); carOsc2.type = 'triangle'; carOsc2.frequency.value = 27.5;
+    carOsc3 = ctx.createOscillator(); carOsc3.type = 'triangle'; carOsc3.frequency.value = 110;
+    carSubGain = ctx.createGain(); carSubGain.gain.value = .48;
+    const g3 = ctx.createGain(); g3.gain.value = .18;
+    carOsc1.connect(carFilt);
+    carOsc2.connect(carSubGain); carSubGain.connect(carFilt);
+    carOsc3.connect(g3); g3.connect(carFilt);
+    carFilt.connect(carGain); carGain.connect(master);
+    carOsc1.start(); carOsc2.start(); carOsc3.start();
+
+    // Silbido del turbo + bramido del nitro
+    turboOsc = ctx.createOscillator(); turboOsc.type = 'sine'; turboOsc.frequency.value = 1100;
+    turboGain = ctx.createGain(); turboGain.gain.value = 0;
+    turboOsc.connect(turboGain); turboGain.connect(master);
+    turboOsc.start();
+
+    const nitroSrc = loopNoise(ctx, brownBuf);
+    nitroFilt = ctx.createBiquadFilter(); nitroFilt.type = 'bandpass'; nitroFilt.frequency.value = 260; nitroFilt.Q.value = 1.2;
+    nitroGain = ctx.createGain(); nitroGain.gain.value = 0;
+    nitroSrc.connect(nitroFilt); nitroFilt.connect(nitroGain); nitroGain.connect(master);
+
+    // ---- 2) Chirrido de cubiertas (derrape / freno de mano) ----
+    const skidSrc = loopNoise(ctx, noiseBuf);
+    skidFilt1 = ctx.createBiquadFilter(); skidFilt1.type = 'bandpass'; skidFilt1.frequency.value = 980; skidFilt1.Q.value = 7.5;
+    skidFilt2 = ctx.createBiquadFilter(); skidFilt2.type = 'bandpass'; skidFilt2.frequency.value = 1850; skidFilt2.Q.value = 8.5;
+    skidGain = ctx.createGain(); skidGain.gain.value = 0;
+    skidSrc.connect(skidFilt1); skidSrc.connect(skidFilt2);
+    skidFilt1.connect(skidGain); skidFilt2.connect(skidGain);
+    skidGain.connect(master);
+
+    // ---- 3) Helicóptero: silbido de turbina + chop-chop de palas ----
+    heliTurbOsc = ctx.createOscillator(); heliTurbOsc.type = 'triangle'; heliTurbOsc.frequency.value = 420;
+    const heliTurbFilt = ctx.createBiquadFilter(); heliTurbFilt.type = 'bandpass'; heliTurbFilt.frequency.value = 720; heliTurbFilt.Q.value = 1.8;
+    heliTurbGain = ctx.createGain(); heliTurbGain.gain.value = 0;
+    heliTurbOsc.connect(heliTurbFilt); heliTurbFilt.connect(heliTurbGain); heliTurbGain.connect(master);
+    heliTurbOsc.start();
+
+    const chopSrc = loopNoise(ctx, brownBuf);
+    heliChopFilt = ctx.createBiquadFilter(); heliChopFilt.type = 'lowpass'; heliChopFilt.frequency.value = 210; heliChopFilt.Q.value = 2.6;
+    const chopMod = ctx.createGain(); chopMod.gain.value = .55;
+    heliChopGain = ctx.createGain(); heliChopGain.gain.value = 0;
+    heliLfo = ctx.createOscillator(); heliLfo.type = 'sine'; heliLfo.frequency.value = 12;
+    heliLfoGain = ctx.createGain(); heliLfoGain.gain.value = .45;
+    heliLfo.connect(heliLfoGain); heliLfoGain.connect(chopMod.gain);
+    chopSrc.connect(heliChopFilt); heliChopFilt.connect(chopMod); chopMod.connect(heliChopGain); heliChopGain.connect(master);
+    heliLfo.start();
+
+    // ---- 4) Carga de nafta en la Shell ----
+    const fuelSrc = loopNoise(ctx, noiseBuf);
+    fuelFilt = ctx.createBiquadFilter(); fuelFilt.type = 'bandpass'; fuelFilt.frequency.value = 650; fuelFilt.Q.value = 3;
+    fuelGain = ctx.createGain(); fuelGain.gain.value = 0;
+    fuelSrc.connect(fuelFilt); fuelFilt.connect(fuelGain); fuelGain.connect(master);
+
+    // ---- 5) Ambiente del pueblo (viento suave + grillos nocturnos) ----
+    const windSrc = loopNoise(ctx, brownBuf);
+    windFilt = ctx.createBiquadFilter(); windFilt.type = 'lowpass'; windFilt.frequency.value = 260;
+    windGain = ctx.createGain(); windGain.gain.value = 0;
+    windSrc.connect(windFilt); windFilt.connect(windGain); windGain.connect(master);
+
+    cricketOsc = ctx.createOscillator(); cricketOsc.type = 'sine'; cricketOsc.frequency.value = 4350;
+    const crMod = ctx.createGain(); crMod.gain.value = .5;
+    cricketLfo = ctx.createOscillator(); cricketLfo.type = 'square'; cricketLfo.frequency.value = 4.2;
+    cricketLfoGain = ctx.createGain(); cricketLfoGain.gain.value = .5;
+    cricketLfo.connect(cricketLfoGain); cricketLfoGain.connect(crMod.gain);
+    cricketGain = ctx.createGain(); cricketGain.gain.value = 0;
+    cricketOsc.connect(crMod); crMod.connect(cricketGain); cricketGain.connect(master);
+    cricketOsc.start(); cricketLfo.start();
+
+    ready = true;
+    applyMaster();
+  }
+
+  function unlock() {
+    init();
+    if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+  }
+
+  // ---- Efectos puntuales (one-shots) ----
+  function playBlowOff(strength = .8) {
+    if (!ready || muted || paused) return;
+    const t = ctx.currentTime;
+    const src = ctx.createBufferSource(); src.buffer = noiseBuf;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 3.2;
+    bp.frequency.setValueAtTime(3400, t); bp.frequency.exponentialRampToValueAtTime(950, t + .28);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(.001, t);
+    g.gain.linearRampToValueAtTime(.14 * Math.min(1, strength), t + .02);
+    g.gain.exponentialRampToValueAtTime(.0008, t + .3);
+    src.connect(bp); bp.connect(g); g.connect(master);
+    src.start(t); src.stop(t + .32);
+  }
+
+  function playCrash(power = 1, metallic = true) {
+    if (!ready || muted || paused) return;
+    const t = ctx.currentTime, p = Math.max(.15, Math.min(1.4, power));
+    // Golpe grave de carrocería
+    const osc = ctx.createOscillator(); osc.type = 'triangle';
+    osc.frequency.setValueAtTime(115 + p * 35, t);
+    osc.frequency.exponentialRampToValueAtTime(28, t + .24);
+    const og = ctx.createGain();
+    og.gain.setValueAtTime(.32 * p, t);
+    og.gain.exponentialRampToValueAtTime(.001, t + .28);
+    osc.connect(og); og.connect(master);
+    osc.start(t); osc.stop(t + .3);
+
+    // Crujido de choque / chispas
+    const src = ctx.createBufferSource(); src.buffer = noiseBuf;
+    const f = ctx.createBiquadFilter();
+    f.type = metallic ? 'bandpass' : 'lowpass';
+    f.frequency.setValueAtTime(metallic ? 1300 : 480, t);
+    f.frequency.exponentialRampToValueAtTime(260, t + .32);
+    f.Q.value = metallic ? 1.4 : 1.0;
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(.28 * p, t);
+    ng.gain.exponentialRampToValueAtTime(.001, t + .35);
+    src.connect(f); f.connect(ng); ng.connect(master);
+    src.start(t); src.stop(t + .37);
+  }
+
+  function playBump(intensity = .5) {
+    if (!ready || muted || paused) return;
+    const t = ctx.currentTime, k = Math.max(.1, Math.min(1, intensity));
+    const osc = ctx.createOscillator(); osc.type = 'sine';
+    osc.frequency.setValueAtTime(92, t);
+    osc.frequency.exponentialRampToValueAtTime(36, t + .11);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(.22 * k, t);
+    g.gain.exponentialRampToValueAtTime(.001, t + .13);
+    osc.connect(g); g.connect(master);
+    osc.start(t); osc.stop(t + .14);
+  }
+
+  function playFootstep(surface = 'asphalt', running = false) {
+    if (!ready || muted || paused) return;
+    const t = ctx.currentTime;
+    const src = ctx.createBufferSource(); src.buffer = noiseBuf;
+    const f = ctx.createBiquadFilter();
+    if (surface === 'gravel') { f.type = 'bandpass'; f.frequency.value = 2100 + Math.random() * 500; f.Q.value = 1.6; }
+    else if (surface === 'grass') { f.type = 'bandpass'; f.frequency.value = 700 + Math.random() * 200; f.Q.value = 1.2; }
+    else { f.type = 'bandpass'; f.frequency.value = 1150 + Math.random() * 300; f.Q.value = 2.0; }
+    const g = ctx.createGain();
+    const amp = (running ? .075 : .045) * (surface === 'grass' ? .75 : 1);
+    g.gain.setValueAtTime(amp, t);
+    g.gain.exponentialRampToValueAtTime(.001, t + (surface === 'gravel' ? .075 : .055));
+    src.connect(f); f.connect(g); g.connect(master);
+    src.start(t); src.stop(t + .085);
+  }
+
+  function playJump() {
+    if (!ready || muted || paused) return;
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator(); osc.type = 'sine';
+    osc.frequency.setValueAtTime(140, t); osc.frequency.exponentialRampToValueAtTime(260, t + .09);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(.055, t); g.gain.exponentialRampToValueAtTime(.001, t + .1);
+    osc.connect(g); g.connect(master);
+    osc.start(t); osc.stop(t + .11);
+  }
+
+  function playDoor(enter = true) {
+    if (!ready || muted || paused) return;
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator(); osc.type = 'triangle';
+    osc.frequency.setValueAtTime(enter ? 160 : 120, t);
+    osc.frequency.exponentialRampToValueAtTime(enter ? 65 : 50, t + .09);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(.18, t); g.gain.exponentialRampToValueAtTime(.001, t + .11);
+    osc.connect(g); g.connect(master);
+    osc.start(t); osc.stop(t + .12);
+  }
+
+  function playSpawn() {
+    if (!ready || muted || paused) return;
+    const t = ctx.currentTime;
+    // Sonido limpio de traba + encendido corto al sacar un auto de la Shell
+    for (const [dt0, freq] of [[0, 392], [.07, 523.25]]) {
+      const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = freq;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(.001, t + dt0);
+      g.gain.linearRampToValueAtTime(.12, t + dt0 + .015);
+      g.gain.exponentialRampToValueAtTime(.001, t + dt0 + .16);
+      o.connect(g); g.connect(master);
+      o.start(t + dt0); o.stop(t + dt0 + .18);
+    }
+  }
+
+  function playBird() {
+    if (!ready || muted || paused) return;
+    const t = ctx.currentTime;
+    const base = 2400 + Math.random() * 1400;
+    for (let k = 0; k < 2; k++) {
+      const t0 = t + k * .14;
+      const o = ctx.createOscillator(); o.type = 'sine';
+      o.frequency.setValueAtTime(base, t0);
+      o.frequency.exponentialRampToValueAtTime(base * (k === 0 ? 1.24 : .86), t0 + .09);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(.0005, t0);
+      g.gain.linearRampToValueAtTime(.018, t0 + .02);
+      g.gain.exponentialRampToValueAtTime(.0005, t0 + .11);
+      o.connect(g); g.connect(master);
+      o.start(t0); o.stop(t0 + .12);
+    }
+  }
+
+  function setHorn(on, carKey = 'kangoo') {
+    if (!ready) return;
+    if (on && !hornActive && !muted && !paused) {
+      const prof = CAR_PROFILES[carKey] || CAR_PROFILES.kangoo;
+      hornOsc1 = ctx.createOscillator(); hornOsc2 = ctx.createOscillator();
+      hornOsc1.type = 'sawtooth'; hornOsc2.type = 'sawtooth';
+      hornOsc1.frequency.value = prof.horn[0]; hornOsc2.frequency.value = prof.horn[1];
+      const filt = ctx.createBiquadFilter(); filt.type = 'lowpass'; filt.frequency.value = 1650;
+      hornGain = ctx.createGain(); hornGain.gain.setValueAtTime(.001, ctx.currentTime);
+      hornGain.gain.linearRampToValueAtTime(.14, ctx.currentTime + .025);
+      hornOsc1.connect(filt); hornOsc2.connect(filt); filt.connect(hornGain); hornGain.connect(master);
+      hornOsc1.start(); hornOsc2.start();
+      hornActive = true;
+    } else if (!on && hornActive) {
+      const t = ctx.currentTime;
+      if (hornGain) hornGain.gain.setTargetAtTime(.0001, t, .02);
+      const o1 = hornOsc1, o2 = hornOsc2;
+      setTimeout(() => { try { o1?.stop(); o2?.stop(); } catch (e) {} }, 120);
+      hornOsc1 = hornOsc2 = hornGain = null;
+      hornActive = false;
+    }
+  }
+
+  // ---- Actualización continua por cuadro ----
+  function update(dt, st) {
+    if (!ready || !ctx) return;
+    const t = ctx.currentTime;
+
+    // 1) Motor del auto actual
+    if (st.driving && st.car && !st.car.broken) {
+      const prof = CAR_PROFILES[st.carKey] || CAR_PROFILES.kangoo;
+      if (lastCarKey !== st.carKey) {
+        carOsc1.type = prof.wave1;
+        carOsc2.type = prof.wave2;
+        lastCarKey = st.carKey;
+      }
+      const sp = Math.abs(st.car.speed || 0);
+      const vmax = Math.max(15, st.carVmax || 36);
+      const norm = Math.min(1.15, sp / vmax);
+      // Simulación de marchas para que el motor suba y baje de vueltas al pasar cambios
+      const gPos = norm * prof.gears;
+      const gearFrac = norm < .04 ? 0 : (gPos - Math.floor(gPos));
+      const baseRpm = norm < .04 ? .08 : (.24 + gearFrac * .62 + norm * .22);
+      const tgtRpm = Math.min(1.18, baseRpm + (st.throttle > 0 ? .16 : 0) + (st.car.turbo ? .16 : 0));
+      curRpm += (tgtRpm - curRpm) * (1 - Math.exp(-9 * dt));
+
+      const f = prof.f0 + (prof.f1 - prof.f0) * curRpm;
+      carOsc1.frequency.setTargetAtTime(f, t, .03);
+      carOsc2.frequency.setTargetAtTime(f * prof.h2, t, .03);
+      carOsc3.frequency.setTargetAtTime(f * prof.h3, t, .03);
+      carFilt.frequency.setTargetAtTime(prof.lp0 + (prof.lp1 - prof.lp0) * curRpm + (st.throttle > 0 ? 220 : 0), t, .04);
+      carGain.gain.setTargetAtTime(.085 + curRpm * .11 + (st.throttle > 0 ? .035 : 0), t, .05);
+
+      // Silbido de turbo + descarga blow-off (Supra / Ranger)
+      const boost = prof.turbo > 0 ? Math.max(0, (curRpm - .35) * (st.throttle > 0 ? 1 : .25) * (st.car.turbo ? 1.5 : 1)) * prof.turbo : 0;
+      if (prevBoost > .55 && boost < .22 && prof.turbo >= .8) playBlowOff(prevBoost);
+      prevBoost = boost;
+      turboOsc.frequency.setTargetAtTime(950 + boost * 1900, t, .06);
+      turboGain.gain.setTargetAtTime(boost * .045, t, .05);
+
+      // Nitro
+      nitroGain.gain.setTargetAtTime(st.car.turbo ? .18 : 0, t, .04);
+      nitroFilt.frequency.setTargetAtTime(240 + curRpm * 320, t, .05);
+    } else {
+      carGain.gain.setTargetAtTime(0, t, .08);
+      turboGain.gain.setTargetAtTime(0, t, .06);
+      nitroGain.gain.setTargetAtTime(0, t, .06);
+      prevBoost = 0;
+      if (hornActive) setHorn(false);
+    }
+
+    // 2) Chirrido de cubiertas
+    const skidLvl = (st.driving && st.skid > 0) ? Math.min(1, st.skid) : 0;
+    skidGain.gain.setTargetAtTime(skidLvl * .14, t, .03);
+    if (skidLvl > .05) {
+      skidFilt1.frequency.setTargetAtTime(880 + skidLvl * 260, t, .05);
+      skidFilt2.frequency.setTargetAtTime(1650 + skidLvl * 420, t, .05);
+    }
+
+    // 3) Carga de nafta
+    fuelGain.gain.setTargetAtTime(st.refueling ? .09 : 0, t, .05);
+
+    // 4) Helicóptero (audible adentro o cerca mientras gira el rotor)
+    const hRpm = st.heli ? st.heli.rpm : 0;
+    const hDist = st.flying ? 0 : (st.heliDist ?? 999);
+    const hAtten = st.flying ? 1 : Math.max(0, 1 - hDist / 65);
+    if (hRpm > .03 && hAtten > .01) {
+      const climbBoost = st.flying && st.heliColl > 0 ? .28 : 0;
+      heliTurbOsc.frequency.setTargetAtTime(260 + hRpm * 620 + climbBoost * 90, t, .05);
+      heliTurbGain.gain.setTargetAtTime(hRpm * .065 * hAtten, t, .06);
+      heliLfo.frequency.setTargetAtTime(2.5 + hRpm * 13.5 + climbBoost * 1.5, t, .05);
+      heliChopFilt.frequency.setTargetAtTime(140 + hRpm * 150 + climbBoost * 80, t, .06);
+      heliChopGain.gain.setTargetAtTime(Math.pow(hRpm, 1.3) * (.22 + climbBoost * .12) * hAtten, t, .06);
+    } else {
+      heliTurbGain.gain.setTargetAtTime(0, t, .08);
+      heliChopGain.gain.setTargetAtTime(0, t, .08);
+    }
+
+    // 5) Pasos a pie
+    if (!st.driving && !st.flying && st.onGround && !st.adminFly && st.footSpeed > .6) {
+      const stride = st.running ? 2.8 : 1.9;
+      stepDist += st.footSpeed * dt;
+      if (stepDist >= stride) {
+        stepDist = 0;
+        playFootstep(st.surface || 'asphalt', st.running);
+      }
+    } else {
+      stepDist = 0;
+    }
+
+    // 6) Ambiente día/noche (viento suave + grillos de noche + pájaros de día)
+    const inside = !!st.insideComuna;
+    const altWind = st.flying ? Math.min(.11, (st.heli?.alt || 0) * .0012 + (st.heli?.speed || 0) * .0015) : 0;
+    const carWind = st.driving ? Math.min(.07, Math.abs(st.car?.speed || 0) * .0012) : 0;
+    windGain.gain.setTargetAtTime(inside ? .005 : (.022 + altWind + carWind), t, .15);
+    windFilt.frequency.setTargetAtTime(220 + (altWind + carWind) * 2800, t, .15);
+
+    const nf = st.nightFactor || 0;
+    cricketGain.gain.setTargetAtTime(!inside && !st.flying && nf > .42 ? (nf - .42) * .028 : 0, t, .4);
+
+    if (!inside && !st.flying && nf < .35) {
+      birdTimer -= dt;
+      if (birdTimer <= 0) {
+        birdTimer = 4.5 + Math.random() * 7.5;
+        if (Math.random() < .75) playBird();
+      }
+    }
+  }
+
+  return {
+    unlock,
+    update,
+    setVolume(v, m = muted) { vol = v; muted = !!m; applyMaster(); },
+    setPaused(p) { paused = !!p; if (paused && hornActive) setHorn(false); applyMaster(); },
+    setHorn,
+    playCrash,
+    playBump,
+    playFootstep,
+    playJump,
+    playDoor,
+    playSpawn,
+  };
+}
