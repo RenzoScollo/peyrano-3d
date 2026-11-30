@@ -12,7 +12,7 @@ Juego web de exploración 3D de **Peyrano, Santa Fe, Argentina**, hecho con [Thr
 - **Espacio:** saltar (con bunnyhop encadenado)
 - **Mouse (clic para capturar):** mover cámara
 - **Rueda del mouse:** zoom
-- **E:** subir / bajar del auto · entrar / salir de la Comuna
+- **E:** subir / bajar del vehículo · entrar / salir de la Comuna
 - **M:** abrir mapa completo
 - **Esc:** pausa / opciones
 
@@ -25,8 +25,14 @@ Juego web de exploración 3D de **Peyrano, Santa Fe, Argentina**, hecho con [Thr
 - **F:** cargar nafta (en la Shell)
 - **E:** bajar del auto
 
+### En helicóptero (controles estilo GTA)
+- **W / S:** subir potencia (ascender) / bajar potencia (descender)
+- **A / D:** girar sobre su eje (rotor de cola)
+- **Flechas (`↑`/`↓`/`←`/`→`) o Numpad (`8`/`5`/`4`/`6`):** inclinar adelante/atrás y ladear izquierda/derecha
+- **E:** bajar del helicóptero (frenado o en tierra)
+
 ### Modo Admin
-- **F2 / º:** abrir panel Admin (volar con `V`, noclip con `N`, ciclo **Día / Tarde / Noche** con barra de hora y pausa, visor de colisiones, teletransporte y nafta/turbo infinitos).
+- **F2 / º:** abrir panel Admin (volar con `V`, noclip con `N`, **Menú de Vehículos con `G`** o botón **Vehículos**, ciclo **Día / Tarde / Noche** con barra de hora y pausa, visor de colisiones, teletransporte, reparar vehículos y nafta/vida/turbo infinitos).
 
 ## Arquitectura del proyecto
 

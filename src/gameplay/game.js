@@ -1,5 +1,6 @@
-// Jugador, auto, físicas/bunnyhop, interior de la Comuna, opciones, minimapa, mapa grande, modo admin y loop principal
+// Jugador, auto, helicóptero, físicas/bunnyhop, interior de la Comuna, opciones, minimapa, mapa grande, modo admin y loop principal
 import * as CANNON from 'cannon-es';
+import { createHelicopter } from './helicopter.js';
 export function startGame(ctx) {
   const {
     AB, AGUA_POLY, CELL, COMISARIA_POLY, G, MX, MZ, PLAZA_INM, PUMPS, REAL_BUILDINGS, ROAD_Y, S, SPAWN, THREE, TX0, TX1, TZ0, TZ1, W, abToLatLon, addCol, anims, balls, bikeWheels, boxIn, bx, camera, canvas, carHash, crowns, cylIn, darks, flat, group, hash, hk, inPlaza, inRailZone, inTownBox, lam, ledHeads, makeCar, mapFields, mapLabels, mapRects, mapRoads, mapStreetNames, palmCrowns, palmTrunks, pointOnRoad, poleIn, poles, renderer, roadLayer, roofs, scene, segs, signIn, sleepers, streetAt, sun, trims, trunks, updateSun, walkHash, walls
@@ -121,16 +122,38 @@ carHeadlight.target.position.set(0, 0.2, 16);
 CAR.g.add(carHeadlight, carHeadlight.target);
 const car = { x: MX - 24, z: MZ + 3.5, h: -Math.PI/2, vx: 0, vz: 0, speed: 0, slip: 0, steer: 0, fuel: .35, nitro: 1, turbo: false,
   y: ROAD_Y, vy: 0, air: false, gv: 0, gRoll: 0, hp: 100, broken: false, hitCd: 0, wPrev: null, pitch: 0, pitchV: 0, roll: 0, rollV: 0, susp: 0, suspV: 0, flip: 0, rHeld: false };
-let driving = false;
+let driving = false, flying = false;
 const carCircles = () => [-1.4, 0, 1.4].map(o => ({ x: car.x + Math.sin(car.h) * o, z: car.z + Math.cos(car.h) * o, y: car.y + .05 }));
 const nearCar = () => Math.hypot(pos.x - car.x, pos.z - car.z) < 6;
-function toggleCar(){
-  if (!driving){ if (nearCar()){ driving = true; P.g.visible = false; dist = Math.max(dist, 8); } }
-  else if (Math.abs(car.speed) < 4){
-    driving = false; P.g.visible = true; car.speed = car.vx = car.vz = 0; car.turbo = false;
-    for (const f of CAR.flames) f.visible = false;
-    pos.set(car.x + Math.cos(car.h) * 2.3, 0, car.z - Math.sin(car.h) * 2.3);
-    vel.set(0, 0); facing = car.h; collide();
+function exitCar(){
+  driving = false; P.g.visible = true; car.speed = car.vx = car.vz = 0; car.turbo = false;
+  for (const f of CAR.flames) f.visible = false;
+  pos.set(car.x + Math.cos(car.h) * 2.3, Math.max(0, car.y), car.z - Math.sin(car.h) * 2.3);
+  vel.set(0, 0); facing = car.h; collide();
+}
+function exitHeli(){
+  flying = false; P.g.visible = true;
+  pos.set(heli.x + Math.cos(heli.h) * 2.6, Math.max(0, heli.y), heli.z - Math.sin(heli.h) * 2.6);
+  vel.set(0, 0); vy = 0; facing = heli.h; collide();
+}
+function toggleVehicle(){
+  if (driving){
+    if (Math.abs(car.speed) < 4) exitCar();
+    return;
+  }
+  if (flying){
+    if (heli.speed < 4.5 && Math.abs(heli.vy) < 3.5) exitHeli();
+    return;
+  }
+  const nc = nearCar(), nh = nearHeli(pos);
+  if (nc && nh){
+    const dc = Math.hypot(pos.x - car.x, pos.z - car.z), dh = Math.hypot(pos.x - heli.x, pos.z - heli.z);
+    if (dh < dc){ flying = true; P.g.visible = false; dist = Math.max(dist, 13.5); }
+    else { driving = true; P.g.visible = false; dist = Math.max(dist, 8); }
+  } else if (nh){
+    flying = true; P.g.visible = false; dist = Math.max(dist, 13.5);
+  } else if (nc){
+    driving = true; P.g.visible = false; dist = Math.max(dist, 8);
   }
 }
 // marcas de derrape en el piso
@@ -210,22 +233,31 @@ function staticBody(b, top, kind){
 const centerOf = b => b.obb ? [b.cx, b.cz] : [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2];
 const radiusOf = b => b.obb ? Math.hypot(b.hx, b.hz) : Math.hypot(b.x1 - b.x0, b.z1 - b.z0) / 2;
 let streamT = 0;
-function streamStatics(x, z, force = false){
+function streamStatics(x, z, force = false, x2 = null, z2 = null){
   if (!force && (streamT -= 1) > 0) return; streamT = 6;
-  const R = 55, n = Math.ceil(R / CELL), ci = Math.floor(x / CELL), cj = Math.floor(z / CELL), seen = new Set();
-  for (const [H, kind] of [[hash, 'pared'], [walkHash, 'vereda']]){
-    for (let i = ci - n; i <= ci + n; i++) for (let j = cj - n; j <= cj + n; j++){
-      const l = H.get(hk(i, j)); if (!l) continue;
-      for (const b of l){
-        if (seen.has(b)) continue; seen.add(b);
-        const [bx0, bz0] = centerOf(b); if (Math.hypot(bx0 - x, bz0 - z) - radiusOf(b) > R) continue;
-        if (statics.has(b)) continue;
-        if (kind === 'vereda'){ if (b.topY <= ROAD_Y + .02 || b.topY > 1.5) continue; statics.set(b, staticBody(b, b.topY, 'vereda')); }
-        else statics.set(b, staticBody(b, b.maxY || 7.5, 'pared'));
+  const focuses = [[x, z, 55]];
+  if (x2 !== null && z2 !== null && Math.hypot(x2 - x, z2 - z) > 12) focuses.push([x2, z2, 16]);
+  const seen = new Set();
+  for (const [fx, fz, R] of focuses){
+    const n = Math.ceil(R / CELL), ci = Math.floor(fx / CELL), cj = Math.floor(fz / CELL);
+    for (const [H, kind] of [[hash, 'pared'], [walkHash, 'vereda']]){
+      for (let i = ci - n; i <= ci + n; i++) for (let j = cj - n; j <= cj + n; j++){
+        const l = H.get(hk(i, j)); if (!l) continue;
+        for (const b of l){
+          if (seen.has(b)) continue; seen.add(b);
+          const [bx0, bz0] = centerOf(b); if (Math.hypot(bx0 - fx, bz0 - fz) - radiusOf(b) > R) continue;
+          if (statics.has(b)) continue;
+          if (kind === 'vereda'){ if (b.topY <= ROAD_Y + .02 || b.topY > 1.5) continue; statics.set(b, staticBody(b, b.topY, 'vereda')); }
+          else statics.set(b, staticBody(b, b.maxY || 7.5, 'pared'));
+        }
       }
     }
   }
-  for (const [b, body] of statics){ const [bx0, bz0] = centerOf(b); if (Math.hypot(bx0 - x, bz0 - z) - radiusOf(b) > R + 25){ world.removeBody(body); statics.delete(b); } }
+  for (const [b, body] of statics){
+    const [bx0, bz0] = centerOf(b), rad = radiusOf(b);
+    const keep = focuses.some(([fx, fz, R]) => Math.hypot(bx0 - fx, bz0 - fz) - rad <= R + 25);
+    if (!keep){ world.removeBody(body); statics.delete(b); }
+  }
 }
 
 // La Kangoo: caja baja + caja alta de la cabina; el origen del cuerpo es el centro de masa (alto: 0,72 m sobre el piso)
@@ -390,7 +422,8 @@ function updateCar(dt){
   if (nearPump() && Math.abs(speed) < 1.5 && keys.KeyF) car.fuel = Math.min(1, car.fuel + dt * .2);
   if (ADMIN.on && ADMIN.inf){ car.fuel = 1; car.nitro = 1; }
   // ---- simulación ----
-  streamStatics(chassis.position.x, chassis.position.z);
+  if (flying) streamStatics(heliBody.position.x, heliBody.position.z, false, chassis.position.x, chassis.position.z);
+  else streamStatics(chassis.position.x, chassis.position.z, false, heliBody.position.x, heliBody.position.z);
   pendingHits = [];
   world.step(1 / 60, dt, 5);
   // ---- golpes: chispas, sacudón y daño ----
@@ -440,6 +473,19 @@ function updateCar(dt){
 }
 placeCar(car.x, ROAD_Y, car.z, car.h);
 
+/* =========================================================
+   Helicóptero Comunal (modelo 3D + física cannon-es + controles GTA)
+   ========================================================= */
+const {
+  HELI, heli, heliBody, placeHeli, repairHeli, damageHeli, updateHeli, nearHeli, heliCircles
+} = createHelicopter({
+  THREE, CANNON, lam, scene, world, matGround, matRamp, matChassis, ROAD_Y,
+  logoTex, emitSparks, emitSmoke,
+  addCamShake: v => { camShake = Math.min(1.2, camShake + v); },
+  isAdminInf: () => !!(ADMIN.on && ADMIN.inf),
+});
+streamStatics(car.x, car.z, true, heli.x, heli.z);
+
 // Altura del suelo caminable bajo (x, z): calles (ROAD_Y = 0.015), veredas y edificios/manzanas al mismo nivel (0.095), escaleras con step-up automático
 function groundY(x, z, curY = 0){
   let gy;
@@ -471,6 +517,10 @@ function collide(){
   if (!driving) for (const c of carCircles()){
     const dx = pos.x - c.x, dz = pos.z - c.z, d = Math.hypot(dx, dz);
     if (d < 1.3 && d > 1e-6){ pos.x += dx / d * (1.3 - d); pos.z += dz / d * (1.3 - d); }
+  }
+  if (!flying && heli.alt < 2.2) for (const c of heliCircles()){
+    const dx = pos.x - c.x, dz = pos.z - c.z, d = Math.hypot(dx, dz);
+    if (d < 1.45 && d > 1e-6){ pos.x += dx / d * (1.45 - d); pos.z += dz / d * (1.45 - d); }
   }
 }
 let camDist = dist;
@@ -550,27 +600,28 @@ function applyOpts(save = true){
 }
 applyOpts(false);
 document.addEventListener('pointerlockchange', () => {
-  if (document.pointerLockElement !== canvas && GS === 'play'){ if (skipPause) skipPause = false; else openPause(); }
+  if (document.pointerLockElement !== canvas && GS === 'play'){ if (skipPause) skipPause = false; else if (!vehMenuOpen) openPause(); }
 });
 addEventListener('keydown', e => {
   if (GS !== 'play'){ if (e.code === 'Escape') menuEsc(); if (e.code === 'Space') e.preventDefault(); return; }
+  if (vehMenuOpen){ if (e.code === 'Escape') closeVehMenu(); return; }
   if (e.code === 'Escape' && document.pointerLockElement !== canvas){ openPause(); return; }
-  keys[e.code] = true; if (e.code === 'KeyM') toggleBig(); if (e.code === 'KeyE' && !e.repeat){ if (!toggleComuna()) toggleCar(); } if (e.code === 'Space') e.preventDefault(); });
+  keys[e.code] = true; if (e.code === 'KeyM') toggleBig(); if (e.code === 'KeyE' && !e.repeat){ if (!toggleComuna()) toggleVehicle(); } if (e.code === 'Space') e.preventDefault(); });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 let dragging = false;
 canvas.addEventListener('mousedown', () => { dragging = true; });
 addEventListener('mouseup', () => { dragging = false; });
 const lockMouse = () => { try { const p = canvas.requestPointerLock?.(); p?.catch?.(() => {}); } catch (e) {} };
-canvas.addEventListener('click', () => { if (GS === 'play' && document.pointerLockElement !== canvas) lockMouse(); });
+canvas.addEventListener('click', () => { if (GS === 'play' && !vehMenuOpen && document.pointerLockElement !== canvas) lockMouse(); });
 addEventListener('mousemove', e => {
-  if (GS === 'play' && (document.pointerLockElement === canvas || dragging)){
+  if (GS === 'play' && !vehMenuOpen && (document.pointerLockElement === canvas || dragging)){
     const k = .0025 * OPT.sens;
     yaw -= e.movementX * k; lastMouse = performance.now() / 1000;
-    pitch = Math.min(1.35, Math.max(-.25, pitch + e.movementY * k * (OPT.invY ? -1 : 1)));
+    pitch = Math.min(1.35, Math.max(-.45, pitch + e.movementY * k * (OPT.invY ? -1 : 1)));
   }
 });
-addEventListener('wheel', e => { if (GS === 'play') dist = Math.min(15, Math.max(2.5, dist * (e.deltaY > 0 ? 1.1 : .9))); }, { passive: true });
+addEventListener('wheel', e => { if (GS === 'play' && !vehMenuOpen) dist = Math.min(flying ? 26 : 15, Math.max(2.5, dist * (e.deltaY > 0 ? 1.1 : .9))); }, { passive: true });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); pauseDirty = true; });
 
 const lerpAngle = (a, b, t) => { let d = ((b - a + Math.PI) % (Math.PI*2) + Math.PI*2) % (Math.PI*2) - Math.PI; return a + d * t; };
@@ -645,15 +696,33 @@ function updateFoot(dt){
 const promptEl = document.getElementById('prompt');
 const streetEl = document.getElementById('street'); let streetT = 0;
 const carHud = document.getElementById('carhud'), spdEl = document.getElementById('spd'), fuelEl = document.getElementById('fuel'), nitroEl = document.getElementById('nitro'), hpEl = document.getElementById('carhp');
+const heliHud = document.getElementById('helihud'), hSpdEl = document.getElementById('hspd'), hAltEl = document.getElementById('halt'), hRpmEl = document.getElementById('hrpm'), hHpEl = document.getElementById('hhp');
 function update(dt){
   updateCar(dt);
-  if (driving) bhopHud.style.display = 'none'; else updateFoot(dt);
+  updateHeli(dt, flying, keys, clock.elapsedTime);
+  if (flying){ facing = heli.h; pos.set(heli.x, heli.y, heli.z); }
+  if (driving || flying) bhopHud.style.display = 'none'; else updateFoot(dt);
   updateFx(dt);
-  promptEl.textContent = driving
+  const footPrompt = () => {
+    if (nearComunaOut()) return 'E: entrar a la Comuna de Peyrano';
+    if (nearComunaIn()) return 'E: salir de la Comuna (volver a la plaza)';
+    const nc = nearCar(), nh = nearHeli(pos);
+    if (nc && nh){
+      return Math.hypot(pos.x - heli.x, pos.z - heli.z) < Math.hypot(pos.x - car.x, pos.z - car.z)
+        ? 'E: subir al helicóptero' : 'E: subir al auto';
+    }
+    if (nh) return 'E: subir al helicóptero';
+    if (nc) return 'E: subir al auto';
+    return '';
+  };
+  promptEl.textContent = flying
+    ? (heli.broken ? 'El helicóptero está roto (reparalo desde el panel Admin)' : heli.flip ? 'El helicóptero volcó (reparalo o invocalo desde Vehículos en Admin)' : heli.hp < 25 ? '¡Turbina dañada! Aterrizá pronto' : '')
+    : driving
     ? (car.broken ? 'El auto está roto: no arranca (se repara desde el panel Admin)' : car.flip ? 'Volcaste: usá A / D para darlo vuelta' : car.hp < 20 ? '¡El motor está por romperse!' : nearPump() && Math.abs(car.speed) < 1.5 ? (car.fuel < .999 ? (keys.KeyF ? 'Cargando nafta...' : 'Mantené F para cargar nafta') : 'Tanque lleno')
        : car.fuel <= 0 ? '¡Sin nafta! Andá despacio hasta la Shell' : car.fuel < .12 ? 'Queda poca nafta: cargá en la Shell' : '')
-    : (nearComunaOut() ? 'E: entrar a la Comuna de Peyrano' : nearComunaIn() ? 'E: salir de la Comuna (volver a la plaza)' : nearCar() ? 'E: subir al auto' : '');
+    : footPrompt();
   carHud.style.display = driving ? 'block' : 'none';
+  heliHud.style.display = flying ? 'block' : 'none';
   if ((streetT -= dt) <= 0){ streetT = .25; streetEl.textContent = '📍 ' + streetAt(pos.x, pos.z); }
   if (driving){
     spdEl.textContent = Math.round(Math.abs(car.speed) * 3.6);
@@ -661,12 +730,21 @@ function update(dt){
     nitroEl.style.width = (car.nitro * 100).toFixed(1) + '%'; nitroEl.style.background = car.nitroLock ? '#7d8a94' : '#5ec8ff';   // gris: recargando, todavía no se puede usar
     hpEl.style.width = car.hp.toFixed(1) + '%'; hpEl.style.background = car.hp > 55 ? '#4cc94c' : car.hp > 25 ? '#e8b923' : '#e0453a';
   }
-  const fov = driving && car.turbo ? OPT.fov + 14 : OPT.fov;
+  if (flying){
+    hSpdEl.textContent = Math.round(heli.speed * 3.6);
+    hAltEl.textContent = Math.round(heli.alt);
+    hRpmEl.style.width = (heli.rpm * 100).toFixed(1) + '%';
+    hRpmEl.style.background = heli.rpm > .7 ? '#38bdf8' : '#f2c21b';
+    hHpEl.style.width = heli.hp.toFixed(1) + '%';
+    hHpEl.style.background = heli.hp > 55 ? '#4cc94c' : heli.hp > 25 ? '#e8b923' : '#e0453a';
+  }
+  const fov = driving && car.turbo ? OPT.fov + 14 : flying ? OPT.fov + Math.min(10, heli.speed * .18) : OPT.fov;
   if (Math.abs(camera.fov - fov) > .05){ camera.fov += (fov - camera.fov) * (1 - Math.exp(-5 * dt)); camera.updateProjectionMatrix(); }
   promptEl.style.display = promptEl.textContent ? 'block' : 'none';
   // cámara
   if (driving && performance.now() / 1000 - lastMouse > 1.2 && car.speed > 1) yaw = lerpAngle(yaw, car.h + Math.PI, 1 - Math.exp(-2.5 * dt));
-  const tgt = new THREE.Vector3(pos.x, pos.y + (driving ? 1.3 : 1.6), pos.z);
+  if (flying && performance.now() / 1000 - lastMouse > 1.3 && heli.speed > 3) yaw = lerpAngle(yaw, heli.h + Math.PI, 1 - Math.exp(-2.2 * dt));
+  const tgt = new THREE.Vector3(pos.x, pos.y + (flying ? 1.85 : driving ? 1.3 : 1.6), pos.z);
   const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
   let cd = isInsideComuna() ? Math.min(dist, 5.2) : dist;   // la cámara no se mete adentro de las paredes ni atraviesa el techo de la Comuna
   for (let d = 1.5; d <= cd; d += .5){
@@ -709,8 +787,8 @@ const COMUNA_IX = 8000, COMUNA_IZ = 8000;
 const COMUNA_DOOR_OUT = [32.0, -402.1];
 const COMUNA_DOOR_IN  = [COMUNA_IX, COMUNA_IZ + 6.7];
 function isInsideComuna(){ return Math.hypot(pos.x - COMUNA_IX, pos.z - COMUNA_IZ) < 40; }
-function nearComunaOut(){ return !driving && Math.hypot(pos.x - COMUNA_DOOR_OUT[0], pos.z - COMUNA_DOOR_OUT[1]) < 3.6; }
-function nearComunaIn(){ return !driving && Math.hypot(pos.x - COMUNA_DOOR_IN[0], pos.z - COMUNA_DOOR_IN[1]) < 2.8; }
+function nearComunaOut(){ return !driving && !flying && Math.hypot(pos.x - COMUNA_DOOR_OUT[0], pos.z - COMUNA_DOOR_OUT[1]) < 3.6; }
+function nearComunaIn(){ return !driving && !flying && Math.hypot(pos.x - COMUNA_DOOR_IN[0], pos.z - COMUNA_DOOR_IN[1]) < 2.8; }
 function toggleComuna(){
   if (nearComunaOut()){
     if (ADMIN.on && ADMIN.fly){ ADMIN.fly = false; vy = 0; }
@@ -943,6 +1021,12 @@ function drawMini(){
     if (l > 88){ cx *= 88 / l; cz *= 88 / l; }
     mc.fillStyle = '#e0302a'; mc.strokeStyle = '#fff'; mc.lineWidth = 2; mc.fillRect(cx - 5, cz - 5, 10, 10); mc.strokeRect(cx - 5, cz - 5, 10, 10);
   }
+  if (!flying){    // el helicóptero en el minimapa (círculo celeste)
+    let hx = (heli.x - pos.x) / OSC, hz = (heli.z - pos.z) / OSC; const l = Math.hypot(hx, hz);
+    if (l > 88){ hx *= 88 / l; hz *= 88 / l; }
+    mc.fillStyle = '#38bdf8'; mc.strokeStyle = '#fff'; mc.lineWidth = 2;
+    mc.beginPath(); mc.arc(hx, hz, 5.5, 0, Math.PI * 2); mc.fill(); mc.stroke();
+  }
   drawArrow(mc, 0, 0, 9);
   mc.restore();
 }
@@ -977,6 +1061,7 @@ function drawBig(){
   bc.translate(s/2 + bigPanX, s/2 + bigPanY); bc.rotate(MAPROT); bc.scale(k, k);
   bc.drawImage(off, -OFF/2/OSC, -OFF/2/OSC);
   if (!driving){ bc.fillStyle = '#e0302a'; bc.fillRect(car.x / OSC - 6 / k, car.z / OSC - 6 / k, 12 / k, 12 / k); }
+  if (!flying){ bc.fillStyle = '#38bdf8'; bc.beginPath(); bc.arc(heli.x / OSC, heli.z / OSC, 7 / k, 0, Math.PI * 2); bc.fill(); }
   drawArrow(bc, pos.x / OSC, pos.z / OSC, 10 / k);
   const M = bc.getTransform(); bigM = M;
   bc.restore();
@@ -1023,15 +1108,15 @@ function drawBig(){
    V: volar · N: noclip · Espacio / C: subir / bajar volando · Shift: x3
    ========================================================= */
 const ADMIN = { on: false, fly: true, noclip: true, inf: true, speed: 25 };
-let bigM = null;
+let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () => {};
 {
   const el = document.createElement('div');
-  el.style.cssText = 'position:fixed;right:12px;top:12px;width:250px;background:rgba(20,24,30,.92);color:#fff;font:13px system-ui,sans-serif;border:2px solid #f2c21b;border-radius:10px;padding:10px 12px;display:none;z-index:20;line-height:1.7';
-  const places = () => [['Mástil (Plaza Colón)', MX, MZ + 12], ['Auto', car.x + 3, car.z + 3], ...mapLabels.map(([x, z, t]) => [t, x, z])];
+  el.style.cssText = 'position:fixed;right:12px;top:12px;width:255px;background:rgba(20,24,30,.92);color:#fff;font:13px system-ui,sans-serif;border:2px solid #f2c21b;border-radius:10px;padding:10px 12px;display:none;z-index:20;line-height:1.7';
+  const places = () => [['Mástil (Plaza Colón)', MX, MZ + 12], ['Auto (Kangoo)', car.x + 3, car.z + 3], ['Helicóptero', heli.x + 4, heli.z + 4], ...mapLabels.map(([x, z, t]) => [t, x, z])];
   el.innerHTML = `<b style="color:#f2c21b">🛠 MODO ADMIN</b> <small style="opacity:.7">(º / F2)</small><br>
     <label><input type="checkbox" id="adFly"> Volar <small>[V]</small></label><br>
     <label><input type="checkbox" id="adClip"> Noclip (atravesar todo) <small>[N]</small></label><br>
-    <label><input type="checkbox" id="adInf"> Nafta y turbo infinitos</label><br>
+    <label><input type="checkbox" id="adInf"> Nafta, vida y turbo infinitos</label><br>
     <label><input type="checkbox" id="adCol"> Ver colisiones (rojo: pared · amar: cordón)</label><br>
     Velocidad: <input type="range" id="adSpd" min="5" max="150" style="width:120px;vertical-align:middle"> <span id="adSpdV"></span><br>
     <hr style="border:0;border-top:1px solid rgba(255,255,255,.18);margin:6px 0">
@@ -1043,12 +1128,97 @@ let bigM = null;
       <button id="adNight" style="padding:1px 5px;font-size:11px">Noche</button>
     </span><br>
     <select id="adTp" style="width:100%;margin:4px 0"></select>
-    <button id="adGo" style="width:49%">Ir</button> <button id="adCar" style="width:49%">Traer auto</button>
-    <button id="adFix" style="width:100%;margin-top:4px">🔧 Reparar auto</button>
+    <button id="adGo" style="width:49%">Ir</button> <button id="adVeh" style="width:49%;background:#f2c21b;color:#141b24;border:1px solid #f2c21b;font-weight:700;cursor:pointer;border-radius:4px">🚗 Vehículos [G]</button>
+    <button id="adFix" style="width:100%;margin-top:4px">🔧 Reparar vehículos</button>
     <div id="adPos" style="font:11px monospace;opacity:.85;margin-top:6px;white-space:pre"></div>
-    <small style="opacity:.75">Volando: Espacio sube, C baja, Shift x3.<br>Con el mapa grande (M) abierto, hacé click para teletransportarte.</small>`;
+    <small style="opacity:.75">Volando: Espacio sube, C baja, Shift x3 · [G] Menú de vehículos.<br>Con el mapa grande (M) abierto, hacé click para teletransportarte.</small>`;
   document.body.appendChild(el);
   const $ = id => el.querySelector('#' + id);
+
+  // ---- Menú de vehículos del Modo Admin (tecla G o botón "Vehículos") ----
+  const VEHICLES = [
+    {
+      id: 'kangoo',
+      name: '🚙 Renault Kangoo — Comuna',
+      tag: 'TERRESTRE',
+      tagCls: 'land',
+      desc: 'Física real (cannon-es), suspensión, derrapes, turbo y vuelcos. W/S acelerar · A/D doblar · Shift turbo · Espacio freno de mano.',
+      spawn(mount) {
+        if (flying) { flying = false; P.g.visible = true; }
+        repairCar();
+        const y0 = Math.max(ROAD_Y, groundY(pos.x, pos.z, pos.y));
+        if (mount) {
+          placeCar(pos.x, y0, pos.z, facing);
+          driving = true; P.g.visible = false; dist = Math.max(dist, 8); yaw = facing + Math.PI;
+        } else {
+          const sx = pos.x + Math.sin(facing) * 5, sz = pos.z + Math.cos(facing) * 5;
+          placeCar(sx, Math.max(ROAD_Y, groundY(sx, sz, pos.y)), sz, facing);
+        }
+      },
+    },
+    {
+      id: 'heli',
+      name: '🚁 Helicóptero Comunal (Maverick)',
+      tag: 'AÉREO · GTA',
+      tagCls: '',
+      desc: 'Motor físico real (cannon-es) con controles estilo GTA. W/S subir y bajar · A/D girar · Flechas o Num 8/5/4/6 inclinar y ladear.',
+      spawn(mount) {
+        if (driving) { driving = false; P.g.visible = true; car.turbo = false; for (const f of CAR.flames) f.visible = false; }
+        repairHeli();
+        if (mount) {
+          const y0 = Math.max(ROAD_Y, pos.y);
+          placeHeli(pos.x, y0, pos.z, facing, y0 > 1.5 ? .92 : .72);
+          streamStatics(pos.x, pos.z, true, chassis.position.x, chassis.position.z);
+          flying = true; P.g.visible = false; dist = Math.max(dist, 13.5); yaw = facing + Math.PI;
+        } else {
+          const sx = pos.x + Math.sin(facing) * 8.5, sz = pos.z + Math.cos(facing) * 8.5;
+          placeHeli(sx, Math.max(ROAD_Y, groundY(sx, sz, pos.y)), sz, facing, .35);
+          streamStatics(sx, sz, true, chassis.position.x, chassis.position.z);
+        }
+      },
+    },
+  ];
+  const vm = document.createElement('div');
+  vm.id = 'vehMenu';
+  vm.innerHTML = `<div class="vm-box">
+    <div class="vm-top"><h3>🛠 MENÚ DE VEHÍCULOS</h3><button class="vm-close" id="vmClose">✕</button></div>
+    <div class="vm-list">${VEHICLES.map((v, i) => `
+      <div class="vm-card">
+        <div class="vm-row"><span class="vm-title">${v.name}</span><span class="vm-tag ${v.tagCls}">${v.tag}</span></div>
+        <div class="vm-desc">${v.desc}</div>
+        <div class="vm-btns">
+          <button class="pri" data-vi="${i}" data-act="mount">Subirme acá</button>
+          <button data-vi="${i}" data-act="bring">Traer cerca</button>
+        </div>
+      </div>`).join('')}
+    </div>
+    <div class="vm-foot">Apretá <b>G</b> o <b>Esc</b> para cerrar · <b>E</b> para subir/bajar de cualquier vehículo cercano</div>
+  </div>`;
+  document.body.appendChild(vm);
+  closeVehMenu = (relock = false) => {
+    if (!vehMenuOpen) return;
+    vehMenuOpen = false;
+    vm.style.display = 'none';
+    if (relock && GS === 'play') lockMouse();
+  };
+  openVehMenu = () => {
+    if (GS !== 'play') return;
+    vehMenuOpen = true;
+    vm.style.display = 'flex';
+    for (const k in keys) keys[k] = false;
+    if (document.pointerLockElement) { skipPause = true; document.exitPointerLock?.(); }
+  };
+  vm.addEventListener('click', e => {
+    if (e.target === vm || e.target.id === 'vmClose') { closeVehMenu(); return; }
+    const btn = e.target.closest('button[data-vi]');
+    if (!btn) return;
+    const v = VEHICLES[+btn.dataset.vi];
+    if (!v) return;
+    const mount = btn.dataset.act === 'mount';
+    v.spawn(mount);
+    closeVehMenu(mount);
+  });
+
   const dn = ctx.dayNight;
   const syncTime = () => {
     if (!dn) return;
@@ -1059,13 +1229,14 @@ let bigM = null;
   const sync = () => { $('adFly').checked = ADMIN.fly; $('adClip').checked = ADMIN.noclip; $('adInf').checked = ADMIN.inf; $('adSpd').value = ADMIN.speed; $('adSpdV').textContent = ADMIN.speed + ' m/s'; syncTime(); };
   const fillTp = () => { $('adTp').innerHTML = places().map((p, i) => `<option value="${i}">${p[0]}</option>`).join(''); };
   const teleport = (x, z) => {
-    if (driving) placeCar(x, 0, z, car.h);
+    if (flying) { placeHeli(x, Math.max(pos.y, ROAD_Y + 2), z, heli.h, heli.rpm); streamStatics(x, z, true, chassis.position.x, chassis.position.z); }
+    else if (driving) placeCar(x, 0, z, car.h);
     else { pos.set(x, ADMIN.fly ? Math.max(pos.y, 0) : 0, z); vel.set(0, 0); }
   };
   const toggle = () => {
     ADMIN.on = !ADMIN.on; el.style.display = ADMIN.on ? 'block' : 'none';
     if (ADMIN.on){ fillTp(); sync(); if (document.pointerLockElement) skipPause = true; document.exitPointerLock?.(); }   // soltar el mouse para el panel sin abrir la pausa
-    else { pos.y = 0; vy = 0; }
+    else { closeVehMenu(); if (!flying && !driving){ pos.y = 0; vy = 0; } }
   };
   $('adFly').onchange = e => { ADMIN.fly = e.target.checked; if (!ADMIN.fly) vy = 0; };
   $('adClip').onchange = e => { ADMIN.noclip = e.target.checked; };
@@ -1106,12 +1277,13 @@ let bigM = null;
   $('adDusk').onclick = () => setPreset(18.25);
   $('adNight').onclick = () => setPreset(22.5);
   $('adGo').onclick = () => { const p = places()[+$('adTp').value]; if (p) teleport(p[1], p[2]); };
-  $('adFix').onclick = () => repairCar();
-  $('adCar').onclick = () => { if (!driving) placeCar(pos.x + 4, pos.y, pos.z, facing); };
+  $('adFix').onclick = () => { repairCar(); repairHeli(); };
+  $('adVeh').onclick = () => { if (vehMenuOpen) closeVehMenu(); else openVehMenu(); };
   addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
     if (e.code === 'Backquote' || e.code === 'F2'){ e.preventDefault(); toggle(); }
     if (!ADMIN.on) return;
+    if (e.code === 'KeyG' && !e.repeat){ e.preventDefault(); if (vehMenuOpen) closeVehMenu(true); else openVehMenu(); return; }
     if (e.code === 'KeyV'){ ADMIN.fly = !ADMIN.fly; if (!ADMIN.fly) vy = 0; sync(); }
     if (e.code === 'KeyN'){ ADMIN.noclip = !ADMIN.noclip; sync(); }
   });
@@ -1149,7 +1321,7 @@ function mergeStaticMeshes(){
   const t0 = performance.now();
   scene.updateMatrixWorld(true);
   const skip = new Set();
-  for (const root of [P.g, CAR.g]) root.traverse(o => skip.add(o));
+  for (const root of [P.g, CAR.g, HELI.g]) root.traverse(o => skip.add(o));
   if (ctx.ground) skip.add(ctx.ground);
   const cands = [];
   scene.traverse(o => {
@@ -1251,7 +1423,7 @@ const DBG = (() => {
     camera.getWorldDirection(dir);
     const ang = (Math.atan2(dir.x * ESTE[0] + dir.z * ESTE[1], dir.x * NORTE[0] + dir.z * NORTE[1]) * 180 / Math.PI + 360) % 360;
     const rumbo = RUMBOS[Math.round(ang / 45) % 8];
-    const kmh = (driving ? Math.abs(car.speed) : Math.hypot(vel.x, vel.y)) * 3.6;
+    const kmh = (flying ? heli.speed : driving ? Math.abs(car.speed) : Math.hypot(vel.x, vel.y)) * 3.6;
     const mem = performance.memory;
     const left = [
       `Peyrano 3D  (Three.js r${THREE.REVISION})`,
@@ -1265,9 +1437,10 @@ const DBG = (() => {
       `Calle: ${streetAt(pos.x, pos.z)}`,
       `Mirando: ${rumbo} (${ang.toFixed(0)}°)  ·  cámara ${dist.toFixed(1)} m, ${(pitch * 180 / Math.PI).toFixed(0)}°`,
       '',
-      `Modo: ${driving ? 'manejando' : 'a pie'}${ADMIN.on ? `  ·  ADMIN${ADMIN.fly ? ' volar' : ''}${ADMIN.noclip ? ' noclip' : ''}` : ''}`,
+      `Modo: ${flying ? 'helicóptero' : driving ? 'manejando' : 'a pie'}${ADMIN.on ? `  ·  ADMIN${ADMIN.fly ? ' volar' : ''}${ADMIN.noclip ? ' noclip' : ''}` : ''}`,
       `Velocidad: ${kmh.toFixed(0)} km/h`,
       `Auto: ${car.x.toFixed(1)} / ${car.z.toFixed(1)}  ·  nafta ${(car.fuel * 100).toFixed(0)}%  ·  turbo ${(car.nitro * 100).toFixed(0)}%${driving && Math.abs(car.slip) > 2 ? '  ·  derrapando' : ''}`,
+      `Heli: ${heli.x.toFixed(1)} / ${heli.z.toFixed(1)}  ·  alt ${heli.alt.toFixed(0)} m  ·  rotor ${(heli.rpm * 100).toFixed(0)}%  ·  vida ${heli.hp.toFixed(0)}%`,
     ];
     const right = [
       `GPU: ${gpu}`,
@@ -1433,6 +1606,7 @@ function cineFrame(dt){
 }
 function showMenu(mode){
   GS = mode;
+  closeVehMenu();
   menuEl.className = mode === 'pause' ? 'pause' : 'title'; menuEl.style.display = 'flex';
   mainCard.style.display = 'block'; optsEl.style.display = 'none';
   mPlay.textContent = mode === 'pause' ? 'REANUDAR' : 'JUGAR';
@@ -1490,6 +1664,7 @@ function loop(){
     if (ctx.dayNight) {
       ctx.dayNight.update(dt, pos.x, pos.z);
       carHeadlight.intensity = car.broken ? 0 : ctx.dayNight.state.nightFactor * 42;
+      HELI.light.intensity = heli.broken ? 0 : ctx.dayNight.state.nightFactor * 75;
     }
     for (const a of anims) a(t, dt);
     renderer.render(scene, camera);
@@ -1500,6 +1675,7 @@ function loop(){
     if (ctx.dayNight) {
       ctx.dayNight.update(dt, camera.position.x, camera.position.z);
       carHeadlight.intensity = car.broken ? 0 : ctx.dayNight.state.nightFactor * 42;
+      HELI.light.intensity = heli.broken ? 0 : ctx.dayNight.state.nightFactor * 75;
     }
     for (const a of anims) a(t, dt);
     renderer.render(scene, camera);
@@ -1511,5 +1687,5 @@ function loop(){
 }
 showMenu('menu');
 loop();
-window.__game = { pos, car, placeCar, chassis, vehicle, TUNE, segs, houses: walls.list.length, trees: trunks.list.length, view: (p, d, y) => { pitch = p; dist = d; yaw = y; } };
+window.__game = { pos, car, placeCar, chassis, vehicle, heli, placeHeli, heliBody, repairHeli, openVehMenu, TUNE, segs, houses: walls.list.length, trees: trunks.list.length, view: (p, d, y) => { pitch = p; dist = d; yaw = y; } };
 }

@@ -12,7 +12,7 @@
 <div id="hud">
   <b>WASD</b> / flechas: moverse · <b>Shift</b>: correr · <b>Espacio</b>: saltar<br>
   <b>Mouse</b>: cámara (click para capturar) · <b>Rueda</b>: zoom · <b>Esc</b>: pausa<br>
-  <b>M</b>: mapa grande · <b>E</b>: subir / bajar del auto
+  <b>M</b>: mapa grande · <b>E</b>: subir / bajar del vehículo
 </div>
 <div id="prompt"></div>
 <div id="street"></div>
@@ -22,6 +22,12 @@
   <div class="row">🔥 <div class="bar"><i id="nitro" style="background:#5ec8ff"></i></div></div>
   <div class="row">🔧 <div class="bar"><i id="carhp" style="background:#4cc94c;width:100%"></i></div></div>
   <small>W/S acelerar · A/D doblar · Shift turbo · Espacio freno de mano (derrape) · A/D dar vuelta si volcás · F cargar nafta · E bajar</small>
+</div>
+<div id="helihud">
+  <div class="hhead"><div><span id="hspd">0</span> <small>km/h</small></div><div><span id="halt">0</span> <small>m alt</small></div></div>
+  <div class="row">🌀 <div class="bar"><i id="hrpm" style="background:#38bdf8;width:0%"></i></div></div>
+  <div class="row">🔧 <div class="bar"><i id="hhp" style="background:#4cc94c;width:100%"></i></div></div>
+  <small>W/S subir·bajar · A/D girar · Flechas o Num 8/5/4/6 inclinar · E bajar</small>
 </div>
 <canvas id="mini" width="200" height="200"></canvas>
 <div id="bigwrap"><canvas id="big"></canvas>
