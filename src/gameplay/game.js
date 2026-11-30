@@ -28,8 +28,8 @@ function makePlayer(){
   part(.5, .62, .28, shirt, 0, 1.12, 0);
   part(.48, .12, .27, pants, 0, .82, 0);
   part(.3, .32, .3, skin, 0, 1.63, 0);
-  part(.32, .1, .32, hair, 0, 1.82, -.01);
-  part(.32, .2, .06, hair, 0, 1.7, -.16);
+  part(.324, .1, .33, hair, 0, 1.825, -.005);
+  part(.316, .2, .06, hair, 0, 1.68, -.162);
   part(.06, .05, .02, M(0x111111), -.07, 1.66, .155);
   part(.06, .05, .02, M(0x111111),  .07, 1.66, .155);
   const limb = (x, y) => { const p = new THREE.Group(); p.position.set(x, y, 0); g.add(p); return p; };
@@ -206,7 +206,7 @@ function makeRanger(){
   b(1.7, .05, 1.8, BODY, 0, 1.95, .15);                           // techo
   b(1.6, .04, .75, GLASS, 0, 1.62, 1.35, .75);                    // parabrisas
   for (const s of [-1, 1]){
-    b(.02, .45, .85, GLASS, s * .9, 1.67, .75); b(.02, .45, .8, GLASS, s * .9, 1.67, -.2);   // ventanillas
+    b(.02, .45, .85, GLASS, s * .91, 1.67, .75); b(.02, .45, .8, GLASS, s * .91, 1.67, -.2);   // ventanillas
     b(.05, .05, 1.9, M(0x2a2c2f), s * .72, 2.03, .15);            // barras de techo
     b(.06, .36, 2.0, BODY, s * .9, 1.45, -1.55);                  // costados de la caja
     b(.32, .05, 1.9, CHR, s * .98, .42, .2);                      // estribos
@@ -217,9 +217,9 @@ function makeRanger(){
   b(1.86, .4, .06, BODY, 0, 1.45, -2.6);                          // portón trasero
   b(1.6, .5, .05, CHR, 0, 1.0, 2.66); for (let y = .82; y < 1.22; y += .1) b(1.55, .03, .03, BLK, 0, y, 2.69);   // parrilla cromada
   { const ov = new THREE.Mesh(new THREE.CircleGeometry(.12, 18), M(0x1d4f9b)); ov.scale.set(1.6, 1, 1); ov.position.set(0, 1.04, 2.71); g.add(ov); }   // óvalo de Ford
-  for (const s of [-1, 1]){ b(.42, .18, .05, M(0xf4f2e6), s * .68, 1.12, 2.64); b(.14, .32, .05, M(0xb8261c), s * .85, 1.25, -2.62); }
+  for (const s of [-1, 1]){ b(.42, .18, .05, M(0xf4f2e6), s * .68, 1.12, 2.655); b(.14, .32, .05, M(0xb8261c), s * .85, 1.25, -2.655); }
   b(1.9, .28, .25, M(0x2e3033), 0, .58, 2.7); b(1.9, .22, .2, CHR, 0, .6, -2.68);   // paragolpes
-  b(.5, .12, .02, M(0xf4f4f2), 0, .62, 2.84); b(.5, .12, .02, M(0xf4f4f2), 0, 1.15, -2.64);
+  b(.5, .12, .02, M(0xf4f4f2), 0, .62, 2.84); b(.5, .12, .02, M(0xf4f4f2), 0, 1.15, -2.67);
   K.addWheels({ x: .82, zf: 1.65, zr: -1.55, r: .4, w: .28 }, 0xbfc3c7, .7, BLK);
   const flames = K.addFlames([.55], .45, -2.75, .8);              // un solo escape (turbo diésel)
   g.rotation.order = 'YXZ'; scene.add(g);
@@ -259,7 +259,7 @@ function setCurrent(c){
   if (carNameEl) carNameEl.textContent = c.def.name;
   if (nitroRowEl) nitroRowEl.style.display = c.def.turbo ? '' : 'none';   // el turbo es solo de los autos más piola
 }
-let driving = false, flying = false;
+let driving = false, flying = false, riding = null;
 // círculos de choque del personaje contra todos los autos
 const carCircles = () => cars.flatMap(c => { const s = c.state, o = c.def.len * .33; return [-o, 0, o].map(k => ({ x: s.x + Math.sin(s.h) * k, z: s.z + Math.cos(s.h) * k, y: s.y + .05 })); });
 // el auto más cercano al personaje (a menos de ~6 m), o null
@@ -269,35 +269,64 @@ function exitCar(){
   for (const f of CAR.flames) f.visible = false;
   const side = cur.def.wx + 1.4;
   pos.set(car.x + Math.cos(car.h) * side, Math.max(0, car.y), car.z - Math.sin(car.h) * side);
-  vel.set(0, 0); facing = car.h; collide();
+  vel.set(car.vx * .55, car.vz * .55);
+  if (Math.abs(car.speed) > 8){ vy = 2.6; onGround = false; }
+  facing = car.h; collide();
   audio.setHorn(false);
   audio.playDoor(false);
 }
 function exitHeli(){
   flying = false; P.g.visible = true;
   pos.set(heli.x + Math.cos(heli.h) * 2.6, Math.max(0, heli.y), heli.z - Math.sin(heli.h) * 2.6);
-  vel.set(0, 0); vy = 0; facing = heli.h; collide();
+  vel.set((heli.vx || 0) * .45, (heli.vz || 0) * .45);
+  vy = Math.max(-2, Math.min(2, (heli.vy || 0) * .4));
+  if (pos.y > groundY(pos.x, pos.z, pos.y) + .25) onGround = false;
+  facing = heli.h; collide();
   audio.playDoor(false);
+}
+function enterPassenger(rv){
+  if (!rv || rv.full) return;
+  const p = rv.peer;
+  riding = { peerId: p.id, seat: rv.occupied, mode: p.mode, carKey: p.carKey, label: rv.label };
+  P.g.visible = false; vel.set(0, 0); vy = 0;
+  dist = Math.max(dist, p.mode === 'heli' ? 13.5 : 8.5);
+  audio.playDoor(true);
+  mp.broadcastRide(p.id, true, rv.label);
+}
+function exitPassenger(silent = false){
+  if (!riding) return;
+  const hp = mp.getPeer(riding.peerId);
+  const hostId = riding.peerId, seat = riding.seat;
+  riding = null; P.g.visible = true;
+  if (hp){
+    const sign = seat % 2 === 1 ? -1 : 1, side = hp.mode === 'heli' ? 2.8 : 2.3;
+    pos.set(hp.pos.x + Math.cos(hp.facing) * side * sign, Math.max(0, hp.pos.y), hp.pos.z - Math.sin(hp.facing) * side * sign);
+    vel.set((hp.vx || 0) * .5, (hp.vz || 0) * .5);
+    if (Math.abs(hp.speed || 0) > 8){ vy = 2.4; onGround = false; }
+    if (pos.y > groundY(pos.x, pos.z, pos.y) + .25) onGround = false;
+    facing = hp.facing;
+  } else {
+    vel.set(0, 0); vy = 0;
+  }
+  collide();
+  if (!silent){
+    audio.playDoor(false);
+    mp.broadcastRide(hostId, false);
+  }
 }
 function enterCar(c){ setCurrent(c); driving = true; P.g.visible = false; dist = Math.max(dist, c.def.len > 5 ? 9 : 8); audio.playDoor(true); }
 function toggleVehicle(){
-  if (driving){
-    if (Math.abs(car.speed) < 4) exitCar();
-    return;
-  }
-  if (flying){
-    if (heli.speed < 4.5 && Math.abs(heli.vy) < 3.5) exitHeli();
-    return;
-  }
-  const nc = nearCar(), nh = nearHeli(pos), nb = nearBay();
-  if (nc && nh){
-    const dc = Math.hypot(pos.x - nc.state.x, pos.z - nc.state.z), dh = Math.hypot(pos.x - heli.x, pos.z - heli.z);
-    if (dh < dc){ flying = true; P.g.visible = false; dist = Math.max(dist, 13.5); audio.playDoor(true); }
-    else enterCar(nc);
-  } else if (nh){
-    flying = true; P.g.visible = false; dist = Math.max(dist, 13.5); audio.playDoor(true);
-  } else if (nc){
-    enterCar(nc);
+  if (riding){ exitPassenger(); return; }
+  if (driving){ exitCar(); return; }
+  if (flying){ exitHeli(); return; }
+  const nc = nearCar(), nh = nearHeli(pos), rv = mp.nearRemoteVehicle(pos), nb = nearBay();
+  const opts = [];
+  if (nc) opts.push({ d: Math.hypot(pos.x - nc.state.x, pos.z - nc.state.z), run: () => enterCar(nc) });
+  if (nh) opts.push({ d: Math.hypot(pos.x - heli.x, pos.z - heli.z), run: () => { flying = true; P.g.visible = false; dist = Math.max(dist, 13.5); audio.playDoor(true); } });
+  if (rv && !rv.full) opts.push({ d: rv.dist, run: () => enterPassenger(rv) });
+  if (opts.length){
+    opts.sort((a, b) => a.d - b.d);
+    opts[0].run();
   } else if (nb){
     spawnFromBay(nb);
   }
@@ -325,6 +354,7 @@ world.solver.iterations = 12;
 const matGround = new CANNON.Material('suelo'), matChassis = new CANNON.Material('chasis');
 const cmBody = new CANNON.ContactMaterial(matGround, matChassis, { friction: .06, restitution: .05 });   // la chapa contra el piso: resbala (volcado sigue de largo, derrapando)
 world.addContactMaterial(cmBody);
+world.addContactMaterial(new CANNON.ContactMaterial(matChassis, matChassis, { friction: .18, restitution: .32 }));   // choques entre vehículos (locales y de otros jugadores)
 const matRamp = new CANNON.Material('rampa');
 world.addContactMaterial(new CANNON.ContactMaterial(matRamp, matChassis, { friction: .02, restitution: 0 }));   // si la trompa roza la rampa al subir, resbala en vez de frenar
 // piso general (calles a ROAD_Y)
@@ -425,7 +455,7 @@ function createCar(key, x, z, h){
     const imp = Math.abs(e.contact.getImpactVelocityAlongNormal()), o = e.body;
     const bi = e.contact.bi === ch, r = bi ? e.contact.ri : e.contact.rj, base = bi ? ch.position : o.position;
     const n = e.contact.ni, s = bi ? -1 : 1;
-    c.hits.push({ imp, kind: o.kind, x: base.x + r.x, y: base.y + r.y, z: base.z + r.z, nx: n.x * s, nz: n.z * s });
+    c.hits.push({ imp, kind: o.kind, peerId: o.peerId || null, x: base.x + r.x, y: base.y + r.y, z: base.z + r.z, nx: n.x * s, nz: n.z * s });
   });
   cars.push(c); placeCar(x, ROAD_Y, z, h, c);
   return c;
@@ -601,8 +631,18 @@ function afterStep(c, dt, me){
   if (me){
     // ---- golpes: chispas, sacudón, sonido y daño ----
     s.hitCd = Math.max(0, s.hitCd - dt);
-    let worst = null;
-    for (const h of c.hits) if (!worst || h.imp > worst.imp) worst = h;
+    let worst = null, worstRemote = null;
+    for (const h of c.hits){
+      if (!worst || h.imp > worst.imp) worst = h;
+      if (h.peerId && (!worstRemote || h.imp > worstRemote.imp)) worstRemote = h;
+    }
+    if (worstRemote && worstRemote.imp * 3.6 > 7){
+      mp.sendVehicleHit(worstRemote.peerId, {
+        vx: ch.velocity.x, vy: ch.velocity.y, vz: ch.velocity.z,
+        px: worstRemote.x, py: worstRemote.y, pz: worstRemote.z,
+        mass: ch.mass, imp: worstRemote.imp,
+      });
+    }
     if (worst){
       const kmh = worst.imp * 3.6, piso = worst.kind === 'piso' || worst.kind === 'vereda' || worst.kind === 'rampa';
       if (!piso && kmh > 10 && s.hitCd <= 0){
@@ -752,8 +792,10 @@ const {
   isAdminInf: () => !!(ADMIN.on && ADMIN.inf),
   onCrash: (p, m) => { audio.playCrash(p, m); mp.broadcastSfx('crash', heli.x, heli.z, p); },
   onBump: k => audio.playBump(k),
+  onRemoteCollide: (peerId, hit) => mp.sendVehicleHit(peerId, hit),
 });
 function clearAllVehicles(){
+  if (riding) exitPassenger();
   if (driving) exitCar();
   if (flying) exitHeli();
   audio.setHorn(false);
@@ -776,9 +818,44 @@ let mpStatusCb = null;
 const mp = createMultiplayer({
   THREE, CANNON, lam, scene, world, matChassis, logoTex, CAR_DEFS, audio,
   getLocalState: () => {
-    if (flying) return { mode: 'heli', x: HELI.g.position.x, y: HELI.g.position.y, z: HELI.g.position.z, q: HELI.g.quaternion, facing: heli.h, speed: heli.speed, rpm: heli.rpm, onGround: heli.grounded };
-    if (driving && cur) return { mode: 'car', carKey: cur.key, x: CAR.g.position.x, y: CAR.g.position.y, z: CAR.g.position.z, q: CAR.g.quaternion, facing: car.h, speed: car.speed, steer: car.steer, turbo: car.turbo, onGround: true };
-    return { mode: 'foot', x: pos.x, y: pos.y, z: pos.z, facing, speed: vel.length(), onGround };
+    if (riding) return { mode: 'pass', hostId: riding.peerId, seat: riding.seat, carKey: riding.carKey || '', x: pos.x, y: pos.y, z: pos.z, vx: vel.x, vy: 0, vz: vel.y, facing, speed: vel.length(), onGround: false };
+    if (flying) return { mode: 'heli', x: HELI.g.position.x, y: HELI.g.position.y, z: HELI.g.position.z, vx: heliBody.velocity.x, vy: heliBody.velocity.y, vz: heliBody.velocity.z, q: HELI.g.quaternion, facing: heli.h, speed: heli.speed, rpm: heli.rpm, onGround: heli.grounded };
+    if (driving && cur) return { mode: 'car', carKey: cur.key, x: CAR.g.position.x, y: CAR.g.position.y, z: CAR.g.position.z, vx: chassis.velocity.x, vy: chassis.velocity.y, vz: chassis.velocity.z, q: CAR.g.quaternion, facing: car.h, speed: car.speed, steer: car.steer, turbo: car.turbo, onGround: true };
+    return { mode: 'foot', x: pos.x, y: pos.y, z: pos.z, vx: vel.x, vy, vz: vel.y, facing, speed: vel.length(), onGround };
+  },
+  onRemoteHit: h => {
+    let body = flying ? heliBody : (driving && cur ? chassis : null);
+    let hitCar = (!flying && driving && cur) ? cur : null;
+    if (!body){
+      for (const c of cars){
+        if (Math.hypot(c.chassis.position.x - h.px, c.chassis.position.z - h.pz) < 5.5){
+          body = c.chassis; hitCar = c; break;
+        }
+      }
+    }
+    if (!body) return;
+    const dvx = h.vx - body.velocity.x, dvy = (h.vy - body.velocity.y) * .3, dvz = h.vz - body.velocity.z;
+    const dvMag = Math.hypot(dvx, dvz);
+    if (dvMag < 1.2 && (h.imp || 0) < 2) return;
+    const redM = (body.mass * (h.mass || 1200)) / (body.mass + (h.mass || 1200));
+    let jx = dvx * redM * 1.18, jy = dvy * redM * .45, jz = dvz * redM * 1.18;
+    const jMag = Math.hypot(jx, jy, jz), jMax = body.mass * 16;
+    if (jMag > jMax){ const sc = jMax / jMag; jx *= sc; jy *= sc; jz *= sc; }
+    const rx = Math.max(-2.2, Math.min(2.2, h.px - body.position.x));
+    const ry = Math.max(-.35, Math.min(.45, h.py - body.position.y));
+    const rz = Math.max(-2.6, Math.min(2.6, h.pz - body.position.z));
+    body.wakeUp();
+    body.applyImpulse(new CANNON.Vec3(jx, jy, jz), new CANNON.Vec3(rx, ry, rz));
+    const kmh = Math.max(dvMag, h.imp || 0) * 3.6;
+    emitSparks(h.px, h.py, h.pz, dvx || 1, dvz || 0, Math.min(18, kmh / 5));
+    if (driving || flying){
+      camShake = Math.min(1.2, camShake + kmh / 55);
+      audio.playCrash(Math.min(1.3, kmh / 50), true);
+      if (kmh > 14){
+        if (flying) damageHeli((kmh - 14) * .4);
+        else if (hitCar === cur) damageCar((kmh - 14) * .45);
+      }
+    }
   },
   getLocalTime: () => ctx.dayNight ? { hour: ctx.dayNight.state.hour, paused: ctx.dayNight.state.paused } : { hour: 13, paused: false },
   onRemoteTime: (h, p) => { if (!ctx.dayNight) return; ctx.dayNight.applyHour(h); ctx.dayNight.state.paused = p; ctx.dayNight.updateLamps(pos.x, pos.z); updateSun(pos.x, pos.z); },
@@ -931,7 +1008,7 @@ addEventListener('mousemove', e => {
     pitch = Math.min(1.35, Math.max(-.45, pitch + e.movementY * k * (OPT.invY ? -1 : 1)));
   }
 });
-addEventListener('wheel', e => { if (GS === 'play' && !vehMenuOpen && !mp.chatOpen) dist = Math.min(flying ? 26 : 15, Math.max(2.5, dist * (e.deltaY > 0 ? 1.1 : .9))); }, { passive: true });
+addEventListener('wheel', e => { if (GS === 'play' && !vehMenuOpen && !mp.chatOpen) dist = Math.min((flying || (riding && riding.mode === 'heli')) ? 26 : 15, Math.max(2.5, dist * (e.deltaY > 0 ? 1.1 : .9))); }, { passive: true });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); pauseDirty = true; });
 
 const lerpAngle = (a, b, t) => { let d = ((b - a + Math.PI) % (Math.PI*2) + Math.PI*2) % (Math.PI*2) - Math.PI; return a + d * t; };
@@ -1012,23 +1089,39 @@ function update(dt){
   updateCar(dt);
   updateHeli(dt, flying, keys, clock.elapsedTime);
   if (flying){ facing = heli.h; pos.set(heli.x, heli.y, heli.z); }
-  if (driving || flying) bhopHud.style.display = 'none'; else updateFoot(dt);
+  let ridePeer = null;
+  if (riding){
+    ridePeer = mp.getPeer(riding.peerId);
+    if (!ridePeer || (ridePeer.mode !== 'car' && ridePeer.mode !== 'heli')){
+      exitPassenger();
+      ridePeer = null;
+    } else {
+      riding.mode = ridePeer.mode;
+      riding.carKey = ridePeer.carKey;
+      riding.label = ridePeer.mode === 'heli' ? 'Helicóptero' : (CAR_DEFS[ridePeer.carKey]?.name || 'Auto');
+      pos.copy(ridePeer.pos);
+      facing = ridePeer.facing;
+    }
+  }
+  if (driving || flying || riding) bhopHud.style.display = 'none'; else updateFoot(dt);
   updateFx(dt);
   const footPrompt = () => {
     if (nearComunaOut()) return 'E: entrar a la Comuna de Peyrano';
     if (nearComunaIn()) return 'E: salir de la Comuna (volver a la plaza)';
-    const nc = nearCar(), nh = nearHeli(pos);
-    if (nc && nh){
-      return Math.hypot(pos.x - heli.x, pos.z - heli.z) < Math.hypot(pos.x - nc.state.x, pos.z - nc.state.z)
-        ? 'E: subir al helicóptero' : 'E: manejar ' + nc.def.name;
-    }
-    if (nh) return 'E: subir al helicóptero';
-    if (nc) return 'E: manejar ' + nc.def.name;
+    const nc = nearCar(), nh = nearHeli(pos), rv = mp.nearRemoteVehicle(pos);
+    const cands = [];
+    if (nc) cands.push({ d: Math.hypot(pos.x - nc.state.x, pos.z - nc.state.z), txt: 'E: manejar ' + nc.def.name });
+    if (nh) cands.push({ d: Math.hypot(pos.x - heli.x, pos.z - heli.z), txt: 'E: subir al helicóptero' });
+    if (rv) cands.push({ d: rv.dist, txt: rv.full ? `${rv.label} de ${rv.peer.name} lleno (${rv.occupied}/${rv.max})` : `E: subir de acompañante (${rv.label} de ${rv.peer.name} · ${rv.occupied}/${rv.max})` });
+    if (cands.length){ cands.sort((a, b) => a.d - b.d); return cands[0].txt; }
     const nb = nearBay();
     if (nb) return 'E: sacar ' + CAR_DEFS[nb.key].name;
     return '';
   };
-  promptEl.textContent = flying
+  const rideSeats = riding && ridePeer ? mp.countSeats(ridePeer.id, ridePeer.mode, ridePeer.carKey) : null;
+  promptEl.textContent = riding && ridePeer
+    ? `Acompañante de ${ridePeer.name} en ${riding.label} (${rideSeats.occupied}/${rideSeats.max}) · E para bajar`
+    : flying
     ? (heli.broken ? 'El helicóptero está roto (reparalo desde el panel Admin)' : heli.flip ? 'El helicóptero volcó (reparalo o invocalo desde Vehículos en Admin)' : heli.hp < 25 ? '¡Turbina dañada! Aterrizá pronto' : '')
     : driving
     ? (car.broken ? 'El auto está roto: no arranca (se repara desde el panel Admin)' : car.flip ? 'Volcaste: usá A / D para darlo vuelta' : car.hp < 20 ? '¡El motor está por romperse!' : nearPump() && Math.abs(car.speed) < 1.5 ? (car.fuel < .999 ? (keys.KeyF ? 'Cargando nafta...' : 'Mantené F para cargar nafta') : 'Tanque lleno')
@@ -1048,22 +1141,36 @@ function update(dt){
     heli: heli.spawned ? heli : null,
     heliColl: heli.inColl,
     heliDist: heli.spawned ? Math.hypot(pos.x - heli.x, pos.z - heli.z) : 999,
-    onGround,
+    onGround: riding ? false : onGround,
     adminFly: !!(ADMIN.on && ADMIN.fly),
-    footSpeed: vel.length(),
+    footSpeed: riding ? 0 : vel.length(),
     running: !!(keys.ShiftLeft || keys.ShiftRight),
     surface: surf,
     insideComuna: isInsideComuna(),
     nightFactor: ctx.dayNight ? ctx.dayNight.state.nightFactor : 0,
   });
-  carHud.style.display = driving ? 'block' : 'none';
-  heliHud.style.display = flying ? 'block' : 'none';
+  const ridingCar = !!(riding && riding.mode === 'car' && ridePeer);
+  const ridingHeli = !!(riding && riding.mode === 'heli' && ridePeer);
+  document.body.classList.toggle('inveh', !!(driving || flying || riding));
+  carHud.style.display = (driving || ridingCar) ? 'block' : 'none';
+  heliHud.style.display = (flying || ridingHeli) ? 'block' : 'none';
   if ((streetT -= dt) <= 0){ streetT = .25; streetEl.textContent = '📍 ' + streetAt(pos.x, pos.z); }
-  if (driving){
+  if (driving && cur){
+    if (carNameEl){
+      const st = mp.connected ? mp.countSeats(mp.selfId, 'car', cur.key) : null;
+      carNameEl.textContent = st && st.occupied > 1 ? `${cur.def.name} · 👥 ${st.occupied}/${st.max}` : cur.def.name;
+    }
+    if (nitroRowEl) nitroRowEl.style.display = cur.def.turbo ? '' : 'none';
     spdEl.textContent = Math.round(Math.abs(car.speed) * 3.6);
     fuelEl.style.width = (car.fuel * 100).toFixed(1) + '%'; fuelEl.style.background = car.fuel < .15 ? '#e0453a' : '#f2c21b';
     nitroEl.style.width = (car.nitro * 100).toFixed(1) + '%'; nitroEl.style.background = car.nitroLock ? '#7d8a94' : '#5ec8ff';   // gris: recargando, todavía no se puede usar
     hpEl.style.width = car.hp.toFixed(1) + '%'; hpEl.style.background = car.hp > 55 ? '#4cc94c' : car.hp > 25 ? '#e8b923' : '#e0453a';
+  } else if (ridingCar){
+    if (carNameEl) carNameEl.textContent = `${riding.label} · 👥 ${rideSeats.occupied}/${rideSeats.max}`;
+    if (nitroRowEl) nitroRowEl.style.display = 'none';
+    spdEl.textContent = Math.round(Math.abs(ridePeer.speed) * 3.6);
+    fuelEl.style.width = '100%'; fuelEl.style.background = '#f2c21b';
+    hpEl.style.width = '100%'; hpEl.style.background = '#4cc94c';
   }
   if (flying){
     hSpdEl.textContent = Math.round(heli.speed * 3.6);
@@ -1072,14 +1179,21 @@ function update(dt){
     hRpmEl.style.background = heli.rpm > .7 ? '#38bdf8' : '#f2c21b';
     hHpEl.style.width = heli.hp.toFixed(1) + '%';
     hHpEl.style.background = heli.hp > 55 ? '#4cc94c' : heli.hp > 25 ? '#e8b923' : '#e0453a';
+  } else if (ridingHeli){
+    hSpdEl.textContent = Math.round(Math.abs(ridePeer.speed) * 3.6);
+    hAltEl.textContent = Math.round(Math.max(0, ridePeer.pos.y));
+    hRpmEl.style.width = (Math.min(1, Math.max(0, ridePeer.rpm)) * 100).toFixed(1) + '%';
+    hRpmEl.style.background = ridePeer.rpm > .7 ? '#38bdf8' : '#f2c21b';
+    hHpEl.style.width = '100%'; hHpEl.style.background = '#4cc94c';
   }
-  const fov = driving && car.turbo ? OPT.fov + 14 : flying ? OPT.fov + Math.min(10, heli.speed * .18) : OPT.fov;
+  const fov = (driving && car.turbo) || (ridingCar && ridePeer.turbo) ? OPT.fov + 14 : flying ? OPT.fov + Math.min(10, heli.speed * .18) : ridingHeli ? OPT.fov + Math.min(10, Math.abs(ridePeer.speed) * .18) : OPT.fov;
   if (Math.abs(camera.fov - fov) > .05){ camera.fov += (fov - camera.fov) * (1 - Math.exp(-5 * dt)); camera.updateProjectionMatrix(); }
   promptEl.style.display = promptEl.textContent ? 'block' : 'none';
   // cámara
   if (driving && performance.now() / 1000 - lastMouse > 1.2 && car.speed > 1) yaw = lerpAngle(yaw, car.h + Math.PI, 1 - Math.exp(-2.5 * dt));
   if (flying && performance.now() / 1000 - lastMouse > 1.3 && heli.speed > 3) yaw = lerpAngle(yaw, heli.h + Math.PI, 1 - Math.exp(-2.2 * dt));
-  const tgt = new THREE.Vector3(pos.x, pos.y + (flying ? 1.85 : driving ? 1.3 : 1.6), pos.z);
+  if (ridePeer && performance.now() / 1000 - lastMouse > 1.2 && Math.abs(ridePeer.speed) > 1.5) yaw = lerpAngle(yaw, ridePeer.facing + Math.PI, 1 - Math.exp(-2.4 * dt));
+  const tgt = new THREE.Vector3(pos.x, pos.y + ((flying || ridingHeli) ? 1.85 : (driving || ridingCar) ? 1.3 : 1.6), pos.z);
   const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
   let cd = isInsideComuna() ? Math.min(dist, 5.2) : dist;   // la cámara no se mete adentro de las paredes ni atraviesa el techo de la Comuna
   for (let d = 1.5; d <= cd; d += .5){
@@ -1123,8 +1237,8 @@ const COMUNA_IX = 8000, COMUNA_IZ = 8000;
 const COMUNA_DOOR_OUT = [32.0, -402.1];
 const COMUNA_DOOR_IN  = [COMUNA_IX, COMUNA_IZ + 6.7];
 function isInsideComuna(){ return Math.hypot(pos.x - COMUNA_IX, pos.z - COMUNA_IZ) < 40; }
-function nearComunaOut(){ return !driving && !flying && Math.hypot(pos.x - COMUNA_DOOR_OUT[0], pos.z - COMUNA_DOOR_OUT[1]) < 3.6; }
-function nearComunaIn(){ return !driving && !flying && Math.hypot(pos.x - COMUNA_DOOR_IN[0], pos.z - COMUNA_DOOR_IN[1]) < 2.8; }
+function nearComunaOut(){ return !driving && !flying && !riding && Math.hypot(pos.x - COMUNA_DOOR_OUT[0], pos.z - COMUNA_DOOR_OUT[1]) < 3.6; }
+function nearComunaIn(){ return !driving && !flying && !riding && Math.hypot(pos.x - COMUNA_DOOR_IN[0], pos.z - COMUNA_DOOR_IN[1]) < 2.8; }
 function toggleComuna(){
   if (nearComunaOut()){
     if (ADMIN.on && ADMIN.fly){ ADMIN.fly = false; vy = 0; }
@@ -1502,6 +1616,7 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
       tagCls: 'land',
       desc: def.desc + ' W/S acelerar · A/D doblar' + (def.turbo ? ' · Shift turbo' : '') + ' · Espacio freno de mano · H bocina.',
       spawn(mount) {
+        if (riding) exitPassenger();
         if (flying) { flying = false; P.g.visible = true; }
         if (driving && cur && cur.key !== key){ driving = false; car.turbo = false; for (const f of CAR.flames) f.visible = false; }
         const sx = mount ? pos.x : pos.x + Math.sin(facing) * 6;
@@ -1522,6 +1637,7 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
       tagCls: '',
       desc: 'Motor físico real (cannon-es) con controles estilo GTA. W/S subir y bajar · A/D girar · Flechas o Num 8/5/4/6 inclinar y ladear.',
       spawn(mount) {
+        if (riding) exitPassenger();
         if (driving) { driving = false; P.g.visible = true; car.turbo = false; for (const f of CAR.flames) f.visible = false; }
         repairHeli();
         audio.playSpawn();
@@ -1592,6 +1708,7 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
   const sync = () => { $('adFly').checked = ADMIN.fly; $('adClip').checked = ADMIN.noclip; $('adInf').checked = ADMIN.inf; $('adSpd').value = ADMIN.speed; $('adSpdV').textContent = ADMIN.speed + ' m/s'; syncTime(); };
   const fillTp = () => { $('adTp').innerHTML = places().map((p, i) => `<option value="${i}">${p[0]}</option>`).join(''); };
   const teleport = (x, z) => {
+    if (riding) exitPassenger();
     if (flying) { placeHeli(x, Math.max(pos.y, ROAD_Y + 2), z, heli.h, heli.rpm); streamStatics(x, z, true, chassis ? chassis.position.x : null, chassis ? chassis.position.z : null); }
     else if (driving && cur) placeCar(x, 0, z, car.h);
     else { pos.set(x, ADMIN.fly ? Math.max(pos.y, 0) : 0, z); vel.set(0, 0); }
@@ -1599,7 +1716,7 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
   const toggle = () => {
     ADMIN.on = !ADMIN.on; el.style.display = ADMIN.on ? 'block' : 'none';
     if (ADMIN.on){ fillTp(); sync(); if (document.pointerLockElement) skipPause = true; document.exitPointerLock?.(); }   // soltar el mouse para el panel sin abrir la pausa
-    else { closeVehMenu(); if (!flying && !driving){ pos.y = 0; vy = 0; } }
+    else { closeVehMenu(); if (!flying && !driving && !riding){ pos.y = 0; vy = 0; } }
   };
   $('adFly').onchange = e => { ADMIN.fly = e.target.checked; if (!ADMIN.fly) vy = 0; };
   $('adClip').onchange = e => { ADMIN.noclip = e.target.checked; };

@@ -128,7 +128,7 @@ export function buildHeliMesh({ THREE, lam, scene, logoTex, withLight = true }) 
 export function createHelicopter(env) {
   const {
     THREE, CANNON, lam, scene, world, matGround, matRamp, matChassis, ROAD_Y,
-    logoTex, emitSparks, emitSmoke, addCamShake, isAdminInf, onCrash, onBump,
+    logoTex, emitSparks, emitSmoke, addCamShake, isAdminInf, onCrash, onBump, onRemoteCollide,
   } = env;
 
   const HELI = buildHeliMesh({ THREE, lam, scene, logoTex, withLight: true });
@@ -166,7 +166,7 @@ export function createHelicopter(env) {
     const imp = Math.abs(e.contact.getImpactVelocityAlongNormal()), o = e.body;
     const bi = e.contact.bi === heliBody, r = bi ? e.contact.ri : e.contact.rj, base = bi ? heliBody.position : o.position;
     const n = e.contact.ni, s = bi ? -1 : 1;
-    heliHits.push({ imp, kind: o.kind, x: base.x + r.x, y: base.y + r.y, z: base.z + r.z, nx: n.x * s, nz: n.z * s });
+    heliHits.push({ imp, kind: o.kind, peerId: o.peerId || null, x: base.x + r.x, y: base.y + r.y, z: base.z + r.z, nx: n.x * s, nz: n.z * s });
   });
 
   const W_UP = new CANNON.Vec3(0, 1, 0);
@@ -342,6 +342,7 @@ export function createHelicopter(env) {
         emitSparks(worst.x, worst.y, worst.z, worst.nx, worst.nz, worst.imp * 1.4);
         addCamShake(Math.min(1.2, worst.imp * .09));
         onCrash?.(Math.min(1.3, worst.imp / 10), wallHit || _hUp.y < .75);
+        if (worst.peerId) onRemoteCollide?.(worst.peerId, { vx: heliBody.velocity.x, vy: heliBody.velocity.y, vz: heliBody.velocity.z, px: worst.x, py: worst.y, pz: worst.z, mass: heliBody.mass, imp: worst.imp });
         const dmg = wallHit ? (worst.imp - 2.5) * 4.5 : (worst.imp - 5.5) * 5.2;
         damageHeli(Math.max(0, dmg));
         heli.hitCd = .3;

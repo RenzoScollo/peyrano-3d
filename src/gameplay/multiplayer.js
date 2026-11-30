@@ -1,5 +1,6 @@
 // Multijugador Peer-to-Peer por WebRTC (Trystero/MQTT — sin servidor propio, compatible con GitHub Pages)
-// Sincroniza jugadores a pie, autos y helicópteros con interpolación suave, colisiones cinemáticas en cannon-es,
+// Sincroniza jugadores a pie, autos y helicópteros (con múltiples pasajeros: Supra 2, resto 4),
+// colisiones reales entre vehículos (cuerpos cinemáticos con velocidad + transferencia de impulso),
 // etiquetas flotantes, chat rápido (T), marcadores en minimapa/mapa grande y hora del día.
 import { buildHeliMesh } from './helicopter.js';
 
@@ -14,11 +15,17 @@ const ICE_SERVERS = [
 ];
 const SHIRT_COLORS = ['#2f6fb5', '#d9483b', '#2e9a55', '#e6a817', '#8b5cf6', '#ec4899'];
 
+export function maxSeatsOf(mode, carKey) {
+  if (mode === 'car' && carKey === 'supra') return 2;
+  if (mode === 'car' || mode === 'heli') return 4;
+  return 0;
+}
+
 export function createMultiplayer(env) {
   const {
     THREE, CANNON, lam, scene, world, matChassis, logoTex, CAR_DEFS,
     getLocalState, onRemoteTime, getLocalTime, onStatusChange, onChatLock,
-    audio,
+    onRemoteHit, audio,
   } = env;
 
   let trysteroMod = null;
@@ -27,7 +34,8 @@ export function createMultiplayer(env) {
   let playerName = localStorage.getItem('peyrano-mp-name') || ('Vecino_' + Math.floor(100 + Math.random() * 900));
   let playerColor = localStorage.getItem('peyrano-mp-color') || SHIRT_COLORS[Math.floor(Math.random() * SHIRT_COLORS.length)];
 
-  const peers = new Map(); // peerId -> { id, name, color, mode, carKey, avatar, veh, body, tag, ... }
+  const peers = new Map();
+  const hitCdByPeer = new Map();
   let sendAcc = 0, chatOpen = false;
   const SEND_HZ = 20;
 
@@ -43,8 +51,8 @@ export function createMultiplayer(env) {
     part(.5, .62, .28, shirt, 0, 1.12, 0);
     part(.48, .12, .27, pants, 0, .82, 0);
     part(.3, .32, .3, skin, 0, 1.63, 0);
-    part(.32, .1, .32, hair, 0, 1.82, -.01);
-    part(.32, .2, .06, hair, 0, 1.7, -.16);
+    part(.324, .1, .33, hair, 0, 1.825, -.005);
+    part(.316, .2, .06, hair, 0, 1.68, -.162);
     part(.06, .05, .02, M(0x111111), -.07, 1.66, .155);
     part(.06, .05, .02, M(0x111111),  .07, 1.66, .155);
     const limb = (x, y) => { const p = new THREE.Group(); p.position.set(x, y, 0); g.add(p); return p; };
@@ -81,7 +89,7 @@ export function createMultiplayer(env) {
     return { sp, tex, update(t, col) { draw(t, col); tex.needsUpdate = true; } };
   }
 
-  // ---- UI: HUD de sala (arriba a la derecha) + Chat rápido (abajo izquierda/centro) ----
+  // ---- UI: HUD de sala + Chat rápido ----
   const hudEl = document.createElement('div');
   hudEl.id = 'mpHud';
   hudEl.innerHTML = `
@@ -101,6 +109,7 @@ export function createMultiplayer(env) {
   const logEl = chatWrap.querySelector('#mpLog');
   const inEl = chatWrap.querySelector('#mpIn');
 
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   function pushChat(who, msg, col = '#f2c21b') {
     const line = document.createElement('div');
     line.className = 'mpc-line';
@@ -111,7 +120,6 @@ export function createMultiplayer(env) {
     while (logEl.children.length > 7) logEl.removeChild(logEl.firstChild);
     setTimeout(() => { line.style.opacity = '0'; setTimeout(() => line.remove(), 600); }, 13000);
   }
-  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
   function refreshHud() {
     if (!connected) { hudEl.style.display = 'none'; chatWrap.style.display = 'none'; return; }
@@ -177,7 +185,7 @@ export function createMultiplayer(env) {
     }
   });
 
-  // ---- Manejo de peers remotos ----
+  // ---- Manejo de vehículos y colisiones de peers remotos ----
   function destroyPeerVehicle(p) {
     if (p.veh) {
       scene.remove(p.veh.g);
@@ -192,11 +200,14 @@ export function createMultiplayer(env) {
 
   function setPeerVehicle(p, mode, carKey) {
     const want = mode === 'heli' ? 'heli' : (mode === 'car' && CAR_DEFS[carKey] ? carKey : '');
-    if (p.vehType === want) return;
+    if (p.vehType === want) {
+      p.avatar.g.visible = (mode === 'foot');
+      return;
+    }
     destroyPeerVehicle(p);
     p.vehType = want;
     if (!want) {
-      p.avatar.g.visible = true;
+      p.avatar.g.visible = (mode === 'foot');
       return;
     }
     p.avatar.g.visible = false;
@@ -204,15 +215,17 @@ export function createMultiplayer(env) {
       p.veh = buildHeliMesh({ THREE, lam, scene, logoTex, withLight: false });
       const b = new CANNON.Body({ mass: 0, type: CANNON.Body.KINEMATIC, material: matChassis });
       b.addShape(new CANNON.Box(new CANNON.Vec3(.98, .75, 1.9)), new CANNON.Vec3(0, 1.15, .15));
-      b.kind = 'remote';
+      b.kind = 'remote'; b.peerId = p.id; b.vehMass = 1450;
       world.addBody(b);
       p.body = b;
     } else {
       const def = CAR_DEFS[want];
       p.veh = def.make();
       const b = new CANNON.Body({ mass: 0, type: CANNON.Body.KINEMATIC, material: matChassis });
-      b.addShape(new CANNON.Box(new CANNON.Vec3(def.wx + .12, .55, def.len / 2)), new CANNON.Vec3(0, .75, 0));
-      b.kind = 'remote';
+      for (const [hx, hy, hz, ox, oy, oz] of def.shapes) {
+        b.addShape(new CANNON.Box(new CANNON.Vec3(hx, hy, hz)), new CANNON.Vec3(ox, def.chY + oy, oz));
+      }
+      b.kind = 'remote'; b.peerId = p.id; b.vehMass = def.mass;
       world.addBody(b);
       p.body = b;
     }
@@ -224,10 +237,13 @@ export function createMultiplayer(env) {
     const col = SHIRT_COLORS[Math.abs(id.split('').reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7)) % SHIRT_COLORS.length];
     p = {
       id, name: 'Jugador', color: col,
-      mode: 'foot', carKey: '', vehType: '', veh: null, body: null,
+      mode: 'foot', carKey: '', hostId: '', seat: 0,
+      vehType: '', veh: null, body: null,
       avatar: makeRemoteAvatar(col),
       tag: makeNameTag('Jugador', col),
       pos: new THREE.Vector3(0, -100, 0), tgtPos: new THREE.Vector3(0, -100, 0),
+      prevPos: new THREE.Vector3(0, -100, 0),
+      vx: 0, vy: 0, vz: 0,
       q: new THREE.Quaternion(), tgtQ: new THREE.Quaternion(),
       facing: 0, tgtFacing: 0, speed: 0, steer: 0, turbo: false, rpm: 0,
       onGround: true, phase: 0, hasState: false, lastSeen: performance.now(),
@@ -246,7 +262,38 @@ export function createMultiplayer(env) {
     scene.remove(p.tag.sp);
     p.tag.tex.dispose();
     peers.delete(id);
+    hitCdByPeer.delete(id);
     refreshHud();
+  }
+
+  // ---- Conteo de asientos ocupados y detección de vehículos remotos cercanos ----
+  function countSeats(hostPeerId, mode, carKey) {
+    const max = maxSeatsOf(mode, carKey);
+    let occupied = 1; // conductor
+    const loc = getLocalState();
+    if (loc.mode === 'pass' && loc.hostId === hostPeerId) occupied++;
+    for (const q of peers.values()) {
+      if (q.hasState && q.mode === 'pass' && q.hostId === hostPeerId) occupied++;
+    }
+    return { occupied, max };
+  }
+
+  function nearRemoteVehicle(pos) {
+    if (!connected) return null;
+    let best = null, bd = Infinity;
+    for (const p of peers.values()) {
+      if (!p.hasState || (p.mode !== 'car' && p.mode !== 'heli')) continue;
+      if (Math.abs(pos.y - p.pos.y) > 4.8) continue;
+      const d = Math.hypot(pos.x - p.pos.x, pos.z - p.pos.z);
+      const lim = p.mode === 'heli' ? 7.8 : 6.2;
+      if (d < lim && d < bd) {
+        bd = d;
+        const { occupied, max } = countSeats(p.id, p.mode, p.carKey);
+        const label = p.mode === 'heli' ? 'Helicóptero' : (CAR_DEFS[p.carKey]?.name || 'Auto');
+        best = { peer: p, dist: d, occupied, max, full: occupied >= max, label };
+      }
+    }
+    return best;
   }
 
   // ---- Conexión / Desconexión WebRTC (Trystero MQTT) ----
@@ -296,9 +343,12 @@ export function createMultiplayer(env) {
         }
         p.mode = d.m || 'foot';
         p.carKey = d.k || '';
+        p.hostId = d.h || '';
+        p.seat = d.se || 0;
         setPeerVehicle(p, p.mode, p.carKey);
         p.tgtPos.set(d.x || 0, d.y || 0, d.z || 0);
         if (d.q) p.tgtQ.set(d.q[0], d.q[1], d.q[2], d.q[3]);
+        if (d.v) { p.vx = d.v[0] || 0; p.vy = d.v[1] || 0; p.vz = d.v[2] || 0; }
         p.tgtFacing = d.f || 0;
         p.speed = d.s || 0;
         p.steer = d.st || 0;
@@ -307,6 +357,7 @@ export function createMultiplayer(env) {
         p.onGround = d.g !== 0;
         if (!p.hasState) {
           p.pos.copy(p.tgtPos);
+          p.prevPos.copy(p.tgtPos);
           p.q.copy(p.tgtQ);
           p.facing = p.tgtFacing;
           p.hasState = true;
@@ -316,13 +367,23 @@ export function createMultiplayer(env) {
       onEvt((e, id) => {
         const p = ensurePeer(id);
         if (e.t === 'hi') {
-          if (e.n) { p.name = String(e.n).slice(0, 18); }
+          if (e.n) p.name = String(e.n).slice(0, 18);
           if (e.c) { p.color = e.c; p.avatar.shirtMat.color.set(e.c); }
           p.tag.update(p.name, p.color);
           pushChat('', `${p.name} entró a Peyrano`);
           refreshHud();
         } else if (e.t === 'chat' && e.m) {
           pushChat(e.n || p.name, e.m, e.c || p.color);
+        } else if (e.t === 'ride') {
+          const who = e.n || p.name;
+          pushChat('', e.j ? `${who} subió de acompañante (${e.l || 'vehículo'})` : `${who} se bajó del vehículo`);
+        } else if (e.t === 'hit') {
+          onRemoteHit?.({
+            fromId: id,
+            vx: e.vx || 0, vy: e.vy || 0, vz: e.vz || 0,
+            px: e.px || 0, py: e.py || 0, pz: e.pz || 0,
+            mass: e.m || 1200, imp: e.i || 6,
+          });
         } else if (e.t === 'time' && typeof e.h === 'number') {
           onRemoteTime?.(e.h, !!e.p);
         } else if (e.t === 'sfx' && audio) {
@@ -339,7 +400,6 @@ export function createMultiplayer(env) {
       room.onPeerJoin(id => {
         ensurePeer(id);
         sendEvt({ t: 'hi', n: playerName, c: playerColor }, id);
-        // El jugador con menor selfId sincroniza la hora del día con el recién llegado
         const allIds = [selfId, ...peers.keys()].sort();
         if (allIds[0] === selfId && getLocalTime) {
           const tm = getLocalTime();
@@ -382,6 +442,23 @@ export function createMultiplayer(env) {
     if (connected && sendEvt) sendEvt({ t: 'sfx', k: kind, x, z, v: val });
   }
 
+  function broadcastRide(hostId, joined, label) {
+    if (connected && sendEvt) sendEvt({ t: 'ride', h: hostId, j: joined ? 1 : 0, l: label, n: playerName });
+  }
+
+  function sendVehicleHit(targetPeerId, h) {
+    if (!connected || !sendEvt || !targetPeerId) return;
+    const now = performance.now();
+    if ((hitCdByPeer.get(targetPeerId) || 0) > now) return;
+    hitCdByPeer.set(targetPeerId, now + 220);
+    sendEvt({
+      t: 'hit',
+      vx: +h.vx.toFixed(2), vy: +h.vy.toFixed(2), vz: +h.vz.toFixed(2),
+      px: +h.px.toFixed(2), py: +h.py.toFixed(2), pz: +h.pz.toFixed(2),
+      m: Math.round(h.mass || 1200), i: +h.imp.toFixed(2),
+    }, targetPeerId);
+  }
+
   const lerpAngle = (a, b, t) => {
     const d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
     return a + d * t;
@@ -398,7 +475,9 @@ export function createMultiplayer(env) {
       sendState({
         n: playerName, c: playerColor,
         m: s.mode, k: s.carKey || '',
+        h: s.hostId || '', se: s.seat || 0,
         x: +s.x.toFixed(2), y: +s.y.toFixed(2), z: +s.z.toFixed(2),
+        v: [+(s.vx || 0).toFixed(2), +(s.vy || 0).toFixed(2), +(s.vz || 0).toFixed(2)],
         f: +s.facing.toFixed(3),
         q: s.q ? [+s.q.x.toFixed(4), +s.q.y.toFixed(4), +s.q.z.toFixed(4), +s.q.w.toFixed(4)] : null,
         s: +s.speed.toFixed(2),
@@ -410,14 +489,29 @@ export function createMultiplayer(env) {
     }
 
     // 2) Interpolar y animar todos los jugadores remotos a 60 FPS
-    const k = 1 - Math.exp(-14 * dt);
+    const k = 1 - Math.exp(-15 * dt);
+    const loc = getLocalState();
     for (const p of peers.values()) {
       if (!p.hasState) continue;
+      p.prevPos.copy(p.pos);
       p.pos.lerp(p.tgtPos, k);
       p.q.slerp(p.tgtQ, k);
       p.facing = lerpAngle(p.facing, p.tgtFacing, k);
 
-      if (p.mode === 'foot') {
+      if (p.mode === 'pass') {
+        p.avatar.g.visible = false;
+        // Seguir el vehículo del conductor anfitrión (ya sea local o remoto) y apilar la etiqueta
+        let bx = p.pos.x, by = p.pos.y, bz = p.pos.z, isHeli = false;
+        if (p.hostId === selfId) {
+          bx = loc.x; by = loc.y; bz = loc.z; isHeli = loc.mode === 'heli';
+        } else {
+          const hp = peers.get(p.hostId);
+          if (hp && hp.hasState) { bx = hp.pos.x; by = hp.pos.y; bz = hp.pos.z; isHeli = hp.mode === 'heli'; }
+        }
+        p.pos.set(bx, by, bz);
+        const baseH = isHeli ? 3.6 : 2.55;
+        p.tag.sp.position.set(bx, by + baseH + (p.seat || 1) * .62, bz);
+      } else if (p.mode === 'foot') {
         p.phase += dt * Math.abs(p.speed) * 2.1;
         const amp = Math.min(Math.abs(p.speed) / 5, 1) * .8;
         const sw = p.onGround ? Math.sin(p.phase) * amp : .5;
@@ -434,6 +528,18 @@ export function createMultiplayer(env) {
         if (p.body) {
           p.body.position.set(p.pos.x, p.pos.y, p.pos.z);
           p.body.quaternion.set(p.q.x, p.q.y, p.q.z, p.q.w);
+          // Velocidad real del cuerpo cinemático para que cannon-es resuelva choques con desvío físico
+          const dvx = dt > 1e-4 ? (p.pos.x - p.prevPos.x) / dt : p.vx;
+          const dvy = dt > 1e-4 ? (p.pos.y - p.prevPos.y) / dt : p.vy;
+          const dvz = dt > 1e-4 ? (p.pos.z - p.prevPos.z) / dt : p.vz;
+          const rvx = Math.abs(p.vx) > .3 ? p.vx : dvx;
+          const rvy = Math.abs(p.vy) > .3 ? p.vy : dvy;
+          const rvz = Math.abs(p.vz) > .3 ? p.vz : dvz;
+          p.body.velocity.set(
+            Math.max(-80, Math.min(80, rvx)),
+            Math.max(-40, Math.min(40, rvy)),
+            Math.max(-80, Math.min(80, rvz))
+          );
         }
         if (p.mode === 'heli') {
           const spin = p.rpm * 26 * dt;
@@ -468,10 +574,14 @@ export function createMultiplayer(env) {
     get connected() { return connected; },
     get connecting() { return connecting; },
     get roomCode() { return roomCode; },
+    get selfId() { return selfId; },
     get playerName() { return playerName; },
     get playerColor() { return playerColor; },
     get chatOpen() { return chatOpen; },
     get peerCount() { return peers.size; },
+    getPeer: id => peers.get(id) || null,
+    countSeats,
+    nearRemoteVehicle,
     join,
     leave,
     update,
@@ -481,6 +591,8 @@ export function createMultiplayer(env) {
     getInviteUrl,
     broadcastTime,
     broadcastSfx,
+    broadcastRide,
+    sendVehicleHit,
     getRemoteMarkers,
   };
 }
