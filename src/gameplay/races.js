@@ -10,17 +10,22 @@ const RACE_COLORS = [
   ['Rojo', '#d62828'], ['Azul', '#1d63dc'], ['Amarillo', '#f2c40f'], ['Verde', '#2e9a55'],
   ['Naranja', '#f76b1c'], ['Violeta', '#7c3aed'], ['Blanco', '#f2f4f7'], ['Negro', '#181a1e'],
 ];
-// Recorridos por la grilla de calles [i (calle A), j (calle B)]: la primera esquina es la de la largada y el circuito vuelve a ella
+// Recorridos de punta a punta: lista de puntos por donde pasa la calle ([x, z] del mundo; n(i, j) = esquina de la grilla).
+// El primero es la largada (la grilla se arma detrás) y el último la meta. Los tramos sobre la grilla toman el ancho real de la
+// calle (en bulevares y en la avenida se corre por el carril derecho); los demás (Bv. Ferrocarril, cruces de vías, Acceso) van por el medio.
+const n = (i, j) => node(i, j);
 const RACE_DEFS = [
-  { id: 'supra', car: 'supra', name: 'Gran Premio Centenario', laps: 2, color: '#e0302a',
-    sub: 'Pavimento: Av. Centenario, La Rioja, Mendoza, Monguillot y Entre Ríos',
-    route: [[5, 4], [5, 7], [7, 7], [7, 2], [6, 2], [6, 4], [5, 4]] },
-  { id: 'r12', car: 'r12', name: 'Vuelta del Barrio Oeste', laps: 2, color: '#4db8e8',
-    sub: 'Ripio y pavimento: Iriondo, Buenos Aires, San Luis y Córdoba',
-    route: [[4, 0], [1, 0], [1, 4], [4, 4], [4, 0]] },
-  { id: 'ranger', car: 'ranger', name: 'Rally de Tierra del Este', laps: 2, color: '#d9902b',
-    sub: 'Tierra: Bv. Constitución, La Rioja, Av. 9 de Julio y Bolívar',
-    route: [[8, 1], [8, 7], [10, 7], [10, 1], [8, 1]] },
+  { id: 'supra', car: 'supra', name: 'Del Poli al Acceso', laps: 1, color: '#e0302a',
+    sub: 'Sale del Polideportivo, cruza las vías por el Bv. Ferrocarril, zigzaguea por el centro (Catamarca, Mendoza, Jujuy, Entre Ríos, Monguillot, Bolívar) y termina con la recta del Acceso hasta el portal',
+    route: [[-292.5, 330], [-292.5, 162.3], [-285, 165], [-194, 196], [-109, 224], [-100, 224], [-97, 221], [-86, 192], [-81, 177], [-80, 173], [-78, 167], [-72, 147.5],
+      n(7, 8), n(7, 5), n(6, 5), n(6, 2), n(7, 2), n(7, 1), n(5, 1), n(5, 0),
+      [-0.31, -637], [-2.3, -1133], [-1.2, -1153.7], [0.8, -1162.6], [3.9, -1172.5], [36.3, -1243.1], [47.8, -1272.7], [51, -1290.6], [52.7, -1308.4], [53.2, -1327.2], [49.6, -2600]] },
+  { id: 'r12', car: 'r12', name: 'De la Estación a la Shell', laps: 1, color: '#4db8e8',
+    sub: 'Larga por el Bv. Ferrocarril frente a la Estación, sube por el Bv. Independencia, cruza por San Luis, pasa por la Plaza y la Iglesia por Córdoba, sigue por Bolívar y Buenos Aires y llega por Iriondo hasta la Shell',
+    route: [[-230, 31], [-283, 13], [-292.5, 9.8], n(2, 4), n(4, 4), n(4, 1), n(1, 1), n(1, 0), [-25, -632.5]] },
+  { id: 'ranger', car: 'ranger', name: 'Rally del Este', laps: 1, color: '#d9902b',
+    sub: 'Tierra y ripio: baja por la Av. 9 de Julio, zigzaguea por Monguillot, San Juan, Bv. Lavalle, Bv. Constitución y Jujuy, vuelve a la 9 de Julio y termina en Catamarca frente al Club Rivadavia',
+    route: [[487.5, -590], n(10, 2), n(9, 2), n(9, 3), n(8, 3), n(8, 5), n(10, 5), n(10, 7), n(9, 7), n(9, 8), [146, 147.5]] },
 ];
 
 export function createRaces(env) {
@@ -29,47 +34,57 @@ export function createRaces(env) {
   // ---------- geometría de cada carrera ----------
   const segType = (axis, v, t) => { const s = segs.find(s => s.axis === axis && Math.abs(s.v - v) < .1 && t >= s.s0 - 1 && t <= s.s1 + 1); return s ? s.type : 'paved'; };
   const right = (dx, dz) => [-dz, dx];   // a la derecha de la dirección de marcha (se maneja por la derecha)
-  function edgeInfo(a, b){
-    const [i0, j0] = a, [i1, j1] = b;
-    const axis = i0 === i1 ? 'A' : 'B', v = axis === 'A' ? i0 * G : j0 * G;
-    const midT = axis === 'A' ? (j0 + j1) / 2 * G : (i0 + i1) / 2 * G;
-    const type = segType(axis, v, midT);
-    const [x0, z0] = node(i0, j0), [x1, z1] = node(i1, j1), L = Math.hypot(x1 - x0, z1 - z0);
-    const dx = (x1 - x0) / L, dz = (z1 - z0) / L;
+  const onLine = v => Math.abs(v / G - Math.round(v / G)) < .02;
+  function legInfo(p0, p1){
+    const L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), dx = (p1[0] - p0[0]) / L, dz = (p1[1] - p0[1]) / L;
+    const a0 = p0[0] / S + 195, b0 = p0[1] / S + 253, a1 = p1[0] / S + 195, b1 = p1[1] / S + 253;
+    let type = null;
+    if (Math.abs(dx) < 1e-3 && onLine(a0)) type = segType('A', Math.round(a0 / G) * G, (b0 + b1) / 2);
+    else if (Math.abs(dz) < 1e-3 && onLine(b0)) type = segType('B', Math.round(b0 / G) * G, (a0 + a1) / 2);
     const div = DIVIDED.has(type);
     return { dx, dz, L, type, off: div ? 5 : 0, lane: div ? 6.6 : (ROAD_W[type] || 9) - 1.6, R: div ? 3.7 : 4.3 };
   }
   function build(def){
-    const r = def.route, E = [];
-    for (let k = 0; k < r.length - 1; k++) E.push(edgeInfo(r[k], r[k + 1]));
-    const at = (p, e, s) => { const [rx, rz] = right(e.dx, e.dz); return [p[0] + e.dx * s + rx * e.off, p[1] + e.dz * s + rz * e.off]; };
-    const n0 = node(...r[0]), e0 = E[0];
-    const START_S = 48;
-    const start = at(n0, e0, START_S);
-    const lap = [];   // aros de una vuelta (sin la línea de largada)
-    for (let k = 0; k < E.length; k++){
-      const e = E[k], a = node(...r[k]), blocks = Math.round(e.L / (G * S));
-      for (let q = 1; q < blocks; q++) lap.push({ p: at(a, e, q * G * S), d: [e.dx, e.dz], R: e.R });   // cada bocacalle del tramo
-      const en = E[(k + 1) % E.length], b = node(...r[k + 1]);
-      if (en.dx === e.dx && en.dz === e.dz){ lap.push({ p: at(b, e, 0), d: [e.dx, e.dz], R: e.R }); continue; }
-      const [r1x, r1z] = right(e.dx, e.dz), [r2x, r2z] = right(en.dx, en.dz);
-      const p = [b[0] + r1x * e.off + r2x * en.off, b[1] + r1z * e.off + r2z * en.off];
-      const ddx = e.dx + en.dx, ddz = e.dz + en.dz, dl = Math.hypot(ddx, ddz);
-      lap.push({ p, d: [ddx / dl, ddz / dl], R: Math.max(e.R, en.R) + .4, corner: true });
-    }
+    const W = def.route, E = [];
+    for (let k = 0; k < W.length - 1; k++) E.push(legInfo(W[k], W[k + 1]));
+    // polilínea corrida al carril y esquinas (giros de más de ~20°)
+    const P = W.map((w, k) => {
+      const ei = E[k - 1], eo = E[k];
+      if (!ei){ const [rx, rz] = right(eo.dx, eo.dz); return { p: [w[0] + rx * eo.off, w[1] + rz * eo.off], d: [eo.dx, eo.dz], R: eo.R }; }
+      if (!eo){ const [rx, rz] = right(ei.dx, ei.dz); return { p: [w[0] + rx * ei.off, w[1] + rz * ei.off], d: [ei.dx, ei.dz], R: ei.R }; }
+      const turn = Math.acos(Math.max(-1, Math.min(1, ei.dx * eo.dx + ei.dz * eo.dz)));
+      const [r1x, r1z] = right(ei.dx, ei.dz), [r2x, r2z] = right(eo.dx, eo.dz);
+      const sx = ei.dx + eo.dx, sz = ei.dz + eo.dz, sl = Math.hypot(sx, sz) || 1;
+      if (turn < .35) return { p: [w[0] + r1x * ei.off, w[1] + r1z * ei.off], d: [sx / sl, sz / sl], R: Math.min(ei.R, eo.R) };
+      return { p: [w[0] + r1x * ei.off + r2x * eo.off, w[1] + r1z * ei.off + r2z * eo.off], d: [sx / sl, sz / sl], R: Math.max(ei.R, eo.R) + .4, corner: true };
+    });
+    // aros: en cada esquina y, entre esquinas, repartidos parejo cada 100 m como mucho (en la grilla caen en las bocacalles)
     const cps = [];
-    for (let l = 0; l < def.laps; l++){
-      for (const c of lap) cps.push({ ...c, lap: l });
-      cps.push({ p: start, d: [e0.dx, e0.dz], R: e0.R, lap: l, line: true, finish: l === def.laps - 1 });
+    let k0 = 0;
+    for (let k = 1; k < P.length; k++){
+      if (!P[k].corner && k < P.length - 1) continue;
+      const pts = P.slice(k0, k + 1).map(q => q.p), cum = [0];
+      for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+      const len = cum[cum.length - 1], nn = Math.max(1, Math.ceil(len / 100 - .03));
+      for (let q = 1; q < nn; q++){
+        const s = len * q / nn; let i = 1; while (cum[i] < s) i++;
+        const t = (s - cum[i - 1]) / (cum[i] - cum[i - 1]), a = pts[i - 1], b = pts[i], dl = cum[i] - cum[i - 1];
+        cps.push({ p: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], d: [(b[0] - a[0]) / dl, (b[1] - a[1]) / dl], R: Math.min(P[k0].R, P[k].R), lap: 0 });
+      }
+      const prev = cps[cps.length - 1];
+      if (prev && k < P.length - 1 && Math.hypot(prev.p[0] - P[k].p[0], prev.p[1] - P[k].p[1]) < 25) continue;   // curvas seguidas: un solo aro
+      cps.push({ ...P[k], lap: 0 });
+      k0 = k;
     }
+    const last = cps[cps.length - 1]; last.finish = true; last.R = Math.max(last.R, 4.3);
     // grilla de largada detrás de la línea: dos por fila (en calles angostas o en un carril del bulevar), las filas para atrás
+    const e0 = E[0], start = P[0].p;
     const perRow = 2, gap = Math.min(3.2, e0.lane / 2), [rx, rz] = right(e0.dx, e0.dz);
-    const slot = n => { const row = Math.floor(n / perRow), col = n % perRow, lat = (col - (perRow - 1) / 2) * gap, back = 7 + row * 7;
+    const slot = q => { const row = Math.floor(q / perRow), col = q % perRow, lat = (col - (perRow - 1) / 2) * gap, back = 7 + row * 7;
       return { x: start[0] - e0.dx * back + rx * lat, z: start[1] - e0.dz * back + rz * lat, h: Math.atan2(e0.dx, e0.dz), row }; };
-    const circle = at(n0, e0, START_S + 18);
+    const circle = [start[0] - e0.dx * 42, start[1] - e0.dz * 42];   // el círculo queda atrás de la grilla
     let len = 0; for (const e of E) len += e.L;
-    const path = [start, ...lap.map(c => c.p), start];
-    return { ...def, E, start, cps, slot, circle, len: len * def.laps, path, h0: Math.atan2(e0.dx, e0.dz) };
+    return { ...def, E, start, cps, slot, circle, len, path: P.map(q => q.p), h0: Math.atan2(e0.dx, e0.dz) };
   }
   const RACES = RACE_DEFS.map(build);
 
@@ -169,8 +184,8 @@ export function createRaces(env) {
 
   // ---------- estado ----------
   const fmt = ms => { if (ms == null || !isFinite(ms)) return '--:--.--'; const t = Math.max(0, ms) / 1000, m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s < 10 ? '0' : ''}${s.toFixed(2)}`; };
-  const BEST = (() => { try { return JSON.parse(localStorage.getItem('peyrano-race-best') || '{}'); } catch (e) { return {}; } })();
-  const saveBest = () => { try { localStorage.setItem('peyrano-race-best', JSON.stringify(BEST)); } catch (e) {} };
+  const BEST = (() => { try { return JSON.parse(localStorage.getItem('peyrano-race-best-v2') || '{}'); } catch (e) { return {}; } })();
+  const saveBest = () => { try { localStorage.setItem('peyrano-race-best-v2', JSON.stringify(BEST)); } catch (e) {} };
   const roomTimes = {};   // raceId -> Map(nombre -> mejor tiempo) de los que están o estuvieron en la sala
   const lobbies = {};     // raceId -> Map(peerId -> { ready, color, name, best, t })
   for (const r of RACES){ roomTimes[r.id] = new Map(); lobbies[r.id] = new Map(); }
@@ -252,7 +267,7 @@ export function createRaces(env) {
       <button class="rl-btn" data-a="confirm"${myColor ? '' : ' disabled style="opacity:.5"'}>CONFIRMAR</button><div class="rl-hint">Teclas 1–8 para el color · L para confirmar</div>`;
     else act = `<div class="rl-box">✅ Listo. ${mem.length > 1 ? 'Esperando que estén todos listos…' : 'Largando…'}</div><button class="rl-btn gray" data-a="cancel">CANCELAR</button>`;
     return `<h3>🏁 ${r.name}</h3>
-      <div><span class="rl-tag">${def.icon} ${def.name}</span><span class="rl-tag">${r.laps} vueltas</span><span class="rl-tag">${(r.len / 1000).toFixed(1).replace('.', ',')} km</span></div>
+      <div><span class="rl-tag">${def.icon} ${def.name}</span><span class="rl-tag">${r.laps > 1 ? r.laps + " vueltas" : "De punta a punta"}</span><span class="rl-tag">${(r.len / 1000).toFixed(1).replace('.', ',')} km</span></div>
       <div class="rl-sub">${r.sub}. Pasá por todos los aros; si te desviás o salteás uno, mantené <b>R</b> 3 s para volver al último.</div>
       <div class="rl-box"><b class="t">EN EL CÍRCULO (${mem.length})</b>${mem.map(m => `<div><span class="rl-dot" style="background:${m.color || 'transparent'}"></span>${esc(m.name)}${m.me ? ' (vos)' : ''} ${m.ready ? '✅' : '⏳'}</div>`).join('')}</div>
       <div class="rl-box"><b class="t">TIEMPOS EN LA SALA</b>${times.length ? `<table>${times.map(([n, t], i) => `<tr><td>${i + 1}. ${esc(n)}</td><td>${fmt(t)}</td></tr>`).join('')}</table>` : '<div class="rl-hint">Todavía nadie corrió esta carrera.</div>'}
@@ -422,7 +437,7 @@ export function createRaces(env) {
     const lap = Math.min(r.laps, (r.cps[Math.min(race.cp, r.cps.length - 1)].lap) + 1);
     const perLap = r.cps.length / r.laps;
     $('rhT').textContent = fmt(now);
-    $('rhL').textContent = `${lap}/${r.laps}`;
+    $('rhL').textContent = `${lap}/${r.laps}`; $('rhL').parentElement.style.display = r.laps > 1 ? '' : 'none';
     $('rhC').textContent = `${race.cp - (lap - 1) * perLap}/${perLap}`;
     $('rhP').textContent = `${position()}/${race.racers.size}`;
   }
