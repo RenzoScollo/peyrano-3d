@@ -1,7 +1,7 @@
 // Edificios Overture (REAL_BUILDINGS), Cooperativa, patios/medianeras automáticas, arbolado urbano y optimizador anti z-fighting
 export function buildAutofill(ctx) {
   const {
-    AB, ACOPIO_POLY, AGUA_POLY, AMFAC_INT_POLY, ARIGA_POLY, AVC_O_POLY, BOMB_N_POLY, BRUNET_IND_POLY, BRUNET_N_POLY, BRUNET_S_POLY, BV_FC_NE, BV_FC_SO, CAR_OPEN, CASA1070_POLY, CASA_IRI_POLY, CASITAS_COOP_POLY, CATAMARCA_CONN, CENT_BOL_POLY, CENT_EAST_POLY, CENT_O_BOL_POLY, CENT_O_BRUNET_RIOJA_POLY, CENT_E_BRUNET_RIOJA_POLY, CENT_O_MONG_BOL_POLY, CENT_E_MONG_BOL_POLY, CHACABUCO_PTS, COMISARIA_POLY, COOP_FP, COOP_POLY, CORDOBA_E_POLY, CORD_BOMB_POLY, CORREO_N_POLY, DIABLITO_S_POLY, ENTRERIOS_O_POLY, ESC186_POLY, ESCEN_E_POLY, ESCEN_N_POLY, ESC_BRUNET_POLY, ESQ_AGUA_POLY, G, GALP26_POLY, HOGAR_POLY, JUJUY_N_POLY, JUJUY_SO_POLY, JUJUY_S_POLY, LAV25_E_POLY, LAV25_POLY, LAV_ER_MONG_POLY, MALV_POLY, MANZANA_BRUNET_POLY, MAP_LAMPS, MONG_POLY, MONG_S_POLY, MUSEO_POLY, NA, NB, PASO_OESTE, PLAZA_INM, PLAZA_SE_SUR_POLY, QUINTA_POLY, R, REAL_BUILDINGS, S, SAGARDUY_POLY, SANLUIS_E_POLY, SANLUIS_SO_POLY, SHELL_POLY, TERM_POLY, THREE, W, addBush, addCol, addColOBB, addTree, anims, bboxOf, box, boxGeo, boxIn, bx, camera, colLocal, crowns, cylIn, darks, distToPolyline, extrudePoly, fillPoly, flat, gableIn, ground, group, inOsmPark, inPlaza, inPoly, inRailZone, inTownBox, inYard, inner, isPlaza, lam, lampSpots, ledHeads, mapFields, mapLabels, mapRects, nearRail, nearRuralRoad, obb, overlap, pick, plazaRects, poleIn, poles, polyArea, polyCenter, railDist, region, regionRect, renderer, rnd, roofs, ruralExcl, ruralTreeSpots, scene, segs, shA, shB, signIn, streetReg, streetTreeSpots, treeSpots, trims, walls, xs
+    AB, ACC_PTS, ACOPIO_POLY, AGUA_POLY, AMFAC_INT_POLY, ARIGA_POLY, AVC_O_POLY, BOMB_N_POLY, BRUNET_IND_POLY, BRUNET_N_POLY, BRUNET_S_POLY, BV_FC_NE, BV_FC_SO, CAR_OPEN, CASA1070_POLY, CASA_IRI_POLY, CASITAS_COOP_POLY, CATAMARCA_CONN, CENT_BOL_POLY, CENT_EAST_POLY, CENT_O_BOL_POLY, CENT_O_BRUNET_RIOJA_POLY, CENT_E_BRUNET_RIOJA_POLY, CENT_O_MONG_BOL_POLY, CENT_E_MONG_BOL_POLY, CHACABUCO_PTS, COMISARIA_POLY, COOP_FP, COOP_POLY, CORDOBA_E_POLY, CORD_BOMB_POLY, CORREO_N_POLY, DIABLITO_S_POLY, ENTRERIOS_O_POLY, ESC186_POLY, ESCEN_E_POLY, ESCEN_N_POLY, ESC_BRUNET_POLY, ESQ_AGUA_POLY, G, GALP26_POLY, HOGAR_POLY, JUJUY_N_POLY, JUJUY_SO_POLY, JUJUY_S_POLY, LAV25_E_POLY, LAV25_POLY, LAV_ER_MONG_POLY, MALV_POLY, MANZANA_BRUNET_POLY, MAP_LAMPS, MONG_POLY, MONG_S_POLY, MUSEO_POLY, NA, NB, PASO_OESTE, PLAZA_INM, PLAZA_SE_SUR_POLY, QUINTA_POLY, R, REAL_BUILDINGS, S, SAGARDUY_POLY, SANLUIS_E_POLY, SANLUIS_SO_POLY, SHELL_POLY, TERM_POLY, THREE, W, addBush, addCol, addColOBB, addTree, anims, bboxOf, box, boxGeo, boxIn, bx, camera, colLocal, crowns, cylIn, darks, distToPolyline, extrudePoly, fillPoly, flat, gableIn, ground, group, inOsmPark, inPlaza, inPoly, inRailZone, inTownBox, inYard, inner, isPlaza, lam, lampSpots, ledHeads, mapFields, mapLabels, mapRects, nearRail, nearRuralRoad, obb, overlap, pick, plazaRects, poleIn, poles, polyArea, polyCenter, railDist, region, regionRect, renderer, rnd, roofs, ruralExcl, ruralTreeSpots, scene, segs, shA, shB, signIn, streetReg, streetTreeSpots, treeSpots, trims, walls, xs
   } = ctx;
 
 function pointOnRoad(x, z){
@@ -691,7 +691,7 @@ for (const [x, z, s] of ruralTreeSpots) if (!nearRuralRoad(x, z) && !nearRail(x,
         const ex = ax + ux * endU, ez = az + uz * endU, h = fh(idBase + endU * .13);
         pushStump(ex, ez, .95 + h * .25, .94 + h * .16, h * 6.28, (h - .5) * .06, (fh(idBase + endU) - .5) * .06, STUMP_COLS[Math.floor(h * 4) % 4]);
         const sx0 = ax + ux * runStart, sz0 = az + uz * runStart;
-        addCol(Math.min(sx0, ex) - .14, Math.min(sz0, ez) - .14, Math.max(sx0, ex) + .14, Math.max(sz0, ez) + .14);
+        addCol(Math.min(sx0, ex) - .14, Math.min(sz0, ez) - .14, Math.max(sx0, ex) + .14, Math.max(sz0, ez) + .14, 1.35);
       }
       runStart = -1;
     };
@@ -731,6 +731,67 @@ for (const [x, z, s] of ruralTreeSpots) if (!nearRuralRoad(x, z) && !nearRail(x,
     fenceEdge(x0, z1, 1, 0, w, gSide === 1 ? w * gFrac : -1, idx * 40 + 11);
     fenceEdge(x0, z0, 0, 1, d, gSide === 2 ? d * gFrac : -1, idx * 40 + 21);
     fenceEdge(x1, z0, 0, 1, d, gSide === 3 ? d * gFrac : -1, idx * 40 + 31);
+  }
+
+  // Alambrado continuo a ambos lados del Acceso a Peyrano (detrás del túnel de árboles, a ±13.5 m del eje, siguiendo todas las curvas)
+  {
+    const segLens = [];
+    let accTotal = 0;
+    for (let i = 1; i < ACC_PTS.length; i++) {
+      const l = Math.hypot(ACC_PTS[i][0] - ACC_PTS[i - 1][0], ACC_PTS[i][1] - ACC_PTS[i - 1][1]);
+      segLens.push(l); accTotal += l;
+    }
+    const dStart = 14, dEnd = accTotal - 72;
+    for (const side of [-1, 1]) {
+      const off = side * 13.5;
+      // Construir polilínea desplazada (con normales promediadas en los vértices para uniones limpias en las curvas)
+      const pts = [];
+      let cum = 0;
+      const normAt = i => {
+        let nx = 0, nz = 0;
+        if (i > 0) { const dx = ACC_PTS[i][0] - ACC_PTS[i - 1][0], dz = ACC_PTS[i][1] - ACC_PTS[i - 1][1], l = segLens[i - 1] || 1; nx += -dz / l; nz += dx / l; }
+        if (i < ACC_PTS.length - 1) { const dx = ACC_PTS[i + 1][0] - ACC_PTS[i][0], dz = ACC_PTS[i + 1][1] - ACC_PTS[i][1], l = segLens[i] || 1; nx += -dz / l; nz += dx / l; }
+        const nl = Math.hypot(nx, nz) || 1; return [nx / nl, nz / nl];
+      };
+      for (let i = 0; i < ACC_PTS.length - 1; i++) {
+        const l = segLens[i];
+        const a0 = cum, a1 = cum + l;
+        cum = a1;
+        if (a1 <= dStart || a0 >= dEnd) continue;
+        const t0 = Math.max(0, (dStart - a0) / l), t1 = Math.min(1, (dEnd - a0) / l);
+        const [n0x, n0z] = normAt(i), [n1x, n1z] = normAt(i + 1);
+        const p0 = [ACC_PTS[i][0] + n0x * off, ACC_PTS[i][1] + n0z * off];
+        const p1 = [ACC_PTS[i + 1][0] + n1x * off, ACC_PTS[i + 1][1] + n1z * off];
+        const q0 = [p0[0] + (p1[0] - p0[0]) * t0, p0[1] + (p1[1] - p0[1]) * t0];
+        const q1 = [p0[0] + (p1[0] - p0[0]) * t1, p0[1] + (p1[1] - p0[1]) * t1];
+        if (!pts.length) pts.push(q0);
+        pts.push(q1);
+      }
+      let bayIdx = 0;
+      const idOff = side < 0 ? 90001 : 95001;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const [ax, az] = pts[i], [bx2, bz2] = pts[i + 1];
+        const dx = bx2 - ax, dz = bz2 - az, L = Math.hypot(dx, dz);
+        if (L < 2) continue;
+        const ux = dx / L, uz = dz / L, ry = Math.atan2(-dz, dx);
+        addColOBB((ax + bx2) / 2, (az + bz2) / 2, L / 2, .16, ry, 1.35);
+        for (let u = 0; u < L - .5; ) {
+          const step = Math.min(BAY, L - u);
+          const px = ax + ux * u, pz = az + uz * u;
+          const h = fh(idOff + bayIdx * 7.3);
+          pushBay(px, pz, step / BAY, .93 + h * .14, 1, ry);
+          if (u === 0 || (bayIdx > 0 && bayIdx % (h > .45 ? 3 : 2) === 0)) {
+            const h2 = fh(idOff + bayIdx * 19.1);
+            pushStump(px, pz, .95 + h2 * .30, .94 + h * .18, h2 * 6.28, (h - .5) * .06, (h2 - .5) * .06, STUMP_COLS[Math.floor(h2 * 4) % 4]);
+          }
+          u += step; bayIdx++;
+        }
+      }
+      if (pts.length) {
+        const [ex, ez] = pts[pts.length - 1];
+        pushStump(ex, ez, 1.12, 1.05, 1.2, 0, 0, STUMP_COLS[0]);
+      }
+    }
   }
 
   const fenceChunks = [];
