@@ -42,7 +42,9 @@ export function createRaces(env) {
     if (Math.abs(dx) < 1e-3 && onLine(a0)) type = segType('A', Math.round(a0 / G) * G, (b0 + b1) / 2);
     else if (Math.abs(dz) < 1e-3 && onLine(b0)) type = segType('B', Math.round(b0 / G) * G, (a0 + a1) / 2);
     const div = DIVIDED.has(type);
-    return { dx, dz, L, type, off: div ? 5 : 0, lane: div ? 6.6 : (ROAD_W[type] || 9) - 1.6, R: div ? 3.7 : 4.3 };
+    const hw = (ROAD_W[type] || 9) / 2;
+    // los aros van al medio de la calle y la cruzan entera (en avenidas y bulevares toman los dos carriles)
+    return { dx, dz, L, type, div, hw, off: 0, laneOff: div ? 5 : 0, lane: div ? 6.6 : hw * 2 - 1.6, R: div ? hw - .3 : 4.4 };
   }
   function build(def){
     const W = def.route, E = [];
@@ -69,22 +71,33 @@ export function createRaces(env) {
       for (let q = 1; q < nn; q++){
         const s = len * q / nn; let i = 1; while (cum[i] < s) i++;
         const t = (s - cum[i - 1]) / (cum[i] - cum[i - 1]), a = pts[i - 1], b = pts[i], dl = cum[i] - cum[i - 1];
-        cps.push({ p: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], d: [(b[0] - a[0]) / dl, (b[1] - a[1]) / dl], R: Math.min(P[k0].R, P[k].R), lap: 0 });
+        cps.push({ p: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], d: [(b[0] - a[0]) / dl, (b[1] - a[1]) / dl], R: Math.min(P[k0].R, P[k].R), lo: E[k - 1].laneOff, lap: 0 });
       }
       const prev = cps[cps.length - 1];
       if (prev && k < P.length - 1 && Math.hypot(prev.p[0] - P[k].p[0], prev.p[1] - P[k].p[1]) < 25) continue;   // curvas seguidas: un solo aro
       cps.push({ ...P[k], lap: 0 });
       k0 = k;
     }
-    const last = cps[cps.length - 1]; last.finish = true; last.R = Math.max(last.R, 4.3);
-    // grilla de largada detrás de la línea: dos por fila (en calles angostas o en un carril del bulevar), las filas para atrás
+    const last = cps[cps.length - 1]; last.finish = true; last.R = Math.max(last.R, 4.4);
+    // flechas: en cada esquina donde se dobla, una fila de carteles del otro lado del cruce (en la calle que sigue derecho)
+    // apuntando hacia donde hay que doblar
+    const chevrons = [];
+    for (let k = 1; k < W.length - 1; k++){
+      const ei = E[k - 1], eo = E[k], turn = Math.acos(Math.max(-1, Math.min(1, ei.dx * eo.dx + ei.dz * eo.dz)));
+      if (turn < 1) continue;
+      const [rx, rz] = right(ei.dx, ei.dz), side = Math.sign(eo.dx * rx + eo.dz * rz);   // +1 dobla a la derecha
+      const ahead = eo.hw + 2.5, cx = W[k][0] + ei.dx * ahead, cz = W[k][1] + ei.dz * ahead;
+      const lats = []; for (let l = -ei.hw + 1.1; l <= ei.hw - 1.1 + 1e-6; l += 2.3) lats.push(l);
+      chevrons.push({ x: cx, z: cz, rx, rz, lats, face: Math.atan2(-ei.dx, -ei.dz), side });
+    }
+    // grilla de largada detrás de la línea: dos por fila (en calles angostas lado a lado; en bulevares uno por carril), las filas para atrás
     const e0 = E[0], start = P[0].p;
     const perRow = 2, gap = Math.min(3.2, e0.lane / 2), [rx, rz] = right(e0.dx, e0.dz);
-    const slot = q => { const row = Math.floor(q / perRow), col = q % perRow, lat = (col - (perRow - 1) / 2) * gap, back = 7 + row * 7;
+    const slot = q => { const row = Math.floor(q / perRow), col = q % perRow, lat = e0.div ? (col ? -e0.laneOff : e0.laneOff) : (col - (perRow - 1) / 2) * gap, back = 7 + row * 7;
       return { x: start[0] - e0.dx * back + rx * lat, z: start[1] - e0.dz * back + rz * lat, h: Math.atan2(e0.dx, e0.dz), row }; };
-    const circle = [start[0] - e0.dx * 42, start[1] - e0.dz * 42];   // el círculo queda atrás de la grilla
+    const circle = [start[0] - e0.dx * 42 + rx * e0.laneOff, start[1] - e0.dz * 42 + rz * e0.laneOff];   // atrás de la grilla (en el carril derecho si hay cantero)
     let len = 0; for (const e of E) len += e.L;
-    return { ...def, E, start, cps, slot, circle, len, path: P.map(q => q.p), h0: Math.atan2(e0.dx, e0.dz) };
+    return { ...def, E, start, cps, slot, circle, chevrons, len, path: P.map(q => q.p), h0: Math.atan2(e0.dx, e0.dz) };
   }
   const RACES = RACE_DEFS.map(build);
 
@@ -158,10 +171,15 @@ export function createRaces(env) {
     for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++){ x.fillStyle = (i + j) % 2 ? '#111' : '#fff'; x.fillRect(i * 16, j * 16, 16, 16); }
     const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(4, 1); t.colorSpace = THREE.SRGBColorSpace; return t; })();
   const ringPool = [];
+  // aros en medio círculo que salen del piso (arco de radio R, centro a nivel de la calle); geometrías por radio, cacheadas
+  const geoCache = new Map();
+  const ringGeos = R => { const k = R.toFixed(2); let g = geoCache.get(k);
+    if (!g){ g = { arc: new THREE.TorusGeometry(R, .17, 10, 64, Math.PI), fin: new THREE.TorusGeometry(R, .42, 12, 64, Math.PI), fill: new THREE.CircleGeometry(R, 48, 0, Math.PI) }; geoCache.set(k, g); }
+    return g; };
   function makeRing(){
     const m = new THREE.MeshBasicMaterial({ color: 0x5ec8ff, transparent: true, opacity: .55, depthWrite: false });
-    const mesh = new THREE.Mesh(new THREE.TorusGeometry(1, .07, 10, 48), m);
-    const fill = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshBasicMaterial({ color: 0x5ec8ff, transparent: true, opacity: .08, depthWrite: false, side: THREE.DoubleSide }));
+    const mesh = new THREE.Mesh(ringGeos(4.4).arc, m);
+    const fill = new THREE.Mesh(ringGeos(4.4).fill, new THREE.MeshBasicMaterial({ color: 0x5ec8ff, transparent: true, opacity: .08, depthWrite: false, side: THREE.DoubleSide }));
     const g = new THREE.Group(); g.add(mesh, fill); g.visible = false; scene.add(g);
     return { g, mesh, fill, m };
   }
@@ -172,13 +190,32 @@ export function createRaces(env) {
     const head = new THREE.Mesh(new THREE.ConeGeometry(.42, .8, 4).rotateX(Math.PI / 2), m); head.position.z = .55; head.scale.y = .35;
     const tail = new THREE.Mesh(new THREE.BoxGeometry(.24, .1, .8), m); tail.position.z = -.1;
     arrow.add(head, tail); arrow.renderOrder = 20; head.renderOrder = tail.renderOrder = 20; arrow.visible = false; scene.add(arrow); }
+  // carteles de flecha (amarillo con chevrones negros) en la calle que sigue derecho, apuntando hacia donde hay que doblar
+  const chevTex = dir => { const c = document.createElement('canvas'); c.width = 128; c.height = 128; const x = c.getContext('2d');
+    x.fillStyle = '#f2c21b'; x.fillRect(0, 0, 128, 128); x.strokeStyle = '#111'; x.lineWidth = 7; x.strokeRect(4, 4, 120, 120);
+    x.fillStyle = '#111';
+    for (const o of [-26, 14]){ x.beginPath(); const a = 64 + o * dir;
+      x.moveTo(a - 16 * dir, 22); x.lineTo(a + 18 * dir, 64); x.lineTo(a - 16 * dir, 106); x.lineTo(a - 34 * dir, 106); x.lineTo(a, 64); x.lineTo(a - 34 * dir, 22); x.closePath(); x.fill(); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const chevMat = { 1: new THREE.MeshBasicMaterial({ map: chevTex(1), side: THREE.DoubleSide }), [-1]: new THREE.MeshBasicMaterial({ map: chevTex(-1), side: THREE.DoubleSide }) };
+  const chevGeo = new THREE.PlaneGeometry(1.5, 1.1), postGeo = new THREE.BoxGeometry(.08, 1, .08), postMat = new THREE.MeshBasicMaterial({ color: 0x3b4046 });
+  for (const r of RACES){
+    const g = new THREE.Group(); g.visible = false; scene.add(g); r.chevG = g;
+    for (const c of r.chevrons) for (const l of c.lats){
+      const b = new THREE.Group(); b.position.set(c.x + c.rx * l, 0, c.z + c.rz * l); b.rotation.y = c.face;
+      const pl = new THREE.Mesh(chevGeo, chevMat[c.side]); pl.position.y = 1.35;
+      const po = new THREE.Mesh(postGeo, postMat); po.position.y = .5;
+      b.add(pl, po); g.add(b);
+    }
+  }
   function showRing(slot, cp, kind){
     const r = ringPool[slot]; if (!cp){ r.g.visible = false; return; }
-    const R = cp.R;
-    r.g.visible = true; r.g.position.set(cp.p[0], R - .25, cp.p[1]); r.g.rotation.y = Math.atan2(cp.d[0], cp.d[1]); r.g.scale.set(R, R, R);
-    if (cp.finish){ r.mesh.material = finM; r.mesh.scale.set(1, 1, 2.2); r.fill.material.color.set(0xffffff); }
-    else { r.mesh.material = r.m; r.mesh.scale.set(1, 1, 1); r.m.color.set(kind === 'next' ? 0x5ec8ff : 0xbfe8ff); r.fill.material.color.set(0x5ec8ff); }
-    r.m.opacity = kind === 'next' ? .65 : .28; r.fill.material.opacity = kind === 'next' ? .1 : .03;
+    const G2 = ringGeos(cp.R);
+    r.g.visible = true; r.g.position.set(cp.p[0], .02, cp.p[1]); r.g.rotation.y = Math.atan2(cp.d[0], cp.d[1]);
+    r.fill.geometry = G2.fill;
+    if (cp.finish){ r.mesh.geometry = G2.fin; r.mesh.material = finM; r.fill.material.color.set(0xffffff); }
+    else { r.mesh.geometry = G2.arc; r.mesh.material = r.m; r.m.color.set(kind === 'next' ? 0x5ec8ff : 0xbfe8ff); r.fill.material.color.set(0x5ec8ff); }
+    r.m.opacity = kind === 'next' ? .7 : .3; r.fill.material.opacity = kind === 'next' ? .1 : .03;
     r.kind = kind;
   }
 
@@ -309,6 +346,7 @@ export function createRaces(env) {
     const racers = new Map(ids.map(id => [id, { id, name: nameOf(id), color: cols[id] || '#fff', cp: 0, ms: null, done: false, out: false }]));
     race = { r, sid, ids, racers, car: c, phase: 'count', t: 0, t0: 0, cp: 0, last: -1, ms: null };
     api.setLock(true);
+    r.chevG.visible = true;
     inCircle = null; lobbyStage = 'idle'; refreshLobby();
     document.body.classList.add('racing');
     hudEl.style.display = 'flex'; resEl.style.display = 'none'; bigEl.textContent = ''; warnTxt = ''; holdR = 0;
@@ -330,7 +368,7 @@ export function createRaces(env) {
     if (!race) return;
     if (reason === 'abandon') send({ k: 'ab', r: race.r.id, sid: race.sid });
     api.setLock(false);
-    const c = race.car; race.r.lastCar = c;
+    const c = race.car; race.r.lastCar = c; race.r.chevG.visible = false;
     race = null;
     document.body.classList.remove('racing');
     hudEl.style.display = 'none'; bigEl.style.display = 'none'; warnEl.style.display = 'none'; arrow.visible = false;
@@ -342,7 +380,8 @@ export function createRaces(env) {
     const r = race.r, k = race.last, c = race.car;
     const from = k >= 0 ? r.cps[k] : { p: r.slot(Math.max(0, race.ids.indexOf(selfId()))), d: null };
     const nx = r.cps[race.cp].p;
-    const x = k >= 0 ? from.p[0] : from.p.x, z = k >= 0 ? from.p[1] : from.p.z;
+    let x = k >= 0 ? from.p[0] : from.p.x, z = k >= 0 ? from.p[1] : from.p.z;
+    if (k >= 0 && from.lo){ x += -from.d[1] * from.lo; z += from.d[0] * from.lo; }   // en bulevares: al carril derecho, no arriba del cantero
     const h = Math.atan2(nx[0] - x, nx[1] - z);
     api.respawnCar(c, x, z, h);
     warnTxt = ''; holdR = 0;
@@ -408,6 +447,7 @@ export function createRaces(env) {
       if (dNext < nextCp.R + 1.6){
         race.last = race.cp; race.cp++;
         api.sfx?.('cp');
+        api.heal?.(c, 25);   // cada aro le devuelve 25 % de vida al auto
         send({ k: 'cp', r: r.id, sid: race.sid, n: race.cp });
         race.racers.get(selfId()) && (race.racers.get(selfId()).cp = race.cp);
         warnTxt = '';
@@ -485,7 +525,20 @@ export function createRaces(env) {
   }
   let lateRace = null;
   const _onNet = onNet;
+  // quién está corriendo ahora (de cualquier carrera): peerId -> sid. Sirve para que los que no corren sean traspasables
+  const activeRacers = new Map();
+  function isGhost(id){
+    const theirs = activeRacers.get(id);
+    if (theirs && !mp.getPeer(id)){ activeRacers.delete(id); return false; }
+    if (race){   // estoy corriendo: todo el que no esté en MI carrera (o ya haya llegado / abandonado) se atraviesa
+      const rc = race.racers.get(id);
+      return !(rc && !rc.done && !rc.out);
+    }
+    return !!theirs;   // no corro yo pero el otro sí: tampoco chocamos
+  }
   function onNetAll(e, id){
+    if (e.k === 'go' && Array.isArray(e.ids)) for (const q of e.ids) activeRacers.set(q, e.sid);
+    else if ((e.k === 'fin' || e.k === 'ab') && activeRacers.get(id) === e.sid) activeRacers.delete(id);
     if (lateRace && e.sid === lateRace.sid && performance.now() < lateRace.until){
       const rc = lateRace.racers.get(id);
       if (rc){ if (e.k === 'fin'){ rc.ms = e.ms; rc.done = true; } else if (e.k === 'ab') rc.out = true; else if (e.k === 'cp') rc.cp = e.n | 0; lateRace.draw(); if (e.k === 'fin'){ resEl.style.display = 'block'; resT = Math.max(resT, 5); } }
@@ -510,7 +563,8 @@ export function createRaces(env) {
   }
 
   return {
-    RACES, update, onNet: onNetAll, drawMini, drawMarkers,
+    RACES, update, onNet: onNetAll, drawMini, drawMarkers, isGhost,
+    ghostLook: id => !!race && isGhost(id),   // medio transparentes: solo los ve así el que está corriendo
     get racing(){ return !!race; }, get race(){ return race; }, get inCircle(){ return inCircle; },
     abandon: () => endRace('abandon'),
     set forceOnline(v){ forceOnline = !!v; }, get forceOnline(){ return forceOnline; },

@@ -44,6 +44,7 @@ Juego web de exploración 3D de **Peyrano, Santa Fe, Argentina**, hecho con [Thr
 - Hay 3 carreras de punta a punta (no terminan donde empiezan), marcadas con un **círculo brillante** en el piso (y una 🏁 en el minimapa): **Del Poli al Acceso** (Supra: sale del Polideportivo, cruza las vías, zigzaguea por el centro y termina en el portal del Acceso), **De la Estación a la Shell** (Renault 12: Bv. Ferrocarril, Bv. Independencia, Córdoba por la Plaza, Bolívar e Iriondo) y **Rally del Este** (Ranger: tierra y ripio por la 9 de Julio, Lavalle y Constitución hasta el Club Rivadavia).
 - Al entrar al círculo aparece el HUD de la carrera con el recorrido en un mapa, los que están en el círculo y la **tabla de tiempos de la sala**. **LISTO** (o `L`) → elegís el **color del auto** (click o `1`–`8`) → **CONFIRMAR** (`L`). Cuando todos están listos larga la carrera; se puede correr solo.
 - La grilla pone dos autos por fila y las filas para atrás; los de adelante largan con menos turbo.
+- Cada aro devuelve **25 % de vida** al auto. En las esquinas hay carteles con flechas del otro lado del cruce que marcan hacia dónde doblar. Los jugadores que no están en la carrera (o ya llegaron) se atraviesan y los corredores los ven medio transparentes.
 - Seguí los **aros celestes** (la flecha amarilla arriba del auto apunta al próximo; el recorrido se ve en el minimapa). La **meta** es el aro a cuadros. Si te desviás o salteás un aro, el juego avisa: mantené **`R` 3 segundos** para volver al último aro tomado. Bajarte del auto es abandonar.
 
 ## Arquitectura del proyecto

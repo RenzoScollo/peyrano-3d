@@ -1090,7 +1090,10 @@ const mp = createMultiplayer({
   },
   onRemoteExplode: (x, y, z) => explodeAt(x, y, z, false),
   onRace: (e, id) => races?.onNet(e, id),
+  isGhost: id => !!races?.isGhost(id),
+  ghostLook: id => !!races?.ghostLook(id),
   onRemoteHit: h => {
+    if (races?.isGhost(h.fromId)) return;   // en carrera: los que no corren no empujan ni dañan
     let body = flying ? heliBody : (driving && cur ? chassis : null);
     let hitCar = (!flying && driving && cur) ? cur : null;
     if (!body){
@@ -2593,6 +2596,7 @@ races = createRaces({
       return c;
     },
     setTempPaint: (c, hex) => { c.raceColor = hex || null; refreshCarPaint(c); },
+    heal: (c, pct) => { c.state.hp = Math.min(100, c.state.hp + pct); if (c.state.hp > 0) c.state.broken = false; refreshCarPaint(c); },
     respawnCar: (c, x, z, h) => {
       placeCar(x, ROAD_Y, z, h, c);
       if (c.state.broken){ c.state.broken = false; c.state.hp = Math.max(c.state.hp, 35); refreshCarPaint(c); }

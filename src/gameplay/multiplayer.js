@@ -25,7 +25,7 @@ export function createMultiplayer(env) {
   const {
     THREE, CANNON, lam, scene, world, matChassis, logoTex, CAR_DEFS,
     getLocalState, onRemoteTime, getLocalTime, onStatusChange, onChatLock,
-    onRemoteHit, onRemoteExplode, onRace, audio,
+    onRemoteHit, onRemoteExplode, onRace, isGhost, ghostLook, audio,
   } = env;
 
   let trysteroMod = null;
@@ -480,6 +480,21 @@ export function createMultiplayer(env) {
     return a + d * t;
   };
 
+  function setGhostLook(p, on) {
+    if (p.ghostOn === on && p.ghostVeh === p.veh) return;
+    p.ghostOn = on; p.ghostVeh = p.veh;
+    const apply = root => root && root.traverse(o => {
+      const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+      for (const m of mats) {
+        if (m.userData.g0 === undefined) m.userData.g0 = [m.transparent, m.opacity, m.depthWrite];
+        if (on) { m.transparent = true; m.opacity = m.userData.g0[1] * .35; m.depthWrite = false; }
+        else { [m.transparent, m.opacity, m.depthWrite] = m.userData.g0; }
+        m.needsUpdate = true;
+      }
+    });
+    apply(p.avatar.g); apply(p.veh?.g); apply(p.tag.sp);
+  }
+
   function update(dt, elapsed) {
     if (!connected) return;
 
@@ -511,6 +526,10 @@ export function createMultiplayer(env) {
     const loc = getLocalState();
     for (const p of peers.values()) {
       if (!p.hasState) continue;
+      // carreras: los que no están en la carrera se atraviesan (sin choque ni ruedas apoyadas) y el corredor los ve medio transparentes
+      const ghost = !!isGhost?.(p.id);
+      if (p.body){ p.body.collisionFilterGroup = ghost ? 0 : 1; p.body.collisionFilterMask = ghost ? 0 : -1; }
+      setGhostLook(p, !!ghostLook?.(p.id));
       p.prevPos.copy(p.pos);
       if ((p.mode === 'car' || p.mode === 'heli') && p.extrapT < .14) {
         const step = Math.min(dt, .14 - p.extrapT);
@@ -607,6 +626,7 @@ export function createMultiplayer(env) {
     const out = [];
     for (const p of peers.values()) {
       if (!p.hasState || (p.mode !== 'car' && p.mode !== 'heli')) continue;
+      if (isGhost?.(p.id)) continue;   // carreras: los que no corren (o ya llegaron) no chocan ni atropellan
       const rad = p.mode === 'heli' ? 2.1 : ((CAR_DEFS[p.carKey]?.len || 4.4) * .42);
       out.push({ peer: p, mode: p.mode, pos: p.pos, vx: p.vx, vy: p.vy, vz: p.vz, rad });
     }
