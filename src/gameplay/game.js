@@ -2037,8 +2037,8 @@ const CINE = (() => {
   const shots = [], SPAN = .5;
   for (const d of defs){
     if (d.acc){   // cartel del acceso: de frente, por el medio del camino (de los dos lados elige el más despejado)
-      if (typeof ACC_PORTAL === 'undefined') continue;
-      const [px, pz, pa] = ACC_PORTAL, T = [px, 6.4, pz];
+      if (!ctx.ACC_PORTAL) continue;
+      const [px, pz, pa] = ctx.ACC_PORTAL, T = [px, 6.4, pz];
       const bxs = boxes.filter(b => Math.hypot((b.x0 + b.x1) / 2 - px, (b.z0 + b.z1) / 2 - pz) < 60 && Math.hypot((b.x0 + b.x1) / 2 - px, (b.z0 + b.z1) / 2 - pz) > 10);
       const trs = trees.filter(t => Math.hypot(t[0] - px, t[2] - pz) < 60);
       let best = null;
