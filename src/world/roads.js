@@ -495,19 +495,139 @@ for (const [a0, b0, a1, b1] of [[-1500,429,0,429],[0,BMAX,0,1500]]){   // (la sa
     }
     acc -= l; passed += l;
   }
-  // portal de entrada (pilar de ladrillo + torre reticulada + cartel) justo en los últimos árboles antes de la Ruta 18
+  // portal de entrada (doble pilar de ladrillo + torre reticulada + panel verde traslúcido + letras 3D PEYRANO) justo en los últimos árboles antes de la Ruta 18
   const [px, pz, pang] = lastTree, g = group(px, pz, pang);
-  bx(g, 7.6, 0, 0, 1.7, 8.2, 1.7, '#a8553e');
-  for (let k = 0; k < 16; k++) bx(g, 7.6, .5 * k + .25, 0, 1.74, .03, 1.74, '#94493a');
-  bx(g, -7.6, 0, 0, 1.4, 1.6, 1.4, '#a8553e');
+  // Lado este (+x): dos pilares altos de ladrillo visto (el delantero más alto, como en la entrada real)
+  for (const [pzOff, ph] of [[-.88, 8.4], [.88, 7.3]]){
+    bx(g, 7.6, 0, pzOff, 1.38, ph, 1.18, '#b56347');
+    for (let y = .24; y < ph; y += .34) bx(g, 7.6, y, pzOff, 1.41, .025, 1.21, '#995039');
+  }
+  // Lado oeste (-x): base escalonada de ladrillo + torre metálica reticulada
+  bx(g, -7.6, 0, 0, 1.45, 1.65, 1.45, '#a8553e');
+  bx(g, -7.78, 1.65, 0, 1.05, .32, 1.42, '#9c4e38');
+  bx(g, -7.96, 1.97, 0, .68, .28, 1.38, '#934733');
   const T = [[-7.9, -.3], [-7.3, -.3], [-7.3, .3], [-7.9, .3]];
-  for (const [x, z] of T) poleIn(g, [x, 1.6, z], [x, 7.2, z], .05, '#cfd3d6');
-  for (let y = 1.6; y < 7; y += 1.1){ poleIn(g, [-7.9, y, -.3], [-7.3, y + 1.1, -.3], .035, '#cfd3d6'); poleIn(g, [-7.9, y, .3], [-7.3, y + 1.1, .3], .035, '#cfd3d6'); }
-  for (const y of [6.2, 7.2]) poleIn(g, [-7.9, y, 0], [7.6, y, 0], .06, '#cfd3d6');
-  for (let x = -7.6; x < 7.4; x += 1) poleIn(g, [x, 6.2, 0], [x + 1, 7.2, 0], .03, '#cfd3d6');
-  signIn(g, 'PEYRANO', 0, 6.7, -.12, 9, 1.15, '#3f5e3a', '#f2c53a', Math.PI);
-  signIn(g, 'PEYRANO', 0, 6.7, .12, 9, 1.15, '#3f5e3a', '#f2c53a');
-  addCol(px + 6.7, pz - .9, px + 8.5, pz + .9); addCol(px - 8.3, pz - .7, px - 6.9, pz + .7);
+  for (const [x, z] of T) poleIn(g, [x, 1.65, z], [x, 7.26, z], .055, '#cfd5da');
+  for (let y = 1.65; y < 6.8; y += 1.1){
+    const ny = Math.min(7.26, y + 1.1);
+    poleIn(g, [-7.9, y, -.3], [-7.3, ny, -.3], .035, '#cfd5da');
+    poleIn(g, [-7.9, y, .3], [-7.3, ny, .3], .035, '#cfd5da');
+    poleIn(g, [-7.9, y, -.3], [-7.9, ny, .3], .032, '#cfd5da');
+    poleIn(g, [-7.3, y, -.3], [-7.3, ny, .3], .032, '#cfd5da');
+    poleIn(g, [-7.9, ny, -.3], [-7.3, ny, -.3], .032, '#cfd5da');
+    poleIn(g, [-7.9, ny, .3], [-7.3, ny, .3], .032, '#cfd5da');
+  }
+  // Viga reticulada 3D que cruza la calzada (doble cordón delantero y trasero + diagonales visibles a través del cartel)
+  for (const y of [6.18, 7.26]) for (const z of [-.3, .3]) poleIn(g, [-7.9, y, z], [7.6, y, z], .055, '#d2d7dc');
+  for (const y of [6.18, 7.26]) for (const z of [-.3, .3]) poleIn(g, [7.6, y, z], [7.6, y, z < 0 ? -.88 : .88], .045, '#b8bfc5');
+  for (let x = -7.6; x < 7.2; x += 1.05){
+    const nx = Math.min(7.5, x + 1.05), flip = Math.round((x + 7.6) / 1.05) % 2 === 0;
+    for (const z of [-.3, .3]){
+      poleIn(g, [x, flip ? 6.18 : 7.26, z], [nx, flip ? 7.26 : 6.18, z], .03, '#cfd5da');
+      poleIn(g, [x, 6.18, z], [x, 7.26, z], .028, '#cfd5da');
+    }
+    poleIn(g, [x, 6.18, -.3], [x, 6.18, .3], .026, '#c4cbd0');
+    poleIn(g, [x, 7.26, -.3], [x, 7.26, .3], .026, '#c4cbd0');
+  }
+  // Panel verde traslúcido enmarcado (deja ver la estructura reticulada atrás) + letras corpóreas 3D "PEYRANO"
+  {
+    const panelW = 9.2, panelH = 1.38, panelY = 6.72, panelZ = -.34;
+    const glass = new THREE.Mesh(
+      new THREE.PlaneGeometry(panelW, panelH),
+      lam({ color: '#3b7357', transparent: true, opacity: .34, side: THREE.DoubleSide, depthWrite: false })
+    );
+    glass.position.set(0, panelY, panelZ);
+    g.add(glass);
+    // Marco metálico fino verde oscuro alrededor del panel
+    const fCol = '#345e49', ft = .055;
+    bx(g, 0, panelY + panelH / 2 - ft / 2, panelZ, panelW + ft, ft, .06, fCol);
+    bx(g, 0, panelY - panelH / 2 - ft / 2, panelZ, panelW + ft, ft, .06, fCol);
+    bx(g, -panelW / 2, panelY - panelH / 2, panelZ, ft, panelH, .06, fCol);
+    bx(g, panelW / 2, panelY - panelH / 2, panelZ, ft, panelH, .06, fCol);
+
+    // Trazos vectoriales propios (tipografía geométrica ancha corpórea) para cada letra de PEYRANO
+    const mkPoly = pts => { const s = new THREE.Shape(); s.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) s.lineTo(pts[i][0], pts[i][1]); s.closePath(); return s; };
+    const mkHole = pts => { const h = new THREE.Path(); h.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) h.lineTo(pts[i][0], pts[i][1]); h.closePath(); return h; };
+    const glyphs = {
+      P: () => {
+        const s = new THREE.Shape();
+        s.moveTo(0, 0); s.lineTo(.24, 0); s.lineTo(.24, .39);
+        s.absarc(.56, .695, .305, -Math.PI / 2, Math.PI / 2, false);
+        s.lineTo(0, 1); s.closePath();
+        const h = new THREE.Path();
+        h.moveTo(.24, .57); h.lineTo(.24, .82);
+        h.absarc(.53, .695, .125, Math.PI / 2, -Math.PI / 2, true);
+        h.closePath(); s.holes.push(h);
+        return { s, w: .88 };
+      },
+      E: () => ({
+        s: mkPoly([[0,0],[.78,0],[.78,.21],[.24,.21],[.24,.40],[.68,.40],[.68,.60],[.24,.60],[.24,.79],[.78,.79],[.78,1],[0,1]]),
+        w: .78,
+      }),
+      Y: () => ({
+        s: mkPoly([[.36,0],[.60,0],[.60,.44],[.96,1],[.69,1],[.48,.64],[.27,1],[0,1],[.36,.44]]),
+        w: .96,
+      }),
+      R: () => {
+        const s = new THREE.Shape();
+        s.moveTo(0, 0); s.lineTo(.24, 0); s.lineTo(.24, .40); s.lineTo(.44, .40);
+        s.lineTo(.66, 0); s.lineTo(.92, 0);
+        const a0 = -Math.acos(.10 / .30);
+        s.absarc(.56, .70, .30, a0, Math.PI / 2, false);
+        s.lineTo(0, 1); s.closePath();
+        const h = new THREE.Path();
+        h.moveTo(.24, .575); h.lineTo(.24, .825);
+        h.absarc(.53, .70, .125, Math.PI / 2, -Math.PI / 2, true);
+        h.closePath(); s.holes.push(h);
+        return { s, w: .92 };
+      },
+      A: () => {
+        const s = mkPoly([[0,0],[.24,0],[.31,.21],[.69,.21],[.76,0],[1,0],[.63,1],[.37,1]]);
+        s.holes.push(mkHole([[.38,.40],[.50,.75],[.62,.40]]));
+        return { s, w: 1.00 };
+      },
+      N: () => ({
+        s: mkPoly([[0,0],[.23,0],[.23,.63],[.69,0],[.94,0],[.94,1],[.71,1],[.71,.37],[.25,1],[0,1]]),
+        w: .94,
+      }),
+      O: () => {
+        const s = new THREE.Shape();
+        s.absellipse(.51, .50, .51, .50, 0, Math.PI * 2, false, 0);
+        const h = new THREE.Path();
+        h.absellipse(.51, .50, .27, .28, 0, Math.PI * 2, true, 0);
+        s.holes.push(h);
+        return { s, w: 1.02 };
+      },
+    };
+    const word = [...'PEYRANO'].map(ch => glyphs[ch]());
+    const gap = .24, scale = 1.00;
+    const totalW = word.reduce((a, b) => a + b.w, 0) + gap * (word.length - 1);
+    const matFace = lam({ color: '#f0d45c' });
+    const matSide = lam({ color: '#2b5240' });
+    const matBack = lam({ color: '#1d4434', side: THREE.BackSide });
+    const letters = new THREE.Group();
+    letters.position.set(0, panelY - scale / 2, -.36);
+    letters.rotation.y = Math.PI;   // frente amarillo hacia la Ruta 18 (-z), dorso verde oscuro hacia el pueblo (+z)
+    let cx = -totalW / 2;
+    for (const { s, w } of word){
+      const extGeo = new THREE.ExtrudeGeometry(s, {
+        depth: .075, bevelEnabled: true, bevelThickness: .012, bevelSize: .01, bevelSegments: 2, curveSegments: 20,
+      });
+      extGeo.scale(scale, scale, 1);
+      const m = new THREE.Mesh(extGeo, [matFace, matSide]);
+      m.position.x = cx * scale;
+      m.castShadow = true;
+      letters.add(m);
+      const bkGeo = new THREE.ShapeGeometry(s, 20);
+      bkGeo.scale(scale, scale, 1);
+      const bm = new THREE.Mesh(bkGeo, matBack);
+      bm.position.set(cx * scale, 0, -.016);
+      letters.add(bm);
+      cx += w + gap;
+    }
+    g.add(letters);
+  }
+  addCol(px + 6.8, pz - 1.65, px + 8.4, pz + 1.65); addCol(px - 8.35, pz - .75, px - 6.85, pz + .75);
   // cartel de 60
   const sg = group(px + 5.6, pz + 30, Math.PI);
   poleIn(sg, [0, 0, 0], [0, 2.2, 0], .04, '#9aa0a6');
