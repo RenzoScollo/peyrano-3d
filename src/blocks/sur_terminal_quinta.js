@@ -172,9 +172,7 @@ export function buildSurTerminalQuinta(ctx) {
 {
   const FZ = 157.5;                   // línea de frente (mirando al norte, hacia Catamarca)
   plazaRects.push([-56, 150, 15, 176]);
-  flat.rect(-56, 151, -15, 176, .05, '#6f9a4a');                       // pasto del predio oeste
-  flat.rect(-15, 155.5, 15.5, 176, .05, '#6f9a4a');                    // pasto solo detrás de la vereda de Lo del Tío
-  ctx.roadLayer.addRect(-15, 151.0, 15.5, 155.8, 52, '#55575c');       // pavimento frente a la Terminal / Lo del Tío (sin franja de pasto)
+  flat.rect(-56, 155.5, 15, 176, .05, '#6f9a4a');                       // pasto del predio (detrás de la vereda de Catamarca, sin tapar el pavimento ni la vereda)
   flat.rect(-56, 155.5, 15, FZ - .2, .204, '#c4bdb0');                  // vereda frente a la Terminal (empalma al ras con Catamarca)
   // lot local: x = a lo largo del frente (hacia el oeste = -x mundo), z = hacia la calle (frente en z = 0)
   const front = (xE, xW, depth) => { const g = group((xE + xW) / 2, FZ, Math.PI); return { g, w: xE - xW, d: depth, xc: (xE + xW) / 2 }; };

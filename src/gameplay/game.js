@@ -37,6 +37,7 @@ function makePlayer(){
   for (const L of [legL, legR]){ part(.21, .7, .23, pants, 0, -.35, 0, L); part(.22, .1, .32, shoe, 0, -.75, .04, L); }
   const armL = limb(-.33, 1.4), armR = limb(.33, 1.4);
   for (const A of [armL, armR]){ part(.14, .55, .17, shirt, 0, -.27, 0, A); part(.13, .14, .14, skin, 0, -.62, 0, A); }
+  g.scale.setScalar(1.8 / 1.875);   // altura total proporcional de 1,80 m contando el pelo
   scene.add(g);
   return { g, legL, legR, armL, armR, shirtMat: shirt };
 }

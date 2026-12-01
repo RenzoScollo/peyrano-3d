@@ -104,10 +104,11 @@ export function buildCivic(ctx) {
   bx(g, 5.55, 1.35, .28, .50, .85, .08, '#4e88c9');                          // manto celeste
   const vHead = new THREE.Mesh(new THREE.SphereGeometry(.14, 8, 8), lam({ color: '#f0dcc4' })); vHead.position.set(5.55, 2.52, .26); g.add(vHead);
   for (const fx of [5.1, 5.55, 6.0]) bx(g, fx, .92, .28, .16, .16, .10, fx === 5.55 ? '#e04848' : '#e8c448'); // flores/velas
-  // Escalinata ancha de 3 escalones con baldosas beige/arena + baranda negra de caño junto a la torre
+  // Escalinata ancha de 3 escalones con baldosas beige/arena + piso del porche rehundido + baranda negra de caño junto a la torre
   bx(g, 0, 0, 1.55, 15.8, .22, 3.1, TILE);
   bx(g, 0, .22, 1.05, 14.8, .22, 2.1, TILE);
   bx(g, 0, .44, .55, 13.8, .22, 1.1, TILE);
+  bx(g, -.65, 0, -.74, 6.94, .66, 1.48, TILE);                                // piso interior del porche frente a la puerta doble
   poleIn(g, [-8.0, .2, 3.0], [-8.0, 1.15, 3.0], .03, '#222428');
   poleIn(g, [-8.0, .65, .2], [-8.0, 1.60, .2], .03, '#222428');
   poleIn(g, [-8.0, 1.15, 3.0], [-8.0, 1.60, .2], .03, '#222428');
