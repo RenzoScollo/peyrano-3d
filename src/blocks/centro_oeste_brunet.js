@@ -140,11 +140,11 @@ export function buildCentroOesteBrunet(ctx) {
   // 3) casa blanca con listones de piedra gris, ventanal con reja blanca, cenefa salmón y entrada hundida con puerta de reja
   { const { g, w, cx } = casa(-82.2, -76.2);   // w = 6 · local -3..3
     body(g, -1.0, 3, 0, 12, 3.0, '#efeee9'); body(g, -2.2, -1.0, 1.2, 12, 3.0, '#e9e8e2'); body(g, -3, -2.2, 0, 12, 3.0, '#efeee9');
-    plano(g, 2.6, 1.5, .02, .8, 3.0, listones, .9, 3.3); plano(g, .8, .45, .02, 3.6, .9, listones, 3.8, 1);
-    plano(g, -2.6, .45, .02, .8, .9, listones, .9, 1); plano(g, -1.6, 1.5, -1.18, 1.2, 3.0, listones, 1.3, 3.3);
+    plano(g, 2.6, 1.35, .025, .8, 2.7, listones, .9, 3.0); plano(g, .6, .45, .025, 3.2, .9, listones, 3.4, 1);
+    plano(g, -2.6, .45, .025, .8, .9, listones, .9, 1); plano(g, -1.6, 1.35, -1.18, 1.18, 2.7, listones, 1.3, 3.0);
     bx(g, 0, 2.7, .02, w + .2, .32, .45, '#e8a690');                                                // cenefa salmón
     bx(g, .4, .95, .03, 2.6, 1.55, .05, '#3b4a55'); for (let k = 0; k <= 10; k++) bx(g, .4 - 1.3 + k * .26, .95, .08, .04, 1.55, .04, '#f2f2ee'); for (const y of [.95, 1.7, 2.46]) bx(g, .4, y, .08, 2.64, .04, .04, '#f2f2ee');   // ventanal con reja blanca
-    bx(g, -1.6, 0, -1.17, .85, 2.2, .05, '#e9e9e6'); bx(g, -1.6, .3, -1.13, .6, 1.7, .02, '#3b4a55'); rejaV(g, -1.6, .3, -1.1, .6, 1.7, '#f2f2ee', .1);
+    bx(g, -1.6, 0, -1.14, .85, 2.2, .05, '#e9e9e6'); bx(g, -1.6, .3, -1.10, .6, 1.7, .02, '#3b4a55'); rejaV(g, -1.6, .3, -1.07, .6, 1.7, '#f2f2ee', .1);
     bx(g, 2.2, 1.9, .05, .35, .35, .04, '#e8a690');
     bx(g, -2.3, 3.0, -1.2, 1.6, .9, .25, '#e8a690'); cylIn(g, 1.3, 4.0, -6, .5, .9, '#7a7e82'); for (const s of [-1, 1]) poleIn(g, [1.3 + s * .35, 3.0, -6], [1.3 + s * .35, 3.6, -6], .03, '#9a9a95');
     pasto(cx - w / 2, cx + w / 2 - .6); addTree(cx - .4, -150.2, .85, false);

@@ -238,10 +238,10 @@ const CAR_DEFS = {
   r12: { name: 'Renault 12', icon: '🚘', desc: 'El viejito: suspensión blanda que se hamaca y cola suelta que derrapa fácil; sin turbo, 140 km/h; se abolla más.', make: makeR12, color: 0x9fb3cf, mass: 950, chY: .62, conn: -.112, wheelR: .3, wx: .72, wzf: 1.25, wzr: -1.27,
     stiff: 22, rest: .32, relax: 1.5, comp: 2.3, travel: .34, shapes: [[.82, .25, 2.15, 0, 0, 0], [.74, .24, .95, 0, .51, -.15]],
     engine: 3900, vmax: 39, turbo: null, drive: 'fwd', gripF: 1.65, gripR: 1.3, hand: .8, brakeK: .92, roll: .45, rollFast: .3, rollFrom: 88, steer: .6, dmg: 1.15, len: 4.4, light: [.72, 2.2], flipK: .85 },
-  // la más rápida: tracción trasera, turbo grande (210 km/h, 260 con turbo), baja y con mucho agarre: casi no vuelca
-  supra: { name: 'Toyota Supra MK4', icon: '🏎️', desc: 'La más rápida: tracción trasera, turbo grande (210 km/h, 260 con turbo), baja y con mucho agarre, casi no vuelca.', make: makeSupra, color: 0x121315, mass: 1500, chY: .5, conn: .035, wheelR: .33, wx: .8, wzf: 1.4, wzr: -1.32,
-    stiff: 55, rest: .25, relax: 3.2, comp: 4.8, travel: .22, shapes: [[.9, .21, 2.25, 0, 0, 0], [.75, .18, .9, 0, .4, -.25]],
-    engine: 10500, vmax: 58, turbo: { vmax: 72, k: 1.6 }, drive: 'rwd', gripF: 2.1, gripR: 2.0, hand: .8, brakeK: 1.35, roll: .3, rollFast: .25, rollFrom: 150, steer: .52, dmg: 1, len: 4.6, light: [.62, 2.25], flipK: 1.2 },
+  // la más rápida: tracción trasera, turbo grande (210 km/h, 260 con turbo), baja, pesada y con mucho agarre: no se levanta al frenar
+  supra: { name: 'Toyota Supra MK4', icon: '🏎️', desc: 'La más rápida: tracción trasera, turbo grande (210 km/h, 260 con turbo), baja y con mucho agarre, casi no vuelca.', make: makeSupra, color: 0x121315, mass: 1850, chY: .5, conn: .035, wheelR: .33, wx: .8, wzf: 1.4, wzr: -1.32,
+    stiff: 72, rest: .25, relax: 4.0, comp: 6.2, travel: .20, shapes: [[.9, .18, 2.22, 0, .04, 0], [.75, .18, .9, 0, .4, -.25]],
+    engine: 12600, vmax: 58, turbo: { vmax: 72, k: 1.6 }, drive: 'rwd', gripF: 2.15, gripR: 2.05, hand: .8, brakeK: 1.08, downforce: .0022, roll: .24, rollFast: .2, rollFrom: 165, steer: .52, dmg: 1, len: 4.6, light: [.62, 2.25], flipK: 1.2 },
   // la tanque: 4x4, pesada, ruedas grandes y suspensión alta (cordones y rampas sin drama); turbo diésel; los choques la dañan menos
   ranger: { name: 'Ford Ranger 2018', icon: '🛻', desc: 'La tanque: 4x4, pesada, ruedas grandes y suspensión alta; turbo diésel; los choques la dañan menos.', make: makeRanger, color: 0x4d5054, mass: 2100, chY: .95, conn: -.182, wheelR: .4, wx: .82, wzf: 1.65, wzr: -1.55,
     stiff: 30, rest: .45, relax: 2.4, comp: 4.2, travel: .4, shapes: [[.93, .31, 2.65, 0, 0, 0], [.9, .33, 1.05, 0, .65, .25], [.06, .2, 1.0, .87, .5, -1.55], [.06, .2, 1.0, -.87, .5, -1.55], [.9, .2, .05, 0, .5, -2.6]],
@@ -366,6 +366,10 @@ const RAMPS = [
   { x: 112, z: -702, ry: Math.PI, L: 8, T: .6, B: 5, W: 5, S: 4.5, H: 2.2 },        // rampa grande
   { x: 128, z: -702, ry: Math.PI, L: 6, T: .4, B: 3.5, W: 4, S: 3, H: 1.1 }         // rampa chica (se cae en el campo, sin loma enfrente)
 ];
+// Lomos de burro suaves (físicos + visuales sobre asfalto)
+const SPEED_BUMPS = [
+  { x: -.35, z: -644.9, ry: Math.PI, L: .95, T: .3, B: .95, W: 7.4, S: .3, H: .13 } // lomo de burro a la altura del poste de luz más cercano a Iriondo (-4.8, -646)
+];
 const rampLocal = (r, x, z) => { const dx = x - r.x, dz = z - r.z, s = Math.sin(r.ry), c = Math.cos(r.ry); return [dx * s + dz * c, dx * c - dz * s]; };
 function rampH(r, u, v){
   const fu = u <= 0 ? 0 : u < r.L ? u / r.L : u <= r.L + r.T ? 1 : u < r.L + r.T + r.B ? 1 - (u - r.L - r.T) / r.B : 0;
@@ -375,6 +379,7 @@ function rampH(r, u, v){
 function rampY(x, z){
   let y = -1;
   for (const r of RAMPS){ const [u, v] = rampLocal(r, x, z); const h = rampH(r, u, v); if (h > 0) y = Math.max(y, h); }
+  for (const r of SPEED_BUMPS){ const [u, v] = rampLocal(r, x, z); const h = rampH(r, u, v); if (h > 0) y = Math.max(y, ROAD_Y + h); }
   return y;
 }
 for (const r of RAMPS){
@@ -393,6 +398,25 @@ for (const r of RAMPS){
   const g = group(r.x, r.z, r.ry); g.add(m);
   for (let k = 0; k < 10; k++) bx(g, -w + (k + .5) * r.W / 10, r.H, r.L + .05, r.W / 10, .05, .3, k % 2 ? '#f2c21b' : '#1e1e1e');   // borde de salto pintado
   const ex = Math.max(U, 2 * Bw) / 2 + 1; mapRects.push([r.x - ex, r.z - ex, r.x + ex, r.z + ex, '#8a6a48']);
+}
+for (const r of SPEED_BUMPS){
+  const U = r.L + r.T + r.B, Bw = r.W / 2 + r.S, w = r.W / 2, LT = r.L + r.T;
+  const V = [[-Bw, 0, 0], [Bw, 0, 0], [Bw, 0, U], [-Bw, 0, U], [-w, r.H, r.L], [w, r.H, r.L], [w, r.H, LT], [-w, r.H, LT]];
+  const F = [[0, 1, 2, 3], [4, 7, 6, 5], [0, 4, 5, 1], [2, 6, 7, 3], [1, 5, 6, 2], [0, 3, 7, 4]];
+  const body = new CANNON.Body({ mass: 0, material: matRamp });
+  body.addShape(new CANNON.ConvexPolyhedron({ vertices: V.map(p => new CANNON.Vec3(...p)), faces: F }));
+  body.position.set(r.x, ROAD_Y, r.z); body.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), r.ry); body.kind = 'rampa'; world.addBody(body);
+  const pos = [], cols = [];
+  F.forEach((f, fi) => { if (fi === 0) return; const k = fi === 1 ? .34 : fi < 4 ? .29 : .24;
+    for (const t of [[f[0], f[1], f[2]], [f[0], f[2], f[3]]]) for (const i of t){ pos.push(...V[i]); cols.push(k, k + .005, k + .015); } });
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, lam({ vertexColors: true, flatShading: true, side: THREE.DoubleSide })); m.receiveShadow = true;
+  const g = group(r.x, r.z, r.ry); m.position.y = ROAD_Y; g.add(m);
+  // franjas amarillas y negras pintadas sobre el lomo de burro
+  const stripes = 12, sw = r.W / stripes;
+  for (let k = 0; k < stripes; k++){
+    if (k % 2 === 0) bx(g, -w + (k + .5) * sw, ROAD_Y + r.H + .004, r.L + r.T / 2, sw * .82, .012, r.T, '#e5b822');
+  }
 }
 mapLabels.push([118, -718, 'Rampas']);
 
@@ -465,7 +489,20 @@ world.addEventListener('preStep', () => {
   cmBody.friction = TUNE.crashFric;
   for (const c of cars){
     const ch = c.chassis, s = c.state, q = ch.quaternion, upY = 1 - 2 * (q.x * q.x + q.z * q.z);
-    if (upY > .8 && !c.vehicle.wheelInfos.some(w => w.isInContact)) ch.applyForce(new CANNON.Vec3(0, ch.mass * 9.82 * .35, 0));
+    const onWheels = c.vehicle.wheelInfos.some(w => w.isInContact);
+    if (upY > .8 && !onWheels) ch.applyForce(new CANNON.Vec3(0, ch.mass * 9.82 * .35, 0));
+    // Carga aerodinámica y estabilidad de cabeceo (evita que el Supra se levante de cola al frenar a fondo)
+    if (upY > .85 && onWheels){
+      if (c.def.downforce){
+        const v2 = ch.velocity.x * ch.velocity.x + ch.velocity.z * ch.velocity.z;
+        ch.applyForce(new CANNON.Vec3(0, -ch.mass * Math.min(22, v2 * c.def.downforce), 0));
+      }
+      if (c.braking){
+        const locAv = q.inverse().vmult(ch.angularVelocity);
+        locAv.x *= .72; // amortigua el cabeceo al frenar fuerte
+        ch.angularVelocity.copy(q.vmult(locAv));
+      }
+    }
     if (upY < .7){ const av = ch.angularVelocity, m = av.length(); if (m > TUNE.spinMax) av.scale(TUNE.spinMax / m, av); if (ch.velocity.y > 3) ch.velocity.y = 3; }
     if (s.flipInput){ ch.applyTorque(ch.quaternion.vmult(new CANNON.Vec3(0, 0, s.flipInput * TUNE.flipTorque * c.def.flipK * (upY < -.5 ? TUNE.flipRoof : 1)))); s.flipping = 1.2; }
     if (s.flipping > 0 && upY > .85){ const av = ch.angularVelocity, yw = av.y; av.scale(.8, av); av.y = yw; }   // ya casi derecho: se asienta sobre las ruedas
@@ -597,16 +634,16 @@ function controlCar(c, dt, me){
   if (d.turbo) s.nitro = turbo ? Math.max(0, s.nitro - dt / 4) : Math.min(1, s.nitro + dt / 12);
   // ---- motor y frenos ----
   const vmax = noFuel ? 5 : turbo ? d.turbo.vmax : d.vmax;
-  const brkPow = 175 * (d.brakeK || 1) * d.mass / 1150;
+  const brkPow = 135 * (d.brakeK || 1) * d.mass / 1150;
   let force = 0, brake = 0, braking = false;
   if (thr > 0){ if (speed < -.6){ brake = brkPow; braking = true; } else if (speed < vmax) force = (noFuel ? 700 : d.engine * (turbo ? d.turbo.k : 1)) * Math.max(.25, 1 - Math.pow(Math.max(0, speed) / vmax, 3)); }   // el motor tira parejo y afloja recién cerca del tope
   else if (thr < 0){ if (speed > .6){ brake = brkPow; braking = true; } else if (speed > -10) force = -d.engine * .5; }
   else brake = me ? 3.2 * d.mass / 1150 : 85 * d.mass / 1150;   // sin acelerar: freno motor suave; estacionado: freno de mano puesto
   if (dead) brake = 65 * d.mass / 1150;
+  c.braking = braking;
   const drv = DRIVEN[d.drive];
   for (let i = 0; i < 4; i++){
-    const bias = braking ? (i < 2 ? 1.15 : .85) : 1;
-    vh.setBrake(brake * bias, i);
+    vh.setBrake(brake, i);
     vh.applyEngineForce(drv.includes(i) ? FWD_SIGN * force / drv.length : 0, i);
   }
   // agarre por eje; con el freno de mano se traban las de atrás y se les baja el agarre (la cola se suelta para derrapar);

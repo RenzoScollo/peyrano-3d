@@ -142,6 +142,13 @@ export function initDayNight(ctx) {
       ledHeads.mat.emissive.copy(lampDayEmissive).lerp(lampNightEmissive, night);
       ledHeads.mat.emissiveIntensity = 0.4 + night * 3.1;
     }
+    // Luces cálidas de guirnaldas (Diablito Bar): siempre cálidas, más brillantes al atardecer/noche
+    if (ctx.warmBulbMats) {
+      for (const m of ctx.warmBulbMats) m.emissiveIntensity = 0.55 + night * 2.4;
+    }
+    if (ctx.warmLights) {
+      for (const pl of ctx.warmLights) pl.intensity = 0.35 + night * 3.6;
+    }
   }
 
   function updateLamps(cx, cz) {

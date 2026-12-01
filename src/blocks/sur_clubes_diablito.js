@@ -299,9 +299,13 @@ export function buildSurClubesDiablito(ctx) {
     [-2.1, 5.2], [-2.1, 8.6], [-2.1, 11.6]                             // vereda ancha sobre Av. Centenario
   ]) addBarTable(tx, tz);
 
-  // ---- Guirnaldas de lucecitas cálidas colgando sobre las mesas de afuera ----
+  // ---- Guirnaldas de lucecitas cálidas colgando sobre las mesas de afuera (material cálido propio, separado de los faroles LED fríos) ----
   const posts = [[3.8, -3.1], [7.2, -3.1], [10.6, -3.1], [-3.4, 3.8], [-3.4, 7.6], [-3.4, 11.8]];
   for (const [px, pz] of posts) poleIn(g, [px, .2, pz], [px, 3.05, pz], .035, '#22252a');
+  const warmBulbGeo = new THREE.SphereGeometry(.075, 8, 6);
+  const warmBulbMatA = lam({ color: 0xffe49e, emissive: 0xffb347, emissiveIntensity: .65 });
+  const warmBulbMatB = lam({ color: 0xffca72, emissive: 0xff9429, emissiveIntensity: .65 });
+  (ctx.warmBulbMats = ctx.warmBulbMats || []).push(warmBulbMatA, warmBulbMatB);
   const stringLights = (ax, ay, az, bx2, by, bz, n = 9) => {
     const pts = [];
     for (let k = 0; k <= n; k++){
@@ -309,8 +313,10 @@ export function buildSurClubesDiablito(ctx) {
       const lx = ax + (bx2 - ax) * t, ly = ay + (by - ay) * t - sag, lz = az + (bz - az) * t;
       pts.push([lx, ly, lz]);
       if (k > 0 && k < n){
-        // Foquito cálido colgante
-        balls.add(x0 + 1.4 + lx, ly - .06, z0 + 1.4 + lz, .09, .09, .09, 0, k % 2 === 0 ? '#ffe380' : '#ffb84d');
+        // Foquito cálido colgante (amarillo-ámbar propio que no se vuelve celeste de noche)
+        const b = new THREE.Mesh(warmBulbGeo, k % 2 === 0 ? warmBulbMatA : warmBulbMatB);
+        b.position.set(lx, ly - .06, lz);
+        g.add(b);
       }
     }
     for (let k = 0; k < pts.length - 1; k++) poleIn(g, pts[k], pts[k + 1], .012, '#22252a');
@@ -326,9 +332,14 @@ export function buildSurClubesDiablito(ctx) {
   stringLights(-.3, 2.85, 11.6, -3.4, 3.0, 11.8, 7);
   stringLights(-3.4, 3.0, 3.8, -3.4, 3.0, 7.6, 8);
   stringLights(-3.4, 3.0, 7.6, -3.4, 3.0, 11.8, 8);
-  // Luz cálida puntual iluminando las mesas del bar
-  const barLight = new THREE.PointLight(0xffb84d, .85, 18);
-  barLight.position.set(x0 - .5, 3.2, z0 - .5); scene.add(barLight);
+  // Luces cálidas puntuales ámbar iluminando las mesas del bar (se intensifican al anochecer)
+  ctx.warmLights = ctx.warmLights || [];
+  for (const [lx, ly, lz] of [[x0 + 7.2, 3.1, z0 - .6], [x0 - .2, 3.1, z0 + .2], [x0 - .8, 3.1, z0 + 8.6]]){
+    const bl = new THREE.PointLight(0xffa93d, .45, 22, 1.35);
+    bl.position.set(lx, ly, lz);
+    scene.add(bl);
+    ctx.warmLights.push(bl);
+  }
 
   // Colisión en L + pared exacta de la ochava en OBB (deja libre el triángulo frente a la puerta de Diablito Bar)
   colLocal(g, CH, 0, 20.6, 12.6, '#b86b52');

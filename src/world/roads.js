@@ -628,23 +628,23 @@ for (const [a0, b0, a1, b1] of [[-1500,429,0,429],[0,BMAX,0,1500]]){   // (la sa
     g.add(letters);
   }
   addCol(px + 6.8, pz - 1.65, px + 8.4, pz + 1.65); addCol(px - 8.35, pz - .75, px - 6.85, pz + .75);
-  // Plazoleta de la Virgen junto a los pilares del acceso (piso de hormigón, escalones, banco de hormigón, ermita con techo de tejas y piedra partida)
+  // Plazoleta de la Virgen junto a los pilares del acceso (piso de hormigón con 3 filas de baldosas, escalones hasta la columna, banco, ermita y piedra partida)
   {
     const baseY = .06;
-    // Piso principal de hormigón + juntas de dilatación
-    bx(g, 13.5, -.18, -2.8, 4.9, .24, 3.7, '#c7c9c6');
-    bx(g, 13.5, baseY + .003, -2.8, 4.88, .006, .03, '#a6a8a5');
-    bx(g, 13.5, baseY + .003, -2.8, .03, .006, 3.68, '#a6a8a5');
-    // 4 escalones / losetas de hormigón bajando hacia la banquina del camino
-    for (let i = 0; i < 4; i++){
-      bx(g, 10.72 - i * .36, -.18, -2.6, .26, .22 - i * .012, 1.35, '#bfc1be');
+    // Piso principal de hormigón ampliado (una baldosa grande más entre el banco y la Virgen: 3 columnas × 2 filas)
+    bx(g, 14.3, -.18, -2.8, 6.6, .24, 3.7, '#c7c9c6');
+    bx(g, 14.3, baseY + .003, -2.8, 6.58, .006, .03, '#a6a8a5');
+    for (const jx of [13.2, 15.4]) bx(g, jx, baseY + .003, -2.8, .03, .006, 3.68, '#a6a8a5');
+    // Escalones / losetas de hormigón extendidos desde la plazoleta hasta la columna de ladrillo del cartel
+    for (let i = 0; i < 7; i++){
+      bx(g, 10.78 - i * .38, -.18, -2.6, .27, .225 - i * .007, 1.35, '#bfc1be');
     }
     // Franja de piedra partida gris detrás del banco y la ermita + borde de piedras naturales
-    bx(g, 13.5, -.18, -.78, 5.4, .215, .62, '#6b727b');
+    bx(g, 14.4, -.18, -.78, 7.2, .215, .62, '#6b727b');
     const stoneGeo = new THREE.DodecahedronGeometry(1, 0);
     const stoneCols = ['#94928c', '#7f817e', '#a5a29b', '#6d706e'];
-    for (let k = 0; k < 18; k++){
-      const sx = 11.0 + k * .29 + ((k * 37) % 10 - 5) * .018;
+    for (let k = 0; k < 24; k++){
+      const sx = 11.0 + k * .30 + ((k * 37) % 10 - 5) * .018;
       const sz = -.68 + ((k * 53) % 10 - 5) * .03;
       const sr = .09 + ((k * 17) % 7) * .015;
       const st = new THREE.Mesh(stoneGeo, lam({ color: stoneCols[k % stoneCols.length], flatShading: true }));
@@ -654,8 +654,8 @@ for (const [a0, b0, a1, b1] of [[-1500,429,0,429],[0,BMAX,0,1500]]){   // (la sa
       st.castShadow = st.receiveShadow = true;
       g.add(st);
     }
-    // Matas de cortadera (pasto plumoso) junto a la ermita y el banco
-    for (const [tx, tz, sc] of [[13.95, -.95, 1.0], [16.15, -.95, .85]]){
+    // Matas de cortadera (pasto plumoso) entre la ermita y el banco, y al costado este
+    for (const [tx, tz, sc] of [[14.8, -.95, 1.0], [17.65, -.95, .85]]){
       for (let b = 0; b < 7; b++){
         const ang = (b / 7) * Math.PI * 2, lean = .28 + (b % 3) * .1;
         const blade = new THREE.Mesh(new THREE.ConeGeometry(.045 * sc, .58 * sc, 5), lam({ color: b % 2 ? '#cfc198' : '#7b8b52' }));
@@ -664,13 +664,13 @@ for (const [a0, b0, a1, b1] of [[-1500,429,0,429],[0,BMAX,0,1500]]){   // (la sa
         g.add(blade);
       }
     }
-    // Banco monolítico de hormigón sin respaldo (lado derecho mirando al sur, más cerca del camino)
-    const bx0 = 12.55, bz0 = -1.48;
+    // Banco monolítico de hormigón sin respaldo (más cerca del camino, sobre la primera baldosa)
+    const bx0 = 12.2, bz0 = -1.48;
     bx(g, bx0, baseY, bz0, 1.94, .37, .42, '#b6b8b5');          // base de hormigón retraída
     bx(g, bx0, baseY + .37, bz0, 2.18, .13, .58, '#cbccc9');    // losa gruesa de asiento sobresaliendo
 
-    // Ermita / Gruta de la Virgen (lado izquierdo mirando al sur, frente mirando a Ruta 18 / -z)
-    const vx = 15.1, vz = -1.62;
+    // Ermita / Gruta de la Virgen (separada una baldosa grande del banco, frente mirando a Ruta 18 / -z)
+    const vx = 16.55, vz = -1.62;
     const vg = new THREE.Group();
     vg.position.set(vx, baseY, vz);
     vg.rotation.y = Math.PI;   // +z local mira hacia -z de g (hacia la Ruta 18 y el piso de hormigón)
@@ -685,32 +685,32 @@ for (const [a0, b0, a1, b1] of [[-1500,429,0,429],[0,BMAX,0,1500]]){   // (la sa
     bx(vg, 0, .985, -.195, .56, .62, .02, '#a7c3d6');           // fondo celeste interior
     bx(vg, -.27, .985, .02, .02, .62, .42, '#b2cce0');          // pared lateral interior celeste
     bx(vg, .27, .985, .02, .02, .62, .42, '#b2cce0');
-    // Tímpano triangular blanco debajo del techo a dos aguas
+    // Tímpano triangular blanco levemente remetido bajo las tejas (sin Z-fighting con el techo)
     const gabShape = new THREE.Shape();
-    gabShape.moveTo(-.38, 0); gabShape.lineTo(.38, 0); gabShape.lineTo(0, .34); gabShape.closePath();
-    const gabGeo = new THREE.ExtrudeGeometry(gabShape, { depth: .56, bevelEnabled: false });
+    gabShape.moveTo(-.355, 0); gabShape.lineTo(.355, 0); gabShape.lineTo(0, .30); gabShape.closePath();
+    const gabGeo = new THREE.ExtrudeGeometry(gabShape, { depth: .55, bevelEnabled: false });
     const gabMesh = new THREE.Mesh(gabGeo, lam({ color: '#ecece6' }));
-    gabMesh.position.set(0, 1.625, -.30);
+    gabMesh.position.set(0, 1.625, -.295);
     gabMesh.castShadow = gabMesh.receiveShadow = true;
     vg.add(gabMesh);
     // Triángulo celeste / vidrio superior en el frente del tímpano
     const triIn = new THREE.Shape();
-    triIn.moveTo(-.26, 0); triIn.lineTo(.26, 0); triIn.lineTo(0, .22); triIn.closePath();
+    triIn.moveTo(-.25, 0); triIn.lineTo(.25, 0); triIn.lineTo(0, .205); triIn.closePath();
     const triMesh = new THREE.Mesh(new THREE.ShapeGeometry(triIn), lam({ color: '#8fb4cc' }));
-    triMesh.position.set(0, 1.64, .268);
+    triMesh.position.set(0, 1.64, .265);
     vg.add(triMesh);
-    // Techo a dos aguas de tejas rojizas + cumbrera revocada
-    const slopeAng = Math.atan2(.34, .38);
+    // Techo a dos aguas de tejas rojizas apoyado por encima del tímpano + cumbrera revocada
+    const slopeAng = Math.atan2(.32, .38);
     for (const s of [-1, 1]){
       const rf = new THREE.Mesh(new THREE.BoxGeometry(.60, .065, .74), lam({ color: '#c4523b' }));
-      rf.position.set(s * .23, 1.79, -.01);
+      rf.position.set(s * .225, 1.83, -.01);
       rf.rotation.z = -s * slopeAng;
       rf.castShadow = rf.receiveShadow = true;
       vg.add(rf);
     }
-    const ridge = new THREE.Mesh(new THREE.CylinderGeometry(.065, .065, .74, 10), lam({ color: '#d8d6cf' }));
+    const ridge = new THREE.Mesh(new THREE.CylinderGeometry(.062, .062, .745, 10), lam({ color: '#d8d6cf' }));
     ridge.rotation.x = Math.PI / 2;
-    ridge.position.set(0, 1.98, -.01);
+    ridge.position.set(0, 2.005, -.01);
     vg.add(ridge);
     // Puerta vidriada con marco metálico celeste grisáceo + candadito
     const fr = '#8da5b6';
@@ -745,10 +745,10 @@ for (const [a0, b0, a1, b1] of [[-1500,429,0,429],[0,BMAX,0,1500]]){   // (la sa
     g.add(vg);
 
     // Alambrado rural con postes de madera vieja detrás de la plazoleta
-    for (let x = 10.2; x <= 16.4; x += 1.55){
-      poleIn(g, [x, -.15, -.38], [x + (x > 15 ? -.06 : .03), 1.02, -.38], .055, '#6e6050');
+    for (let x = 10.2; x <= 18.2; x += 1.6){
+      poleIn(g, [x, -.15, -.38], [x + (x > 16.5 ? -.06 : .03), 1.02, -.38], .055, '#6e6050');
     }
-    for (const wy of [.32, .62, .90]) poleIn(g, [10.2, wy, -.38], [16.4, wy, -.38], .009, '#8b9094');
+    for (const wy of [.32, .62, .90]) poleIn(g, [10.2, wy, -.38], [18.2, wy, -.38], .009, '#8b9094');
 
     // Colisiones del banco y la ermita en coordenadas del mundo
     const ca = Math.cos(pang), sa = Math.sin(pang);
@@ -757,11 +757,25 @@ for (const [a0, b0, a1, b1] of [[-1500,429,0,429],[0,BMAX,0,1500]]){   // (la sa
     addCol(bwx - 1.12, bwz - .32, bwx + 1.12, bwz + .32);
     addCol(vwx - .48, vwz - .42, vwx + .48, vwz + .42);
   }
-  // cartel de 60
-  const sg = group(px + 5.6, pz + 30, Math.PI);
-  poleIn(sg, [0, 0, 0], [0, 2.2, 0], .04, '#9aa0a6');
-  cylIn(sg, 0, 2.4, .02, .42, .04, '#d8261f', Math.PI/2).rotation.set(Math.PI/2, 0, 0);
-  signIn(sg, '60', 0, 2.4, .06, .56, .56, '#ffffff', '#111111');
+  // cartel de velocidad máxima 20 (circular completo con centro blanco redondo, mirando hacia el pueblo)
+  {
+    const sg = group(px + 5.6, pz + 30, 0);
+    poleIn(sg, [0, 0, 0], [0, 2.25, 0], .04, '#9aa0a6');
+    const backDisc = new THREE.Mesh(new THREE.CylinderGeometry(.43, .43, .035, 32), lam({ color: '#b4b9be' }));
+    backDisc.rotation.x = Math.PI / 2;
+    backDisc.position.set(0, 2.4, .02);
+    sg.add(backDisc);
+    const c = document.createElement('canvas'); c.width = c.height = 256;
+    const x = c.getContext('2d');
+    x.fillStyle = '#d8261f'; x.beginPath(); x.arc(128, 128, 126, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#ffffff'; x.beginPath(); x.arc(128, 128, 92, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#111111'; x.font = 'bold 116px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText('20', 128, 134);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    const face = new THREE.Mesh(new THREE.CircleGeometry(.43, 32), lam({ map: tex }));
+    face.position.set(0, 2.4, .042);
+    sg.add(face);
+  }
   mapLabels.push([px, pz, 'Acceso']);
   var ACC_PORTAL = [px, pz, pang];   // para la cinemática del menú (el cartel mira a lo largo del camino)
 }

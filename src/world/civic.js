@@ -866,11 +866,11 @@ export function buildCivic(ctx) {
     // costado sur con el techo curvo de ladrillo y borde blanco (mira al portón): bajo adelante, alto contra el cuerpo de 2 plantas
     const LW = XB - XM, HW = 6.6;
     const sh = new THREE.Shape(); sh.moveTo(0, 0); for (let k = 0; k <= 18; k++){ const u = k / 18 * LW; sh.lineTo(u, HW * Math.sqrt(Math.max(0, 1 - (u / LW) ** 2))); } sh.lineTo(0, 0);
-    const a = group(XM, -386.1); a.add(new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 3, bevelEnabled: false }), lam({ color: BRICK })));
+    const a = group(XM, -386.1); a.add(new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 3.04, bevelEnabled: false }), lam({ color: BRICK })));
     for (let k = 0; k < 18; k++){ const u = (k + .5) / 18 * LW, s = Math.sqrt(Math.max(.02, 1 - (u / LW) ** 2)), v = HW * s, dv = -HW * (u / (LW * LW)) / s;
-      boxIn(a, u, v, 3.04, LW / 18 * 1.15 * Math.hypot(1, dv), .26, .16, '#ece8e0', 0, Math.atan(dv)); }
-    for (let y = .2; y < HW; y += .2) { const half = y / HW; const ul = LW * Math.sqrt(Math.max(0, 1 - half * half)); bx(a, ul / 2, y, 3.012, ul, .015, .008, '#c9a99a'); }
-    const s2 = group(0, ZB + .028, 0); bx(s2, -70.6, .9, .02, 1.5, 1.4, .05, '#b02a22'); bx(s2, -70.6, .95, .06, 1.35, 1.3, .02, '#3b4a55'); for (let k = 1; k < 5; k++) bx(s2, -71.27 + k * .27, .95, .08, .03, 1.3, .02, '#b02a22');
+      boxIn(a, u, v, 3.08, LW / 18 * 1.15 * Math.hypot(1, dv), .26, .16, '#ece8e0', 0, Math.atan(dv)); }
+    for (let y = .2; y < HW; y += .2) { const half = y / HW; const ul = LW * Math.sqrt(Math.max(0, 1 - half * half)); bx(a, ul / 2, y, 3.052, ul, .015, .008, '#c9a99a'); }
+    const s2 = group(0, ZB + .068, 0); bx(s2, -70.6, .9, .02, 1.5, 1.4, .05, '#b02a22'); bx(s2, -70.6, .95, .06, 1.35, 1.3, .02, '#3b4a55'); for (let k = 1; k < 5; k++) bx(s2, -71.27 + k * .27, .95, .08, .03, 1.3, .02, '#b02a22');
     bx(s2, -68.7, 0, .02, .95, 2.2, .05, '#ece8e0'); bx(s2, -68.7, .02, .06, .8, 2.1, .03, '#f2f2ee'); bx(s2, -67.6, 0, .02, 1.0, 1.0, .05, '#e6e1d6');
     flat.rect(XB, ZN, -63.5, ZB, .065, '#6f9a45'); flat.rect(XB, -392.6, -63.5, -391.6, .068, '#c9c4b8');
     // reja del patio (sigue la línea del sector beige hasta la esquina de Sagarduy): murito, reja negra, portón blanco de chapa calada y cerco de ligustro;
