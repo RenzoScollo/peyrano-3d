@@ -25,7 +25,7 @@ export function createMultiplayer(env) {
   const {
     THREE, CANNON, lam, scene, world, matChassis, logoTex, CAR_DEFS,
     getLocalState, onRemoteTime, getLocalTime, onStatusChange, onChatLock,
-    onRemoteHit, audio,
+    onRemoteHit, onRemoteExplode, audio,
   } = env;
 
   let trysteroMod = null;
@@ -37,7 +37,7 @@ export function createMultiplayer(env) {
   const peers = new Map();
   const hitCdByPeer = new Map();
   let sendAcc = 0, chatOpen = false;
-  const SEND_HZ = 20;
+  const SEND_HZ = 30;
 
   // ---- Helpers 3D para avatares y nametags remotos ----
   function makeRemoteAvatar(hexCol) {
@@ -202,13 +202,13 @@ export function createMultiplayer(env) {
   function setPeerVehicle(p, mode, carKey) {
     const want = mode === 'heli' ? 'heli' : (mode === 'car' && CAR_DEFS[carKey] ? carKey : '');
     if (p.vehType === want) {
-      p.avatar.g.visible = (mode === 'foot');
+      p.avatar.g.visible = (mode === 'foot' || mode === 'rag');
       return;
     }
     destroyPeerVehicle(p);
     p.vehType = want;
     if (!want) {
-      p.avatar.g.visible = (mode === 'foot');
+      p.avatar.g.visible = (mode === 'foot' || mode === 'rag');
       return;
     }
     p.avatar.g.visible = false;
@@ -230,6 +230,7 @@ export function createMultiplayer(env) {
       world.addBody(b);
       p.body = b;
     }
+    if (p.veh && p.veh.bodyMat && p.vehColor) p.veh.bodyMat.color.set(p.vehColor);
   }
 
   function ensurePeer(id) {
@@ -238,13 +239,13 @@ export function createMultiplayer(env) {
     const col = SHIRT_COLORS[Math.abs(id.split('').reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7)) % SHIRT_COLORS.length];
     p = {
       id, name: 'Jugador', color: col,
-      mode: 'foot', carKey: '', hostId: '', seat: 0,
+      mode: 'foot', carKey: '', hostId: '', seat: 0, vehColor: '',
       vehType: '', veh: null, body: null,
       avatar: makeRemoteAvatar(col),
       tag: makeNameTag('Jugador', col),
       pos: new THREE.Vector3(0, -100, 0), tgtPos: new THREE.Vector3(0, -100, 0),
       prevPos: new THREE.Vector3(0, -100, 0),
-      vx: 0, vy: 0, vz: 0,
+      vx: 0, vy: 0, vz: 0, extrapT: 0,
       q: new THREE.Quaternion(), tgtQ: new THREE.Quaternion(),
       facing: 0, tgtFacing: 0, speed: 0, steer: 0, turbo: false, rpm: 0,
       onGround: true, phase: 0, hasState: false, lastSeen: performance.now(),
@@ -346,10 +347,13 @@ export function createMultiplayer(env) {
         p.carKey = d.k || '';
         p.hostId = d.h || '';
         p.seat = d.se || 0;
+        p.vehColor = d.vc || '';
         setPeerVehicle(p, p.mode, p.carKey);
+        if (p.veh && p.veh.bodyMat && p.vehColor) p.veh.bodyMat.color.set(p.vehColor);
         p.tgtPos.set(d.x || 0, d.y || 0, d.z || 0);
         if (d.q) p.tgtQ.set(d.q[0], d.q[1], d.q[2], d.q[3]);
         if (d.v) { p.vx = d.v[0] || 0; p.vy = d.v[1] || 0; p.vz = d.v[2] || 0; }
+        p.extrapT = 0;
         p.tgtFacing = d.f || 0;
         p.speed = d.s || 0;
         p.steer = d.st || 0;
@@ -387,13 +391,17 @@ export function createMultiplayer(env) {
           });
         } else if (e.t === 'time' && typeof e.h === 'number') {
           onRemoteTime?.(e.h, !!e.p);
-        } else if (e.t === 'sfx' && audio) {
-          const loc = getLocalState();
-          const dist = Math.hypot((e.x || 0) - loc.x, (e.z || 0) - loc.z);
-          if (dist < 75) {
-            const k = Math.max(.1, 1 - dist / 75);
-            if (e.k === 'crash') audio.playCrash((e.v || .8) * k, true);
-            else if (e.k === 'spawn') audio.playSpawn();
+        } else if (e.t === 'sfx') {
+          if (e.k === 'explode') {
+            onRemoteExplode?.(e.x || 0, e.y || 1, e.z || 0);
+          } else if (audio) {
+            const loc = getLocalState();
+            const dist = Math.hypot((e.x || 0) - loc.x, (e.z || 0) - loc.z);
+            if (dist < 75) {
+              const k = Math.max(.1, 1 - dist / 75);
+              if (e.k === 'crash') audio.playCrash((e.v || .8) * k, true);
+              else if (e.k === 'spawn') audio.playSpawn();
+            }
           }
         }
       });
@@ -439,8 +447,8 @@ export function createMultiplayer(env) {
     if (connected && sendEvt) sendEvt({ t: 'time', h: hour, p: !!paused });
   }
 
-  function broadcastSfx(kind, x, z, val = 1) {
-    if (connected && sendEvt) sendEvt({ t: 'sfx', k: kind, x, z, v: val });
+  function broadcastSfx(kind, x, z, val = 1, y = 1) {
+    if (connected && sendEvt) sendEvt({ t: 'sfx', k: kind, x: +x.toFixed(1), y: +y.toFixed(1), z: +z.toFixed(1), v: val });
   }
 
   function broadcastRide(hostId, joined, label) {
@@ -468,7 +476,7 @@ export function createMultiplayer(env) {
   function update(dt, elapsed) {
     if (!connected) return;
 
-    // 1) Enviar estado local a 20 Hz
+    // 1) Enviar estado local a 30 Hz
     sendAcc += dt;
     if (sendAcc >= 1 / SEND_HZ && sendState && peers.size > 0) {
       sendAcc = 0;
@@ -477,6 +485,7 @@ export function createMultiplayer(env) {
         n: playerName, c: playerColor,
         m: s.mode, k: s.carKey || '',
         h: s.hostId || '', se: s.seat || 0,
+        vc: s.vehColor || '',
         x: +s.x.toFixed(2), y: +s.y.toFixed(2), z: +s.z.toFixed(2),
         v: [+(s.vx || 0).toFixed(2), +(s.vy || 0).toFixed(2), +(s.vz || 0).toFixed(2)],
         f: +s.facing.toFixed(3),
@@ -489,15 +498,24 @@ export function createMultiplayer(env) {
       });
     }
 
-    // 2) Interpolar y animar todos los jugadores remotos a 60 FPS
-    const k = 1 - Math.exp(-15 * dt);
+    // 2) Interpolar con predicción de velocidad (dead-reckoning) para que viajar de acompañante sea fluido a 60+ FPS
+    const kPos = 1 - Math.exp(-18 * dt);
+    const kRot = 1 - Math.exp(-14 * dt);
     const loc = getLocalState();
     for (const p of peers.values()) {
       if (!p.hasState) continue;
       p.prevPos.copy(p.pos);
-      p.pos.lerp(p.tgtPos, k);
-      p.q.slerp(p.tgtQ, k);
-      p.facing = lerpAngle(p.facing, p.tgtFacing, k);
+      if ((p.mode === 'car' || p.mode === 'heli') && p.extrapT < .14) {
+        const step = Math.min(dt, .14 - p.extrapT);
+        p.tgtPos.x += p.vx * step;
+        p.tgtPos.y += p.vy * step;
+        p.tgtPos.z += p.vz * step;
+        p.extrapT += step;
+      }
+      if (p.pos.distanceToSquared(p.tgtPos) > 160) p.pos.copy(p.tgtPos);
+      else p.pos.lerp(p.tgtPos, kPos);
+      p.q.slerp(p.tgtQ, kRot);
+      p.facing = lerpAngle(p.facing, p.tgtFacing, kRot);
 
       if (p.mode === 'pass') {
         p.avatar.g.visible = false;
@@ -512,7 +530,15 @@ export function createMultiplayer(env) {
         p.pos.set(bx, by, bz);
         const baseH = isHeli ? 3.6 : 2.55;
         p.tag.sp.position.set(bx, by + baseH + (p.seat || 1) * .62, bz);
+      } else if (p.mode === 'rag') {
+        p.avatar.g.visible = true;
+        p.avatar.g.position.set(p.pos.x, p.pos.y, p.pos.z);
+        p.avatar.g.quaternion.copy(p.q);
+        p.avatar.legL.rotation.x = .9; p.avatar.legR.rotation.x = -.7;
+        p.avatar.armL.rotation.x = -2.2; p.avatar.armR.rotation.x = -1.7;
+        p.tag.sp.position.set(p.pos.x, p.pos.y + 1.5, p.pos.z);
       } else if (p.mode === 'foot') {
+        p.avatar.g.quaternion.identity();
         p.phase += dt * Math.abs(p.speed) * 2.1;
         const amp = Math.min(Math.abs(p.speed) / 5, 1) * .8;
         const sw = p.onGround ? Math.sin(p.phase) * amp : .5;
@@ -570,6 +596,16 @@ export function createMultiplayer(env) {
     return out;
   }
 
+  function getRemoteVehicles() {
+    const out = [];
+    for (const p of peers.values()) {
+      if (!p.hasState || (p.mode !== 'car' && p.mode !== 'heli')) continue;
+      const rad = p.mode === 'heli' ? 2.1 : ((CAR_DEFS[p.carKey]?.len || 4.4) * .42);
+      out.push({ peer: p, mode: p.mode, pos: p.pos, vx: p.vx, vy: p.vy, vz: p.vz, rad });
+    }
+    return out;
+  }
+
   return {
     SHIRT_COLORS,
     get connected() { return connected; },
@@ -583,6 +619,7 @@ export function createMultiplayer(env) {
     getPeer: id => peers.get(id) || null,
     countSeats,
     nearRemoteVehicle,
+    getRemoteVehicles,
     join,
     leave,
     update,

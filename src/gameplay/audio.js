@@ -258,6 +258,40 @@ export function createAudioEngine() {
     }
   }
 
+  function playExplosion(power = 1) {
+    if (!ready || muted || paused) return;
+    const t = ctx.currentTime, p = Math.min(1.4, Math.max(.2, power));
+    // Golpe sub-grave profundo
+    const sub = ctx.createOscillator(); sub.type = 'sine';
+    sub.frequency.setValueAtTime(115, t);
+    sub.frequency.exponentialRampToValueAtTime(24, t + 1.15);
+    const sg = ctx.createGain();
+    sg.gain.setValueAtTime(.55 * p, t);
+    sg.gain.exponentialRampToValueAtTime(.001, t + 1.25);
+    sub.connect(sg); sg.connect(vehBus);
+    sub.start(t); sub.stop(t + 1.3);
+    // Impacto medio-grave
+    const mid = ctx.createOscillator(); mid.type = 'triangle';
+    mid.frequency.setValueAtTime(185, t);
+    mid.frequency.exponentialRampToValueAtTime(34, t + .45);
+    const mg = ctx.createGain();
+    mg.gain.setValueAtTime(.32 * p, t);
+    mg.gain.exponentialRampToValueAtTime(.001, t + .5);
+    mid.connect(mg); mg.connect(vehBus);
+    mid.start(t); mid.stop(t + .52);
+    // Estruendo de fuego/escombros con ruido filtrado
+    const src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+    const filt = ctx.createBiquadFilter(); filt.type = 'lowpass';
+    filt.frequency.setValueAtTime(900, t);
+    filt.frequency.exponentialRampToValueAtTime(130, t + 1.75);
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(.001, t);
+    ng.gain.linearRampToValueAtTime(.48 * p, t + .03);
+    ng.gain.exponentialRampToValueAtTime(.001, t + 1.85);
+    src.connect(filt); filt.connect(ng); ng.connect(vehBus);
+    src.start(t); src.stop(t + 1.9);
+  }
+
   function playBird() {
     if (!ready || muted || paused) return;
     const t = ctx.currentTime;
@@ -422,5 +456,6 @@ export function createAudioEngine() {
     playJump,
     playDoor,
     playSpawn,
+    playExplosion,
   };
 }

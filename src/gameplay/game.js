@@ -261,29 +261,36 @@ function setCurrent(c){
   if (nitroRowEl) nitroRowEl.style.display = c.def.turbo ? '' : 'none';   // el turbo es solo de los autos más piola
 }
 let driving = false, flying = false, riding = null;
+let paintOpen = false, openPaintMenu = () => {}, closePaintMenu = () => {};
+const PAINT_SAVED = (() => { try { return JSON.parse(localStorage.getItem('peyrano-paints') || '{}'); } catch (e) { return {}; } })();
+function savePaints(){ try { localStorage.setItem('peyrano-paints', JSON.stringify(PAINT_SAVED)); } catch (e) {} }
 // círculos de choque del personaje contra todos los autos
 const carCircles = () => cars.flatMap(c => { const s = c.state, o = c.def.len * .33; return [-o, 0, o].map(k => ({ x: s.x + Math.sin(s.h) * k, z: s.z + Math.cos(s.h) * k, y: s.y + .05 })); });
 // el auto más cercano al personaje (a menos de ~6 m), o null
 const nearCar = () => { let best = null, bd = 6; for (const c of cars){ const d = Math.hypot(pos.x - c.state.x, pos.z - c.state.z); if (d < bd + c.def.len * .25){ bd = d; best = c; } } return best; };
 function exitCar(){
+  closePaintMenu(false);
   driving = false; P.g.visible = true; car.turbo = false;
   for (const f of CAR.flames) f.visible = false;
   const side = cur.def.wx + 1.4;
+  const bailSpd = Math.hypot(car.vx, car.vz);
   pos.set(car.x + Math.cos(car.h) * side, Math.max(0, car.y), car.z - Math.sin(car.h) * side);
   vel.set(car.vx * .55, car.vz * .55);
   if (Math.abs(car.speed) > 8){ vy = 2.6; onGround = false; }
   facing = car.h; collide();
   audio.setHorn(false);
   audio.playDoor(false);
+  if (bailSpd > 13.5) triggerRagdoll(car.vx * .85 + Math.cos(car.h) * 2.5, 3.2, car.vz * .85 - Math.sin(car.h) * 2.5, 8);
 }
-function exitHeli(){
+function exitHeli(silent = false){
+  closePaintMenu(false);
   flying = false; P.g.visible = true;
   pos.set(heli.x + Math.cos(heli.h) * 2.6, Math.max(0, heli.y), heli.z - Math.sin(heli.h) * 2.6);
   vel.set((heli.vx || 0) * .45, (heli.vz || 0) * .45);
   vy = Math.max(-2, Math.min(2, (heli.vy || 0) * .4));
   if (pos.y > groundY(pos.x, pos.z, pos.y) + .25) onGround = false;
   facing = heli.h; collide();
-  audio.playDoor(false);
+  if (!silent) audio.playDoor(false);
 }
 function enterPassenger(rv){
   if (!rv || rv.full) return;
@@ -299,10 +306,12 @@ function exitPassenger(silent = false){
   const hp = mp.getPeer(riding.peerId);
   const hostId = riding.peerId, seat = riding.seat;
   riding = null; P.g.visible = true;
+  let bailVx = 0, bailVz = 0, bailSpd = 0;
   if (hp){
     const sign = seat % 2 === 1 ? -1 : 1, side = hp.mode === 'heli' ? 2.8 : 2.3;
     pos.set(hp.pos.x + Math.cos(hp.facing) * side * sign, Math.max(0, hp.pos.y), hp.pos.z - Math.sin(hp.facing) * side * sign);
-    vel.set((hp.vx || 0) * .5, (hp.vz || 0) * .5);
+    bailVx = hp.vx || 0; bailVz = hp.vz || 0; bailSpd = Math.hypot(bailVx, bailVz);
+    vel.set(bailVx * .5, bailVz * .5);
     if (Math.abs(hp.speed || 0) > 8){ vy = 2.4; onGround = false; }
     if (pos.y > groundY(pos.x, pos.z, pos.y) + .25) onGround = false;
     facing = hp.facing;
@@ -313,10 +322,12 @@ function exitPassenger(silent = false){
   if (!silent){
     audio.playDoor(false);
     mp.broadcastRide(hostId, false);
+    if (bailSpd > 13.5) triggerRagdoll(bailVx * .85, 3.0, bailVz * .85, 8);
   }
 }
 function enterCar(c){ setCurrent(c); driving = true; P.g.visible = false; dist = Math.max(dist, c.def.len > 5 ? 9 : 8); audio.playDoor(true); }
 function toggleVehicle(){
+  if (rag.active) return;
   if (riding){ exitPassenger(); return; }
   if (driving){ exitCar(); return; }
   if (flying){ exitHeli(); return; }
@@ -473,14 +484,15 @@ function createCar(key, x, z, h){
     dampingRelaxation: d.relax, dampingCompression: d.comp, maxSuspensionForce: 1e6, rollInfluence: d.roll, axleLocal: new CANNON.Vec3(-1, 0, 0),
     chassisConnectionPointLocal: new CANNON.Vec3(wx, d.conn, wz), maxSuspensionTravel: d.travel, customSlidingRotationalSpeed: -30, useCustomSlidingRotationalSpeed: true });
   vh.addToWorld(world);
-  const c = { key, def: d, model, chassis: ch, vehicle: vh, hits: [],
+  const c = { key, def: d, model, chassis: ch, vehicle: vh, hits: [], paintColor: PAINT_SAVED[key] || null,
     state: { x, z, h, y: ROAD_Y, vx: 0, vz: 0, speed: 0, slip: 0, steer: 0, fuel: .8, nitro: 1, nitroLock: false, turbo: false, hp: 100, broken: false, hitCd: 0, flip: 0, flipT: 0, flipInput: 0, flipping: 0, susPrev: null } };
+  if (c.paintColor) c.model.bodyMat.color.set(c.paintColor);
   // golpes de la carrocería: chispas, sacudón y daño según la velocidad real del impacto
   ch.addEventListener('collide', e => {
     const imp = Math.abs(e.contact.getImpactVelocityAlongNormal()), o = e.body;
     const bi = e.contact.bi === ch, r = bi ? e.contact.ri : e.contact.rj, base = bi ? ch.position : o.position;
     const n = e.contact.ni, s = bi ? -1 : 1;
-    c.hits.push({ imp, kind: o.kind, peerId: o.peerId || null, x: base.x + r.x, y: base.y + r.y, z: base.z + r.z, nx: n.x * s, nz: n.z * s });
+    c.hits.push({ imp, kind: o.kind, peerId: o.peerId || null, otherBody: o, x: base.x + r.x, y: base.y + r.y, z: base.z + r.z, nx: n.x * s, nz: n.z * s });
   });
   cars.push(c); placeCar(x, ROAD_Y, z, h, c);
   return c;
@@ -577,12 +589,15 @@ function updateFx(dt){
   }
   sparks.visible = anySpk;
   spkGeo.attributes.position.needsUpdate = true; spkGeo.attributes.color.needsUpdate = true;
-  // humo del capó: gris cuando está dañado, negro y tupido cuando está por romperse o roto
-  if (car && car.hp < 45 && car.flip === 0){
-    const rate = car.hp <= 0 ? 16 : car.hp < 20 ? 11 : 5;
-    smkT += dt * rate;
-    while (smkT > 1){ smkT -= 1; emitSmoke(car.x + Math.sin(car.h) * 1.55 + (Math.random() - .5) * .6, car.y + 1.05, car.z + Math.cos(car.h) * 1.55 + (Math.random() - .5) * .6, car.hp < 20); }
-    if (car.hp < 20 && Math.random() < dt * 2) emitSparks(car.x + Math.sin(car.h) * 1.8, car.y + .8, car.z + Math.cos(car.h) * 1.8, Math.sin(car.h), Math.cos(car.h), 1);
+  // humo del capó en cualquier auto dañado (gris dañado, negro y tupido si está por romperse o roto)
+  for (const c of cars){
+    const cs = c.state;
+    if (cs.hp < 45 && cs.flip === 0){
+      const rate = cs.hp <= 0 ? 14 : cs.hp < 20 ? 10 : 4.5;
+      c.smkAcc = (c.smkAcc || 0) + dt * rate;
+      while (c.smkAcc > 1){ c.smkAcc -= 1; emitSmoke(cs.x + Math.sin(cs.h) * 1.55 + (Math.random() - .5) * .6, cs.y + 1.05, cs.z + Math.cos(cs.h) * 1.55 + (Math.random() - .5) * .6, cs.hp < 20); }
+      if (cs.hp < 20 && Math.random() < dt * 2) emitSparks(cs.x + Math.sin(cs.h) * 1.8, cs.y + .8, cs.z + Math.cos(cs.h) * 1.8, Math.sin(cs.h), Math.cos(cs.h), 1);
+    }
   }
   for (let i = 0; i < SMK_N; i++){
     const p = smk[i];
@@ -593,21 +608,213 @@ function updateFx(dt){
     smoke.setColorAt(i, smkC.setScalar(p.c + t * (p.c < .1 ? .06 : .15)));
   }
   smoke.instanceMatrix.needsUpdate = true; if (smoke.instanceColor) smoke.instanceColor.needsUpdate = true;
+  // actualizar explosiones activas (bola de fuego, onda expansiva, luz y escombros)
+  for (let i = explosions.length - 1; i >= 0; i--){
+    const ex = explosions[i];
+    ex.t += dt;
+    const f = ex.t / 1.4;
+    if (f < 1){
+      const sOut = .7 + Math.pow(f, .45) * 5.2;
+      ex.fire.scale.setScalar(sOut); ex.fire.material.opacity = Math.max(0, (1 - f) * .88);
+      const fc = Math.min(1, ex.t / .65);
+      ex.core.scale.setScalar(.4 + fc * 3.1); ex.core.material.opacity = Math.max(0, (1 - fc) * .95);
+      const fr = Math.min(1, ex.t / .85);
+      ex.ring.scale.setScalar(1 + fr * 11.5); ex.ring.material.opacity = Math.max(0, (1 - fr) * .72);
+      ex.light.intensity = Math.max(0, 12 * (1 - ex.t / 1.1));
+    } else {
+      ex.fire.visible = ex.core.visible = ex.ring.visible = false;
+      ex.light.intensity = 0;
+    }
+    for (const d of ex.debris){
+      d.vy -= 14 * dt; d.m.position.x += d.vx * dt; d.m.position.y += d.vy * dt; d.m.position.z += d.vz * dt;
+      d.m.rotation.x += d.rx * dt; d.m.rotation.y += d.ry * dt;
+      if (d.m.position.y < ROAD_Y + .1){ d.m.position.y = ROAD_Y + .1; d.vy *= -.38; d.vx *= .68; d.vz *= .68; }
+      if (ex.t > 1.7) d.m.scale.setScalar(Math.max(.001, 1 - (ex.t - 1.7) / .8));
+    }
+    if (ex.t >= 2.5){
+      scene.remove(ex.fire, ex.core, ex.ring, ex.light);
+      ex.fire.material.dispose(); ex.core.material.dispose(); ex.ring.material.dispose();
+      for (const d of ex.debris) scene.remove(d.m);
+      explosions.splice(i, 1);
+    }
+  }
   camShake *= Math.exp(-7 * dt);
 }
+// ---- Explosiones (helicóptero al caer/estrellarse) ----
+const explosions = [];
+const _expGeo = new THREE.IcosahedronGeometry(1, 1);
+const _ringGeo = new THREE.RingGeometry(.72, 1, 24).rotateX(-Math.PI / 2);
+const _debGeo = new THREE.BoxGeometry(.26, .16, .34);
+const _debMat = lam({ color: 0x222326 });
+function explodeAt(x, y, z, broadcast = true){
+  const fire = new THREE.Mesh(_expGeo, new THREE.MeshBasicMaterial({ color: 0xff5a18, transparent: true, opacity: .9, depthWrite: false }));
+  fire.position.set(x, y, z);
+  const core = new THREE.Mesh(_expGeo, new THREE.MeshBasicMaterial({ color: 0xfff0a0, transparent: true, opacity: .95, depthWrite: false }));
+  core.position.set(x, y, z);
+  const ring = new THREE.Mesh(_ringGeo, new THREE.MeshBasicMaterial({ color: 0xffaa38, transparent: true, opacity: .75, side: THREE.DoubleSide, depthWrite: false }));
+  ring.position.set(x, Math.max(ROAD_Y + .08, y - .5), z);
+  const light = new THREE.PointLight(0xff7722, 12, 46, 1.4);
+  light.position.set(x, y + 1.2, z);
+  scene.add(fire, core, ring, light);
+  const debris = [];
+  for (let k = 0; k < 12; k++){
+    const a = (k / 12) * Math.PI * 2 + Math.random() * .4, sp = 5 + Math.random() * 11;
+    const m = new THREE.Mesh(_debGeo, _debMat);
+    m.position.set(x, y + .2, z); m.castShadow = true; scene.add(m);
+    debris.push({ m, vx: Math.cos(a) * sp, vy: 5 + Math.random() * 9, vz: Math.sin(a) * sp, rx: (Math.random() - .5) * 14, ry: (Math.random() - .5) * 14 });
+  }
+  explosions.push({ fire, core, ring, light, debris, t: 0 });
+  for (let k = 0; k < 3; k++) emitSparks(x, y, z, Math.cos(k * 2.1), Math.sin(k * 2.1), 22);
+  for (let k = 0; k < 24; k++) emitSmoke(x + (Math.random() - .5) * 2.8, y + Math.random() * 1.8, z + (Math.random() - .5) * 2.8, true);
+  const dCam = Math.hypot(pos.x - x, pos.z - z);
+  if (dCam < 130){
+    const k = Math.max(.18, 1 - dCam / 130);
+    audio.playExplosion(k);
+    camShake = Math.min(1.6, camShake + 1.4 * k);
+  }
+  if (broadcast) mp.broadcastSfx('explode', x, z, 1, y);
+  // Si estabas pilotando el helicóptero o parado muy cerca, salís volando en ragdoll
+  if (flying && Math.hypot(heli.x - x, heli.z - z) < 5){
+    exitHeli(true);
+    triggerRagdoll((Math.random() - .5) * 10 + 4, 8.5, (Math.random() - .5) * 10 + 4, 11);
+  } else if (!driving && !flying && !riding && dCam < 10.5 && !(ADMIN.on && ADMIN.noclip)){
+    const dx = pos.x - x || 1, dz = pos.z - z || 0, dl = Math.hypot(dx, dz) || 1;
+    const f = Math.max(.35, 1 - dCam / 10.5);
+    triggerRagdoll((dx / dl) * 14 * f, 7.5 * f + 2, (dz / dl) * 14 * f, 10);
+  }
+}
+
+// ---- Ragdoll articulado de 6 cuerpos (cannon-es) al ser atropellado, tirarte rápido o explotar ----
+const matRag = new CANNON.Material('rag');
+world.addContactMaterial(new CANNON.ContactMaterial(matGround, matRag, { friction: .55, restitution: .22 }));
+world.addContactMaterial(new CANNON.ContactMaterial(matRamp, matRag, { friction: .45, restitution: .2 }));
+world.addContactMaterial(new CANNON.ContactMaterial(matChassis, matRag, { friction: .35, restitution: .38 }));
+const rag = { active: false, t: 0, stillT: 0, cd: 0, parts: [], constraints: [], torso: null };
+function endRagdoll(){
+  if (!rag.active) return;
+  if (rag.torso){
+    const tp = rag.torso.position;
+    pos.set(tp.x, Math.max(groundY(tp.x, tp.z, tp.y), ROAD_Y), tp.z);
+  }
+  for (const ct of rag.constraints) world.removeConstraint(ct);
+  for (const pt of rag.parts){
+    if (world.bodies.includes(pt.body)) world.removeBody(pt.body);
+    scene.remove(pt.mesh);
+  }
+  rag.parts = []; rag.constraints = []; rag.torso = null; rag.active = false; rag.cd = .7;
+  vel.set(0, 0); vy = 0; onGround = true; P.g.visible = true;
+  collide();
+}
+function triggerRagdoll(ivx, ivy, ivz, spin = 7){
+  if (rag.active){
+    if (rag.torso){ rag.torso.wakeUp(); rag.torso.velocity.set(ivx, Math.max(3, ivy), ivz); }
+    rag.stillT = 0;
+    return;
+  }
+  closePaintMenu(false);
+  P.g.visible = false; bhopHud.style.display = 'none';
+  vel.set(0, 0); vy = 0;
+  const sc = 1.8 / 1.875;
+  const bx0 = pos.x, by0 = Math.max(pos.y, groundY(pos.x, pos.z, pos.y)) + .08, bz0 = pos.z;
+  const M = c => lam({ color: c });
+  const shirtM = M(P.shirtMat.color.getHex()), skinM = M(0xe0b08a), pantsM = M(0x2b2f3a), hairM = M(0x3a2616), shoeM = M(0x1f1f1f);
+  const mkPart = (w, h, d, mass, lx, ly, lz, mesh) => {
+    const body = new CANNON.Body({ mass, material: matRag, linearDamping: .16, angularDamping: .32 });
+    body.addShape(new CANNON.Box(new CANNON.Vec3(w * sc / 2, h * sc / 2, d * sc / 2)));
+    const ca = Math.cos(facing), sa = Math.sin(facing);
+    body.position.set(bx0 + lx * sc * ca + lz * sc * sa, by0 + ly * sc, bz0 - lx * sc * sa + lz * sc * ca);
+    body.quaternion.setFromAxisAngle(Y_AXIS, facing);
+    body.velocity.set(ivx + (Math.random() - .5) * 1.4, ivy + (Math.random() - .5) * 1.2, ivz + (Math.random() - .5) * 1.4);
+    body.angularVelocity.set((Math.random() - .5) * spin, (Math.random() - .5) * spin, (Math.random() - .5) * spin);
+    body.kind = 'rag';
+    world.addBody(body);
+    mesh.scale.setScalar(sc);
+    mesh.castShadow = true;
+    scene.add(mesh);
+    rag.parts.push({ body, mesh });
+    return body;
+  };
+  // Torso
+  const torsoG = new THREE.Group();
+  const tTop = new THREE.Mesh(new THREE.BoxGeometry(.5, .62, .28), shirtM); tTop.position.y = .06; torsoG.add(tTop);
+  const tHip = new THREE.Mesh(new THREE.BoxGeometry(.48, .12, .27), pantsM); tHip.position.y = -.26; torsoG.add(tHip);
+  const torso = mkPart(.5, .74, .28, 32, 0, 1.08, 0, torsoG);
+  // Cabeza con pelo y ojos
+  const headG = new THREE.Group();
+  headG.add(new THREE.Mesh(new THREE.BoxGeometry(.3, .32, .3), skinM));
+  const hTop = new THREE.Mesh(new THREE.BoxGeometry(.324, .1, .33), hairM); hTop.position.set(0, .195, -.005); headG.add(hTop);
+  const hBk = new THREE.Mesh(new THREE.BoxGeometry(.316, .2, .06), hairM); hBk.position.set(0, .05, -.162); headG.add(hBk);
+  const head = mkPart(.3, .34, .3, 6, 0, 1.63, 0, headG);
+  // Brazos y piernas
+  const mkLimbMesh = (w1, h1, d1, m1, w2, h2, d2, m2, z2 = 0) => {
+    const lg = new THREE.Group();
+    const u = new THREE.Mesh(new THREE.BoxGeometry(w1, h1, d1), m1); u.position.y = h2 / 2; lg.add(u);
+    const l = new THREE.Mesh(new THREE.BoxGeometry(w2, h2, d2), m2); l.position.set(0, -h1 / 2, z2); lg.add(l);
+    return lg;
+  };
+  const armL = mkPart(.15, .68, .17, 5, -.35, 1.08, 0, mkLimbMesh(.14, .55, .17, shirtM, .13, .14, .14, skinM));
+  const armR = mkPart(.15, .68, .17, 5,  .35, 1.08, 0, mkLimbMesh(.14, .55, .17, shirtM, .13, .14, .14, skinM));
+  const legL = mkPart(.22, .78, .24, 11, -.13, .40, 0, mkLimbMesh(.21, .70, .23, pantsM, .22, .10, .32, shoeM, .04));
+  const legR = mkPart(.22, .78, .24, 11,  .13, .40, 0, mkLimbMesh(.21, .70, .23, pantsM, .22, .10, .32, shoeM, .04));
+  const join = (bA, pA, bB, pB) => {
+    const ct = new CANNON.ConeTwistConstraint(bA, bB, {
+      pivotA: new CANNON.Vec3(pA[0] * sc, pA[1] * sc, pA[2] * sc),
+      pivotB: new CANNON.Vec3(pB[0] * sc, pB[1] * sc, pB[2] * sc),
+      axisA: new CANNON.Vec3(0, 1, 0), axisB: new CANNON.Vec3(0, 1, 0),
+      angle: 1.05, twistAngle: .55,
+    });
+    world.addConstraint(ct);
+    rag.constraints.push(ct);
+  };
+  join(torso, [0, .39, 0], head, [0, -.18, 0]);
+  join(torso, [-.32, .30, 0], armL, [0, .32, 0]);
+  join(torso, [ .32, .30, 0], armR, [0, .32, 0]);
+  join(torso, [-.13, -.35, 0], legL, [0, .36, 0]);
+  join(torso, [ .13, -.35, 0], legR, [0, .36, 0]);
+  rag.torso = torso; rag.active = true; rag.t = 0; rag.stillT = 0;
+  audio.playCrash(Math.min(.9, Math.hypot(ivx, ivz) / 22 + .25), false);
+  camShake = Math.min(1.2, camShake + .55);
+}
+function updateRagdoll(dt){
+  if (!rag.active || !rag.torso) return;
+  rag.t += dt;
+  for (const pt of rag.parts){
+    pt.mesh.position.set(pt.body.position.x, pt.body.position.y, pt.body.position.z);
+    pt.mesh.quaternion.set(pt.body.quaternion.x, pt.body.quaternion.y, pt.body.quaternion.z, pt.body.quaternion.w);
+  }
+  const tp = rag.torso.position;
+  pos.set(tp.x, Math.max(0, tp.y - .7), tp.z);
+  const spd = rag.torso.velocity.length();
+  rag.stillT = (spd < 1.15 && rag.t > 1.0) ? rag.stillT + dt : 0;
+  if (rag.stillT > .8 || rag.t > 3.8 || (keys.Space && rag.t > 1.0)) endRagdoll();
+}
+
 // Daño: choques de más de 10 km/h, caídas fuertes y vuelcos. La chapa se va oscureciendo; a 0 el auto queda roto.
 // Cada auto aguanta distinto (la Ranger es un tanque, el 12 se abolla más).
 const BODY_DMG = new THREE.Color(0x3a3020), _bodyCol = new THREE.Color();
-function damageCar(d){
-  if (!cur || d <= 0 || (ADMIN.on && ADMIN.inf)) return;
-  car.hp = Math.max(0, car.hp - d * cur.def.dmg);
-  CAR.bodyMat.color.copy(_bodyCol.set(cur.def.color)).lerp(BODY_DMG, (1 - car.hp / 100) * .6);
-  if (car.hp <= 0) car.broken = true;
+function refreshCarPaint(target){
+  if (!target) return;
+  const base = target.paintColor || target.def.color;
+  target.model.bodyMat.color.copy(_bodyCol.set(base)).lerp(BODY_DMG, (1 - target.state.hp / 100) * .6);
 }
-function repairCar(){
-  if (!cur) return;
-  car.hp = 100; car.broken = false; if (car.flip) placeCar(car.x, Math.max(car.y, 0) + .4, car.z, car.h);
-  CAR.bodyMat.color.set(cur.def.color);
+function setCarColor(target, hex){
+  if (!target) return;
+  target.paintColor = hex || null;
+  if (hex) PAINT_SAVED[target.key] = hex; else delete PAINT_SAVED[target.key];
+  savePaints();
+  refreshCarPaint(target);
+}
+function damageCar(d, target = cur){
+  if (!target || d <= 0 || (ADMIN.on && ADMIN.inf)) return;
+  target.state.hp = Math.max(0, target.state.hp - d * target.def.dmg);
+  refreshCarPaint(target);
+  if (target.state.hp <= 0) target.state.broken = true;
+}
+function repairCar(target = cur){
+  if (!target) return;
+  target.state.hp = 100; target.state.broken = false;
+  if (target.state.flip) placeCar(target.state.x, Math.max(target.state.y, 0) + .4, target.state.z, target.state.h, target);
+  refreshCarPaint(target);
 }
 
 // Manejo: acelerador y freno sobre las ruedas con tracción, volante en las de adelante; todo lo demás lo calcula el motor de física.
@@ -671,9 +878,9 @@ function afterStep(c, dt, me){
   const d = c.def, s = c.state, ch = c.chassis, vh = c.vehicle, M = c.model;
   ch.quaternion.vmult(new CANNON.Vec3(0, 0, 1), _fwd); ch.quaternion.vmult(new CANNON.Vec3(0, 1, 0), _up);
   const speed = ch.velocity.dot(_fwd);
+  s.hitCd = Math.max(0, s.hitCd - dt);
   if (me){
-    // ---- golpes: chispas, sacudón, sonido y daño ----
-    s.hitCd = Math.max(0, s.hitCd - dt);
+    // ---- golpes: chispas, sacudón, sonido y daño (mutuo si chocan dos autos) ----
     let worst = null, worstRemote = null;
     for (const h of c.hits){
       if (!worst || h.imp > worst.imp) worst = h;
@@ -693,13 +900,22 @@ function afterStep(c, dt, me){
         camShake = Math.min(1.2, camShake + kmh / 60);
         audio.playCrash(Math.min(1.3, kmh / 55), true);
         mp.broadcastSfx('crash', worst.x, worst.z, Math.min(1.3, kmh / 55));
-        damageCar((kmh - 10) * .55); s.hitCd = .25;
+        const dmg = (kmh - 10) * .55;
+        damageCar(dmg, c); s.hitCd = .25;
+        // Si chocó contra otro auto local, se dañan los dos
+        if (worst.kind === 'auto' && worst.otherBody){
+          const other = cars.find(v => v.chassis === worst.otherBody);
+          if (other && other !== c && other.state.hitCd <= 0){
+            damageCar(dmg, other);
+            other.state.hitCd = .25;
+          }
+        }
       } else if (piso && worst.imp > 2){   // la carrocería golpeó el piso (caída fuerte, vuelco, panza en un cordón)
         camShake = Math.min(1.2, camShake + worst.imp * .08);
         if (worst.imp > 7 && s.hitCd <= 0){
           emitSparks(worst.x, worst.y, worst.z, worst.nx, worst.nz, worst.imp);
           audio.playCrash(Math.min(1.1, worst.imp / 11), true);
-          damageCar((worst.imp - 7) * 4); s.hitCd = .25;
+          damageCar((worst.imp - 7) * 4, c); s.hitCd = .25;
         } else if (worst.imp > 3 && s.hitCd <= 0){
           audio.playBump(Math.min(.9, worst.imp / 7));
           s.hitCd = .16;
@@ -827,7 +1043,7 @@ function spawnFromBay(b){
    Helicóptero Comunal (modelo 3D + física cannon-es + controles GTA)
    ========================================================= */
 const {
-  HELI, heli, heliBody, placeHeli, despawnHeli, repairHeli, damageHeli, updateHeli, nearHeli, heliCircles
+  HELI, heli, heliBody, placeHeli, despawnHeli, repairHeli, damageHeli, setHeliColor, updateHeli, nearHeli, heliCircles
 } = createHelicopter({
   THREE, CANNON, lam, scene, world, matGround, matRamp, matChassis, ROAD_Y,
   logoTex, emitSparks, emitSmoke,
@@ -836,8 +1052,11 @@ const {
   onCrash: (p, m) => { audio.playCrash(p, m); mp.broadcastSfx('crash', heli.x, heli.z, p); },
   onBump: k => audio.playBump(k),
   onRemoteCollide: (peerId, hit) => mp.sendVehicleHit(peerId, hit),
+  onExplode: (x, y, z) => explodeAt(x, y, z, true),
 });
+if (PAINT_SAVED.heli) setHeliColor(PAINT_SAVED.heli);
 function clearAllVehicles(){
+  closePaintMenu(false);
   if (riding) exitPassenger();
   if (driving) exitCar();
   if (flying) exitHeli();
@@ -861,11 +1080,13 @@ let mpStatusCb = null;
 const mp = createMultiplayer({
   THREE, CANNON, lam, scene, world, matChassis, logoTex, CAR_DEFS, audio,
   getLocalState: () => {
+    if (rag.active && rag.torso) return { mode: 'rag', x: rag.torso.position.x, y: rag.torso.position.y, z: rag.torso.position.z, vx: rag.torso.velocity.x, vy: rag.torso.velocity.y, vz: rag.torso.velocity.z, q: { x: rag.torso.quaternion.x, y: rag.torso.quaternion.y, z: rag.torso.quaternion.z, w: rag.torso.quaternion.w }, facing, speed: rag.torso.velocity.length(), onGround: false };
     if (riding) return { mode: 'pass', hostId: riding.peerId, seat: riding.seat, carKey: riding.carKey || '', x: pos.x, y: pos.y, z: pos.z, vx: vel.x, vy: 0, vz: vel.y, facing, speed: vel.length(), onGround: false };
-    if (flying) return { mode: 'heli', x: HELI.g.position.x, y: HELI.g.position.y, z: HELI.g.position.z, vx: heliBody.velocity.x, vy: heliBody.velocity.y, vz: heliBody.velocity.z, q: HELI.g.quaternion, facing: heli.h, speed: heli.speed, rpm: heli.rpm, onGround: heli.grounded };
-    if (driving && cur) return { mode: 'car', carKey: cur.key, x: CAR.g.position.x, y: CAR.g.position.y, z: CAR.g.position.z, vx: chassis.velocity.x, vy: chassis.velocity.y, vz: chassis.velocity.z, q: CAR.g.quaternion, facing: car.h, speed: car.speed, steer: car.steer, turbo: car.turbo, onGround: true };
+    if (flying) return { mode: 'heli', vehColor: '#' + HELI.bodyMat.color.getHexString(), x: HELI.g.position.x, y: HELI.g.position.y, z: HELI.g.position.z, vx: heliBody.velocity.x, vy: heliBody.velocity.y, vz: heliBody.velocity.z, q: HELI.g.quaternion, facing: heli.h, speed: heli.speed, rpm: heli.rpm, onGround: heli.grounded };
+    if (driving && cur) return { mode: 'car', carKey: cur.key, vehColor: '#' + CAR.bodyMat.color.getHexString(), x: CAR.g.position.x, y: CAR.g.position.y, z: CAR.g.position.z, vx: chassis.velocity.x, vy: chassis.velocity.y, vz: chassis.velocity.z, q: CAR.g.quaternion, facing: car.h, speed: car.speed, steer: car.steer, turbo: car.turbo, onGround: true };
     return { mode: 'foot', x: pos.x, y: pos.y, z: pos.z, vx: vel.x, vy, vz: vel.y, facing, speed: vel.length(), onGround };
   },
+  onRemoteExplode: (x, y, z) => explodeAt(x, y, z, false),
   onRemoteHit: h => {
     let body = flying ? heliBody : (driving && cur ? chassis : null);
     let hitCar = (!flying && driving && cur) ? cur : null;
@@ -891,13 +1112,14 @@ const mp = createMultiplayer({
     body.applyImpulse(new CANNON.Vec3(jx, jy, jz), new CANNON.Vec3(rx, ry, rz));
     const kmh = Math.max(dvMag, h.imp || 0) * 3.6;
     emitSparks(h.px, h.py, h.pz, dvx || 1, dvz || 0, Math.min(18, kmh / 5));
+    // Daño mutuo al vehículo impactado (aunque esté estacionado o lo estés manejando)
+    if (kmh > 10){
+      if (flying && body === heliBody) damageHeli((kmh - 10) * .45);
+      else if (hitCar) damageCar((kmh - 10) * .55, hitCar);
+    }
     if (driving || flying){
       camShake = Math.min(1.2, camShake + kmh / 55);
       audio.playCrash(Math.min(1.3, kmh / 50), true);
-      if (kmh > 14){
-        if (flying) damageHeli((kmh - 14) * .4);
-        else if (hitCar === cur) damageCar((kmh - 14) * .45);
-      }
     }
   },
   getLocalTime: () => ctx.dayNight ? { hour: ctx.dayNight.state.hour, paused: ctx.dayNight.state.paused } : { hour: 13, paused: false },
@@ -1028,14 +1250,69 @@ applyOpts(false);
 addEventListener('pointerdown', () => audio.unlock(), { passive: true });
 addEventListener('keydown', () => audio.unlock(), { passive: true });
 document.addEventListener('pointerlockchange', () => {
-  if (document.pointerLockElement !== canvas && GS === 'play'){ if (skipPause) skipPause = false; else if (!vehMenuOpen && !mp.chatOpen) openPause(); }
+  if (document.pointerLockElement !== canvas && GS === 'play'){ if (skipPause) skipPause = false; else if (!vehMenuOpen && !paintOpen && !mp.chatOpen) openPause(); }
 });
+// ---- Selector flotante de pintura / tuneo de color de vehículos (tecla C al manejar o volar) ----
+{
+  const PAINT_SWATCHES = [
+    ['Amarillo', '#f2c40f'], ['Negro', '#181a1e'], ['Blanco', '#f2f4f7'], ['Rojo', '#d62828'],
+    ['Azul', '#1d63dc'], ['Naranja', '#f76b1c'], ['Verde Lima', '#65c438'], ['Verde Militar', '#3e5c3e'],
+    ['Gris Titanio', '#5c626a'], ['Celeste', '#4db8e8'], ['Violeta', '#7c3aed'], ['Rosa', '#ec4899'],
+    ['Dorado', '#d4a017'], ['Bordó', '#7f1d2d'],
+  ];
+  const pb = document.createElement('div');
+  pb.id = 'paintBar';
+  pb.innerHTML = `<div class="pb-top"><span id="pbTitle">🎨 PINTURA DEL VEHÍCULO</span><button class="pb-close" id="pbClose">✕</button></div>
+    <div class="pb-swatches" id="pbSw">${PAINT_SWATCHES.map(([n, c]) => `<button class="pb-sw" title="${n}" data-col="${c}" style="background:${c}"></button>`).join('')}</div>
+    <div class="pb-tools"><span>Color libre:</span><input type="color" id="pbCustom" value="#f2c40f"><button class="pb-rst" id="pbRst">Restaurar original</button></div>`;
+  document.body.appendChild(pb);
+  const pbTitle = pb.querySelector('#pbTitle'), pbCustom = pb.querySelector('#pbCustom');
+  const getTarget = () => flying ? { kind: 'heli', name: 'Helicóptero', def: '#f2f4f7', cur: heli.paintColor || '#f2f4f7' } : (driving && cur ? { kind: 'car', c: cur, name: cur.def.name, def: '#' + new THREE.Color(cur.def.color).getHexString(), cur: cur.paintColor || ('#' + new THREE.Color(cur.def.color).getHexString()) } : null);
+  const applyColor = hex => {
+    const t = getTarget(); if (!t) return;
+    if (t.kind === 'heli'){
+      if (hex) PAINT_SAVED.heli = hex; else delete PAINT_SAVED.heli;
+      savePaints();
+      setHeliColor(hex || '#f2f4f7');
+    } else {
+      setCarColor(t.c, hex);
+    }
+    syncSel();
+  };
+  const syncSel = () => {
+    const t = getTarget(); if (!t) return;
+    pbTitle.textContent = '🎨 PINTURA · ' + t.name;
+    const active = (t.cur || t.def).toLowerCase();
+    pbCustom.value = active.length === 7 ? active : '#f2c40f';
+    pb.querySelectorAll('.pb-sw').forEach(b => b.classList.toggle('sel', b.dataset.col.toLowerCase() === active));
+  };
+  openPaintMenu = () => {
+    if (GS !== 'play' || !getTarget()) return;
+    paintOpen = true; pb.style.display = 'flex'; syncSel();
+    for (const k in keys) keys[k] = false;
+    if (document.pointerLockElement) { skipPause = true; document.exitPointerLock?.(); }
+  };
+  closePaintMenu = (relock = true) => {
+    if (!paintOpen) return;
+    paintOpen = false; pb.style.display = 'none';
+    if (relock && GS === 'play') lockMouse();
+  };
+  pb.addEventListener('click', e => {
+    if (e.target.id === 'pbClose'){ closePaintMenu(true); return; }
+    if (e.target.id === 'pbRst'){ applyColor(null); return; }
+    const sw = e.target.closest('.pb-sw');
+    if (sw) applyColor(sw.dataset.col);
+  });
+  pbCustom.addEventListener('input', e => applyColor(e.target.value));
+}
 addEventListener('keydown', e => {
   if (GS !== 'play'){ if (e.code === 'Escape') menuEsc(); if (e.code === 'Space' && e.target.tagName !== 'INPUT') e.preventDefault(); return; }
   if (mp.chatOpen) return;
+  if (paintOpen){ if (e.code === 'Escape' || (e.code === 'KeyC' && !e.repeat)){ e.preventDefault(); closePaintMenu(true); } return; }
   if (vehMenuOpen){ if (e.code === 'Escape') closeVehMenu(); return; }
   if (e.code === 'Escape' && document.pointerLockElement !== canvas){ openPause(); return; }
   if (e.code === 'KeyT' && !e.repeat && mp.connected){ e.preventDefault(); mp.openChat(); return; }
+  if (e.code === 'KeyC' && !e.repeat && (driving || flying)){ e.preventDefault(); openPaintMenu(); return; }
   keys[e.code] = true; if (e.code === 'KeyM') toggleBig(); if (e.code === 'KeyE' && !e.repeat){ if (!toggleComuna()) toggleVehicle(); } if (e.code === 'Space') e.preventDefault(); });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
@@ -1043,15 +1320,15 @@ let dragging = false;
 canvas.addEventListener('mousedown', () => { dragging = true; });
 addEventListener('mouseup', () => { dragging = false; });
 const lockMouse = () => { try { const p = canvas.requestPointerLock?.(); p?.catch?.(() => {}); } catch (e) {} };
-canvas.addEventListener('click', () => { if (GS === 'play' && !vehMenuOpen && !mp.chatOpen && document.pointerLockElement !== canvas) lockMouse(); });
+canvas.addEventListener('click', () => { if (GS === 'play' && !vehMenuOpen && !paintOpen && !mp.chatOpen && document.pointerLockElement !== canvas) lockMouse(); });
 addEventListener('mousemove', e => {
-  if (GS === 'play' && !vehMenuOpen && !mp.chatOpen && (document.pointerLockElement === canvas || dragging)){
+  if (GS === 'play' && !vehMenuOpen && !paintOpen && !mp.chatOpen && (document.pointerLockElement === canvas || dragging)){
     const k = .0025 * OPT.sens;
     yaw -= e.movementX * k; lastMouse = performance.now() / 1000;
     pitch = Math.min(1.35, Math.max(-.45, pitch + e.movementY * k * (OPT.invY ? -1 : 1)));
   }
 });
-addEventListener('wheel', e => { if (GS === 'play' && !vehMenuOpen && !mp.chatOpen) dist = Math.min((flying || (riding && riding.mode === 'heli')) ? 26 : 15, Math.max(2.5, dist * (e.deltaY > 0 ? 1.1 : .9))); }, { passive: true });
+addEventListener('wheel', e => { if (GS === 'play' && !vehMenuOpen && !paintOpen && !mp.chatOpen) dist = Math.min((flying || (riding && riding.mode === 'heli')) ? 26 : 15, Math.max(2.5, dist * (e.deltaY > 0 ? 1.1 : .9))); }, { passive: true });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); pauseDirty = true; });
 
 const lerpAngle = (a, b, t) => { let d = ((b - a + Math.PI) % (Math.PI*2) + Math.PI*2) % (Math.PI*2) - Math.PI; return a + d * t; };
@@ -1123,6 +1400,28 @@ function updateFoot(dt){
   P.g.position.set(pos.x, pos.y + (onGround ? Math.abs(Math.cos(phase)) * amp * .08 : 0), pos.z);
   P.g.rotation.y = facing;
 
+  // Atropello → ragdoll al ser chocado a pie por un vehículo en movimiento (propio o de otro jugador)
+  if (rag.cd <= 0 && !(ADMIN.on && ADMIN.noclip)){
+    for (const c of cars){
+      const s = c.state, v = Math.hypot(s.vx, s.vz);
+      if (v < 4.8 || Math.abs(pos.y - s.y) > 1.9) continue;
+      const o = c.def.len * .34;
+      for (const k of [-o, 0, o]){
+        if (Math.hypot(pos.x - (s.x + Math.sin(s.h) * k), pos.z - (s.z + Math.cos(s.h) * k)) < 1.45){
+          triggerRagdoll(s.vx * 1.15, 4.2 + Math.min(5.5, v * .22), s.vz * 1.15, 9);
+          return;
+        }
+      }
+    }
+    for (const rv of mp.getRemoteVehicles()){
+      const v = Math.hypot(rv.vx, rv.vz);
+      if (v < 4.5 || Math.abs(pos.y - rv.pos.y) > 2.2) continue;
+      if (Math.hypot(pos.x - rv.pos.x, pos.z - rv.pos.z) < rv.rad + .9){
+        triggerRagdoll(rv.vx * 1.15, 4.6 + Math.min(6, v * .22), rv.vz * 1.15, 10);
+        return;
+      }
+    }
+  }
 }
 const promptEl = document.getElementById('prompt');
 const streetEl = document.getElementById('street'); let streetT = 0;
@@ -1132,6 +1431,8 @@ function update(dt){
   updateCar(dt);
   updateHeli(dt, flying, keys, clock.elapsedTime);
   if (flying){ facing = heli.h; pos.set(heli.x, heli.y, heli.z); }
+  // Actualizar red e interpolación ANTES de leer ridePeer para eliminar el desfase de 1 cuadro al ir de acompañante
+  mp.update(dt, clock.elapsedTime);
   let ridePeer = null;
   if (riding){
     ridePeer = mp.getPeer(riding.peerId);
@@ -1146,7 +1447,10 @@ function update(dt){
       facing = ridePeer.facing;
     }
   }
-  if (driving || flying || riding) bhopHud.style.display = 'none'; else updateFoot(dt);
+  rag.cd = Math.max(0, rag.cd - dt);
+  if (rag.active) updateRagdoll(dt);
+  else if (driving || flying || riding) bhopHud.style.display = 'none';
+  else updateFoot(dt);
   updateFx(dt);
   const footPrompt = () => {
     if (nearComunaOut()) return 'E: entrar a la Comuna de Peyrano';
@@ -1162,7 +1466,9 @@ function update(dt){
     return '';
   };
   const rideSeats = riding && ridePeer ? mp.countSeats(ridePeer.id, ridePeer.mode, ridePeer.carKey) : null;
-  promptEl.textContent = riding && ridePeer
+  promptEl.textContent = rag.active
+    ? (rag.t > 1.0 ? 'Espacio para levantarte' : '')
+    : riding && ridePeer
     ? `Acompañante de ${ridePeer.name} en ${riding.label} (${rideSeats.occupied}/${rideSeats.max}) · E para bajar`
     : flying
     ? (heli.broken ? 'El helicóptero está roto (reparalo desde el panel Admin)' : heli.flip ? 'El helicóptero volcó (reparalo o invocalo desde Vehículos en Admin)' : heli.hp < 25 ? '¡Turbina dañada! Aterrizá pronto' : '')
@@ -1184,9 +1490,9 @@ function update(dt){
     heli: heli.spawned ? heli : null,
     heliColl: heli.inColl,
     heliDist: heli.spawned ? Math.hypot(pos.x - heli.x, pos.z - heli.z) : 999,
-    onGround: riding ? false : onGround,
+    onGround: (riding || rag.active) ? false : onGround,
     adminFly: !!(ADMIN.on && ADMIN.fly),
-    footSpeed: riding ? 0 : vel.length(),
+    footSpeed: (riding || rag.active) ? 0 : vel.length(),
     running: !!(keys.ShiftLeft || keys.ShiftRight),
     surface: surf,
     insideComuna: isInsideComuna(),
@@ -1236,7 +1542,7 @@ function update(dt){
   if (driving && performance.now() / 1000 - lastMouse > 1.2 && car.speed > 1) yaw = lerpAngle(yaw, car.h + Math.PI, 1 - Math.exp(-2.5 * dt));
   if (flying && performance.now() / 1000 - lastMouse > 1.3 && heli.speed > 3) yaw = lerpAngle(yaw, heli.h + Math.PI, 1 - Math.exp(-2.2 * dt));
   if (ridePeer && performance.now() / 1000 - lastMouse > 1.2 && Math.abs(ridePeer.speed) > 1.5) yaw = lerpAngle(yaw, ridePeer.facing + Math.PI, 1 - Math.exp(-2.4 * dt));
-  const tgt = new THREE.Vector3(pos.x, pos.y + ((flying || ridingHeli) ? 1.85 : (driving || ridingCar) ? 1.3 : 1.6), pos.z);
+  const tgt = new THREE.Vector3(pos.x, pos.y + (rag.active ? .75 : (flying || ridingHeli) ? 1.85 : (driving || ridingCar) ? 1.3 : 1.6), pos.z);
   const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
   let cd = isInsideComuna() ? Math.min(dist, 5.2) : dist;   // la cámara no se mete adentro de las paredes ni atraviesa el techo de la Comuna
   for (let d = 1.5; d <= cd; d += .5){
@@ -1251,7 +1557,6 @@ function update(dt){
   camera.lookAt(tgt);
 
   updateSun(pos.x, pos.z);
-  mp.update(dt, clock.elapsedTime);
 }
 
 /* =========================================================
@@ -1280,8 +1585,8 @@ const COMUNA_IX = 8000, COMUNA_IZ = 8000;
 const COMUNA_DOOR_OUT = [32.0, -402.1];
 const COMUNA_DOOR_IN  = [COMUNA_IX, COMUNA_IZ + 6.7];
 function isInsideComuna(){ return Math.hypot(pos.x - COMUNA_IX, pos.z - COMUNA_IZ) < 40; }
-function nearComunaOut(){ return !driving && !flying && !riding && Math.hypot(pos.x - COMUNA_DOOR_OUT[0], pos.z - COMUNA_DOOR_OUT[1]) < 3.6; }
-function nearComunaIn(){ return !driving && !flying && !riding && Math.hypot(pos.x - COMUNA_DOOR_IN[0], pos.z - COMUNA_DOOR_IN[1]) < 2.8; }
+function nearComunaOut(){ return !driving && !flying && !riding && !rag.active && Math.hypot(pos.x - COMUNA_DOOR_OUT[0], pos.z - COMUNA_DOOR_OUT[1]) < 3.6; }
+function nearComunaIn(){ return !driving && !flying && !riding && !rag.active && Math.hypot(pos.x - COMUNA_DOOR_IN[0], pos.z - COMUNA_DOOR_IN[1]) < 2.8; }
 function toggleComuna(){
   if (nearComunaOut()){
     if (ADMIN.on && ADMIN.fly){ ADMIN.fly = false; vy = 0; }
@@ -1724,6 +2029,7 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
   };
   openVehMenu = () => {
     if (GS !== 'play') return;
+    closePaintMenu(false);
     vehMenuOpen = true;
     vm.style.display = 'flex';
     for (const k in keys) keys[k] = false;
@@ -1800,7 +2106,7 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
   $('adDusk').onclick = () => setPreset(18.25);
   $('adNight').onclick = () => setPreset(22.5);
   $('adGo').onclick = () => { const p = places()[+$('adTp').value]; if (p) teleport(p[1], p[2]); };
-  $('adFix').onclick = () => { repairCar(); repairHeli(); };
+  $('adFix').onclick = () => { for (const c of cars) repairCar(c); repairHeli(); };
   $('adClearVeh').onclick = () => { clearAllVehicles(); fillTp(); };
   $('adVeh').onclick = () => { if (vehMenuOpen) closeVehMenu(); else openVehMenu(); };
   addEventListener('keydown', e => {

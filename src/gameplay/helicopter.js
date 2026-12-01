@@ -128,7 +128,7 @@ export function buildHeliMesh({ THREE, lam, scene, logoTex, withLight = true }) 
 export function createHelicopter(env) {
   const {
     THREE, CANNON, lam, scene, world, matGround, matRamp, matChassis, ROAD_Y,
-    logoTex, emitSparks, emitSmoke, addCamShake, isAdminInf, onCrash, onBump, onRemoteCollide,
+    logoTex, emitSparks, emitSmoke, addCamShake, isAdminInf, onCrash, onBump, onRemoteCollide, onExplode,
   } = env;
 
   const HELI = buildHeliMesh({ THREE, lam, scene, logoTex, withLight: true });
@@ -155,8 +155,8 @@ export function createHelicopter(env) {
   const heli = {
     x: 92, y: ROAD_Y, z: -702, h: Math.PI,
     vx: 0, vy: 0, vz: 0, speed: 0, alt: 0,
-    rpm: 0, hp: 100, broken: false, hitCd: 0,
-    grounded: true, flip: 0, spawned: true,
+    rpm: 0, hp: 100, broken: false, exploded: false, hitCd: 0,
+    grounded: true, flip: 0, spawned: true, paintColor: '#f2f4f7',
     // Entradas actuales (actualizadas cada frame para el preStep de física a 60 Hz)
     inColl: 0, inYaw: 0, inPitch: 0, inRoll: 0, active: false,
   };
@@ -175,16 +175,39 @@ export function createHelicopter(env) {
   const _invQ = new CANNON.Quaternion(), _hq = new THREE.Quaternion(), _hoff = new THREE.Vector3();
   const BODY_OK = new THREE.Color(0xf2f4f7), BODY_DMG = new THREE.Color(0x5b5d60);
 
+  function setHeliColor(hex) {
+    heli.paintColor = hex || '#f2f4f7';
+    BODY_OK.set(heli.paintColor);
+    if (heli.exploded) HELI.bodyMat.color.setHex(0x1d1f22);
+    else HELI.bodyMat.color.copy(BODY_OK).lerp(BODY_DMG, (1 - heli.hp / 100) * .72);
+  }
+
+  function triggerHeliExplosion() {
+    if (heli.exploded) return;
+    heli.exploded = true;
+    heli.hp = 0;
+    heli.broken = true;
+    heli.rpm = 0;
+    HELI.bodyMat.color.setHex(0x1d1f22);
+    heliBody.wakeUp();
+    heliBody.applyImpulse(
+      new CANNON.Vec3((Math.random() - .5) * 3200, 4600, (Math.random() - .5) * 3200),
+      new CANNON.Vec3((Math.random() - .5) * 1.1, -.2, (Math.random() - .5) * 1.1)
+    );
+    onExplode?.(heli.x, Math.max(ROAD_Y + .6, heli.y + .9), heli.z);
+  }
+
   function damageHeli(d) {
     if (d <= 0 || isAdminInf()) return;
     heli.hp = Math.max(0, heli.hp - d);
-    HELI.bodyMat.color.copy(BODY_OK).lerp(BODY_DMG, (1 - heli.hp / 100) * .72);
+    if (!heli.exploded) HELI.bodyMat.color.copy(BODY_OK).lerp(BODY_DMG, (1 - heli.hp / 100) * .72);
     if (heli.hp <= 0) heli.broken = true;
   }
 
   function repairHeli() {
     heli.hp = 100;
     heli.broken = false;
+    heli.exploded = false;
     heli.flip = 0;
     HELI.bodyMat.color.copy(BODY_OK);
     if (_hUp.y < .7) placeHeli(heli.x, Math.max(heli.y, ROAD_Y) + .4, heli.z, heli.h);
@@ -338,25 +361,35 @@ export function createHelicopter(env) {
       const piso = worst.kind === 'piso' || worst.kind === 'vereda' || worst.kind === 'rampa';
       const hardLand = piso && (_hUp.y < .75 || worst.imp > 6.5);
       const wallHit = !piso && worst.imp > 3.2;
-      if ((hardLand || wallHit) && heli.hitCd <= 0) {
+      const crashBoom = !heli.exploded && (
+        (piso && worst.imp > 8.8) ||
+        (piso && _hUp.y < .5 && worst.imp > 4.2) ||
+        (!piso && worst.imp > 11)
+      );
+      if (crashBoom) {
+        triggerHeliExplosion();
+        heli.hitCd = .5;
+      } else if ((hardLand || wallHit) && heli.hitCd <= 0) {
         emitSparks(worst.x, worst.y, worst.z, worst.nx, worst.nz, worst.imp * 1.4);
         addCamShake(Math.min(1.2, worst.imp * .09));
         onCrash?.(Math.min(1.3, worst.imp / 10), wallHit || _hUp.y < .75);
         if (worst.peerId) onRemoteCollide?.(worst.peerId, { vx: heliBody.velocity.x, vy: heliBody.velocity.y, vz: heliBody.velocity.z, px: worst.x, py: worst.y, pz: worst.z, mass: heliBody.mass, imp: worst.imp });
         const dmg = wallHit ? (worst.imp - 2.5) * 4.5 : (worst.imp - 5.5) * 5.2;
         damageHeli(Math.max(0, dmg));
+        if (heli.hp <= 0 && !heli.exploded) triggerHeliExplosion();
         heli.hitCd = .3;
       } else if (piso && worst.imp > 2.2) {
         addCamShake(Math.min(.35, worst.imp * .04));
         onBump?.(Math.min(1, worst.imp / 6));
       }
     }
-    // Si vuelca de costado con las palas girando, las aspas rozan el suelo
+    // Si vuelca de costado con las palas girando, las aspas rozan el suelo y puede explotar
     if (_hUp.y < .45 && heli.rpm > .35 && heli.alt < 2.2 && heli.hitCd <= 0) {
       emitSparks(heli.x, Math.max(.3, heli.y + 1.2), heli.z, Math.random() - .5, Math.random() - .5, 8);
       addCamShake(.6);
       onCrash?.(.85, true);
-      damageHeli(18);
+      damageHeli(28);
+      if (heli.hp <= 0 && !heli.exploded) triggerHeliExplosion();
       heli.rpm = Math.max(0, heli.rpm - .4);
       heli.hitCd = .35;
     }
@@ -418,5 +451,5 @@ export function createHelicopter(env) {
 
   placeHeli(heli.x, ROAD_Y, heli.z, heli.h, 0);
 
-  return { HELI, heli, heliBody, placeHeli, despawnHeli, repairHeli, damageHeli, updateHeli, nearHeli, heliCircles };
+  return { HELI, heli, heliBody, placeHeli, despawnHeli, repairHeli, damageHeli, setHeliColor, updateHeli, nearHeli, heliCircles };
 }
