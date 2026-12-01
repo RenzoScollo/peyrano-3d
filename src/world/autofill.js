@@ -1,7 +1,7 @@
 // Edificios Overture (REAL_BUILDINGS), Cooperativa, patios/medianeras automáticas, arbolado urbano y optimizador anti z-fighting
 export function buildAutofill(ctx) {
   const {
-    AB, ACOPIO_POLY, AGUA_POLY, AMFAC_INT_POLY, ARIGA_POLY, AVC_O_POLY, BOMB_N_POLY, BRUNET_IND_POLY, BRUNET_N_POLY, BRUNET_S_POLY, BV_FC_NE, BV_FC_SO, CAR_OPEN, CASA1070_POLY, CASA_IRI_POLY, CASITAS_COOP_POLY, CATAMARCA_CONN, CENT_BOL_POLY, CENT_EAST_POLY, CENT_O_BOL_POLY, CENT_O_BRUNET_RIOJA_POLY, CENT_E_BRUNET_RIOJA_POLY, CENT_O_MONG_BOL_POLY, CENT_E_MONG_BOL_POLY, CHACABUCO_PTS, COMISARIA_POLY, COOP_FP, COOP_POLY, CORDOBA_E_POLY, CORD_BOMB_POLY, CORREO_N_POLY, DIABLITO_S_POLY, ENTRERIOS_O_POLY, ESC186_POLY, ESCEN_E_POLY, ESCEN_N_POLY, ESC_BRUNET_POLY, ESQ_AGUA_POLY, G, GALP26_POLY, HOGAR_POLY, JUJUY_N_POLY, JUJUY_SO_POLY, JUJUY_S_POLY, LAV25_E_POLY, LAV25_POLY, LAV_ER_MONG_POLY, MALV_POLY, MANZANA_BRUNET_POLY, MAP_LAMPS, MONG_POLY, MONG_S_POLY, MUSEO_POLY, NA, NB, PASO_OESTE, PLAZA_INM, PLAZA_SE_SUR_POLY, QUINTA_POLY, R, REAL_BUILDINGS, S, SAGARDUY_POLY, SANLUIS_E_POLY, SANLUIS_SO_POLY, SHELL_POLY, TERM_POLY, THREE, W, addBush, addCol, addColOBB, addTree, bboxOf, box, boxGeo, boxIn, bx, colLocal, crowns, cylIn, darks, distToPolyline, extrudePoly, fillPoly, flat, gableIn, ground, group, inOsmPark, inPlaza, inPoly, inRailZone, inTownBox, inYard, inner, isPlaza, lam, lampSpots, ledHeads, mapLabels, mapRects, nearRail, nearRuralRoad, obb, overlap, pick, plazaRects, poleIn, poles, polyArea, polyCenter, railDist, region, regionRect, renderer, rnd, roofs, ruralExcl, ruralTreeSpots, scene, segs, shA, shB, signIn, streetReg, streetTreeSpots, treeSpots, trims, walls, xs
+    AB, ACOPIO_POLY, AGUA_POLY, AMFAC_INT_POLY, ARIGA_POLY, AVC_O_POLY, BOMB_N_POLY, BRUNET_IND_POLY, BRUNET_N_POLY, BRUNET_S_POLY, BV_FC_NE, BV_FC_SO, CAR_OPEN, CASA1070_POLY, CASA_IRI_POLY, CASITAS_COOP_POLY, CATAMARCA_CONN, CENT_BOL_POLY, CENT_EAST_POLY, CENT_O_BOL_POLY, CENT_O_BRUNET_RIOJA_POLY, CENT_E_BRUNET_RIOJA_POLY, CENT_O_MONG_BOL_POLY, CENT_E_MONG_BOL_POLY, CHACABUCO_PTS, COMISARIA_POLY, COOP_FP, COOP_POLY, CORDOBA_E_POLY, CORD_BOMB_POLY, CORREO_N_POLY, DIABLITO_S_POLY, ENTRERIOS_O_POLY, ESC186_POLY, ESCEN_E_POLY, ESCEN_N_POLY, ESC_BRUNET_POLY, ESQ_AGUA_POLY, G, GALP26_POLY, HOGAR_POLY, JUJUY_N_POLY, JUJUY_SO_POLY, JUJUY_S_POLY, LAV25_E_POLY, LAV25_POLY, LAV_ER_MONG_POLY, MALV_POLY, MANZANA_BRUNET_POLY, MAP_LAMPS, MONG_POLY, MONG_S_POLY, MUSEO_POLY, NA, NB, PASO_OESTE, PLAZA_INM, PLAZA_SE_SUR_POLY, QUINTA_POLY, R, REAL_BUILDINGS, S, SAGARDUY_POLY, SANLUIS_E_POLY, SANLUIS_SO_POLY, SHELL_POLY, TERM_POLY, THREE, W, addBush, addCol, addColOBB, addTree, anims, bboxOf, box, boxGeo, boxIn, bx, camera, colLocal, crowns, cylIn, darks, distToPolyline, extrudePoly, fillPoly, flat, gableIn, ground, group, inOsmPark, inPlaza, inPoly, inRailZone, inTownBox, inYard, inner, isPlaza, lam, lampSpots, ledHeads, mapFields, mapLabels, mapRects, nearRail, nearRuralRoad, obb, overlap, pick, plazaRects, poleIn, poles, polyArea, polyCenter, railDist, region, regionRect, renderer, rnd, roofs, ruralExcl, ruralTreeSpots, scene, segs, shA, shB, signIn, streetReg, streetTreeSpots, treeSpots, trims, walls, xs
   } = ctx;
 
 function pointOnRoad(x, z){
@@ -618,6 +618,168 @@ const frentePorton = (x, z) => CAR_OPEN.some(([x0, z0, x1, z1]) => x > x0 - 1.8 
   || SIN_ARBOLES.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1);   // nada de árboles delante de un portón
 for (const [x, z, s] of streetTreeSpots) if (!overlap(x - .8, z - .8, x + .8, z + .8) && !frentePorton(x, z)) addTree(x, z, s, false);
 for (const [x, z, s] of ruralTreeSpots) if (!nearRuralRoad(x, z) && !nearRail(x, z, 7) && !inTownBox(x, z, 10) && !ruralExcl.some(r => x > r[0] && x < r[2] && z > r[1] && z < r[3])) addTree(x, z, s, false);
+
+// Alambrados rurales tradicionales en los límites de cada parcela de campo (varillas finas + postes/tocones más grandes cada tanto + 4 hilos de alambre)
+// Instanciado por celdas espaciales de 450 m con culling por distancia para 60 FPS en todo el mapa rural
+{
+  const BAY = 16.0, CHUNK = 450, MAX_DIST2 = 950 * 950;
+  const fh = k => { const s = Math.sin(k * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+  const cTmp = new THREE.Color();
+  const buildMerged = parts => {
+    const pos = [], norm = [], col = [];
+    for (const p of parts) {
+      const g = (p.cyl ? new THREE.CylinderGeometry(p.rt, p.rb, p.h, 6) : new THREE.BoxGeometry(p.sx, p.sy, p.sz)).toNonIndexed();
+      if (p.rx) g.rotateX(p.rx);
+      if (p.rz) g.rotateZ(p.rz);
+      g.translate(p.cx, p.cy, p.cz);
+      const pa = g.attributes.position.array, na = g.attributes.normal.array;
+      cTmp.set(p.col);
+      for (let i = 0; i < pa.length; i += 3) {
+        pos.push(pa[i], pa[i + 1], pa[i + 2]);
+        norm.push(na[i], na[i + 1], na[i + 2]);
+        col.push(cTmp.r, cTmp.g, cTmp.b);
+      }
+      g.dispose();
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(norm, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    return geo;
+  };
+  // Módulo de 16 m: 1 poste principal + 5 varillas rústicas con inclinación natural + 4 hilos de alambre galvanizado
+  const bayParts = [
+    { cyl: true, rt: .062, rb: .078, h: 1.48, cx: 0, cy: .54, cz: 0, rx: .018, rz: -.018, col: '#4d3e31' },
+    { sx: .048, sy: 1.32, sz: .048, cx: 2.65, cy: .46, cz: 0, rx: -.02, rz: .045, col: '#5f4f40' },
+    { sx: .046, sy: 1.26, sz: .046, cx: 5.30, cy: .43, cz: 0, rx: .028, rz: -.036, col: '#504235' },
+    { sx: .048, sy: 1.35, sz: .048, cx: 8.00, cy: .475, cz: 0, rx: -.024, rz: .032, col: '#685847' },
+    { sx: .046, sy: 1.24, sz: .046, cx: 10.65, cy: .42, cz: 0, rx: .022, rz: -.048, col: '#4b3e32' },
+    { sx: .048, sy: 1.30, sz: .048, cx: 13.35, cy: .45, cz: 0, rx: -.028, rz: .026, col: '#5b4c3d' },
+  ];
+  for (const wy of [.22, .48, .74, 1.00]) bayParts.push({ sx: BAY + .04, sy: .022, sz: .022, cx: BAY / 2, cy: wy, cz: 0, col: '#949aa0' });
+  const bayGeo = buildMerged(bayParts);
+  const bayMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+
+  // Tocón / poste grueso de quebracho (más grande y robusto, cada tanto en la línea, esquinas y cierres de tranquera)
+  const stumpGeo = new THREE.CylinderGeometry(.115, .15, 1.62, 6).translate(0, .61, 0);
+  const stumpMat = lam();
+  const STUMP_COLS = ['#44362a', '#3c3025', '#524234', '#4a3d31'];
+
+  const blocked = (x, z) => nearRuralRoad(x, z, 11) || nearRail(x, z, 10) || inTownBox(x, z, 12) || inOsmPark(x, z)
+    || ruralExcl.some(r => x > r[0] && x < r[2] && z > r[1] && z < r[3]);
+
+  const bayBuckets = new Map(), stumpBuckets = new Map();
+  const keyOf = (x, z) => Math.floor(x / CHUNK) + ',' + Math.floor(z / CHUNK);
+  const pushBay = (x, z, sx, sy, sz, ry) => {
+    const k = keyOf(x, z); let a = bayBuckets.get(k); if (!a) bayBuckets.set(k, a = []);
+    a.push([x, z, sx, sy, sz, ry]);
+  };
+  const pushStump = (x, z, sx, sy, ry, rx, rz, col) => {
+    const k = keyOf(x, z); let a = stumpBuckets.get(k); if (!a) stumpBuckets.set(k, a = []);
+    a.push([x, z, sx, sy, ry, rx, rz, col]);
+  };
+
+  // Recorre un borde rectilíneo de parcela (ux, uz unitarios, largo L) cortando automáticamente en rutas, vías, pueblos y tranqueras
+  const fenceEdge = (ax, az, ux, uz, len, gateU, idBase) => {
+    const ry = ux !== 0 ? 0 : -Math.PI / 2;
+    let u = 0, runStart = -1, bayIdx = 0;
+    const closeRun = endU => {
+      if (runStart < 0) return;
+      const rLen = endU - runStart;
+      if (rLen >= 4) {
+        // tocón grueso de cierre en el extremo final del tramo + colisión fusionada del tramo
+        const ex = ax + ux * endU, ez = az + uz * endU, h = fh(idBase + endU * .13);
+        pushStump(ex, ez, .95 + h * .25, .94 + h * .16, h * 6.28, (h - .5) * .06, (fh(idBase + endU) - .5) * .06, STUMP_COLS[Math.floor(h * 4) % 4]);
+        const sx0 = ax + ux * runStart, sz0 = az + uz * runStart;
+        addCol(Math.min(sx0, ex) - .14, Math.min(sz0, ez) - .14, Math.max(sx0, ex) + .14, Math.max(sz0, ez) + .14);
+      }
+      runStart = -1;
+    };
+    while (u < len - 3.5) {
+      const step = Math.min(BAY, len - u);
+      const midU = u + step * .5;
+      const inGate = gateU >= 0 && Math.abs(midU - gateU) < 8.5;
+      const px0 = ax + ux * u, pz0 = az + uz * u;
+      const pxm = ax + ux * midU, pzm = az + uz * midU;
+      const px1 = ax + ux * (u + step), pz1 = az + uz * (u + step);
+      if (inGate || blocked(px0, pz0) || blocked(pxm, pzm) || blocked(px1, pz1)) {
+        closeRun(u);
+      } else {
+        const h = fh(idBase + bayIdx * 7.3);
+        const isRunStart = runStart < 0;
+        if (isRunStart) runStart = u;
+        pushBay(px0, pz0, step / BAY, .93 + h * .14, 1, ry);
+        // Tocón grueso en inicios de tramo/esquinas y cada tanto a lo largo del alambrado (cada 2 o 3 tramos = ~32-48 m)
+        if (isRunStart || (bayIdx > 0 && bayIdx % (h > .45 ? 3 : 2) === 0)) {
+          const h2 = fh(idBase + bayIdx * 19.1);
+          pushStump(px0, pz0, .92 + h2 * .32, .92 + h * .20, h2 * 6.28, (h - .5) * .07, (h2 - .5) * .07, STUMP_COLS[Math.floor(h2 * 4) % 4]);
+        }
+      }
+      u += step; bayIdx++;
+    }
+    closeRun(u);
+  };
+
+  for (let idx = 0; idx < mapFields.length; idx++) {
+    const [x0, z0, x1, z1] = mapFields[idx];
+    const w = x1 - x0, d = z1 - z0;
+    if (w < 20 || d < 20) continue;
+    // Dejar 1 tranquera abierta (~16 m) en un borde de cada parcela para poder entrar al campo si se quiere
+    const gSide = Math.floor(fh(idx * 13.7 + 1) * 4);
+    const gFrac = .25 + fh(idx * 29.3 + 5) * .5;
+    fenceEdge(x0, z0, 1, 0, w, gSide === 0 ? w * gFrac : -1, idx * 40 + 1);
+    fenceEdge(x0, z1, 1, 0, w, gSide === 1 ? w * gFrac : -1, idx * 40 + 11);
+    fenceEdge(x0, z0, 0, 1, d, gSide === 2 ? d * gFrac : -1, idx * 40 + 21);
+    fenceEdge(x1, z0, 0, 1, d, gSide === 3 ? d * gFrac : -1, idx * 40 + 31);
+  }
+
+  const fenceChunks = [];
+  const dObj = new THREE.Object3D();
+  const buildChunks = (buckets, geo, mat, hasColor) => {
+    for (const [k, list] of buckets) {
+      const [ci, cj] = k.split(',').map(Number);
+      const m = new THREE.InstancedMesh(geo, mat, list.length);
+      m.count = list.length;
+      for (let i = 0; i < list.length; i++) {
+        const e = list[i];
+        if (!hasColor) {
+          dObj.position.set(e[0], 0, e[1]);
+          dObj.rotation.set(0, e[5], 0);
+          dObj.scale.set(e[2], e[3], e[4]);
+          dObj.updateMatrix();
+          m.setMatrixAt(i, dObj.matrix);
+        } else {
+          dObj.position.set(e[0], 0, e[1]);
+          dObj.rotation.set(e[5], e[4], e[6]);
+          dObj.scale.set(e[2], e[3], e[2]);
+          dObj.updateMatrix();
+          m.setMatrixAt(i, dObj.matrix);
+          m.setColorAt(i, cTmp.set(e[7]));
+        }
+      }
+      m.computeBoundingSphere();
+      m.castShadow = false;
+      m.receiveShadow = true;
+      scene.add(m);
+      fenceChunks.push({ mesh: m, cx: (ci + .5) * CHUNK, cz: (cj + .5) * CHUNK });
+    }
+  };
+  buildChunks(bayBuckets, bayGeo, bayMat, false);
+  buildChunks(stumpBuckets, stumpGeo, stumpMat, true);
+
+  // Actualizar visibilidad de chunks de alambrado cada ~0.2 s según la distancia a la cámara
+  let fAcc = 99;
+  anims.push((_, dt) => {
+    fAcc += dt;
+    if (fAcc < .2) return;
+    fAcc = 0;
+    const cx = camera.position.x, cz = camera.position.z;
+    for (let i = 0; i < fenceChunks.length; i++) {
+      const ch = fenceChunks[i], dx = ch.cx - cx, dz = ch.cz - cz;
+      ch.mesh.visible = (dx * dx + dz * dz) < MAX_DIST2;
+    }
+  });
+}
 // Alumbrado público LED según plano oficial de Peyrano:
 // - Av. Centenario y bulevares (Independencia, Lavalle, Constitución, Gálvez): columnas DOBLES en el cantero central
 // - Resto de las calles: columnas SIMPLES en las manzanas/veredas cercanas a la calle, con brazo apuntando hacia la calzada
