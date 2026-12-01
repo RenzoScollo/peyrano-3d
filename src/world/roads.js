@@ -628,6 +628,135 @@ for (const [a0, b0, a1, b1] of [[-1500,429,0,429],[0,BMAX,0,1500]]){   // (la sa
     g.add(letters);
   }
   addCol(px + 6.8, pz - 1.65, px + 8.4, pz + 1.65); addCol(px - 8.35, pz - .75, px - 6.85, pz + .75);
+  // Plazoleta de la Virgen junto a los pilares del acceso (piso de hormigón, escalones, banco de hormigón, ermita con techo de tejas y piedra partida)
+  {
+    const baseY = .06;
+    // Piso principal de hormigón + juntas de dilatación
+    bx(g, 13.5, -.18, -2.8, 4.9, .24, 3.7, '#c7c9c6');
+    bx(g, 13.5, baseY + .003, -2.8, 4.88, .006, .03, '#a6a8a5');
+    bx(g, 13.5, baseY + .003, -2.8, .03, .006, 3.68, '#a6a8a5');
+    // 4 escalones / losetas de hormigón bajando hacia la banquina del camino
+    for (let i = 0; i < 4; i++){
+      bx(g, 10.72 - i * .36, -.18, -2.6, .26, .22 - i * .012, 1.35, '#bfc1be');
+    }
+    // Franja de piedra partida gris detrás del banco y la ermita + borde de piedras naturales
+    bx(g, 13.5, -.18, -.78, 5.4, .215, .62, '#6b727b');
+    const stoneGeo = new THREE.DodecahedronGeometry(1, 0);
+    const stoneCols = ['#94928c', '#7f817e', '#a5a29b', '#6d706e'];
+    for (let k = 0; k < 18; k++){
+      const sx = 11.0 + k * .29 + ((k * 37) % 10 - 5) * .018;
+      const sz = -.68 + ((k * 53) % 10 - 5) * .03;
+      const sr = .09 + ((k * 17) % 7) * .015;
+      const st = new THREE.Mesh(stoneGeo, lam({ color: stoneCols[k % stoneCols.length], flatShading: true }));
+      st.scale.set(sr * 1.25, sr * .72, sr);
+      st.position.set(sx, baseY + sr * .22, sz);
+      st.rotation.set(k * .7, k * 1.3, k * .4);
+      st.castShadow = st.receiveShadow = true;
+      g.add(st);
+    }
+    // Matas de cortadera (pasto plumoso) junto a la ermita y el banco
+    for (const [tx, tz, sc] of [[13.95, -.95, 1.0], [16.15, -.95, .85]]){
+      for (let b = 0; b < 7; b++){
+        const ang = (b / 7) * Math.PI * 2, lean = .28 + (b % 3) * .1;
+        const blade = new THREE.Mesh(new THREE.ConeGeometry(.045 * sc, .58 * sc, 5), lam({ color: b % 2 ? '#cfc198' : '#7b8b52' }));
+        blade.position.set(tx + Math.cos(ang) * .12 * sc, baseY + .24 * sc, tz + Math.sin(ang) * .12 * sc);
+        blade.rotation.set(Math.sin(ang) * lean, 0, -Math.cos(ang) * lean);
+        g.add(blade);
+      }
+    }
+    // Banco monolítico de hormigón sin respaldo (lado derecho mirando al sur, más cerca del camino)
+    const bx0 = 12.55, bz0 = -1.48;
+    bx(g, bx0, baseY, bz0, 1.94, .37, .42, '#b6b8b5');          // base de hormigón retraída
+    bx(g, bx0, baseY + .37, bz0, 2.18, .13, .58, '#cbccc9');    // losa gruesa de asiento sobresaliendo
+
+    // Ermita / Gruta de la Virgen (lado izquierdo mirando al sur, frente mirando a Ruta 18 / -z)
+    const vx = 15.1, vz = -1.62;
+    const vg = new THREE.Group();
+    vg.position.set(vx, baseY, vz);
+    vg.rotation.y = Math.PI;   // +z local mira hacia -z de g (hacia la Ruta 18 y el piso de hormigón)
+    // Pedestal blanco revocado + cornisa sobresaliente
+    bx(vg, 0, 0, 0, .78, .88, .62, '#ecece6');
+    bx(vg, 0, .88, 0, .88, .065, .70, '#ddddda');
+    // Caja del nicho (fondo y laterales blancos + interior celeste pálido)
+    bx(vg, 0, .945, -.25, .76, .68, .10, '#ecece6');            // pared trasera
+    bx(vg, -.33, .945, .02, .10, .68, .48, '#ecece6');          // lateral izquierdo
+    bx(vg, .33, .945, .02, .10, .68, .48, '#ecece6');           // lateral derecho
+    bx(vg, 0, .945, .02, .56, .04, .46, '#dfe3e6');             // piso del nicho
+    bx(vg, 0, .985, -.195, .56, .62, .02, '#a7c3d6');           // fondo celeste interior
+    bx(vg, -.27, .985, .02, .02, .62, .42, '#b2cce0');          // pared lateral interior celeste
+    bx(vg, .27, .985, .02, .02, .62, .42, '#b2cce0');
+    // Tímpano triangular blanco debajo del techo a dos aguas
+    const gabShape = new THREE.Shape();
+    gabShape.moveTo(-.38, 0); gabShape.lineTo(.38, 0); gabShape.lineTo(0, .34); gabShape.closePath();
+    const gabGeo = new THREE.ExtrudeGeometry(gabShape, { depth: .56, bevelEnabled: false });
+    const gabMesh = new THREE.Mesh(gabGeo, lam({ color: '#ecece6' }));
+    gabMesh.position.set(0, 1.625, -.30);
+    gabMesh.castShadow = gabMesh.receiveShadow = true;
+    vg.add(gabMesh);
+    // Triángulo celeste / vidrio superior en el frente del tímpano
+    const triIn = new THREE.Shape();
+    triIn.moveTo(-.26, 0); triIn.lineTo(.26, 0); triIn.lineTo(0, .22); triIn.closePath();
+    const triMesh = new THREE.Mesh(new THREE.ShapeGeometry(triIn), lam({ color: '#8fb4cc' }));
+    triMesh.position.set(0, 1.64, .268);
+    vg.add(triMesh);
+    // Techo a dos aguas de tejas rojizas + cumbrera revocada
+    const slopeAng = Math.atan2(.34, .38);
+    for (const s of [-1, 1]){
+      const rf = new THREE.Mesh(new THREE.BoxGeometry(.60, .065, .74), lam({ color: '#c4523b' }));
+      rf.position.set(s * .23, 1.79, -.01);
+      rf.rotation.z = -s * slopeAng;
+      rf.castShadow = rf.receiveShadow = true;
+      vg.add(rf);
+    }
+    const ridge = new THREE.Mesh(new THREE.CylinderGeometry(.065, .065, .74, 10), lam({ color: '#d8d6cf' }));
+    ridge.rotation.x = Math.PI / 2;
+    ridge.position.set(0, 1.98, -.01);
+    vg.add(ridge);
+    // Puerta vidriada con marco metálico celeste grisáceo + candadito
+    const fr = '#8da5b6';
+    bx(vg, 0, 1.60, .265, .60, .035, .025, fr);
+    bx(vg, 0, .96, .265, .60, .035, .025, fr);
+    bx(vg, -.285, .96, .265, .035, .67, .025, fr);
+    bx(vg, .285, .96, .265, .035, .67, .025, fr);
+    bx(vg, .315, 1.24, .275, .04, .055, .03, '#4e555c');        // candadito
+    const glDoor = new THREE.Mesh(
+      new THREE.PlaneGeometry(.54, .61),
+      lam({ color: '#cce4f4', transparent: true, opacity: .28, side: THREE.DoubleSide, depthWrite: false })
+    );
+    glDoor.position.set(0, 1.29, .265);
+    vg.add(glDoor);
+    // Imagen de la Virgen adentro del nicho (pedestal + túnica blanca + manto celeste + cabeza + aureola dorada + florcitas)
+    bx(vg, 0, .985, -.02, .20, .09, .18, '#f3f3ef');
+    const robe = new THREE.Mesh(new THREE.ConeGeometry(.095, .36, 12), lam({ color: '#f2f4f7' }));
+    robe.position.set(0, 1.255, -.02); vg.add(robe);
+    const mantle = new THREE.Mesh(new THREE.CylinderGeometry(.062, .105, .30, 12, 1, false, -Math.PI * .75, Math.PI * 1.5), lam({ color: '#7eaed8', side: THREE.DoubleSide }));
+    mantle.position.set(0, 1.23, -.025); mantle.rotation.y = Math.PI; vg.add(mantle);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(.046, 10, 8), lam({ color: '#e9c8ad' }));
+    head.position.set(0, 1.445, -.01); vg.add(head);
+    const veil = new THREE.Mesh(new THREE.SphereGeometry(.052, 10, 8, 0, Math.PI * 2, 0, Math.PI * .62), lam({ color: '#f4f6f8' }));
+    veil.position.set(0, 1.45, -.02); vg.add(veil);
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(.055, .009, 6, 16), lam({ color: '#e6be4c' }));
+    halo.position.set(0, 1.47, -.045); vg.add(halo);
+    // Florcitas y ofrendas al pie de la Virgen y un ramito bajo el alero izquierdo
+    for (const [fx, fy, fz, col] of [[-.15, 1.01, .09, '#e06d88'], [.14, 1.01, .11, '#f0d25c'], [-.06, 1.01, .15, '#ffffff'], [.07, 1.01, .14, '#d9534f'], [-.34, 1.66, .27, '#d97b93'], [-.29, 1.68, .28, '#e8b6c2']]){
+      const fl = new THREE.Mesh(new THREE.DodecahedronGeometry(.032, 0), lam({ color: col }));
+      fl.position.set(fx, fy, fz); vg.add(fl);
+    }
+    g.add(vg);
+
+    // Alambrado rural con postes de madera vieja detrás de la plazoleta
+    for (let x = 10.2; x <= 16.4; x += 1.55){
+      poleIn(g, [x, -.15, -.38], [x + (x > 15 ? -.06 : .03), 1.02, -.38], .055, '#6e6050');
+    }
+    for (const wy of [.32, .62, .90]) poleIn(g, [10.2, wy, -.38], [16.4, wy, -.38], .009, '#8b9094');
+
+    // Colisiones del banco y la ermita en coordenadas del mundo
+    const ca = Math.cos(pang), sa = Math.sin(pang);
+    const toW = (lx, lz) => [px + lx * ca + lz * sa, pz - lx * sa + lz * ca];
+    const [bwx, bwz] = toW(bx0, bz0), [vwx, vwz] = toW(vx, vz);
+    addCol(bwx - 1.12, bwz - .32, bwx + 1.12, bwz + .32);
+    addCol(vwx - .48, vwz - .42, vwx + .48, vwz + .42);
+  }
   // cartel de 60
   const sg = group(px + 5.6, pz + 30, Math.PI);
   poleIn(sg, [0, 0, 0], [0, 2.2, 0], .04, '#9aa0a6');
