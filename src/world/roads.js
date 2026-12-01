@@ -357,16 +357,27 @@ function drawSeg(s){
   if (st.median){
     if (s.s1 <= 117.5){
       // del mástil hacia afuera: cantero angosto con bolas de luz repartidas de forma pareja
-      strip(0, 1.36, t0 + .18, t1 - .18, .225, '#d6d1c6');
-      for (const sg of [-1, 1]) curb(sg * .74, .12, .135, t0, t1, '#cfc9bd');
-      for (const u of [t0 + .1, t1 - .1]) curbEnd(u, -.8, .8, .135, '#cfc9bd');
-      carBlock(-.8, .8, t0, t1);
-      const nb = Math.max(1, Math.round((t1 - t0 - 2) / 5.6));
-      for (let k = 0; k <= nb; k++){
-        const u = t0 + 1 + (t1 - t0 - 2) * (k / nb);
-        const [x, z] = P(u, 0);
-        balls.add(x, .74, z, .5, .5, .5, 0, '#f3f1ea');
-        addCol(x - .5, z - .5, x + .5, z + .5);
+      // y con hueco de cruce vehicular en la calle de la Comuna / Sagarduy (z = -396.75) para seguir recto
+      const drawBallSpan = (a0, a1) => {
+        if (a1 - a0 < 2) return;
+        strip(0, 1.36, a0 + .18, a1 - .18, .225, '#d6d1c6');
+        for (const sg of [-1, 1]) curb(sg * .74, .12, .135, a0, a1, '#cfc9bd');
+        for (const u of [a0 + .1, a1 - .1]) curbEnd(u, -.8, .8, .135, '#cfc9bd');
+        carBlock(-.8, .8, a0, a1);
+        const nb = Math.max(1, Math.round((a1 - a0 - 2) / 5.6));
+        for (let k = 0; k <= nb; k++){
+          const u = a0 + 1 + (a1 - a0 - 2) * (k / nb);
+          const [x, z] = P(u, 0);
+          balls.add(x, .74, z, .5, .5, .5, 0, '#f3f1ea');
+          addCol(x - .5, z - .5, x + .5, z + .5);
+        }
+      };
+      const gap0 = -402.0, gap1 = -391.5;   // cruce vehicular frente a la calle entre Comuna y Plaza del Festival (Sagarduy)
+      if (t0 < gap0 && t1 > gap1){
+        drawBallSpan(t0, gap0);
+        drawBallSpan(gap1, t1);
+      } else {
+        drawBallSpan(t0, t1);
       }
     } else {
       // del mástil hacia la vía: canteros con palmeras repartidos de forma uniforme (sin tramos verdes vacíos en las puntas)
