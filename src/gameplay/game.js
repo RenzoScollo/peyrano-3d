@@ -235,19 +235,19 @@ const CAR_DEFS = {
   // la más básica: sin turbo, 120 km/h, tracción delantera; alta, así que vuelca antes que las demás
   kangoo: { name: 'Renault Kangoo de la Comuna', icon: '🚙', desc: 'La más básica: sin turbo, 120 km/h, tracción delantera; alta, vuelca antes que las demás.', make: makeKangoo, color: 0xf2c40f, mass: 1150, chY: .72, conn: -.145, wheelR: .32, wx: .78, wzf: 1.3, wzr: -1.3,
     stiff: 38, rest: .32, relax: 2.6, comp: 4.4, travel: .3, shapes: [[.85, .3, 1.98, 0, -.1, 0], [.83, .46, 1.5, 0, .66, -.45]],
-    engine: 5200, vmax: 33, turbo: null, drive: 'fwd', gripF: 1.7, gripR: 1.7, hand: .9, brakeK: 1.0, roll: .4, rollFast: .3, rollFrom: 85, steer: .58, dmg: 1, len: 4, light: [.85, 2.15], flipK: 1 },
+    engine: 5200, vmax: 33, turbo: null, drive: 'fwd', gripF: 1.7, gripR: 1.7, hand: .9, brakeK: 1.0, roll: .20, rollFast: .14, rollFrom: 100, steer: .58, dmg: 1, len: 4, light: [.85, 2.15], flipK: 1 },
   // viejito: suspensión blanda que se hamaca y cola suelta (derrapa fácil); sin turbo, 140 km/h; la chapa se abolla más
   r12: { name: 'Renault 12', icon: '🚘', desc: 'El viejito: suspensión blanda que se hamaca y cola suelta que derrapa fácil; sin turbo, 140 km/h; se abolla más.', make: makeR12, color: 0x9fb3cf, mass: 950, chY: .62, conn: -.112, wheelR: .3, wx: .72, wzf: 1.25, wzr: -1.27,
     stiff: 22, rest: .32, relax: 1.5, comp: 2.3, travel: .34, shapes: [[.82, .25, 2.15, 0, 0, 0], [.74, .24, .95, 0, .51, -.15]],
-    engine: 3900, vmax: 39, turbo: null, drive: 'fwd', gripF: 1.65, gripR: 1.3, hand: .8, brakeK: .92, roll: .45, rollFast: .3, rollFrom: 88, steer: .6, dmg: 1.15, len: 4.4, light: [.72, 2.2], flipK: .85 },
-  // la más rápida: tracción trasera, turbo grande (210 km/h, 260 con turbo), baja, pesada y con mucho agarre: no se levanta al frenar
+    engine: 3900, vmax: 39, turbo: null, drive: 'fwd', gripF: 1.65, gripR: 1.3, hand: .8, brakeK: .92, roll: .22, rollFast: .14, rollFrom: 105, steer: .6, dmg: 1.15, len: 4.4, light: [.72, 2.2], flipK: .85 },
+  // la más rápida: tracción trasera, turbo grande (210 km/h, 260 con turbo), baja, pesada y con mucho agarre: no se levanta al doblar ni frenar
   supra: { name: 'Toyota Supra MK4', icon: '🏎️', desc: 'La más rápida: tracción trasera, turbo grande (210 km/h, 260 con turbo), baja y con mucho agarre, casi no vuelca.', make: makeSupra, color: 0x121315, mass: 1850, chY: .5, conn: .035, wheelR: .33, wx: .8, wzf: 1.4, wzr: -1.32,
     stiff: 72, rest: .25, relax: 4.0, comp: 6.2, travel: .20, shapes: [[.9, .18, 2.22, 0, .04, 0], [.75, .18, .9, 0, .4, -.25]],
-    engine: 12600, vmax: 58, turbo: { vmax: 72, k: 1.6 }, drive: 'rwd', gripF: 2.15, gripR: 2.05, hand: .8, brakeK: 1.08, downforce: .0022, roll: .24, rollFast: .2, rollFrom: 165, steer: .52, dmg: 1, len: 4.6, light: [.62, 2.25], flipK: 1.2 },
+    engine: 12600, vmax: 58, turbo: { vmax: 72, k: 1.6 }, drive: 'rwd', gripF: 2.15, gripR: 2.05, hand: .8, brakeK: 1.08, downforce: .0032, roll: .05, rollFast: .04, rollFrom: 195, steer: .52, dmg: 1, len: 4.6, light: [.62, 2.25], flipK: 1.2 },
   // la tanque: 4x4, pesada, ruedas grandes y suspensión alta (cordones y rampas sin drama); turbo diésel; los choques la dañan menos
   ranger: { name: 'Ford Ranger 2018', icon: '🛻', desc: 'La tanque: 4x4, pesada, ruedas grandes y suspensión alta; turbo diésel; los choques la dañan menos.', make: makeRanger, color: 0x4d5054, mass: 2100, chY: .95, conn: -.182, wheelR: .4, wx: .82, wzf: 1.65, wzr: -1.55,
     stiff: 30, rest: .45, relax: 2.4, comp: 4.2, travel: .4, shapes: [[.93, .31, 2.65, 0, 0, 0], [.9, .33, 1.05, 0, .65, .25], [.06, .2, 1.0, .87, .5, -1.55], [.06, .2, 1.0, -.87, .5, -1.55], [.9, .2, .05, 0, .5, -2.6]],
-    engine: 9000, vmax: 47, turbo: { vmax: 54, k: 1.35 }, drive: 'awd', gripF: 1.9, gripR: 1.9, hand: .95, brakeK: 1.08, roll: .25, rollFast: .3, rollFrom: 100, steer: .52, dmg: .55, len: 5.4, light: [1.12, 2.7], flipK: 2.1 }
+    engine: 9000, vmax: 47, turbo: { vmax: 54, k: 1.35 }, drive: 'awd', gripF: 1.9, gripR: 1.9, hand: .95, brakeK: 1.08, roll: .14, rollFast: .10, rollFrom: 120, steer: .52, dmg: .55, len: 5.4, light: [1.12, 2.7], flipK: 2.1 }
 };
 const cars = [];
 let cur = null, car = null, CAR = null, chassis = null, vehicle = null;   // el auto actual (el que manejás o el último que manejaste)
@@ -506,17 +506,16 @@ world.addEventListener('preStep', () => {
     const ch = c.chassis, s = c.state, q = ch.quaternion, upY = 1 - 2 * (q.x * q.x + q.z * q.z);
     const onWheels = c.vehicle.wheelInfos.some(w => w.isInContact);
     if (upY > .8 && !onWheels) ch.applyForce(new CANNON.Vec3(0, ch.mass * 9.82 * .35, 0));
-    // Carga aerodinámica y estabilidad de cabeceo (evita que el Supra se levante de cola al frenar a fondo)
-    if (upY > .85 && onWheels){
+    // Carga aerodinámica, barra estabilizadora (anti-rolido) y control de cabeceo
+    if (upY > .82 && onWheels){
       if (c.def.downforce){
         const v2 = ch.velocity.x * ch.velocity.x + ch.velocity.z * ch.velocity.z;
-        ch.applyForce(new CANNON.Vec3(0, -ch.mass * Math.min(22, v2 * c.def.downforce), 0));
+        ch.applyForce(new CANNON.Vec3(0, -ch.mass * Math.min(28, v2 * c.def.downforce), 0));
       }
-      if (c.braking){
-        const locAv = q.inverse().vmult(ch.angularVelocity);
-        locAv.x *= .72; // amortigua el cabeceo al frenar fuerte
-        ch.angularVelocity.copy(q.vmult(locAv));
-      }
+      const locAv = q.inverse().vmult(ch.angularVelocity);
+      locAv.z *= c.key === 'supra' ? .62 : .80;   // barra estabilizadora: evita que se levanten de costado al doblar rápido
+      if (c.braking) locAv.x *= .72;              // amortigua el cabeceo al frenar fuerte
+      ch.angularVelocity.copy(q.vmult(locAv));
     }
     if (upY < .7){ const av = ch.angularVelocity, m = av.length(); if (m > TUNE.spinMax) av.scale(TUNE.spinMax / m, av); if (ch.velocity.y > 3) ch.velocity.y = 3; }
     if (s.flipInput){ ch.applyTorque(ch.quaternion.vmult(new CANNON.Vec3(0, 0, s.flipInput * TUNE.flipTorque * c.def.flipK * (upY < -.5 ? TUNE.flipRoof : 1)))); s.flipping = 1.2; }
@@ -860,8 +859,8 @@ function controlCar(c, dt, me){
   // a más velocidad el agarre tira más del auto hacia el costado: doblar a fondo muy rápido lo puede volcar
   const rollK = d.roll + d.rollFast * Math.min(1, Math.max(0, (Math.abs(speed) * 3.6 - d.rollFrom) / TUNE.rollSpan));
   vh.wheelInfos.forEach((w, i) => { const rear = i > 1; w.frictionSlip = rear ? (hand ? d.hand : d.gripR) : d.gripF; w.rollInfluence = rollK; if (rear && hand) vh.setBrake(Math.max(brake, 145 * d.mass / 1150), i); });
-  // volante: rápido de reacción; a más velocidad gira menos
-  const maxSteer = d.steer / (1 + Math.abs(speed) * .035);
+  // volante: rápido de reacción; a más velocidad gira más progresivo y estable
+  const maxSteer = d.steer / (1 + Math.abs(speed) * .045);
   s.steer += (st * maxSteer - s.steer) * (1 - Math.exp(-(st ? 8 : 12) * dt));
   vh.setSteeringValue(STEER_SIGN * s.steer, 0); vh.setSteeringValue(STEER_SIGN * s.steer, 1);
   if (me){   // nafta: tanque lleno ≈ 9 km, el turbo gasta más

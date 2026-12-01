@@ -477,10 +477,10 @@ export function buildFestivalMonguillot(ctx) {
     for (const z of [-416.3, -420.1, -424.1, -427.9]) { poleIn(group(-13.8, z), [0, 0, 0], [0, 2.95, 0], .06, '#8a8a86'); addCol(-13.9, z - .1, -13.7, z + .1); }
     for (const z of [-418.9, -423.2]) { const m = group(-14.3, z); bx(m, 0, 0, 0, .45, .45, .45, '#b0603a'); addBush(-14.3, z, .4, .45); }
     bx(group(-13.75, -415.75), 0, 0, 0, .45, 1.6, .45, LAD);                                                                   // pilar de ladrillo
-    // techo de chapa a cuatro aguas: tapa todo el frente (con la galería) pero no el hueco de la puerta del costado
+    // techo de chapa a cuatro aguas: tapa todo el frente (con la galería) pero no el hueco de la puerta del costado (apoyado por encima de la cornisa en 3.12 para evitar Z-fighting)
     { const geo = new THREE.ConeGeometry(1, 1.4, 4, 1); geo.rotateY(Math.PI / 4); const m = new THREE.Mesh(geo, lam({ color: '#a9b0b4' }));
-      m.scale.set(11.2 / Math.SQRT2, 1, 12.9 / Math.SQRT2); m.position.set(-18.9, 3.0 + .7, -422.0); scene.add(m); }
-    bx(group((XN + XB) / 2, (ZK + ZM2) / 2), 0, 3.0, 0, XN - XB + .3, .12, ZK - ZM2 + .2, '#a9b0b4');
+      m.scale.set(11.2 / Math.SQRT2, 1, 12.9 / Math.SQRT2); m.position.set(-18.9, 3.12 + .7, -422.0); scene.add(m); }
+    bx(group((XN + XB) / 2, (ZK + ZM2) / 2), 0, 3.125, 0, XN - XB + .3, .08, ZK - ZM2 + .2, '#a9b0b4');
     // tapial que separa la casa del baldío de la bandera (no es la misma casa)
     { const t = group(-24, ZS + .15); bx(t, 0, 0, 0, 20.8, 2.3, .25, '#e6dfd2'); bx(t, 0, 2.3, 0, 20.9, .08, .32, '#cfc8ba'); addCol(-34.4, ZS - .15, -13.6, ZS + .15); }
     { const sg = group(-12.3, -430.6); poleIn(sg, [0, 0, 0], [0, 2.9, 0], .04, '#1f3a8a'); signIn(sg, 'Av Centenario 1000-1100', 0, 2.65, .03, 1.5, .25, '#1f3a8a', '#ffffff', Math.PI / 2);
