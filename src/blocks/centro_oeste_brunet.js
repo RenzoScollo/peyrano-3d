@@ -522,35 +522,49 @@ export function buildCentroOesteBrunet(ctx) {
   // playón de cemento (con vereda sin cordón sobre Brunet y la avenida) y manchas de tierra
   // forma (dibujo del usuario): playón en L abierto a las dos calles; atrás, el frente del galpón mira a la avenida (x = -31, de Brunet a z -26.6),
   // escalón hasta x -26.2 y la pared norte del edificio de la avenida (z = -24) hasta la esquina de la avenida
-  flat.rect(-31, -39.5, -13.5, -24, .07, '#c9c5ba'); flat.rect(-31, -43, -13.5, -39.5, .2058, '#c9c5ba'); flat.rect(-13.5, -43, -9, -24, .2058, '#c9c5ba');
+  // playón de cemento continuo (con zócalo/rampa en el escalón de vereda para que nunca asome línea verde!)
+  flat.rect(-31, -40.2, -12.8, -24, .07, '#c9c5ba'); flat.rect(-31, -43, -13.5, -39.5, .2058, '#c9c5ba'); flat.rect(-13.5, -43, -9, -24, .2058, '#c9c5ba');
+  { const sk = group(0, 0);
+    bx(sk, -13.5, .06, -31.75, .08, .146, 15.5, '#c1bdb2');
+    bx(sk, -22.25, .06, -39.5, 17.5, .146, .08, '#c1bdb2'); }
   for (const [x, z, w, d] of [[-27, -36, 2.4, 1.2], [-24, -38, 1.6, .9], [-19, -26.5, 2.0, 1.0], [-28.5, -30, 1.4, 1.6]]) flat.rect(x - w / 2, z - d / 2, x + w / 2, z + d / 2, .075, '#a89a7a');
   flat.rect(-54, -29, -44, -13, .06, '#a8a088'); mapRects.push([-31, -39.5, -13.5, -24, '#c9c5ba']);
   // KIOSCO "Lo del Ariga" (vieja estación de servicio estilo racionalista / art-decó):
   // casilla blanca con esquinas delanteras redondeadas, zócalo rojo, ventanas curvas con reja, puerta enmarcada en rojo,
-  // alero curvo volado con 3 nervaduras rojas en la trompa, columna chata sobre isla redondeada con defensas rojas,
+  // alero curvo volado de UNA sola pieza extruida (cero Z-fighting!), 3 nervaduras rojas, columna chata sobre isla redondeada única,
   // aleta dorsal curva ascendente (ExtrudeGeometry) y torrecita de hierro oxidado (fotos 1, 2 y 4)
   { const g = group(-19.2, -31.0, 2.5);   // local +z = hacia la esquina (+x, -z)
-    // alero volado redondeado + 3 nervaduras rojas curvas en la trompa + letras "ESTACION DE SERVICIO"
-    bx(g, 0, 3.44, 2.35, 4.35, .24, 5.4, '#ece9e2');
-    cylIn(g, 0, 3.56, 5.05, 2.18, .24, '#ece9e2');
-    bx(g, 0, 3.68, 2.35, 4.42, .08, 5.45, '#d5d1c7');
-    cylIn(g, 0, 3.72, 5.05, 2.21, .08, '#d5d1c7');
-    for (const rx of [-.55, 0, .55]) {   // 3 aletas/nervaduras rojas aerodinámicas en la punta del alero
-      bx(g, rx, 3.56, 6.45, .14, .34, 1.35, '#a84434');
-      bx(g, rx, 3.76, 6.15, .14, .18, 1.55, '#c2523d');
+    // alero volado redondeado en UNA sola extrusión por capa (cero solapes entre caja y cilindro!)
+    const extrudeAlero = (hw, z0, zArc, y0, h, col) => {
+      const sh = new THREE.Shape();
+      sh.moveTo(-hw, -z0); sh.lineTo(hw, -z0); sh.lineTo(hw, -zArc);
+      sh.absarc(0, -zArc, hw, 0, -Math.PI, true);
+      sh.lineTo(-hw, -z0);
+      const m = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false, curveSegments: 24 }), lam({ color: col }));
+      m.rotation.x = -Math.PI / 2; m.position.y = y0; m.castShadow = m.receiveShadow = true; g.add(m);
+    };
+    extrudeAlero(2.18, -.35, 5.05, 3.44, .24, '#ece9e2');
+    extrudeAlero(2.22, -.38, 5.05, 3.68, .08, '#d5d1c7');
+    // 3 aletas/nervaduras rojas escalonadas sin solaparse entre sí (apoyadas limpiamente sobre y = 3.76)
+    for (const rx of [-.55, 0, .55]) {
+      bx(g, rx, 3.76, 6.20, .14, .14, 1.65, '#a84434');
+      bx(g, rx, 3.90, 6.02, .14, .12, 1.32, '#c2523d');
     }
-    // columna central estilizada + isla redondeada de hormigón + defensas tubulares rojas en U
+    // columna central estilizada + isla redondeada de hormigón de UNA sola pieza (cero Z-fighting!) + defensas tubulares rojas en U
     bx(g, 0, .14, 4.1, .34, 3.30, .58, '#ece9e2');
-    bx(g, 0, 0, 4.1, 4.2, .14, 1.0, '#d8d4ca');
-    for (const sx of [-2.1, 2.1]) cylIn(g, sx, .07, 4.1, .50, .14, '#d8d4ca');
+    { const sh = new THREE.Shape();
+      sh.moveTo(-2.1, -4.6); sh.lineTo(2.1, -4.6); sh.absarc(2.1, -4.1, .50, -Math.PI / 2, Math.PI / 2, false);
+      sh.lineTo(-2.1, -3.6); sh.absarc(-2.1, -4.1, .50, Math.PI / 2, Math.PI * 1.5, false);
+      const isl = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: .14, bevelEnabled: false, curveSegments: 16 }), lam({ color: '#d8d4ca' }));
+      isl.rotation.x = -Math.PI / 2; isl.castShadow = isl.receiveShadow = true; g.add(isl); }
     for (const x of [-2.05, 2.05]) {
       for (const z of [3.82, 4.38]) poleIn(g, [x, .14, z], [x, .78, z], .038, RJ);
       bx(g, x, .76, 4.1, .08, .06, .66, RJ);
     }
     colLocal(g, -.32, 3.7, .32, 4.5, null);
-    // letras "ESTACION DE SERVICIO" sobre el borde del alero + antena fina
-    { const L = textoPlano('ESTACION DE SERVICIO', 4.6, .62, '#62666a', 'bold 92px Arial'); L.position.set(0, 4.02, 5.95); g.add(L); }
-    for (const lx of [-1.7, -.6, .6, 1.7]) poleIn(g, [lx, 3.76, 5.92], [lx, 4.22, 5.92], .012, '#62666a');
+    // letras "ESTACION DE SERVICIO" limpiamente detrás de las 3 nervaduras rojas (z = 4.95) y arriba del alero (sin atravesar nada ni recortarse!)
+    { const L = textoPlano('ESTACION DE SERVICIO', 4.3, .56, '#62666a', 'bold 78px Arial'); L.position.set(0, 4.14, 4.95); g.add(L); }
+    for (const lx of [-1.7, -.6, .6, 1.7]) poleIn(g, [lx, 3.76, 4.92], [lx, 4.32, 4.92], .012, '#62666a');
     poleIn(g, [-1.45, 3.76, 4.4], [-1.45, 6.4, 4.4], .016, '#7a7e82');
 
     // cuerpo de la casilla con frente curvo (esquinas redondeadas estilo años 40) + anexo trasero con alerito
