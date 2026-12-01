@@ -1247,6 +1247,7 @@ function applyOpts(save = true){
   scene.fog.far = OPT.view; scene.fog.near = Math.min(250, OPT.view * .15); camera.far = OPT.view + 500; camera.fov = OPT.fov; camera.updateProjectionMatrix();
   sun.castShadow = OPT.shadows > 0;
   if (OPT.shadows > 0 && sun.shadow.mapSize.x !== OPT.shadows){ sun.shadow.mapSize.set(OPT.shadows, OPT.shadows); if (sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map = null; } }
+  renderer.shadowMap.needsUpdate = true;
   audio.setVolumes({ master: (OPT.vol ?? 70) / 100, vehicles: (OPT.volVeh ?? 80) / 100, ambient: (OPT.volAmb ?? 70) / 100, muted: !!OPT.mute });
   document.body.classList.toggle('nomini', !OPT.mini); document.body.classList.toggle('nohelp', !OPT.help); document.body.classList.toggle('nostreet', !OPT.street);
   if (save) try { localStorage.setItem('peyrano-opciones', JSON.stringify(OPT)); } catch (e) {}
@@ -2218,33 +2219,46 @@ function mergeStaticMeshes(){
     scene.updateMatrixWorld(true);
     snap().forEach((s, i) => { const b = base[i]; if (s[1] !== b[1] || s[2] !== b[2] || s[0].some((v, k) => Math.abs(v - b[0][k]) > 1e-6)) moving.add(cands[i]); });
   }
-  // agrupar por material (color, brillo, caras, sombras) y por zona
-  const CH = 120, buckets = new Map(), v = new THREE.Vector3();
+  // agrupar por zona y por tipo de material. El color va en cada vértice, así todas las piezas de una zona con el mismo tipo
+  // de material salen en UNA sola malla (menos llamadas de dibujo, sobre todo en el pase de sombras).
+  // Los materiales que cambian solos (brillo de noche, focos) quedan agrupados por material, como antes, para que sigan cambiando.
+  const CH = 150, buckets = new Map(), v = new THREE.Vector3();
+  const liveMats = new Set(ctx.warmBulbMats || []);
+  const vcMats = new Map();
+  const vcMat = (m, key) => { let mm = vcMats.get(key); if (!mm){ mm = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, side: m.side, flatShading: m.flatShading, depthWrite: m.depthWrite,
+    polygonOffset: m.polygonOffset, polygonOffsetFactor: m.polygonOffsetFactor, polygonOffsetUnits: m.polygonOffsetUnits }); vcMats.set(key, mm); } return mm; };
   for (const o of cands){
     if (moving.has(o) || !effVis(o) || o.matrixWorld.determinant() <= 0) continue;
     const m = o.material;
     v.setFromMatrixPosition(o.matrixWorld);
-    const key = [m.color.getHex(), m.emissive.getHex(), m.emissiveIntensity, m.side, m.flatShading ? 1 : 0, m.depthWrite ? 1 : 0,
-      m.polygonOffset ? m.polygonOffsetFactor + ',' + m.polygonOffsetUnits : 0, o.castShadow ? 1 : 0, o.receiveShadow ? 1 : 0,
-      Math.floor(v.x / CH), Math.floor(v.z / CH)].join('|');
-    let b = buckets.get(key); if (!b) buckets.set(key, b = { mat: m, cast: o.castShadow, recv: o.receiveShadow, list: [] });
+    const live = liveMats.has(m) || m.emissive.getHex() !== 0;
+    const kind = [m.side, m.flatShading ? 1 : 0, m.depthWrite ? 1 : 0, m.polygonOffset ? m.polygonOffsetFactor + ',' + m.polygonOffsetUnits : 0].join('|');
+    const key = [live ? 'M' + m.uuid : 'V' + kind, o.castShadow ? 1 : 0, o.receiveShadow ? 1 : 0, Math.floor(v.x / CH), Math.floor(v.z / CH)].join('|');
+    let b = buckets.get(key); if (!b) buckets.set(key, b = { mat: live ? m : vcMat(m, kind), vc: !live, cast: o.castShadow, recv: o.receiveShadow, list: [] });
     b.list.push(o);
   }
   let before = 0, after = 0;
   for (const b of buckets.values()){
-    if (b.list.length < 2) continue;
+    if (b.list.length < 2 && !b.vc) continue;
     const geos = []; let n = 0;
     for (const o of b.list){
       const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
       if (!g.attributes.normal) g.computeVertexNormals();
       g.applyMatrix4(o.matrixWorld);
+      g.userData.col = o.material.color;
       geos.push(g); n += g.attributes.position.count;
     }
-    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3); let off = 0;
-    for (const g of geos){ pos.set(g.attributes.position.array, off); nor.set(g.attributes.normal.array, off); off += g.attributes.position.count * 3; g.dispose(); }
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = b.vc ? new Float32Array(n * 3) : null; let off = 0;
+    for (const g of geos){
+      const cnt = g.attributes.position.count;
+      pos.set(g.attributes.position.array, off); nor.set(g.attributes.normal.array, off);
+      if (col){ const c = g.userData.col; for (let i = 0; i < cnt; i++){ col[off + i * 3] = c.r; col[off + i * 3 + 1] = c.g; col[off + i * 3 + 2] = c.b; } }
+      off += cnt * 3; g.dispose();
+    }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    if (col) geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     geo.computeBoundingBox(); geo.computeBoundingSphere();
     const mm = new THREE.Mesh(geo, b.mat);
     mm.castShadow = b.cast; mm.receiveShadow = b.recv; mm.matrixAutoUpdate = false;
@@ -2649,6 +2663,29 @@ races = createRaces({
   },
 });
 
+/* =========================================================
+   Sombras a demanda: el pase de sombras (redibujar el pueblo desde el sol) era lo más caro de cada cuadro.
+   Ahora se rehace solo si se movió el sol / la cámara de sombras o algo que da sombra (vos, autos, helicóptero,
+   otros jugadores, muñeco, explosiones); las cosas animadas (banderas, aspas) se refrescan 4 veces por segundo.
+   ========================================================= */
+renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.needsUpdate = true;
+let shPrev = [], shT = 0;
+function shadowTick(dt){
+  const v = [sun.position.x, sun.position.y, sun.position.z];
+  const add = o => { v.push(o.position.x, o.position.y, o.position.z, o.quaternion.x, o.quaternion.y, o.quaternion.z, o.quaternion.w); };
+  if (P.g.visible){ add(P.g); v.push(phase, P.g.rotation.y); }
+  for (const c of cars) add(c.model.g);
+  if (heli.spawned){ add(HELI.g); v.push(HELI.mainRotor ? HELI.mainRotor.rotation.y : 0); }
+  for (const pt of rag.parts) add(pt.mesh);
+  for (const rm of mp.getRemoteMarkers()) v.push(rm.x, rm.z);
+  let changed = v.length !== shPrev.length || explosions.length > 0;
+  if (!changed) for (let i = 0; i < v.length; i++) if (Math.abs(v[i] - shPrev[i]) > 1e-3){ changed = true; break; }
+  shT += dt;
+  if (changed || shT > .25){ renderer.shadowMap.needsUpdate = true; shT = 0; }
+  shPrev = v;
+}
+
 const clock = new THREE.Clock();
 function loop(){
   const dt = Math.min(clock.getDelta(), .05);
@@ -2661,7 +2698,7 @@ function loop(){
       HELI.light.intensity = (!heli.spawned || heli.broken) ? 0 : ctx.dayNight.state.nightFactor * 75;
     }
     for (const a of anims) a(t, dt);
-    renderer.render(scene, camera);
+    shadowTick(dt); renderer.render(scene, camera);
     drawMini();
     if (bigOpen) drawBig();
   } else if (GS === 'menu'){
@@ -2672,9 +2709,9 @@ function loop(){
       HELI.light.intensity = (!heli.spawned || heli.broken) ? 0 : ctx.dayNight.state.nightFactor * 75;
     }
     for (const a of anims) a(t, dt);
-    renderer.render(scene, camera);
+    shadowTick(dt); renderer.render(scene, camera);
   } else if (pauseDirty){   // pausa: el mundo queda quieto; se redibuja solo si cambia algo (opciones, tamaño de ventana)
-    renderer.render(scene, camera); pauseDirty = false;
+    renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); pauseDirty = false;
   }
   DBG.frame();
   requestAnimationFrame(loop);
