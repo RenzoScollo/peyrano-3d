@@ -52,6 +52,7 @@ const LAV_ER_MONG_POLY = [[66.5, -429.5], [89.6, -429.5], [89.6, -350.5], [66.5,
 const CORDOBA_E_POLY =[[-89.6, -114.4], [-70, -114.4], [-70, -80], [-89.6, -80]];   // Córdoba lado este, de Dr. Brunet al Banco Macro (casas armadas a mano)
 const BRUNET_S_POLY = [[-89.6, -39.6], [-44, -39.6], [-44, -18], [-89.6, -18]];   // Dr. Brunet lado sur, del playón de Lo del Ariga a la esquina de Córdoba con el Punto Digital (casas armadas a mano)
 const ARIGA_POLY =[[-54, -39.6], [-13.4, -39.6], [-13.4, -13], [-54, -13]];   // esquina Av. Centenario y Dr. Brunet (lado sur): vieja estación de servicio con el kiosco "Lo del Ariga" (armada a mano)
+const CENT_O_BRUNET_RIOJA_POLY = [[-43, -13], [-13.4, -13], [-13.4, 42.5], [-43, 42.5]];   // Av. Centenario lado oeste, de Lo del Ariga hasta La Rioja + casa de piedra sobre La Rioja (armada a mano)
 const BRUNET_N_POLY =[[-89.6, -80], [-26, -80], [-26, -55.4], [-89.6, -55.4]];   // Dr. Brunet lado norte, de la Ferretti a la esquina de Córdoba (casas armadas a mano)
 const MANZANA_BRUNET_POLY = [[-89.6, -137], [-13.5, -137], [-13.5, -55.4], [-89.6, -55.4]];   // manzana completa Dr. Brunet / Av. Centenario / Jujuy / Córdoba (frentes e interior armados a mano)
 const JUJUY_N_POLY =[[-60.8, -137], [-13.5, -137], [-13.5, -118], [-60.8, -118]];   // Jujuy lado norte, del Banco Macro a la esquina de Av. Centenario (casas armadas a mano)
@@ -77,7 +78,9 @@ const CAR_OPEN = [[8.8, -624.5, 13.7, -586],
   [-72.3, -56, -68.7, -49.5], [-42.8, -56, -39.8, -49.5],
   [-14, -115.3, -8.5, -113.5], [-14, -106.2, -8.5, -103.6], [-14, -99.6, -8.5, -96.8], [-14, -96.4, -8.5, -93.6],
   // playón de la vieja estación "Lo del Ariga" (esquina Av. Centenario y Dr. Brunet, lado sur) y portón del edificio de al lado
-  [-31, -44.5, -13.5, -38.5], [-14, -39.5, -8.5, -18.4],
+  [-31, -44.5, -13.5, -38.5], [-14, -39.5, -8.5, -14.0],
+  // entradas vehiculares de Av. Centenario oeste (Lo del Ariga -> La Rioja) y portón de madera sobre La Rioja
+  [-14, -14.0, -8.5, -11.2], [-14, -7.8, -8.5, -1.6], [-14, 6.2, -8.5, 9.4], [-14, 20.4, -8.5, 23.4], [-14, 31.8, -8.5, 34.4], [-26.2, 41.5, -21.3, 46.0],
   // portones de Dr. Brunet lado sur (casa rosada, portón de chapa, galpón, esquina del Punto Digital)
   [-43.5, -44.5, -41, -38.5], [-53.9, -44.5, -51.4, -38.5], [-69.9, -44.5, -66.1, -38.5], [-86.1, -44.5, -83.7, -38.5],
   // portones de Córdoba lado este (portón de chapa acanalada, portón marrón, portón de reja del pasillo)
@@ -144,6 +147,7 @@ export {
   CORDOBA_E_POLY,
   BRUNET_S_POLY,
   ARIGA_POLY,
+  CENT_O_BRUNET_RIOJA_POLY,
   BRUNET_N_POLY,
   MANZANA_BRUNET_POLY,
   JUJUY_N_POLY,
