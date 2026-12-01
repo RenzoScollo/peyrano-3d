@@ -2073,7 +2073,43 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
     else if (driving && cur) placeCar(x, 0, z, car.h);
     else { pos.set(x, ADMIN.fly ? Math.max(pos.y, 0) : 0, z); vel.set(0, 0); }
   };
+  // ---- Contraseña para abrir el panel (para que en el multijugador no lo use cualquiera) ----
+  // Se guarda solo el SHA-256 de la clave; una vez que acertás queda desbloqueado mientras no cierres la pestaña.
+  const ADMIN_HASH = '72c4460a6c0a85000a8927914e0b9f42a790985bcfe96c53b341f136a84a8b4c';
+  let adminOk = (() => { try { return sessionStorage.getItem('peyrano-admin-ok') === ADMIN_HASH; } catch (e) { return false; } })();
+  const passEl = document.createElement('div');
+  passEl.id = 'adminPass';
+  passEl.style.cssText = 'position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(8,13,20,.6);z-index:60;font-family:system-ui,Segoe UI,sans-serif';
+  passEl.innerHTML = `<form style="background:#141b24;border:1px solid rgba(255,255,255,.2);border-radius:12px;padding:18px 20px;color:#fff;width:290px;box-shadow:0 10px 30px rgba(0,0,0,.5)">
+    <b style="color:#f2c21b;font-size:16px">🛠 Panel de administrador</b>
+    <div style="font-size:12px;opacity:.75;margin:6px 0 10px">Ingresá la contraseña para abrirlo.</div>
+    <input type="password" autocomplete="off" style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:7px;border:1px solid rgba(255,255,255,.3);background:#0d1218;color:#fff;font-size:14px">
+    <div class="ap-err" style="color:#ff6b5e;font-size:12px;min-height:16px;margin-top:6px"></div>
+    <div style="display:flex;gap:8px;margin-top:6px"><button type="submit" style="flex:1;padding:8px;border:0;border-radius:7px;background:#f2c21b;color:#141b24;font-weight:800;cursor:pointer">Entrar</button>
+    <button type="button" class="ap-cancel" style="flex:1;padding:8px;border:0;border-radius:7px;background:#5b6570;color:#fff;font-weight:700;cursor:pointer">Cancelar</button></div></form>`;
+  document.body.appendChild(passEl);
+  const passIn = passEl.querySelector('input'), passErr = passEl.querySelector('.ap-err');
+  let passOpen = false;
+  const sha256 = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
+  const openPass = () => {
+    passOpen = true; passEl.style.display = 'flex'; passIn.value = ''; passErr.textContent = '';
+    for (const k in keys) keys[k] = false;
+    if (document.pointerLockElement){ skipPause = true; document.exitPointerLock?.(); }
+    setTimeout(() => passIn.focus(), 0);
+  };
+  const closePass = () => { passOpen = false; passEl.style.display = 'none'; passIn.blur(); };
+  passIn.addEventListener('keydown', e => { e.stopPropagation(); if (e.code === 'Escape'){ e.preventDefault(); closePass(); } });
+  passEl.querySelector('.ap-cancel').onclick = closePass;
+  passEl.querySelector('form').addEventListener('submit', async e => {
+    e.preventDefault();
+    let h = ''; try { h = await sha256(passIn.value.trim()); } catch (err) {}
+    if (h === ADMIN_HASH){
+      adminOk = true; try { sessionStorage.setItem('peyrano-admin-ok', ADMIN_HASH); } catch (err) {}
+      closePass(); if (!ADMIN.on) toggle();
+    } else { passErr.textContent = 'Contraseña incorrecta'; passIn.select(); }
+  });
   const toggle = () => {
+    if (!ADMIN.on && !adminOk){ if (!passOpen) openPass(); return; }
     ADMIN.on = !ADMIN.on; el.style.display = ADMIN.on ? 'block' : 'none';
     if (ADMIN.on){ fillTp(); sync(); if (document.pointerLockElement) skipPause = true; document.exitPointerLock?.(); }   // soltar el mouse para el panel sin abrir la pausa
     else { closeVehMenu(); if (!flying && !driving && !riding){ pos.y = 0; vy = 0; } }
