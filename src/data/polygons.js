@@ -18,6 +18,7 @@ const ESC_BRUNET_POLY = [[-257, -39.5], [-203, -39.5], [-203, -25.5], [-231, -25
 const CASA_IRI_POLY = [[-52, -624.5], [-13.5, -624.5], [-13.5, -590], [-52, -590]];   // casa grande de ladrillo de Av. Centenario e Iriondo, enfrente de la Shell (armada a mano)
 const CENT_O_BOL_POLY = [[-52, -590], [-13.5, -590], [-13.5, -543], [-52, -543]];   // Av. Centenario lado oeste, de la casa de ladrillo de Iriondo a la esquina de Bolívar (armado a mano)
 const CENT_O_MONG_BOL_POLY = [[-45, -515], [-30, -515], [-30, -527.5], [-13.5, -527.5], [-13.5, -445.5], [-45, -445.5]];   // Av. Centenario lado oeste, de Monguillot a Bolívar (armado a mano)
+const CENT_E_MONG_BOL_POLY = [[13.5, -529.5], [33.0, -529.5], [33.0, -518.0], [27.0, -518.0], [27.0, -485.0], [41.0, -485.0], [41.0, -470.0], [33.0, -470.0], [33.0, -445.5], [13.5, -445.5]];   // Av. Centenario lado este, de Monguillot a Bolívar (armado a mano)
 const CENT_BOL_POLY = [[13.5, -582], [47, -582], [47, -543], [13.5, -543]];   // Av. Centenario lado este, de la Shell a la esquina de Bolívar (casas armadas a mano)
 const SHELL_POLY = [[12, -628], [89.5, -628], [89.5, -582], [12, -582]];   // Shell de Av. Centenario e Iriondo y patio de camiones hasta Entre Ríos (armado a mano)
 const HOGAR_POLY = [[398, -624.5], [428, -624.5], [436, -629], [479.5, -680], [479.5, -543], [398, -543]];   // cuadra San Juan / Iriondo-RP 10-S / Av. 9 de Julio / Bolívar: Hogar de Ancianos y casas de Bolívar (armada a mano)
@@ -68,6 +69,7 @@ const CAR_OPEN = [[8.8, -624.5, 13.7, -586],
   [-14, -604.6, -8.5, -600.2], [-14, -615, -8.5, -612.2], [-45.6, -629, -41, -624],   // garajes y portón de la casa de ladrillo de enfrente de la Shell
   [-14, -589.8, -8.5, -580.3], [-14, -573, -8.5, -568.6],   // portón verde con la cochera de la casa moderna y portón blanco (Av. Centenario oeste)
   [-14, -486.4, -8.5, -482.3], [-14, -503.2, -8.5, -498.3], [-26.8, -531.0, -23.4, -526.5],   // portón madera casa naranja, entrada galpón y garaje casa rosada Bolívar (Av. Centenario oeste Monguillot-Bolívar)
+  [8.5, -457.2, 14.2, -454.2], [8.5, -485.2, 14.2, -480.0], [8.5, -502.6, 14.2, -497.5], [8.5, -509.4, 14.2, -505.4], [8.5, -520.8, 14.2, -516.8], [27.5, -531.0, 31.8, -526.5],   // garajes y entradas de Av. Centenario este (Monguillot-Bolívar) y Bolívar
   [13.5, -630, 67, -624],   // playón de la Shell abierto sobre Iriondo
   [8.5, -584.9, 13.7, -579.2],   // portón de chapa al lado de la Shell sobre Av. Centenario
   [-214.8, -43.5, -211.6, -39.5], [-253.1, -43.5, -250.1, -39.5], [-266.2, -43.5, -263.2, -39.5],   // portones de Dr. Brunet: chapa blanco cerca de Santa Fe, garaje de la casa blanca y portón de madera   // portón de chapa blanco de Dr. Brunet, cerca de la esquina de Santa Fe
@@ -109,6 +111,7 @@ export {
   CASA_IRI_POLY,
   CENT_O_BOL_POLY,
   CENT_O_MONG_BOL_POLY,
+  CENT_E_MONG_BOL_POLY,
   CENT_BOL_POLY,
   SHELL_POLY,
   HOGAR_POLY,

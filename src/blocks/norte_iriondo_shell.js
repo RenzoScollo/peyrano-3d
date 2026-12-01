@@ -1079,6 +1079,402 @@ export function buildNorteIriondoShell(ctx) {
     addCol(-10.7, -528.9, -10.5, -528.7);
   }
 }
+
+// Av. Centenario lado este, entre Monguillot (z = -445.5) y Bolívar (z = -527.0) (10 fotos de Street View del usuario):
+//  · esquina Monguillot: casa moderna de ladrillo visto con faja/pilastras/zócalo blancos, porche en esquina, portón blanco con vidrios arriba y cerco ladrillo+media sombra verde
+//  · chalet de ladrillo visto con techo verde a dos aguas, galería lateral de madera y gran galpón parabólico de chapa gris atrás
+//  · casa moderna de 2 plantas blanca con piedra laja y nichos/balcón amarillo-naranja, portón de chapa gris y tapial premoldeado símil ladrillo
+//  · casa moderna blanca/gris con cochera cubierta, reja negra con puntas y palmerita cyca en la vereda
+//  · casita blanca baja con dos ventanas de postigos blancos abiertos
+//  · esquina Bolívar: casa crema/blanca y ladrillo visto con garaje blanco sobre Av. Centenario, canteritos bajos, galería baja y garaje blanco sobre Bolívar
+{
+  const g = group(0, 0), XF = 13.5, ZM = -445.5, ZB = -527.0;
+  plazaRects.push([XF, -528, 33, -518], [XF, -518, 27, -485], [XF, -485, 41, -470], [XF, -470, 33, ZM]);
+  const hsh = k => { const s = Math.sin(k * 109.3 + 29.7) * 43758.5453; return s - Math.floor(s); };
+  const arbol = (x, z, s, cols, k) => {
+    const th = 2.4 * s, cr = 2.2 * s * (.9 + hsh(k) * .22);
+    trunks.add(x, 0, z, .36 * s, th, .36 * s, 0, '#5a4634');
+    crowns.add(x, th + cr * .72, z, cr, cr * .92, cr, hsh(k + 3) * 6, cols[k % cols.length]);
+    crowns.add(x + (hsh(k + 5) - .5) * 1.2 * s, th + cr * 1.15, z + (hsh(k + 9) - .5) * 1.2 * s, cr * .68, cr * .65, cr * .68, hsh(k + 11) * 6, cols[(k + 1) % cols.length]);
+    addCol(x - .26 * s, z - .26 * s, x + .26 * s, z + .26 * s);
+  };
+  const rejaX = (x, z0, z1, y0, h, col = '#2c3034') => {
+    bx(g, x, y0, (z0 + z1) / 2, .03, .035, z1 - z0, col);
+    bx(g, x, y0 + h - .035, (z0 + z1) / 2, .03, .035, z1 - z0, col);
+    for (let z = z0; z <= z1 + .01; z += .22) bx(g, x, y0, z, .025, h, .025, col);
+    for (let y = y0 + .28; y < y0 + h - .08; y += .28) bx(g, x, y, (z0 + z1) / 2, .025, .025, z1 - z0, col);
+  };
+  const rejaZ = (x0, x1, z, y0, h, col = '#2c3034') => {
+    bx(g, (x0 + x1) / 2, y0, z, x1 - x0, .035, .03, col);
+    bx(g, (x0 + x1) / 2, y0 + h - .035, z, x1 - x0, .035, .03, col);
+    for (let x = x0; x <= x1 + .01; x += .22) bx(g, x, y0, z, .025, h, .025, col);
+    for (let y = y0 + .28; y < y0 + h - .08; y += .28) bx(g, (x0 + x1) / 2, y, z, x1 - x0, .025, .025, col);
+  };
+
+  // ---- Pasto de lotes y veredas limpias (divididas borde con borde alrededor de entradas vehiculares) ----
+  flat.rect(XF, -527, 33, -518, .065, '#6e9844');
+  flat.rect(XF, -518, 27, -485, .065, '#6e9844');
+  flat.rect(XF, -485, 41, -470, .065, '#6e9844');
+  flat.rect(XF, -470, 33, ZM, .065, '#6e9844');
+  // Vereda Av. Centenario este (x = 9.2 .. 13.5)
+  flat.rect(9.2, -454.2, XF, ZM, .2062, '#6f9a47');
+  flat.rect(9.2, -457.2, XF, -454.2, .2072, '#c8c2b6');   // entrada garaje esquina Monguillot
+  flat.rect(9.2, -480.0, XF, -457.2, .2062, '#6f9a47');
+  flat.rect(9.2, -485.0, XF, -480.0, .2072, '#aba292');   // entrada ripio/tierra al galpón parabólico
+  flat.rect(9.2, -491.4, XF, -485.0, .2062, '#6f9a47');
+  flat.rect(9.2, -502.4, 11.4, -491.4, .2062, '#6f9a47'); // franja pasto casa 2 plantas
+  flat.rect(11.4, -502.4, XF, -491.4, .2072, '#cbc6bc');  // playón hormigón casa 2 plantas
+  flat.rect(9.2, -505.5, XF, -502.4, .2062, '#6f9a47');   // pasto palmerita cyca
+  flat.rect(9.2, -509.2, XF, -505.5, .2072, '#cbc6bc');   // entrada cochera reja negra
+  flat.rect(9.2, -517.0, XF, -509.2, .2062, '#6f9a47');   // pasto casita blanca
+  flat.rect(9.2, -520.6, XF, -517.0, .2072, '#cac4b8');   // entrada garaje esquina Bolívar
+  flat.rect(9.2, ZB, XF, -520.6, .2062, '#6f9a47');
+  // Vereda Monguillot norte (x = 13.5 .. 33, z = -445.5 .. -442.2)
+  flat.rect(XF, ZM, 33.0, -442.2, .2062, '#6f9a47');
+  // Vereda Bolívar sur (x = 9.2 .. 33, z = -530.3 .. -527.0)
+  flat.rect(9.2, -530.3, 27.5, ZB, .2062, '#6f9a47');
+  flat.rect(27.5, -530.3, 31.8, ZB, .2072, '#cbc5b9');    // entrada garaje sobre Bolívar
+  flat.rect(31.8, -530.3, 33.0, ZB, .2062, '#6f9a47');
+
+  // ---- 1) Esquina Monguillot: casa de ladrillo visto con faja blanca, porche y cerco con media sombra verde ----
+  {
+    const LAD = '#a85a3e', BL = '#f2f1ec', z0 = -457.5, z1 = -449.0, H = 3.26;
+    // cuerpo principal detrás del porche en esquina (x = 14.0 .. 31.5, z = -457.5 .. -451.8) + ala este (x = 16.6 .. 31.5, z = -451.8 .. -449.0)
+    bx(g, 22.75, 0, -454.65, 17.5, H, 5.7, LAD);
+    bx(g, 24.05, 0, -450.4, 14.9, H, 2.8, LAD);
+    // porche abierto en esquina SO (x = 14.0 .. 16.6, z = -451.8 .. -449.0): piso, columna blanca y losa superior continua
+    bx(g, 15.3, 0, -450.4, 2.6, .18, 2.8, '#c8c2b6');
+    bx(g, 15.3, 2.74, -450.365, 2.6, .52, 2.87, BL);
+    bx(g, 14.22, .18, -449.22, .42, 2.56, .42, BL);
+    // pared fondo del porche mirando a Monguillot (+z = -451.8): revoque blanco + puerta blanca
+    bx(g, 15.3, .18, -451.77, 2.56, 2.56, .05, BL);
+    bx(g, 15.5, .18, -451.73, .92, 2.08, .04, '#e3e4e0');
+    bx(g, 15.5, 1.48, -451.70, .55, .45, .03, '#3b4248');
+    // pared interior este del porche (x = 16.6, mirando a -x): revoque blanco
+    bx(g, 16.57, .18, -450.4, .05, 2.56, 2.76, BL);
+    // faja blanca superior (cornisa) en frente Av. Centenario y Monguillot (borde con borde sin solape)
+    bx(g, 13.97, 2.74, -454.65, .08, .52, 5.7, BL);
+    bx(g, 24.05, 2.74, -448.97, 14.9, .52, .08, BL);
+    // zócalo blanco bajo y pilastras blancas de esquina en Av. Centenario (-x = 14.0)
+    bx(g, 13.97, 0, -457.32, .07, 2.74, .36, BL);
+    bx(g, 13.97, 0, -451.96, .07, 2.74, .34, BL);
+    bx(g, 13.97, 0, -453.15, .06, .38, 2.04, BL);   // zócalo bajo ventana sur
+    // ventana sur con marco blanco y reja + aire acondicionado (foto 2)
+    bx(g, 13.97, .82, -452.95, .07, 1.48, 2.38, BL);
+    bx(g, 13.94, .92, -452.95, .05, 1.28, 2.18, '#dcdad4');
+    rejaX(13.90, -454.02, -451.88, .92, 1.28, '#363a3e');
+    bx(g, 13.78, 2.28, -454.1, .38, .50, .82, '#ecebe6');   // unidad exterior aire acondicionado
+    // portón blanco de garaje con 6 vidrios arriba (z = -455.7, foto 2)
+    bx(g, 13.97, 0, -455.7, .07, 2.34, 2.72, BL);
+    bx(g, 13.94, 0, -455.7, .05, 2.22, 2.48, '#f5f5f2');
+    for (let k = 0; k < 6; k++) bx(g, 13.90, 1.66, -456.72 + k * .41, .03, .36, .30, '#6a747e');
+    bx(g, 13.90, 0, -455.7, .03, 2.22, .04, '#d0d0ca');
+    // ventanas sobre Monguillot (+z = -449.0, foto 1)
+    bx(g, 18.6, .82, -448.97, 2.1, 1.38, .07, BL);
+    bx(g, 18.6, .90, -448.94, 1.9, 1.22, .04, '#d8d6cf');
+    rejaZ(17.65, 19.55, -448.90, .90, 1.22, '#363a3e');
+    bx(g, 24.8, .85, -448.97, 2.2, 1.25, .07, BL);
+    bx(g, 24.8, .93, -448.94, 2.0, 1.08, .04, '#3a4148');
+    // tanque arriba + patio delantero baldosa sobre Monguillot
+    cylIn(g, 19.8, H + .55, -455.8, .48, 1.0, '#c8c8c4');
+    flat.rect(XF, -449.0, 31.5, ZM, .078, '#c5bfb3');
+    // arbustos redondos de la esquina (4 matas prolijas sobre el pasto, fotos 1 y 2)
+    for (const [ax, az] of [[11.0, -446.6], [10.6, -450.2], [11.2, -453.0], [10.8, -458.8]]) {
+      crowns.add(ax, .58, az, .88, .62, .88, ax, '#3d6b2d');
+      addCol(ax - .6, az - .6, ax + .6, az + .6);
+    }
+    // cerco de ladrillo con pilares y media sombra verde oscura al norte (z = -465.2 .. -457.5, fotos 2 y 3)
+    bx(g, 14.1, 0, -461.35, .24, .68, 7.7, LAD);
+    for (const pz of [-457.6, -460.2, -462.7, -465.1]) bx(g, 14.1, 0, pz, .34, 1.85, .34, LAD);
+    bx(g, 14.1, .68, -461.35, .05, 1.08, 7.5, '#3b6a44');
+    for (let k = 0; k < 5; k++) crowns.add(16.2 + (k % 2) * 1.4, 2.1, -458.6 - k * 1.4, 1.8, 1.7, 1.7, k, k % 2 ? '#3e6a2e' : '#507d36');
+    addCol(14.0, -457.5, 31.5, -451.8);
+    addCol(16.6, -451.8, 31.5, -449.0);
+    addCol(14.0, -449.5, 14.5, -449.0);
+    addCol(13.9, -465.2, 14.3, -457.5);
+    mapRects.push([14.0, -457.5, 31.5, -451.8, LAD], [16.6, -451.8, 31.5, -449.0, LAD]);
+  }
+
+  // ---- 2) Chalet de ladrillo visto con techo verde a dos aguas + galería de madera + galpón parabólico atrás ----
+  {
+    const a = 17.0, b = 25.5, z0 = -478.0, z1 = -466.0, H = 2.85, rise = 2.35;
+    const LAD = '#a84b34', VERDE = '#4b8a42', VERDEO = '#3d7435', BL = '#f2f2ee';
+    const cx = (a + b) / 2, cz = (z0 + z1) / 2, Wc = b - a, Dc = z1 - z0;
+    bx(g, cx, 0, cz, Wc, H, Dc, LAD);
+    // frente sobre Av. Centenario (-x = a): ventanas con postigos blancos y 2 puertas blancas (fotos 3 y 4)
+    for (const wz of [-467.8, -471.4, -475.2]) {
+      bx(g, a - .04, .92, wz, .05, 1.25, 1.95, BL);
+      bx(g, a - .07, .98, wz, .03, 1.12, .92, '#404850');   // vidrio centro
+      for (const s of [-.72, .72]) bx(g, a - .07, .98, wz + s, .03, 1.12, .48, '#f7f7f4');   // postigos abiertos
+    }
+    for (const dz of [-469.7, -473.4]) {
+      bx(g, a - .04, 0, dz, .05, 2.08, .92, BL);
+      bx(g, a - .07, 1.22, dz, .03, .62, .56, '#404850');
+    }
+    // techo a dos aguas verde brillante (cumbrera a lo largo de z; faldón hacia -x y +x; arranca 5 cm sobre H)
+    const ang = Math.atan2(rise, Wc / 2), Lf = Math.hypot(rise, Wc / 2);
+    for (const s of [-1, 1]) {
+      bx(g, cx + s * Wc / 4, H + rise / 2, cz, Lf + .7, .12, Dc + .8, VERDE, 0, -s * ang);
+      for (let z = z0 - .2; z <= z1 + .2; z += .55) {
+        bx(g, cx + s * Wc / 4, H + rise / 2 + .095, z, Lf + .65, .03, .05, VERDEO, 0, -s * ang);
+      }
+    }
+    // tímpanos triangulares de ladrillo en extremos norte y sur (ligeramente remetidos para cero Z-fighting)
+    for (let k = 0; k < 8; k++) {
+      const ww = (Wc - .35) * (1 - (k + .5) / 8), hh = (rise - .14) / 8;
+      for (const zt of [z0 + .12, z1 - .12]) bx(g, cx, H + k * hh, zt, ww, hh, .14, LAD);
+    }
+    bx(g, 20.8, H + .65, z0 - .02, .75, .85, .06, BL);   // ventanita en el tímpano norte (foto 4)
+    bx(g, 19.0, H + .45, z0 - .18, .75, .48, .36, '#ecebe6');   // AC norte
+
+    // galería/cochera lateral de madera al norte del chalet (z = -481.2 .. -478.0, foto 4)
+    flat.rect(a, -481.2, b, z0, .078, '#c8c1b5');
+    bx(g, cx, 2.48, -479.6, Wc + .4, .10, 3.3, VERDE, -.10, 0);
+    bx(g, cx, 2.38, -481.1, Wc + .3, .12, .12, '#784828');
+    for (const px of [17.4, 20.6, 23.8]) bx(g, px, 0, -481.1, .16, 2.4, .16, '#784828');
+    // pilar de luz gris delante de la galería (foto 4)
+    bx(g, 14.5, 0, -479.8, .48, 2.05, .48, '#c6c2b8');
+    poleIn(g, [14.5, 2.05, -479.8], [14.5, 4.7, -479.8], .03, '#888d92');
+    addCol(14.2, -480.1, 14.8, -479.5);
+    addCol(a, z0, b, z1);
+    mapRects.push([a, z0, b, z1, VERDE]);
+
+    // camino de ripio/tierra hasta el galpón parabólico de atrás
+    flat.rect(XF, -485.0, 27.8, -480.0, .074, '#aba292');
+
+    // ---- Galpón parabólico de chapa gris plateada detrás del chalet (fotos 4 y 5) ----
+    const ga = 27.8, gb = 40.2, gz0 = -483.0, gz1 = -471.0, gH = 4.4, gRise = 2.1;
+    const gcx = (ga + gb) / 2, gcz = (gz0 + gz1) / 2, gW = gb - ga, gD = gz1 - gz0, gR = gD / 2;
+    bx(g, gcx, 0, gcz, gW, gH, gD, '#a5abb0');
+    // portón corredizo alto chapa gris + pared ladrillo sur (frente -x = ga)
+    bx(g, ga - .04, 0, -479.4, .08, 3.85, 6.8, '#b8bec4');
+    for (let z = -482.6; z <= -476.2; z += .35) bx(g, ga - .09, 0, z, .025, 3.85, .04, '#9aa0a6');
+    bx(g, ga - .03, 0, -473.5, .06, 2.2, 4.9, '#a55b42');   // sector ladrillo visto bajo
+    // techo curvo parabólico (arco a lo largo de z = gz0..gz1)
+    for (let k = 0; k < 14; k++) {
+      const t0 = k / 14 * Math.PI, t1 = (k + 1) / 14 * Math.PI;
+      const za = gcz - gR * Math.cos(t0), zb = gcz - gR * Math.cos(t1);
+      const y0 = gH + .05 + gRise * Math.sin(t0), y1 = gH + .05 + gRise * Math.sin(t1);
+      const L = Math.hypot(zb - za, y1 - y0), aR = Math.atan2(y1 - y0, zb - za);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(gW + .4, .08, L + .06), lam({ color: k % 2 ? 0x9ca2a8 : 0xadb3b8 }));
+      m.position.set(gcx, (y0 + y1) / 2, (za + zb) / 2);
+      m.rotation.x = -aR;
+      m.castShadow = m.receiveShadow = true;
+      g.add(m);
+    }
+    for (let k = 0; k < 7; k++) {
+      const f = (k + .5) / 7, th = Math.asin(f), span = gD * Math.cos(th) - .35;
+      const yy = gH + .02 + (k / 7) * (gRise - .14), hh = (gRise - .14) / 7;
+      for (const xt of [ga + .12, gb - .12]) bx(g, xt, yy, gcz, .14, hh, span, '#9ca2a8');
+    }
+    // 2 extractores eólicos en la cumbrera
+    for (const ex of [31.5, 36.2]) cylIn(g, ex, gH + gRise + .35, gcz, .32, .5, '#8c9298');
+    addCol(ga, gz0, gb, gz1);
+    mapRects.push([ga, gz0, gb, gz1, '#a5abb0']);
+  }
+
+  // ---- Tapial premoldeado símil ladrillo claro entre driveway del galpón y casa de 2 plantas (fotos 4 y 5) ----
+  {
+    bx(g, 14.5, 0, -488.0, .18, 2.08, 6.8, '#d4d1c8');
+    for (let z = -491.3; z <= -484.7; z += 2.2) bx(g, 14.5, 0, z, .26, 2.15, .24, '#b8b5ac');
+    for (let y = .25; y < 2.0; y += .25) bx(g, 14.39, y, -488.0, .02, .02, 6.6, '#b6b3aa');
+    addCol(14.3, -491.4, 14.7, -484.6);
+  }
+
+  // ---- 3) Casa moderna de 2 plantas blanca, amarillo-naranja y piedra laja + portón chapa gris (fotos 5, 6 y 7) ----
+  {
+    const a = 15.5, b = 25.5, z0 = -498.6, z1 = -491.4, H1 = 2.95, H2 = 5.95;
+    const BL = '#f3f3ef', AM = '#e49b24', PIED = '#b5a08a', MAD = '#8a5332';
+    // cuerpo trasero completo de 2 plantas (x = 17.5 .. 25.5)
+    bx(g, 21.5, 0, -495.0, 8.0, H2, 7.2, BL);
+    // planta baja mitad norte al ras (x = 15.5 .. 17.5, z = -498.6 .. -495.2)
+    bx(g, 16.5, 0, -496.9, 2.0, H1, 3.4, BL);
+    // zócalo de piedra laja abajo en el sector norte (x = 15.5) + columna vertical central de piedra en ambas plantas
+    bx(g, a - .03, 0, -496.9, .06, .68, 3.4, PIED);
+    bx(g, a + .15, 0, -495.05, .52, H2 - .22, .75, PIED);
+    for (let k = 0; k < 15; k++) bx(g, a - .13, .2 + k * .35, -495.05 + ((k % 2) - .5) * .22, .03, .22, .32, k % 2 ? '#c5b29c' : '#96826d');
+    // persiana de madera marrón planta baja izquierda/norte
+    bx(g, a - .04, .95, -496.9, .06, 1.18, 2.2, MAD);
+    for (let y = 1.05; y < 2.08; y += .11) bx(g, a - .08, y, -496.9, .02, .025, 2.1, '#6e3f23');
+
+    // planta baja mitad sur: porche/galería hundida con paredes amarillo-naranja (x = 15.5 .. 17.5, z = -495.2 .. -491.4)
+    bx(g, 16.5, 0, -493.3, 2.0, .18, 3.8, '#cbc5b8');                      // piso galería hasta el fondo
+    bx(g, 16.5, 2.65, -493.3, 2.0, .32, 3.8, BL);                          // losa divisoria entre plantas
+    bx(g, 16.5, 0, z1 - .14, 2.0, H2 - .22, .28, BL);                      // pared marco lateral sur
+    bx(g, 17.46, .18, -493.3, .06, 2.47, 3.6, AM);                         // pared fondo galería amarillo-naranja
+    bx(g, 17.42, .18, -494.3, .05, 2.12, .94, '#6a3c22');                  // puerta madera marrón
+    bx(g, 17.42, .92, -492.6, .05, 1.12, 1.75, '#2f353b');                 // ventana con cortina y persiana arriba
+    bx(g, 17.40, 1.62, -492.6, .04, .42, 1.75, MAD);
+    bx(g, a + .12, .18, -492.65, .24, .34, 2.2, BL);                       // murete bajo del porche
+    for (const mz of [-492.0, -492.6, -493.1]) { bx(g, a + .55, .18, mz, .28, .28, .28, '#c25a34'); crowns.add(a + .55, .56, mz, .22, .22, .22, mz, '#4a7a30'); }
+
+    // planta alta: balcón/loggia hundida en amarillo-naranja con marco blanco y 2 aberturas con persiana marrón
+    bx(g, 16.5, H2 - .22, -495.0, 2.0, .28, 7.2, '#e2e4e6');               // losa techo superior
+    bx(g, 16.5, H1, z0 + .14, 2.0, H2 - H1 - .22, .28, BL);                // marco lateral norte planta alta
+    bx(g, 17.46, H1, -495.0, .06, H2 - H1 - .22, 6.9, AM);                 // pared fondo planta alta amarillo-naranja
+    for (const wz of [-496.9, -493.2]) {
+      bx(g, 17.42, H1 + .35, wz, .05, 2.15, 1.85, MAD);
+      for (let y = H1 + .5; y < H1 + 2.4; y += .13) bx(g, 17.38, y, wz, .02, .025, 1.78, '#6e3f23');
+    }
+    bx(g, a + .12, H1 + .02, -493.3, .22, .92, 3.4, BL);                   // baranda/parapeto blanco balcón sur
+    // portón corredizo de chapa acanalada gris al norte de la casa (z = -502.4 .. -498.6, fotos 5 y 6)
+    bx(g, 16.0, 0, -500.5, .10, 2.15, 3.8, '#b4babf');
+    for (let z = -502.3; z <= -498.7; z += .26) bx(g, 15.93, 0, z, .025, 2.15, .04, '#92999f');
+    bx(g, 15.0, 0, -491.4, .08, 2.05, 1.1, '#a9afb4');                     // puertita chapa lado sur
+    // playón de hormigón interior + cesto de basura
+    flat.rect(XF, -502.4, 16.0, -491.4, .078, '#cbc6bc');
+    bx(g, 12.2, 0, -491.1, .05, 1.0, .05, '#4a4d50'); bx(g, 12.2, .75, -491.1, .55, .42, .45, '#5a5e62');
+    addCol(a, z0, b, z1);
+    addCol(15.8, -502.4, 16.2, -498.6);
+    mapRects.push([a, z0, b, z1, BL]);
+  }
+
+  // ---- 4) Casa moderna blanca/gris con cochera abierta, reja negra y palmerita cyca (fotos 6, 7 y 8) ----
+  {
+    const a = 16.0, b = 25.0, z0 = -509.2, z1 = -502.4, H = 3.15;
+    const BL = '#eef0ee', GR = '#d4d7d8';
+    // cuerpo trasero de la casa (x = 18.6 .. 25.0, z = -509.2 .. -502.4)
+    bx(g, 21.8, 0, -505.8, 6.4, H, 6.8, BL);
+    // portal de cochera cubierta norte (x = 16.0 .. 18.6, z = -509.2 .. -505.6)
+    bx(g, 17.3, 0, -507.4, 2.6, .14, 3.6, '#cbc6bc');                      // piso cochera
+    bx(g, 17.3, 2.70, -507.4, 2.6, .45, 3.6, BL);                          // losa techo cochera
+    bx(g, 17.3, 0, z0 + .16, 2.6, 2.70, .32, GR);                          // pared lateral norte cochera (bajo losa)
+    bx(g, 16.18, 0, -505.65, .34, 2.70, .34, BL);                          // columna divisoria central
+    // patio/galería sur (x = 16.0 .. 18.6, z = -505.6 .. -502.4)
+    bx(g, 17.3, 0, -504.0, 2.6, .14, 3.2, '#cbc6bc');
+    bx(g, 17.3, 2.70, -504.0, 2.6, .45, 3.2, BL);
+    bx(g, 18.56, .14, -504.7, .05, 2.02, .92, '#c8c4b8');                  // puerta
+    bx(g, 18.56, .95, -503.4, .05, 1.05, 1.45, '#3b4248');                 // ventana
+    // reja negra alta al frente de la cochera y patio (x = 16.2, z = -509.0 .. -502.4)
+    rejaX(16.18, -508.9, -502.5, .14, 2.15, '#25292d');
+    // tanque de agua en el techo (visible en fotos 6, 7 y 8)
+    poleIn(g, [22.0, H, -505.4], [22.0, H + 1.1, -505.4], .05, '#7a7f85');
+    cylIn(g, 22.0, H + 1.65, -505.4, .52, 1.05, '#d6d8da');
+    // entrada hormigón hasta la cochera + palmerita cyca icónica en la vereda (fotos 6 y 7)
+    flat.rect(XF, -509.2, a, -502.4, .078, '#cbc6bc');
+    palmTrunks.add(11.4, 0, -502.6, .34, .95, .34, 0, '#6a523b');
+    for (let k = 0; k < 10; k++) {
+      const angP = k / 10 * Math.PI * 2;
+      crowns.add(11.4 + Math.cos(angP) * .85, 1.25 + (k % 2) * .18, -502.6 + Math.sin(angP) * .85, 1.15, .16, .32, -angP, k % 2 ? '#2e632c' : '#3d7735');
+    }
+    addCol(11.0, -503.0, 11.8, -502.2);
+    addCol(a, z0, b, z1);
+    mapRects.push([a, z0, b, z1, BL]);
+  }
+
+  // ---- 5) Casita blanca baja con dos ventanas de postigos blancos abiertos (fotos 7 y 8) ----
+  {
+    const a = 16.2, b = 24.5, z0 = -516.8, z1 = -509.6, H = 2.85;
+    bx(g, (a + b) / 2, 0, (z0 + z1) / 2, b - a, H, z1 - z0, '#ecebe6');
+    bx(g, (a + b) / 2, H, (z0 + z1) / 2, b - a + .14, .18, z1 - z0 + .14, '#c4c0b6');
+    // patio de tierra/pasto seco adelante
+    flat.rect(XF, z0, a, z1, .072, '#a39780');
+    // puerta central blanca con vidrio arriba
+    bx(g, a - .03, 0, -513.2, .05, 2.08, .92, '#f5f5f2');
+    bx(g, a - .06, 1.48, -513.2, .03, .46, .62, '#3d444b');
+    // 2 ventanas simétricas con postigos blancos abiertos a ambos lados
+    for (const wz of [-511.1, -515.3]) {
+      bx(g, a - .03, .98, wz, .05, 1.05, 1.0, '#444b52');
+      for (const s of [-.78, .78]) {
+        bx(g, a - .05, .98, wz + s, .04, 1.05, .52, '#f4f4f0');
+        for (let y = 1.08; y < 1.98; y += .13) bx(g, a - .08, y, wz + s, .02, .02, .46, '#d2d2cc');
+      }
+    }
+    // chimenea baja de ladrillo
+    bx(g, 19.2, H + .18, -514.8, .75, .65, .75, '#8c5e48');
+    addCol(a, z0, b, z1);
+    mapRects.push([a, z0, b, z1, '#ecebe6']);
+  }
+
+  // ---- 6) Esquina Bolívar: casa crema y ladrillo con garaje sobre Av. Centenario, galería y garaje sobre Bolívar (fotos 8, 9 y 10) ----
+  {
+    const CR = '#eeece4', BL = '#f4f4f0', LAD = '#9e523a', REJA = '#32363a';
+    // A) volumen sur de garaje sobre Av. Centenario (x = 14.5 .. 22.0, z = -520.6 .. -516.8, H = 3.30)
+    bx(g, 18.25, 0, -518.7, 7.5, 3.30, 3.8, CR);
+    bx(g, 18.25, 0, -516.77, 7.5, 3.30, .05, '#8d7564');                  // pared lateral sur sin revocar (foto 8)
+    bx(g, 14.47, 0, -518.7, .06, 2.28, 2.85, BL);                          // portón blanco garaje
+    for (let k = 0; k < 8; k++) bx(g, 14.43, 1.66, -519.95 + k * .36, .03, .42, .26, '#5c6670');
+    bx(g, 14.43, 0, -518.7, .03, 2.28, .04, '#d2d2cc');
+    flat.rect(XF, -520.6, 14.5, -517.0, .078, '#cac4b8');
+    // B) volumen central remetido crema con puerta bordó, dos ventanas enrejadas y canteritos bajos de ladrillo (z = -523.8 .. -520.6)
+    bx(g, 19.5, 0, -522.2, 6.6, 3.05, 3.2, CR);
+    bx(g, 16.17, 0, -522.2, .05, 2.10, .86, '#7d3428');                    // puerta bordó/marrón
+    for (const wz of [-521.15, -523.25]) {
+      bx(g, 16.17, .96, wz, .05, 1.12, 1.05, '#d4d2cb');
+      rejaX(16.13, wz - .52, wz + .52, .96, 1.12, REJA);
+    }
+    // canteritos bajos de ladrillo con plantas (foto 9)
+    for (const [za, zb] of [[-523.75, -522.7], [-521.7, -520.65]]) {
+      bx(g, 15.3, 0, (za + zb) / 2, 1.6, .32, zb - za, LAD);
+      crowns.add(15.35, .55, (za + zb) / 2, .52, .36, (zb - za) / 2 - .12, za, '#5b7d42');
+    }
+    bx(g, 14.5, 0, -523.8, .44, 2.25, .44, CR);                            // pilar de luz blanco
+    poleIn(g, [14.5, 2.25, -523.8], [14.5, 4.8, -523.8], .03, '#888d92');
+    // C) cuerpo esquina ladrillo visto + zócalo crema + persiana blanca sobre Av. Centenario (x = 14.8 .. 22.8, z = -525.4 .. -523.8)
+    bx(g, 18.8, 0, -524.6, 8.0, 3.12, 1.6, LAD);
+    bx(g, 14.77, 0, -524.6, .06, .82, 1.62, CR);                           // zócalo crema
+    bx(g, 14.77, 2.82, -524.6, .06, .32, 1.64, CR);                        // cornisa crema
+    bx(g, 14.76, .98, -524.6, .06, 1.22, 1.32, BL);                        // ventana persiana blanca
+    for (let y = 1.08; y < 2.15; y += .11) bx(g, 14.72, y, -524.6, .02, .02, 1.24, '#d6d6d0');
+    // D) galería baja abierta sobre Bolívar dentro de la línea municipal (x = 14.8 .. 22.8, z = -527.0 .. -525.4, foto 10) + ático ladrillo
+    bx(g, 18.8, 0, -526.2, 8.0, .14, 1.6, '#c8c2b6');                      // piso galería sobre Bolívar
+    bx(g, 18.8, 2.48, -526.2, 8.1, .12, 1.68, '#d6d4cc');                  // techito galería Bolívar
+    for (const px of [15.0, 18.8, 22.5]) bx(g, px, .14, -526.92, .10, 2.34, .10, BL);
+    bx(g, 18.8, .14, -525.43, 7.96, 2.34, .05, CR);                        // muro fondo galería Bolívar crema
+    bx(g, 18.8, .75, -525.47, 2.2, 1.48, .05, BL);                         // gran persiana blanca galería
+    bx(g, 18.8, 3.12, -524.6, 6.2, .62, 1.1, LAD);                         // parapeto alto de ladrillo (foto 10)
+    bx(g, 18.8, 3.74, -524.6, 6.4, .12, 1.2, CR);
+    // canterito bajo de ladrillo rodeando la galería en la línea municipal de Bolívar
+    bx(g, 18.8, 0, -527.05, 8.1, .28, .18, LAD);
+    for (const [mx, mz] of [[16.2, -526.1], [18.5, -526.1], [21.2, -526.1]]) crowns.add(mx, .52, mz, .38, .42, .38, mx, '#4a7a32');
+    // E) ala este blanca sobre Bolívar con garaje blanco de vidrios romboidales (x = 22.8 .. 32.5, z = -527.0 .. -519.0, foto 10)
+    bx(g, 27.65, 0, -523.0, 9.7, 3.48, 8.0, BL);
+    bx(g, 24.8, 1.12, -527.04, 1.65, 1.12, .05, '#e6e6e2');                // ventana con reja
+    rejaZ(24.0, 25.6, -527.08, 1.12, 1.12, REJA);
+    bx(g, 29.6, 0, -527.03, 3.24, 2.42, .05, '#d2d2cc');                   // marco garaje Bolívar
+    bx(g, 29.6, 0, -527.06, 3.06, 2.34, .05, BL);                          // portón blanco garaje Bolívar
+    bx(g, 29.6, 0, -527.09, .04, 2.34, .03, '#c8c8c2');
+    for (const gx of [28.45, 29.6, 30.75]) {
+      bx(g, gx, 1.66, -527.09, .85, .52, .03, '#525c64');
+      bx(g, gx, 1.92, -527.11, .62, .025, .02, '#e8e8e4', 0, .62);
+      bx(g, gx, 1.92, -527.11, .62, .025, .02, '#e8e8e4', 0, -.62);
+    }
+    addCol(14.5, -520.6, 22.0, -516.8);
+    addCol(16.2, -524.8, 24.5, -520.6);
+    addCol(14.8, -527.0, 22.8, -524.8);
+    addCol(22.8, -527.0, 32.5, -519.0);
+    mapRects.push([14.5, -520.6, 22.0, -516.8, CR], [16.2, -524.8, 24.5, -520.6, CR], [14.8, -527.0, 22.8, -524.8, LAD], [22.8, -527.0, 32.5, -519.0, BL]);
+  }
+
+  // ---- Arbolado real de vereda (fotos 1 a 10), postes y cartel nomenclador de Monguillot ----
+  const treeCols = ['#4d7933', '#5c873b', '#416b2b'];
+  for (let i = 0; i < 9; i++) {
+    const tz = [-451.8, -458.5, -467.8, -477.5, -487.5, -496.2, -504.2, -511.8, -522.8][i];
+    arbol(10.5, tz, .92 + hsh(i + 40) * .22, treeCols, i + 1);
+  }
+  // árboles sobre Monguillot y Bolívar (fotos 1 y 10)
+  arbol(18.0, -444.2, .95, treeCols, 14);
+  arbol(25.5, -444.2, .92, treeCols, 15);
+  arbol(15.2, -529.4, .95, treeCols, 16);
+  arbol(25.2, -529.4, 1.0, treeCols, 17);
+  // postes rojizos de luz y postes de servicios (fotos 1, 3, 7, 8, 10)
+  for (const [lx, lz] of [[11.3, -474.5], [11.3, -513.4], [17.4, -529.4]]) {
+    poles.add(lx, 0, lz, .14, 7.6, .14, 0, '#c85b42');
+    addCol(lx - .15, lz - .15, lx + .15, lz + .15);
+  }
+  for (const [px, pz] of [[12.6, -472.6], [13.8, -484.8], [13.8, -509.4], [11.5, -525.8]]) {
+    poles.add(px, 0, pz, .22, 8.2, .22, 0, '#786855');
+    addCol(px - .15, pz - .15, px + .15, pz + .15);
+  }
+  // cartel nomenclador azul esquina Av. Centenario y Monguillot (foto 1)
+  {
+    const sg = group(11.4, -446.2);
+    poleIn(sg, [0, 0, 0], [0, 2.9, 0], .04, '#1f3a8a');
+    signIn(sg, 'Av. Centenario', 0, 2.75, .03, 1.2, .24, '#1f3a8a', '#ffffff', Math.PI / 2);
+    signIn(sg, 'Monguillot', 0, 2.45, 0, 1.0, .24, '#1f3a8a', '#ffffff');
+    addCol(11.3, -446.3, 11.5, -446.1);
+  }
+}
 /* ---------- Datos reales de OpenStreetMap (descargados de api.openstreetmap.org, © colaboradores de OSM, ODbL) ----------
    Coordenadas ya convertidas al mundo (x, z) con la calibración del documento. */
 }
