@@ -462,15 +462,37 @@ const roadLayer = new RoadLayer();
 class Inst {
   constructor(geo, mat){ this.geo = geo; this.mat = mat; this.list = []; }
   add(x, y, z, sx, sy, sz, ry, color){ this.list.push([x,y,z,sx,sy,sz,ry,color]); }
+  // Se arma una malla instanciada por zona de 250 m (si hay muchas copias): así la cámara y las sombras solo dibujan
+  // las zonas que ven, en vez de los miles de árboles / casas de todo el mapa cada vez.
   build(cast = true){
-    const m = new THREE.InstancedMesh(this.geo, this.mat, Math.max(this.list.length, 1));
-    m.count = this.list.length;
-    const d = new THREE.Object3D(), c = new THREE.Color();
-    this.list.forEach((e, i) => {
-      d.position.set(e[0], e[1], e[2]); d.scale.set(e[3], e[4], e[5]); d.rotation.set(0, e[6], 0); d.updateMatrix();
-      m.setMatrixAt(i, d.matrix); m.setColorAt(i, c.set(e[7]));
-    });
-    m.castShadow = cast; m.receiveShadow = true; scene.add(m); return m;
+    // zonas grandes de 800 m; las que tienen muchas copias (el pueblo) se parten en zonas de 200 m.
+    // Lo que queda suelto en cada zona chica (campo, árboles aislados) vuelve a su zona grande, así nada cubre todo el mapa.
+    const BIG = 800, TILE = 200, MIN = 150, groups = new Map();
+    const tileOf = (e, s) => Math.floor(e[0] / s) + ',' + Math.floor(e[2] / s);
+    if (this.list.length < 2 * MIN) groups.set('all', this.list);
+    else {
+      const coarse = new Map();
+      for (const e of this.list){ const k = tileOf(e, BIG); let g = coarse.get(k); if (!g) coarse.set(k, g = []); g.push(e); }
+      for (const [ck, cl] of coarse){
+        if (cl.length < 2 * MIN){ groups.set(ck, cl); continue; }
+        const fine = new Map(), rest = [];
+        for (const e of cl){ const k = tileOf(e, TILE); let g = fine.get(k); if (!g) fine.set(k, g = []); g.push(e); }
+        for (const [fk, fl] of fine){ if (fl.length < MIN) rest.push(...fl); else groups.set(ck + '/' + fk, fl); }
+        if (rest.length) groups.set(ck + '/rest', rest);
+      }
+    }
+    const d = new THREE.Object3D(), c = new THREE.Color(), out = [];
+    for (const list of groups.values()){
+      const m = new THREE.InstancedMesh(this.geo, this.mat, Math.max(list.length, 1));
+      m.count = list.length;
+      list.forEach((e, i) => {
+        d.position.set(e[0], e[1], e[2]); d.scale.set(e[3], e[4], e[5]); d.rotation.set(0, e[6], 0); d.updateMatrix();
+        m.setMatrixAt(i, d.matrix); m.setColorAt(i, c.set(e[7]));
+      });
+      if (list.length) m.computeBoundingSphere();   // esfera de la zona (para descartar lo que no se ve)
+      m.castShadow = cast; m.receiveShadow = true; scene.add(m); out.push(m);
+    }
+    return out[0];
   }
 }
 const boxGeo = new THREE.BoxGeometry(1,1,1).translate(0,.5,0);
