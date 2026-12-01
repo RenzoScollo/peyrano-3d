@@ -3,6 +3,7 @@ import * as CANNON from 'cannon-es';
 import { createHelicopter } from './helicopter.js';
 import { createAudioEngine } from './audio.js';
 import { createMultiplayer } from './multiplayer.js';
+import { createRaces } from './races.js';
 export function startGame(ctx) {
   const {
     AB, AGUA_POLY, CELL, COMISARIA_POLY, G, MX, MZ, PLAZA_INM, PUMPS, REAL_BUILDINGS, ROAD_Y, S, SPAWN, THREE, TX0, TX1, TZ0, TZ1, W, abToLatLon, addCol, anims, balls, bikeWheels, boxIn, bx, camera, canvas, carHash, crowns, cylIn, darks, flat, group, hash, hk, inPlaza, inRailZone, inTownBox, lam, ledHeads, makeCar, mapFields, mapLabels, mapRects, mapRoads, mapStreetNames, palmCrowns, palmTrunks, pointOnRoad, poleIn, poles, renderer, roadLayer, roofs, scene, segs, signIn, sleepers, streetAt, sun, trims, trunks, updateSun, walkHash, walls
@@ -261,6 +262,7 @@ function setCurrent(c){
   if (nitroRowEl) nitroRowEl.style.display = c.def.turbo ? '' : 'none';   // el turbo es solo de los autos más piola
 }
 let driving = false, flying = false, riding = null;
+let races = null, raceLock = false;   // carreras online (races.js): durante la cuenta regresiva el auto queda frenado
 let paintOpen = false, openPaintMenu = () => {}, closePaintMenu = () => {};
 const PAINT_SAVED = (() => { try { return JSON.parse(localStorage.getItem('peyrano-paints') || '{}'); } catch (e) { return {}; } })();
 function savePaints(){ try { localStorage.setItem('peyrano-paints', JSON.stringify(PAINT_SAVED)); } catch (e) {} }
@@ -794,7 +796,7 @@ function updateRagdoll(dt){
 const BODY_DMG = new THREE.Color(0x3a3020), _bodyCol = new THREE.Color();
 function refreshCarPaint(target){
   if (!target) return;
-  const base = target.paintColor || target.def.color;
+  const base = target.raceColor || target.paintColor || target.def.color;
   target.model.bodyMat.color.copy(_bodyCol.set(base)).lerp(BODY_DMG, (1 - target.state.hp / 100) * .6);
 }
 function setCarColor(target, hex){
@@ -824,10 +826,10 @@ const TUNE = { crashFric: .06, spinMax: 6.5, flipTorque: 14000, flipRoof: 1.8, r
 const DRIVEN = { fwd: [0, 1], rwd: [2, 3], awd: [0, 1, 2, 3] };
 function controlCar(c, dt, me){
   const d = c.def, s = c.state, ch = c.chassis, vh = c.vehicle;
-  const flipped = s.flip !== 0, dead = s.broken, ctl = me && !flipped && !dead;
+  const flipped = s.flip !== 0, dead = s.broken, ctl = me && !flipped && !dead && !raceLock;
   const thr = ctl ? (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) : 0;
   const st = ctl ? (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0) : 0;
-  const hand = me && !flipped && !!keys.Space;
+  const hand = me && !flipped && (!!keys.Space || raceLock);
   ch.quaternion.vmult(new CANNON.Vec3(0, 0, 1), _fwd); ch.quaternion.vmult(new CANNON.Vec3(0, 1, 0), _up);
   const speed = ch.velocity.dot(_fwd);
   // volcado (de costado o de techo) y casi quieto: A / D lo hacen rolar para volver a ponerlo sobre las ruedas, como en el GTA V
@@ -1087,6 +1089,7 @@ const mp = createMultiplayer({
     return { mode: 'foot', x: pos.x, y: pos.y, z: pos.z, vx: vel.x, vy, vz: vel.y, facing, speed: vel.length(), onGround };
   },
   onRemoteExplode: (x, y, z) => explodeAt(x, y, z, false),
+  onRace: (e, id) => races?.onNet(e, id),
   onRemoteHit: h => {
     let body = flying ? heliBody : (driving && cur ? chassis : null);
     let hitCar = (!flying && driving && cur) ? cur : null;
@@ -1312,7 +1315,7 @@ addEventListener('keydown', e => {
   if (vehMenuOpen){ if (e.code === 'Escape') closeVehMenu(); return; }
   if (e.code === 'Escape' && document.pointerLockElement !== canvas){ openPause(); return; }
   if (e.code === 'KeyT' && !e.repeat && mp.connected){ e.preventDefault(); mp.openChat(); return; }
-  if (e.code === 'KeyC' && !e.repeat && (driving || flying)){ e.preventDefault(); openPaintMenu(); return; }
+  if (e.code === 'KeyC' && !e.repeat && (driving || flying) && !races?.racing){ e.preventDefault(); openPaintMenu(); return; }
   keys[e.code] = true; if (e.code === 'KeyM') toggleBig(); if (e.code === 'KeyE' && !e.repeat){ if (!toggleComuna()) toggleVehicle(); } if (e.code === 'Space') e.preventDefault(); });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
@@ -1433,6 +1436,7 @@ function update(dt){
   if (flying){ facing = heli.h; pos.set(heli.x, heli.y, heli.z); }
   // Actualizar red e interpolación ANTES de leer ridePeer para eliminar el desfase de 1 cuadro al ir de acompañante
   mp.update(dt, clock.elapsedTime);
+  races?.update(dt);
   let ridePeer = null;
   if (riding){
     ridePeer = mp.getPeer(riding.peerId);
@@ -1832,6 +1836,8 @@ function drawMini(){
     mc.fillStyle = rm.color; mc.strokeStyle = '#fff'; mc.lineWidth = 2;
     mc.beginPath(); mc.arc(rx, rz, 6, 0, Math.PI * 2); mc.fill(); mc.stroke();
   }
+  races?.drawMini(mc, (x, z) => [(x - pos.x) / OSC, (z - pos.z) / OSC], 1);      // recorrido de la carrera y aros
+  races?.drawMarkers(mc, (x, z) => [(x - pos.x) / OSC, (z - pos.z) / OSC], 1);   // círculos de las carreras (solo online)
   drawArrow(mc, 0, 0, 9);
   mc.restore();
 }
@@ -1874,6 +1880,8 @@ function drawBig(){
     bc.fillStyle = rm.color; bc.strokeStyle = '#fff'; bc.lineWidth = 2 / k;
     bc.beginPath(); bc.arc(rm.x / OSC, rm.z / OSC, 7.5 / k, 0, Math.PI * 2); bc.fill(); bc.stroke();
   }
+  races?.drawMini(bc, (x, z) => [x / OSC, z / OSC], 1 / k);
+  races?.drawMarkers(bc, (x, z) => [x / OSC, z / OSC], 1 / k);
   drawArrow(bc, pos.x / OSC, pos.z / OSC, 10 / k);
   const M = bc.getTransform(); bigM = M;
   bc.restore();
@@ -2556,6 +2564,51 @@ document.getElementById('byeBack').onclick = () => { byeEl.style.display = 'none
   }
 }
 
+/* =========================================================
+   Carreras online (races.js): círculos de inscripción, grilla, aros de control y tabla de tiempos
+   ========================================================= */
+races = createRaces({
+  THREE, scene, mp, segs, CAR_DEFS, off, OFF, OSC, MAPROT,
+  api: {
+    state: () => ({ pos, driving, cur }),
+    keys: () => keys,
+    canAct: () => GS === 'play' && !mp.chatOpen && !paintOpen && !vehMenuOpen,
+    releaseMouse: () => { if (document.pointerLockElement){ skipPause = true; document.exitPointerLock?.(); } },
+    setLock: v => { raceLock = !!v; },
+    // lleva al jugador a la grilla con el auto de la carrera (se baja de lo que esté usando)
+    takeCar: (key, x, z, h) => {
+      closePaintMenu(false);
+      if (rag.active) endRagdoll();
+      if (riding) exitPassenger(true);
+      if (flying) exitHeli(true);
+      let old = null;
+      if (driving && cur && cur.key !== key){ old = cur; exitCar(); }
+      const c = getOrSpawnCar(key, x, z, h);
+      // el auto con el que llegaste al círculo vuelve a su lugar en la Shell (si no, queda en medio del recorrido)
+      if (old){ const b = SHELL_BAYS.find(q => q.key === old.key); if (b){ placeCar(b.x, ROAD_Y, b.z, b.h, old); old.state.flip = 0; } }
+      placeCar(x, ROAD_Y, z, h, c);
+      if (!driving) enterCar(c);
+      c.state.fuel = 1;
+      yaw = h + Math.PI; lastMouse = -10;
+      return c;
+    },
+    setTempPaint: (c, hex) => { c.raceColor = hex || null; refreshCarPaint(c); },
+    respawnCar: (c, x, z, h) => {
+      placeCar(x, ROAD_Y, z, h, c);
+      if (c.state.broken){ c.state.broken = false; c.state.hp = Math.max(c.state.hp, 35); refreshCarPaint(c); }
+      yaw = h + Math.PI; lastMouse = -10;
+      audio.playSpawn();
+    },
+    sfx: k => {
+      if (k === 'count') audio.playBeep([[0, 520]], .18);
+      else if (k === 'go') audio.playBeep([[0, 1040]], .45, .16);
+      else if (k === 'cp') audio.playBeep([[0, 880], [.07, 1320]], .12, .1);
+      else if (k === 'fin') audio.playBeep([[0, 784], [.12, 988], [.24, 1175], [.36, 1568]], .22, .14);
+      else if (k === 'spawn') audio.playSpawn();
+    },
+  },
+});
+
 const clock = new THREE.Clock();
 function loop(){
   const dt = Math.min(clock.getDelta(), .05);
@@ -2588,5 +2641,5 @@ function loop(){
 }
 showMenu('menu');
 loop();
-window.__game = { pos, get car(){ return car; }, get chassis(){ return chassis; }, get vehicle(){ return vehicle; }, cars, SHELL_BAYS, getOrSpawnCar, clearAllVehicles, setCurrent, placeCar, CAR_DEFS, heli, placeHeli, despawnHeli, heliBody, repairHeli, openVehMenu, audio, mp, TUNE, segs, houses: walls.list.length, trees: trunks.list.length, view: (p, d, y) => { pitch = p; dist = d; yaw = y; } };
+window.__game = { pos, get car(){ return car; }, get chassis(){ return chassis; }, get vehicle(){ return vehicle; }, cars, SHELL_BAYS, getOrSpawnCar, clearAllVehicles, setCurrent, placeCar, CAR_DEFS, heli, placeHeli, despawnHeli, heliBody, repairHeli, openVehMenu, audio, mp, races, insideCol, groundY, TUNE, segs, houses: walls.list.length, trees: trunks.list.length, view: (p, d, y) => { pitch = p; dist = d; yaw = y; } };
 }

@@ -258,6 +258,21 @@ export function createAudioEngine() {
     }
   }
 
+  // Pitidos de las carreras: cuenta regresiva, aros de control y llegada
+  function playBeep(notes = [[0, 660]], dur = .14, vol = .13) {
+    if (!ready || muted || paused) return;
+    const t = ctx.currentTime;
+    for (const [dt0, f] of notes) {
+      const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = f;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(.001, t + dt0);
+      g.gain.linearRampToValueAtTime(vol, t + dt0 + .01);
+      g.gain.exponentialRampToValueAtTime(.001, t + dt0 + dur);
+      o.connect(g); g.connect(vehBus);
+      o.start(t + dt0); o.stop(t + dt0 + dur + .02);
+    }
+  }
+
   function playExplosion(power = 1) {
     if (!ready || muted || paused) return;
     const t = ctx.currentTime, p = Math.min(1.4, Math.max(.2, power));
@@ -456,6 +471,7 @@ export function createAudioEngine() {
     playJump,
     playDoor,
     playSpawn,
+    playBeep,
     playExplosion,
   };
 }

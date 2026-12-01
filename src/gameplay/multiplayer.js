@@ -25,7 +25,7 @@ export function createMultiplayer(env) {
   const {
     THREE, CANNON, lam, scene, world, matChassis, logoTex, CAR_DEFS,
     getLocalState, onRemoteTime, getLocalTime, onStatusChange, onChatLock,
-    onRemoteHit, onRemoteExplode, audio,
+    onRemoteHit, onRemoteExplode, onRace, audio,
   } = env;
 
   let trysteroMod = null;
@@ -389,6 +389,8 @@ export function createMultiplayer(env) {
             px: e.px || 0, py: e.py || 0, pz: e.pz || 0,
             mass: e.m || 1200, imp: e.i || 6,
           });
+        } else if (e.t === 'race') {
+          onRace?.(e, id);
         } else if (e.t === 'time' && typeof e.h === 'number') {
           onRemoteTime?.(e.h, !!e.p);
         } else if (e.t === 'sfx') {
@@ -449,6 +451,11 @@ export function createMultiplayer(env) {
 
   function broadcastSfx(kind, x, z, val = 1, y = 1) {
     if (connected && sendEvt) sendEvt({ t: 'sfx', k: kind, x: +x.toFixed(1), y: +y.toFixed(1), z: +z.toFixed(1), v: val });
+  }
+
+  // eventos de las carreras (círculo, largada, aros, llegada); sin destino van a toda la sala
+  function sendRace(o, to) {
+    if (connected && sendEvt) { if (to) sendEvt(o, to); else sendEvt(o); }
   }
 
   function broadcastRide(hostId, joined, label) {
@@ -630,6 +637,7 @@ export function createMultiplayer(env) {
     broadcastTime,
     broadcastSfx,
     broadcastRide,
+    sendRace,
     sendVehicleHit,
     getRemoteMarkers,
   };

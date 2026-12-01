@@ -40,6 +40,12 @@ Juego web de exploración 3D de **Peyrano, Santa Fe, Argentina**, hecho con [Thr
 - Desde el menú principal (o pausa) entrá a **MULTIJUGADOR**, elegí tu nombre, color de remera y un **código de sala** (o compartí el link `?sala=...` con **COPIAR LINK**).
 - Funciona directo en GitHub Pages sin servidor propio (Trystero/MQTT + WebRTC): sincroniza jugadores a pie, los 4 autos y el helicóptero con colisiones cinemáticas, etiquetas con nombre, marcadores en el minimapa/mapa grande, hora del día y **chat rápido con `T`**.
 
+### Carreras (solo en modo online)
+- Hay 3 carreras marcadas con un **círculo brillante** en el piso (y una 🏁 en el minimapa): **Gran Premio Centenario** (Supra, pavimento), **Vuelta del Barrio Oeste** (Renault 12, ripio y pavimento) y **Rally de Tierra del Este** (Ranger, tierra). Todas son de 2 vueltas por calles.
+- Al entrar al círculo aparece el HUD de la carrera con el recorrido en un mapa, los que están en el círculo y la **tabla de tiempos de la sala**. **LISTO** (o `L`) → elegís el **color del auto** (click o `1`–`8`) → **CONFIRMAR** (`L`). Cuando todos están listos larga la carrera; se puede correr solo.
+- La grilla pone dos autos por fila y las filas para atrás; los de adelante largan con menos turbo.
+- Seguí los **aros celestes** (la flecha amarilla arriba del auto apunta al próximo; el recorrido se ve en el minimapa). La **meta** es el aro a cuadros. Si te desviás o salteás un aro, el juego avisa: mantené **`R` 3 segundos** para volver al último aro tomado. Bajarte del auto es abandonar.
+
 ## Arquitectura del proyecto
 
 - [`index.html`](./index.html) y [`styles/main.css`](./styles/main.css) — Estructura DOM y estilos del HUD, menú, opciones y minimapa.
