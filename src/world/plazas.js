@@ -5,14 +5,13 @@ export function buildPlazas(ctx) {
   } = ctx;
 
 {
-  mesh(new THREE.CylinderGeometry(4.4, 4.4, .25, 36).translate(0, .125, 0), '#dcd8cf', MX, 0, MZ);
-  box(MX, .25, MZ, 3.8, .3, 3.8, '#f1eee8');
-  box(MX, .55, MZ, 3.0, .3, 3.0, '#f1eee8');
-  mesh(new THREE.CylinderGeometry(.95, 1.45, 3.2, 4).translate(0, 1.6, 0), '#f6f4ef', MX, .85, MZ, Math.PI/4);
+  box(MX, 0, MZ, 3.8, .3, 3.8, '#f1eee8');
+  box(MX, .30, MZ, 3.0, .3, 3.0, '#f1eee8');
+  mesh(new THREE.CylinderGeometry(.95, 1.45, 3.2, 4).translate(0, 1.6, 0), '#f6f4ef', MX, .60, MZ, Math.PI/4);
   for (const [dx, dz, ry] of [[0, 1.2, 0], [0, -1.2, Math.PI], [1.2, 0, Math.PI/2], [-1.2, 0, -Math.PI/2]])
-    box(MX + dx, 1.7, MZ + dz, 1.1, .8, .12, '#6b6f74', ry);
-  mesh(new THREE.CylinderGeometry(.07, .13, 22, 10).translate(0, 11, 0), '#e8e8e8', MX, 4.05, MZ);
-  mesh(new THREE.SphereGeometry(.22, 10, 8), '#d4af37', MX, 26.2, MZ);
+    box(MX + dx, 1.45, MZ + dz, 1.1, .8, .12, '#6b6f74', ry);
+  mesh(new THREE.CylinderGeometry(.07, .13, 22, 10).translate(0, 11, 0), '#e8e8e8', MX, 3.80, MZ);
+  mesh(new THREE.SphereGeometry(.22, 10, 8), '#d4af37', MX, 25.95, MZ);
   // bandera
   const cv = document.createElement('canvas'); cv.width = 180; cv.height = 120;
   const c = cv.getContext('2d');
@@ -23,14 +22,14 @@ export function buildPlazas(ctx) {
   const flag = new THREE.Mesh(flagGeo, new THREE.MeshLambertMaterial({ map: new THREE.CanvasTexture(cv), side: THREE.DoubleSide }));
   flag.map && (flag.map.colorSpace = THREE.SRGBColorSpace);
   flag.material.map.colorSpace = THREE.SRGBColorSpace;
-  flag.position.set(MX + .08, 24.7, MZ); flag.rotation.y = .6; flag.castShadow = true; scene.add(flag);
+  flag.position.set(MX + .08, 24.45, MZ); flag.rotation.y = .6; flag.castShadow = true; scene.add(flag);
   anims.push(t => {
     const a = flagGeo.attributes.position.array;
     for (let i = 0; i < a.length; i += 3){ const x = base[i]; a[i+2] = Math.sin(x * 1.7 - t * 5 + base[i+1] * .4) * .25 * (x / 3.6); }
     flagGeo.attributes.position.needsUpdate = true; flagGeo.computeVertexNormals();
   });
   addCol(MX - 2.0, MZ - 2.0, MX + 2.0, MZ + 2.0);
-  mapRects.push([MX - 4.4, MZ - 4.4, MX + 4.4, MZ + 4.4, '#f1eee8']);
+  mapRects.push([MX - 2.0, MZ - 2.0, MX + 2.0, MZ + 2.0, '#f1eee8']);
 }
 
 // Plaza noroeste (4,2): máquinas de ejercicio en el medio
@@ -175,20 +174,83 @@ export function buildPlazas(ctx) {
 }
 
 
-// Letras "PEYRANO" en la cabecera del cantero del bulevar, frente al mástil (lado del Festival)
+// Mini monumento "PEYRANO" en la cabecera redondeada del cantero de Bv. Lavalle, frente al mástil (3 fotos Street View):
+// base de hormigón con rampa inclinada + 2 placas conmemorativas, 7 pilares verticales acanalados con letras celestes "PEYRANO",
+// cantero semicircular con cordón amarillo, cerquito verde de arquitos, lavandas/romeros, yucas y farola roja detrás
 {
-  const g = group(0, 0);
-  const hx = 14.5, hz = MZ;
-  const curb = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, .32, 28).translate(0, .16, 0), lam({ color: 0xd8b13a })); curb.position.set(hx, 0, hz); curb.scale.set(1, 1, .75); g.add(curb);
-  const soil = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 2.8, .34, 28).translate(0, .17, 0), lam({ color: 0x4a3a2a })); soil.position.set(hx, 0, hz); soil.scale.set(1, 1, .75); g.add(soil);
+  const g = group(15.2, MZ);   // local -x = hacia el mástil, +x = hacia el bulevar Lavalle
+  // Cantero redondeado en la cabecera con cordón amarillo y tierra/césped encima del cantero del bulevar (cero Z-fighting!)
+  const curb = new THREE.Mesh(new THREE.CylinderGeometry(2.85, 2.95, .30, 32).translate(0, .15, 0), lam({ color: 0xd8b13a }));
+  curb.position.set(-.45, 0, 0); curb.scale.set(1.02, 1, .86); curb.receiveShadow = true; g.add(curb);
+  const soil = new THREE.Mesh(new THREE.CylinderGeometry(2.62, 2.66, .32, 32).translate(0, .16, 0), lam({ color: 0x525a3c }));
+  soil.position.set(-.45, 0, 0); soil.scale.set(1.02, 1, .86); soil.receiveShadow = true; g.add(soil);
+
+  // Cerquito bajo verde de arquitos bordeando todo el semicírculo delantero (mirando al mástil)
+  const FCOL = '#2e5d3a';
+  for (let k = 0; k <= 20; k++) {
+    const a = Math.PI * .52 + (k / 20) * Math.PI * .96;
+    const fx = -.45 + Math.cos(a) * 2.52 * 1.02, fz = Math.sin(a) * 2.52 * .86;
+    poleIn(g, [fx, .30, fz], [fx, .62, fz], .014, FCOL);
+    if (k < 20) {
+      const a2 = Math.PI * .52 + ((k + 1) / 20) * Math.PI * .96;
+      const fx2 = -.45 + Math.cos(a2) * 2.52 * 1.02, fz2 = Math.sin(a2) * 2.52 * .86;
+      poleIn(g, [fx, .60, fz], [fx2, .60, fz2], .012, FCOL);
+      poleIn(g, [fx, .44, fz], [fx2, .44, fz2], .010, FCOL);
+    }
+  }
+
+  // Base escalonada + rampa frontal inclinada de hormigón (ExtrudeGeometry) + 2 placas oscuras sobre la rampa
+  const CONC = '#cdd2d6', CONCD = '#aeb4ba';
+  bx(g, -1.22, .30, 0, .60, .16, 2.25, '#c2c7cc');             // escalón bajo delantero (x = -1.52..-0.92)
+  { const rSh = new THREE.Shape();
+    rSh.moveTo(0, 0); rSh.lineTo(.92, 0); rSh.lineTo(.92, .68); rSh.lineTo(0, .16); rSh.closePath();
+    const rMesh = new THREE.Mesh(new THREE.ExtrudeGeometry(rSh, { depth: 2.84, bevelEnabled: false }), lam({ color: '#cfd4d8' }));
+    rMesh.position.set(-.92, .30, -1.42); rMesh.castShadow = rMesh.receiveShadow = true; g.add(rMesh); }
+  const rAng = Math.atan2(.52, .92);                            // ángulo exacto de la rampa (~29.5°)
+  for (const pz of [-.56, .56]) {
+    boxIn(g, -.46, .74, pz, .48, .04, .68, '#b8bec4', 0, rAng); // marco placa
+    boxIn(g, -.48, .77, pz, .42, .03, .60, '#3e3a35', 0, rAng); // placa oscura conmemorativa
+  }
+
+  // Respaldo de hormigón sin solapes + 7 pilares verticales acanalados con letras celestes "PEYRANO"
+  bx(g, .19, .30, 0, .38, 1.58, 3.16, CONCD);                   // núcleo oscuro entre ranuras verticales (x = 0.00..0.38)
+  bx(g, .53, .30, 0, .30, 1.62, 3.24, CONC);                    // cara trasera limpia (x = 0.38..0.68)
   [...'PEYRANO'].forEach((ch, i) => {
-    const z = hz - 1.8 + i * .6;
-    bx(g, hx - .6, .3, z, .35, 1.25, .56, '#f2f0ea');
-    signIn(g, ch, hx - .79, .95, z, .5, .7, '#f2f0ea', '#7a7f86', -Math.PI/2);
+    const z = -1.32 + i * .44;
+    bx(g, -.02, .88, z, .22, 1.04, .35, CONC);                  // pilar vertical en relieve con ranura de 9 cm entre letras
+    signIn(g, ch, -.155, 1.66, z, .31, .40, CONC, '#4c8ec9', -Math.PI / 2);
   });
-  bx(g, hx - .6, 0, hz, .5, .3, 4.3, '#e6e2d8');
-  for (let k = 0; k < 9; k++) addBush(hx + R(.2, 2.2), hz + R(-1.8, 1.8), R(.45, .7), .3);
-  addCol(hx - 1, hz - 2.3, hx + 1, hz + 2.3);
+
+  // Cantero tupido de lavandas, romeros y arbustos bajos rodeando el monumento
+  const bushCols = ['#3c6132', '#5b6c5a', '#6d776f', '#4a6b3a', '#7c7682', '#335429'];
+  const spots = [
+    [-2.15, -.75, .52], [-2.28, 0, .58], [-2.12, .78, .54], [-1.72, -1.42, .56], [-1.68, 1.44, .58],
+    [-1.48, -.88, .48], [-1.52, -.28, .46], [-1.50, .35, .50], [-1.45, .95, .48],
+    [-.85, -1.82, .62], [-.82, 1.80, .64], [-.15, -1.92, .58], [-.12, 1.92, .60],
+    [.55, -1.68, .54], [.60, 1.65, .56], [-1.95, -1.18, .44], [-1.92, 1.18, .46]
+  ];
+  spots.forEach(([bx2, bz2, r], idx) => {
+    const m = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), lam({ color: bushCols[idx % bushCols.length] }));
+    m.position.set(bx2, .30 + r * .62, bz2); m.scale.set(1.15, .82, 1.15); m.rotation.y = idx * .9;
+    m.castShadow = m.receiveShadow = true; g.add(m);
+  });
+
+  // 2 yucas/palmeritas en punta verde oscuro detrás del monumento + poste rojo fino de alumbrado
+  for (const [yx, yz, yh] of [[1.25, -.45, 1.35], [1.45, .48, 1.15]]) {
+    poleIn(g, [yx, .30, yz], [yx, .30 + yh, yz], .09, '#5e4c3a');
+    for (let k = 0; k < 10; k++) {
+      const a = k / 10 * Math.PI * 2;
+      const fr = new THREE.Mesh(new THREE.ConeGeometry(.14, .88, 4), lam({ color: k % 2 ? '#2c5424' : '#3a682e' }));
+      fr.position.set(yx + Math.cos(a) * .34, .30 + yh + .18 + (k % 2) * .16, yz + Math.sin(a) * .34);
+      fr.rotation.z = -Math.cos(a) * .78; fr.rotation.x = Math.sin(a) * .78;
+      g.add(fr);
+    }
+  }
+  poleIn(g, [.95, .30, -.78], [.95, 7.2, -.78], .055, '#b84c3c');
+  poleIn(g, [.95, 6.9, -.78], [.95, 7.35, -2.05], .038, '#b84c3c');
+  poleIn(g, [.95, 6.9, -.78], [.95, 7.35, .50], .038, '#b84c3c');
+
+  addCol(12.6, MZ - 2.3, 17.5, MZ + 2.3);
 }
 
 // Acceso a Peyrano (traza real curva de OSM hasta el empalme con la Ruta 18)
