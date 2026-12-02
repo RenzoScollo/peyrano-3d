@@ -55,6 +55,7 @@ const ARIGA_POLY =[[-54, -39.6], [-13.4, -39.6], [-13.4, -13], [-54, -13]];   //
 const CENT_O_BRUNET_RIOJA_POLY = [[-43, -13], [-13.4, -13], [-13.4, 42.5], [-43, 42.5]];   // Av. Centenario lado oeste, de Lo del Ariga hasta La Rioja + casa de piedra sobre La Rioja (armada a mano)
 const CENT_E_BRUNET_RIOJA_POLY = [[13.0, -39.5], [42.0, -39.5], [42.0, -25.0], [38.0, -25.0], [38.0, 18.0], [46.0, 18.0], [46.0, 43.5], [13.0, 43.5]];   // Av. Centenario lado este, de Dr. Brunet hasta La Rioja (armado a mano)
 const CENT_E_RIOJA_CAT_POLY = [[13.0, 57.5], [45.0, 57.5], [45.0, 82.0], [50.0, 82.0], [50.0, 140.5], [13.0, 140.5]];   // Av. Centenario lado este, de La Rioja hasta Catamarca + vueltas por La Rioja y Catamarca (armado a mano)
+const CENT_O_RIOJA_CAT_POLY = [[-43.0, 57.5], [-13.0, 57.5], [-13.0, 140.5], [-43.0, 140.5]];   // Av. Centenario lado oeste, de La Rioja hasta Catamarca + vueltas por La Rioja y Catamarca (armado a mano)
 const BRUNET_N_POLY =[[-89.6, -80], [-26, -80], [-26, -55.4], [-89.6, -55.4]];   // Dr. Brunet lado norte, de la Ferretti a la esquina de Córdoba (casas armadas a mano)
 const MANZANA_BRUNET_POLY = [[-89.6, -137], [-13.5, -137], [-13.5, -55.4], [-89.6, -55.4]];   // manzana completa Dr. Brunet / Av. Centenario / Jujuy / Córdoba (frentes e interior armados a mano)
 const JUJUY_N_POLY =[[-60.8, -137], [-13.5, -137], [-13.5, -118], [-60.8, -118]];   // Jujuy lado norte, del Banco Macro a la esquina de Av. Centenario (casas armadas a mano)
@@ -83,9 +84,10 @@ const CAR_OPEN = [[8.8, -624.5, 13.7, -586],
   [-31, -44.5, -13.5, -38.5], [-14, -39.5, -8.5, -14.0],
   // entradas vehiculares de Av. Centenario oeste (Lo del Ariga -> La Rioja) y portón de madera sobre La Rioja
   [-14, -14.0, -8.5, -11.2], [-14, -7.8, -8.5, -1.6], [-14, 6.2, -8.5, 9.4], [-14, 20.4, -8.5, 23.4], [-14, 31.8, -8.5, 34.4], [-26.2, 41.5, -21.3, 46.0],
-  // entradas vehiculares de Av. Centenario este (Dr. Brunet -> La Rioja) y (La Rioja -> Catamarca)
+  // entradas vehiculares de Av. Centenario este (Dr. Brunet -> La Rioja) y (La Rioja -> Catamarca), y oeste (La Rioja -> Catamarca)
   [8.5, -33.4, 14.2, -23.0], [8.5, -10.2, 14.2, -7.2], [8.5, 3.6, 14.2, 14.8], [8.5, 17.0, 14.2, 20.4],
   [8.5, 93.8, 14.2, 101.2], [8.5, 113.5, 14.2, 117.2],
+  [-38.5, 54.0, -34.0, 59.0], [-14.2, 69.8, -8.5, 73.6], [-14.2, 76.5, -8.5, 80.2], [-14.2, 101.0, -8.5, 104.2], [-14.2, 118.4, -8.5, 122.4], [-14.2, 129.2, -8.5, 132.4],
   // portones de Dr. Brunet lado sur (casa rosada, portón de chapa, galpón, esquina del Punto Digital)
   [-43.5, -44.5, -41, -38.5], [-53.9, -44.5, -51.4, -38.5], [-69.9, -44.5, -66.1, -38.5], [-86.1, -44.5, -83.7, -38.5],
   // portones de Córdoba lado este (portón de chapa acanalada, portón marrón, portón de reja del pasillo)
@@ -155,6 +157,7 @@ export {
   CENT_O_BRUNET_RIOJA_POLY,
   CENT_E_BRUNET_RIOJA_POLY,
   CENT_E_RIOJA_CAT_POLY,
+  CENT_O_RIOJA_CAT_POLY,
   BRUNET_N_POLY,
   MANZANA_BRUNET_POLY,
   JUJUY_N_POLY,

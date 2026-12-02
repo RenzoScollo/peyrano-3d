@@ -1317,4 +1317,509 @@ export function buildCentroOesteBrunet(ctx) {
 // lado este (x = 63.5, hasta Bv. Lavalle): muro de ladrillo con portón de chapa · muro de revoque rústico con puertita negra ·
 // galpón de ladrillo con portón rojo y el tractor McCormick Farmall · reja con casa de tejas atrás y portón de madera ·
 // galpón de chapa con techo curvo · muro de ladrillo · esquina alta de Lavalle.
+
+
+// =========================================================================
+// Av. Centenario lado oeste, de La Rioja (z = +58.0) hasta Catamarca (z = +139.5) + vueltas por La Rioja y Catamarca (11 fotos Street View):
+//  · esquina La Rioja: casa moderna blanca con laja beige flotante, carpinterías de madera rojiza, pérgola/alero plano, torre alta, portón madera y camioneta roja
+//  · casa larga de techo gris inclinado, revestimiento cerámico vertical, porche profundo, moto azul 110 y ala sur con reja y aire
+//  · casa vintage beige-rosada de 4 paños con murete y reja negra, puerta doble con paños vidriados laterales y portón blanco de 8 vidrios
+//  · largo tapial de revoque gris gastado con puertita blanca + casita rústica gris + portón de chapa gris acanalada
+//  · chalet de tejas rojas con pilares de ladrillo visto, garaje entreabierto con auto adentro, vereda rosa con guarda blanca y cesto doble + garaje independiente
+//  · esquina Catamarca: tapial curvo/ochavado descascarado con parches de ladrillo + casita blanca/crema y casa rosada sobre Catamarca
+// =========================================================================
+{
+  const g = group(0, 0), XF = -13.5, ZN = 58.0, ZS = 139.5;
+  plazaRects.push([-43.0, ZN, XF, ZS]);
+  const hsh = k => { const s = Math.sin(k * 89.3 + 31.7) * 43758.5453; return s - Math.floor(s); };
+  const arbolVereda = (x, z, s, cols, k) => {
+    const th = 3.4 * s, cr = 1.85 * s * (.9 + hsh(k) * .2);
+    trunks.add(x, 0, z, .24 * s, th, .24 * s, 0, '#5c4b3a');
+    crowns.add(x, th + cr * .70, z, cr, cr * .86, cr, hsh(k + 3) * 6, cols[k % cols.length]);
+    crowns.add(x + (hsh(k + 5) - .5) * 1.0 * s, th + cr * 1.08, z + (hsh(k + 9) - .5) * 1.0 * s, cr * .64, cr * .60, cr * .64, hsh(k + 11) * 6, cols[(k + 1) % cols.length]);
+    addCol(x - .20 * s, z - .20 * s, x + .20 * s, z + .20 * s);
+  };
+  const rejaX = (x, z0, z1, y0, h, col = '#262a2e', step = .16) => {
+    bx(g, x, y0, (z0 + z1) / 2, .03, .035, z1 - z0, col);
+    bx(g, x, y0 + h - .035, (z0 + z1) / 2, .03, .035, z1 - z0, col);
+    for (let z = z0; z <= z1 + .01; z += step) bx(g, x, y0, z, .024, h, .024, col);
+  };
+  const rejaZ = (x0, x1, z, y0, h, col = '#262a2e', step = .16) => {
+    bx(g, (x0 + x1) / 2, y0, z, x1 - x0, .035, .03, col);
+    bx(g, (x0 + x1) / 2, y0 + h - .035, z, x1 - x0, .035, .03, col);
+    for (let x = x0; x <= x1 + .01; x += step) bx(g, x, y0, z, .024, h, .024, col);
+  };
+  // Fachada 3D real lado oeste mirando a +x (profundidad hacia -x!) con huecos genuinamente remetidos
+  const frontBandX = (xFront, depth, y0, y1, z0, z1, holes, col) => {
+    const xc = xFront - depth / 2;
+    const cols = [];
+    for (const h of [...holes].sort((a, b) => a[0] - b[0])) {
+      const last = cols[cols.length - 1];
+      if (last && h[0] < last.b - .01) { last.a = Math.min(last.a, h[0]); last.b = Math.max(last.b, h[1]); last.ys.push([h[2], h[3]]); }
+      else cols.push({ a: h[0], b: h[1], ys: [[h[2], h[3]]] });
+    }
+    let cur = z0;
+    for (const c of cols) {
+      if (c.a > cur + .01) bx(g, xc, y0, (cur + c.a) / 2, depth, y1 - y0, c.a - cur, col);
+      let cy = y0;
+      for (const [hy0, hy1] of c.ys.sort((u, v) => u[0] - v[0])) {
+        if (hy0 > cy + .01) bx(g, xc, cy, (c.a + c.b) / 2, depth, hy0 - cy, c.b - c.a, col);
+        cy = Math.max(cy, hy1);
+      }
+      if (y1 > cy + .01) bx(g, xc, cy, (c.a + c.b) / 2, depth, y1 - cy, c.b - c.a, col);
+      cur = c.b;
+    }
+    if (z1 > cur + .01) bx(g, xc, y0, (cur + z1) / 2, depth, y1 - y0, z1 - cur, col);
+  };
+  const frontBandZ = (zFront, depth, dir, y0, y1, x0, x1, holes, col) => {
+    const zc = zFront - dir * depth / 2;
+    const cols = [];
+    for (const h of [...holes].sort((a, b) => a[0] - b[0])) {
+      const last = cols[cols.length - 1];
+      if (last && h[0] < last.b - .01) { last.a = Math.min(last.a, h[0]); last.b = Math.max(last.b, h[1]); last.ys.push([h[2], h[3]]); }
+      else cols.push({ a: h[0], b: h[1], ys: [[h[2], h[3]]] });
+    }
+    let cur = x0;
+    for (const c of cols) {
+      if (c.a > cur + .01) bx(g, (cur + c.a) / 2, y0, zc, c.a - cur, y1 - y0, depth, col);
+      let cy = y0;
+      for (const [hy0, hy1] of c.ys.sort((u, v) => u[0] - v[0])) {
+        if (hy0 > cy + .01) bx(g, (c.a + c.b) / 2, cy, zc, c.b - c.a, hy0 - cy, depth, col);
+        cy = Math.max(cy, hy1);
+      }
+      if (y1 > cy + .01) bx(g, (c.a + c.b) / 2, cy, zc, c.b - c.a, y1 - cy, depth, col);
+      cur = c.b;
+    }
+    if (x1 > cur + .01) bx(g, (cur + x1) / 2, y0, zc, x1 - cur, y1 - y0, depth, col);
+  };
+  // Texturas 512×512 nítidas con UVs en metros reales (cero estiramiento y cero Z-fighting)
+  const makeTex = (bg, cols, mode) => {
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512; const c = cv.getContext('2d');
+    c.fillStyle = bg; c.fillRect(0, 0, 512, 512);
+    if (mode === 'lajaBeige') {
+      for (let y = 0; y < 512; y += 22) {
+        const off = (Math.floor(y / 22) % 2) ? 38 : 0;
+        for (let x = -38; x < 512; x += 78) {
+          c.fillStyle = cols[Math.floor(hsh(x * 1.9 + y * 4.1) * cols.length)];
+          c.fillRect(x + off + 2, y + 2, 74, 18);
+        }
+      }
+    } else if (mode === 'ceramicoVert') {
+      for (let x = 0; x < 512; x += 22) {
+        for (let y = 0; y < 512; y += 56) {
+          c.fillStyle = cols[Math.floor(hsh(x * 3.1 + y * 1.3) * cols.length)];
+          c.fillRect(x + 2, y + 2, 18, 52);
+        }
+      }
+    } else if (mode === 'revoque') {
+      c.globalAlpha = .24;
+      for (let i = 0; i < 900; i++) {
+        const px = hsh(i * 11.3) * 512, py = hsh(i * 17.9) * 512;
+        const rx = 5 + hsh(i * 5.7) * 18, ry = 12 + hsh(i * 9.1) * 44;
+        c.fillStyle = cols[i % cols.length];
+        c.fillRect(px, py, rx, ry);
+      }
+      c.globalAlpha = 1;
+    } else if (mode === 'tapialViejo') {
+      c.globalAlpha = .22;
+      for (let i = 0; i < 800; i++) {
+        const px = hsh(i * 13.7) * 512, py = hsh(i * 19.3) * 512;
+        const rx = 6 + hsh(i * 7.1) * 20, ry = 14 + hsh(i * 3.9) * 48;
+        c.fillStyle = cols[i % cols.length];
+        c.fillRect(px, py, rx, ry);
+      }
+      c.globalAlpha = 1;
+      // manchas orgánicas bajas de ladrillo descascarado (1 zona grande irregular y 1 chica, sin grilla repetitiva)
+      for (const [bx0, by0, w, h] of [[40, 310, 145, 110], [315, 365, 95, 78]]) {
+        for (let y = by0; y < by0 + h; y += 13) {
+          for (let x = bx0; x < bx0 + w; x += 26) {
+            if (hsh(x * 3.1 + y * 5.7) < .16) continue;
+            c.fillStyle = hsh(x + y) < .5 ? '#9c5644' : '#864636';
+            c.fillRect(x + ((Math.floor(y / 13) % 2) ? 0 : 12), y, 22, 10);
+          }
+        }
+      }
+    } else { // redBrick
+      for (let y = 0; y < 512; y += 22) {
+        const off = (Math.floor(y / 22) % 2) ? 30 : 0;
+        for (let x = -30; x < 512; x += 60) {
+          c.fillStyle = cols[Math.floor(hsh(x * 2.3 + y * 5.1) * cols.length)];
+          c.fillRect(x + off + 2, y + 2, 56, 18);
+        }
+      }
+    }
+    const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
+    tx.wrapS = tx.wrapT = THREE.RepeatWrapping; return tx;
+  };
+  const addTexPlane = (parent, w, h, x, y, z, ry, tx, tileW, tileH, uOff = 0, vOff = 0) => {
+    const geo = new THREE.PlaneGeometry(w, h);
+    const uv = geo.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (w / tileW) + uOff, uv.getY(i) * (h / tileH) + vOff);
+    uv.needsUpdate = true;
+    const m = new THREE.Mesh(geo, lam({ map: tx }));
+    m.rotation.y = ry; m.position.set(x, y, z); parent.add(m);
+  };
+  const texLajaBeige    = makeTex('#d8cfbe', ['#e6dfd1', '#cfc4b1', '#dcd3c2', '#c5b9a5', '#eae4d7'], 'lajaBeige');
+  const texCeramicoVert = makeTex('#8d7262', ['#b3907a', '#a17f6a', '#c29f8a', '#947461'], 'ceramicoVert');
+  const texRevoqueViejo = makeTex('#b4b1a8', ['#96938a', '#c8c5bc', '#85827a', '#a7a49b', '#7b7870'], 'revoque');
+  const texTapialViejo  = makeTex('#cec9be', ['#b8b3a8', '#dcd8ce', '#9e9a90', '#e3dfd5'], 'tapialViejo');
+  const texLadrilloRojo = makeTex('#c4b4a8', ['#a85842', '#994c38', '#b8664e', '#8e4532'], 'redBrick');
+
+  // ---- Pasto de lotes y veredas fieles a las 11 fotos (extendiendo baldosas bajo fachadas hasta x = -15.6 para cero pasto bajo aberturas!) ----
+  flat.rect(-43.0, ZN, -14.8, ZS, .065, '#6b9442');
+  // Esquina La Rioja: pasto verde con entradas de cemento sobre La Rioja y Av. Centenario
+  flat.rect(-13.6, 54.6, -9.2, 76.5, .2062, '#6f9a47');
+  flat.rect(-15.5, 69.8, -9.2, 73.6, .2072, '#cbc4b6');       // entrada portón de madera sobre Av. Centenario
+  flat.rect(-15.5, 73.6, -13.6, 76.5, .2062, '#6f9a47');
+  flat.rect(-43.0, 54.6, -13.6, 60.5, .2062, '#6f9a47');       // vereda verde La Rioja
+  flat.rect(-24.5, 54.6, -21.5, 60.5, .2072, '#cbc4b6');       // caminito peatonal acceso La Rioja (foto 11)
+  flat.rect(-38.5, 54.6, -34.0, 60.5, .2072, '#cbc4b6');       // entrada garaje sobre La Rioja (camioneta roja)
+  // Casa techo gris (z = 76.5..91.5): vereda de baldosas rosa terracota + entrada garaje + caminito peatonal
+  flat.rect(-15.6, 76.5, -10.8, 91.5, .2072, '#d8b4a6');
+  flat.rect(-10.8, 76.5, -9.2, 80.2, .2072, '#ccc5b7');        // entrada vehicular garaje
+  flat.rect(-10.8, 80.2, -9.2, 83.2, .2062, '#6f9a47');
+  flat.rect(-10.8, 83.2, -9.2, 84.6, .2072, '#d8b4a6');        // pasillo peatonal
+  flat.rect(-10.8, 84.6, -9.2, 91.5, .2062, '#6f9a47');
+  // Casa vintage beige-rosada (z = 91.5..104.5): vereda ancha crema + entrada garaje
+  flat.rect(-15.6, 91.5, -10.6, 104.5, .2072, '#ded6c8');
+  flat.rect(-10.6, 91.5, -9.2, 101.0, .2062, '#6f9a47');
+  flat.rect(-10.6, 101.0, -9.2, 104.5, .2072, '#ccc5b7');
+  // Largo tapial gris + casita rústica (z = 104.5..118.5): pasto + sendero de losas + plataforma puerta
+  flat.rect(-14.2, 104.5, -9.2, 118.5, .2062, '#6f9a47');
+  flat.rect(-12.4, 104.5, -11.3, 118.5, .2072, '#c8c4b8');
+  flat.rect(-14.5, 112.2, -12.4, 118.5, .2072, '#c8c4b8');     // explanada frente a la casita y portón de chapa
+  // Chalet tejas rojas + garaje independiente (z = 118.5..132.2): vereda rosa con guarda blanca limpia (sin Z-fighting!)
+  flat.rect(-15.8, 118.5, -10.8, 132.2, .2072, '#c99688');
+  flat.rect(-15.2, 118.6, -15.02, 132.0, .2082, '#eceae4');    // guarda blanca interior
+  flat.rect(-11.02, 118.6, -10.84, 132.0, .2082, '#eceae4');   // guarda blanca exterior
+  flat.rect(-15.02, 118.6, -11.02, 118.78, .2082, '#eceae4');  // guarda blanca norte
+  flat.rect(-15.02, 131.82, -11.02, 132.0, .2082, '#eceae4');  // guarda blanca sur
+  flat.rect(-10.8, 118.5, -9.2, 122.4, .2072, '#ccc5b7');      // entrada auto chalet
+  flat.rect(-10.8, 122.4, -9.2, 129.2, .2062, '#6f9a47');
+  flat.rect(-10.8, 129.2, -9.2, 132.2, .2072, '#ccc5b7');      // entrada garaje independiente
+  // Esquina Catamarca (z = 132.2..143.0): pasto + senderito losas + cordón amarillo + vereda Catamarca
+  flat.rect(-14.5, 132.2, -9.2, 143.0, .2062, '#6f9a47');
+  flat.rect(-12.4, 132.2, -11.3, 140.2, .2072, '#c8c4b8');
+  bx(g, -9.12, .05, 138.0, .18, .12, 4.8, '#d9b536');          // cordón amarillo esquina Catamarca (foto 1)
+  flat.rect(-42.5, 139.5, -13.6, 143.0, .2062, '#6f9a47');
+  flat.rect(-41.5, 139.0, -29.0, 140.4, .2072, '#c8c4b8');     // umbral vereda limpia bajo las casitas de Catamarca
+  flat.rect(-34.2, 139.5, -31.8, 143.0, .2072, '#c8c4b8');     // caminito acceso casita crema Catamarca
+
+  // ---- 1) Esquina La Rioja: Casa moderna blanca con laja beige, madera rojiza, torre alta, portón madera y camioneta roja (fotos 9, 10 y 11) ----
+  {
+    const WH = '#f5f5f2', MAD = '#be5c3a', MADD = '#9e4729';
+    // núcleo principal detrás de aberturas remetidas (x = -41.35 .. -15.65, z = 60.62 .. 69.90)
+    bx(g, -28.5, 0, 65.26, 25.7, 3.12, 9.28, WH);
+    // losa plana blanca saliente cubriendo toda la casa con vuelo hacia La Rioja y Av. Centenario (y = 3.08..3.46)
+    bx(g, -28.2, 3.08, 64.9, 26.8, .38, 9.8, WH);
+    // 4 aletas blancas salientes dividiendo paños sobre La Rioja (foto 11!)
+    for (const fx of [-20.4, -27.2, -33.2, -39.2]) bx(g, fx, .21, 59.85, .24, 3.25, .95, WH);
+    // frente sobre La Rioja (z = 60.2, mirando a -z): aberturas REMETIDAS con marcos madera rojiza + pared blanca ciega al este!
+    frontBandZ(60.2, .45, -1, 0, 3.12, -41.4, -15.65, [
+      [-37.8, -34.2, .21, 2.52], [-32.8, -28.0, .82, 2.65], [-27.0, -21.2, .82, 2.65],
+      [-24.2, -21.8, .21, 2.65], [-20.2, -16.8, 2.38, 2.94]
+    ], WH);
+    // puerta doble madera rojiza remetida (x = -23.0) + paño ciego blanco con piedra beige en esquina NE
+    bx(g, -23.0, .21, 60.58, 2.24, 2.38, .08, MAD);
+    bx(g, -23.0, .21, 60.52, .05, 2.38, .04, MADD);
+    // ventanales horizontales con carpintería madera rojiza y vidrio oscuro reflejante
+    for (const [xa, xb] of [[-32.8, -28.0], [-26.8, -24.4]]) {
+      const cx = (xa + xb) / 2, ww = xb - xa;
+      bx(g, cx, .82, 60.58, ww, 1.80, .06, '#343e44');
+      bx(g, cx, .82, 60.53, ww, .08, .04, MAD); bx(g, cx, 2.54, 60.53, ww, .08, .04, MAD);
+      bx(g, cx, 2.15, 60.53, ww, .06, .04, MAD);
+      for (let mx = xa + .04; mx <= xb - .04; mx += (xb - xa) / 3) bx(g, mx, .82, 60.53, .06, 1.80, .04, MAD);
+    }
+    // ventanas altas sobre paño ciego este (x = -20.2 .. -16.8) + muro bajo delantero de piedra/blanco
+    bx(g, -18.5, 2.38, 60.58, 3.35, .54, .06, '#343e44');
+    bx(g, -18.5, 2.38, 60.53, 3.35, .06, .04, MAD); bx(g, -18.5, 2.88, 60.53, 3.35, .06, .04, MAD);
+    // frente sobre Av. Centenario (x = -15.2, z = 60.2 .. 70.0): gran panel flotante de piedra laja beige + ventanales altos madera!
+    frontBandX(-15.2, .45, 0, 3.12, 60.2, 70.0, [[61.2, 68.8, 2.34, 2.94], [61.2, 62.6, .82, 2.34]], WH);
+    bx(g, -15.16, 2.34, 65.0, .06, .58, 7.5, '#343e44');
+    for (let mz = 61.4; mz <= 68.6; mz += 1.44) bx(g, -15.12, 2.34, mz, .04, .58, .06, MAD);
+    bx(g, -15.16, .82, 61.9, .06, 1.52, 1.35, '#343e44');
+    bx(g, -15.12, .82, 61.9, .04, 1.52, .06, MAD);
+    // gran muro flotante revestido en piedra laja beige mirando a Av. Centenario (z = 62.6 .. 68.6, fotos 9 y 10!)
+    bx(g, -14.78, .55, 65.6, .28, 1.75, 5.95, '#d8cfbe');
+    addTexPlane(g, 5.95, 1.75, -14.62, 1.425, 65.6, Math.PI / 2, texLajaBeige, 2.4, 2.0, 0, 0);
+    // murete bajo blanco perimetral rodeando el césped (abierto en acceso y entrada garaje, fotos 10 y 11)
+    for (const [xa, xb] of [[-41.4, -38.5], [-34.0, -24.5], [-21.5, -14.5]]) bx(g, (xa + xb) / 2, .21, 59.2, xb - xa, .30, .20, WH);
+    bx(g, -14.5, .21, 64.6, .20, .30, 11.0, WH);
+    // garaje madera rojiza al oeste sobre La Rioja (x = -37.8 .. -34.2) + camioneta roja Hilux estacionada en la entrada!
+    bx(g, -36.0, .21, 60.58, 3.55, 2.30, .08, MAD);
+    for (let gx = -37.5; gx <= -34.5; gx += .36) bx(g, gx, .21, 60.53, .03, 2.30, .03, MADD);
+    { const pk = makeCar(0xc42828); pk.g.position.set(-36.2, .12, 56.6); pk.g.rotation.y = Math.PI / 2; }
+    // torre alta blanca atrás con ventanal de esquina y chimeneas metálicas (fotos 9, 10 y 11!)
+    bx(g, -30.5, 3.46, 66.8, 3.6, 2.25, 3.6, WH);
+    bx(g, -28.68, 4.10, 65.8, .06, 1.15, 1.45, '#343e44');
+    bx(g, -29.6, 4.10, 64.98, 1.55, 1.15, .06, '#343e44');
+    cylIn(g, -29.4, 4.6, 67.2, .08, 2.6, '#c4c8cc'); cylIn(g, -28.5, 4.3, 66.4, .06, 2.0, '#c4c8cc');
+    // patio sur sobre Av. Centenario: portón de madera vertical cálida + muros blancos con pilastras de piedra (z = 69.8 .. 76.5, foto 9!)
+    bx(g, -14.2, 0, 70.1, .34, 2.75, .62, '#d8cfbe');
+    addTexPlane(g, .62, 2.75, -14.01, 1.375, 70.1, Math.PI / 2, texLajaBeige, 1.8, 2.0, 0, 0);
+    bx(g, -14.48, .21, 71.8, .08, 2.48, 2.84, '#a64d26');      // portón madera vertical
+    for (let z = 70.48; z <= 73.12; z += .18) bx(g, -14.42, .21, z, .03, 2.48, .03, '#7d3618');
+    bx(g, -14.2, 0, 73.4, .34, 2.75, .52, '#d8cfbe');
+    addTexPlane(g, .52, 2.75, -14.01, 1.375, 73.4, Math.PI / 2, texLajaBeige, 1.8, 2.0, 0, 0);
+    bx(g, -14.2, 0, 75.05, .36, 2.68, 2.9, WH);
+    // 2 palmeritas en el jardín + cartel nomenclador azul esquina + postes en La Rioja
+    for (const [px, pz, h] of [[-14.9, 61.5, 2.2], [-29.0, 61.0, 1.9], [-20.5, 72.2, 4.2]]) {
+      palmTrunks.add(px, 0, pz, .16, h, .16, 0, '#6a5640');
+      for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; crowns.add(px + Math.cos(a) * .58, h + .2 + (k % 2) * .22, pz + Math.sin(a) * .58, .72, .14, .22, -a, '#3e6e2e'); }
+    }
+    { const sg = group(-10.6, 56.8);
+      poleIn(sg, [0, 0, 0], [0, 2.95, 0], .04, '#1f3a8a');
+      bx(sg, 0, 2.68, 0, .035, .24, 1.26, '#1f3a8a');
+      signIn(sg, 'Av. Centenario', -.025, 2.80, 0, 1.24, .22, '#1f3a8a', '#ffffff', -Math.PI / 2);
+      signIn(sg, 'Av. Centenario', .025, 2.80, 0, 1.24, .22, '#1f3a8a', '#ffffff', Math.PI / 2);
+      bx(sg, 0, 2.38, 0, 1.06, .24, .035, '#1f3a8a');
+      signIn(sg, 'La Rioja', 0, 2.50, .025, 1.04, .22, '#1f3a8a', '#ffffff', 0);
+      signIn(sg, 'La Rioja', 0, 2.50, -.025, 1.04, .22, '#1f3a8a', '#ffffff', Math.PI);
+      addCol(-10.7, 56.7, -10.5, 56.9); }
+    poles.add(-18.5, 0, 55.6, .24, 9.2, .24, 0, '#9e9a90');
+    bx(g, -18.5, 8.6, 55.6, 1.8, .16, .16, '#7a766e'); bx(g, -18.5, 7.6, 55.6, 1.5, .14, .14, '#7a766e');
+    addCol(-41.5, 59.8, -14.0, 76.5);
+    mapRects.push([-41.5, 59.8, -14.0, 76.5, WH]);
+  }
+
+  // ---- 2) Casa larga de techo gris inclinado, revestimiento cerámico vertical, porche profundo y moto azul 110 (z = 76.5 .. 91.5, foto 8) ----
+  {
+    const CREM = '#eadad0', TEJG = '#9c9488';
+    bx(g, -20.95, 0, 84.0, 11.1, 2.88, 15.0, CREM);            // núcleo trasero al ras del porche (-15.40)
+    bx(g, -15.06, 0, 78.25, .68, 2.88, 3.5, CREM);              // cierre trasero garaje norte (-15.40..-14.72)
+    bx(g, -14.94, 0, 89.35, .92, 2.88, 4.3, '#9c7d6b');         // cierre trasero ala sur (-15.40..-14.48)
+    // garaje norte (z = 76.5 .. 80.0): portón madera vertical oscuro REMETIDO 52 cm
+    frontBandX(-14.2, .52, 0, 2.88, 76.5, 80.0, [[76.9, 79.7, .21, 2.36]], CREM);
+    bx(g, -14.68, .21, 78.3, .08, 2.14, 2.76, '#6e452b');
+    for (let z = 77.05; z <= 79.55; z += .22) bx(g, -14.62, .21, z, .03, 2.14, .03, '#4c2e1b');
+    // galería/porche central profundo 1.4 m (z = 80.0 .. 87.2, x = -15.4 .. -14.0)
+    bx(g, -14.7, 0, 83.6, 1.4, .24, 7.2, '#d4c9be');
+    bx(g, -14.7, 2.48, 83.6, 1.4, .40, 7.2, CREM);
+    bx(g, -15.35, .24, 81.85, .08, 2.18, .92, '#6b4228');      // puerta madera 1
+    bx(g, -15.35, .24, 82.95, .08, 2.18, .92, '#6b4228');      // puerta madera 2
+    bx(g, -15.35, .92, 85.15, .08, 1.42, 2.40, '#6b4228');     // gran ventanal 3 hojas madera
+    bx(g, -15.30, .98, 85.15, .04, 1.30, 2.26, '#363f46');
+    for (const mz of [84.35, 85.15, 85.95]) bx(g, -15.27, .98, mz, .03, 1.30, .05, '#6b4228');
+    // murete cantero bajo delante del porche (z = 80.0 .. 87.2) revestido en cerámico vertical
+    bx(g, -14.05, .21, 84.55, .28, .66, 5.1, '#9c7d6b');
+    addTexPlane(g, 5.1, .66, -13.89, .54, 84.55, Math.PI / 2, texCeramicoVert, 1.6, .66, 0, 0);
+    // ala sur saliente revestida en cerámico vertical (z = 87.2 .. 91.5, x = -15.4 .. -14.0) + ventana horizontal reja + AC + cantero!
+    frontBandX(-14.0, .48, 0, 2.88, 87.2, 91.5, [[87.7, 90.3, 1.32, 2.14]], '#9c7d6b');
+    const addCerX = (z0, z1, y0, y1) => {
+      addTexPlane(g, z1 - z0, y1 - y0, -13.975, (y0 + y1) / 2, (z0 + z1) / 2, Math.PI / 2, texCeramicoVert, 1.6, 1.6, z0 / 1.6, y0 / 1.6);
+    };
+    addCerX(87.2, 87.7, .21, 2.88); addCerX(87.7, 90.3, .21, 1.32); addCerX(87.7, 90.3, 2.14, 2.88); addCerX(90.3, 91.5, .21, 2.88);
+    bx(g, -14.42, 1.32, 89.0, .08, .80, 2.56, '#38322e');
+    rejaX(-14.08, 87.75, 90.25, 1.34, .78, '#382a24', .16);
+    bx(g, -13.85, 1.72, 90.85, .36, .42, .65, '#eae8e0');     // aire acondicionado ventana
+    // techo largo de tejas gris-beige inclinado HACIA la calle (+x) -> rz = -0.24!
+    bx(g, -17.6, 3.68, 84.0, 8.6, .16, 15.0, TEJG, 0, -.24);
+    for (let z = 76.68; z <= 91.32; z += .26) bx(g, -17.6, 3.79, z, 8.54, .045, .075, '#7e766b', 0, -.24);
+    bx(g, -23.6, 2.88, 84.0, 4.6, 1.88, 14.96, CREM);          // volumen trasero bajo techo
+    // 2 campanas/sobreelevaciones del techo revestidas en cerámico (z = 81.2 y 85.4, foto 8!)
+    for (const dz of [81.4, 85.4]) {
+      bx(g, -14.02, 2.88, dz, .38, .48, 1.15, '#9c7d6b');
+      addTexPlane(g, 1.15, .48, -13.81, 3.12, dz, Math.PI / 2, texCeramicoVert, 1.6, .6, 0, 0);
+    }
+    // Moto azul 110 estacionada junto al cordón (y = .21 base, foto 8!)
+    { const mg = group(-10.1, 79.8, -.28);
+      const yb = .21;
+      for (const wz of [-.48, .48]) { const wh = new THREE.Mesh(new THREE.TorusGeometry(.26, .055, 6, 12), lam({ color: 0x202224 })); wh.rotation.y = Math.PI / 2; wh.position.set(0, yb + .26, wz); mg.add(wh); }
+      bx(mg, 0, yb + .34, 0, .28, .28, 1.05, '#2656b8');
+      bx(mg, 0, yb + .62, -.12, .26, .12, .52, '#242628');
+      bx(mg, 0, yb + .58, .38, .22, .38, .20, '#2656b8');
+      poleIn(mg, [-.26, yb + .92, .36], [.26, yb + .92, .36], .022, '#26282a'); }
+    addCol(-15.5, 76.5, -26.5, 91.5);
+    mapRects.push([-26.5, 76.5, -14.0, 91.5, TEJG]);
+  }
+
+  // ---- 3) Casa vintage beige-rosada de 4 paños con murete y reja negra (z = 91.5 .. 104.5, fotos 6 y 7) ----
+  {
+    const BG = '#dcd0c4', ROS = '#d6b6ac', FAS = '#8d837a';
+    bx(g, -20.8, 0, 98.0, 11.4, 3.48, 13.0, BG);
+    frontBandX(-14.6, .48, 0, 3.48, 91.5, 104.5, [
+      [92.1, 94.3, .88, 2.22], [95.1, 96.9, .21, 2.38], [98.3, 100.1, .21, 2.38], [101.2, 103.9, .21, 2.48]
+    ], BG);
+    // 5 pilastras proyectadas + gran faja/cornisa doble oscura superior (y = 2.95 .. 3.48)
+    for (const pz of [91.75, 94.65, 97.60, 100.70, 104.25]) bx(g, -14.48, .21, pz, .34, 2.80, .38, '#cbbeb2');
+    bx(g, -14.42, 2.95, 98.0, .42, .22, 13.04, '#a6988e');
+    bx(g, -14.34, 3.17, 98.0, .54, .30, 13.08, FAS);
+    // 1) ventana norte con marco salmón (hueco abierto!), postigo blanco y reja horizontal (z = 93.2)
+    bx(g, -14.66, .84, 92.12, .12, 1.44, .12, ROS); bx(g, -14.66, .84, 94.28, .12, 1.44, .12, ROS);
+    bx(g, -14.66, 2.20, 93.2, .12, .12, 2.28, ROS); bx(g, -14.66, .82, 93.2, .12, .08, 2.28, ROS);
+    bx(g, -15.00, .88, 93.2, .08, 1.32, 1.98, '#f4f3ee');
+    for (let y = .98; y < 2.14; y += .11) bx(g, -14.95, y, 93.2, .02, .02, 1.92, '#d8d6ce');
+    rejaX(-14.66, 92.2, 94.2, .90, 1.30, '#2a2e32', .18);
+    // 2) & 3) dos puertas blancas idénticas flanqueadas por vidrios cuadriculados dentro de sus nichos (z = 96.0 y z = 99.2)
+    for (const dz of [96.0, 99.2]) {
+      bx(g, -14.66, .21, dz - .88, .12, 2.24, .12, ROS); bx(g, -14.66, .21, dz + .88, .12, 2.24, .12, ROS);
+      bx(g, -14.66, 2.36, dz, .12, .12, 1.88, ROS);
+      bx(g, -15.00, .21, dz, .08, 2.14, .84, '#f5f5f2');       // hoja central puerta blanca
+      for (const sd of [-.62, .62]) {
+        bx(g, -15.00, .21, dz + sd, .06, 2.14, .36, '#363f46');
+        for (let y = .52; y < 2.25; y += .42) bx(g, -14.96, y, dz + sd, .03, .04, .36, '#f5f5f2');
+      }
+    }
+    // 4) portón blanco de 6 ventanitas altas remetido (z = 102.55)
+    bx(g, -14.66, .21, 101.20, .12, 2.34, .12, '#cbbeb2'); bx(g, -14.66, .21, 103.90, .12, 2.34, .12, '#cbbeb2');
+    bx(g, -14.66, 2.46, 102.55, .12, .12, 2.82, '#cbbeb2');
+    bx(g, -15.00, .21, 102.55, .08, 2.24, 2.58, '#f5f5f2');
+    bx(g, -14.95, .21, 102.55, .03, 1.82, .05, '#d6d4cc');
+    for (let k = 0; k < 6; k++) bx(g, -14.94, 2.02, 101.48 + k * .43, .03, .28, .32, '#343c44');
+    // murete bajo gris con pilares y rejas negras en línea municipal (x = -13.85, fotos 6 y 7)
+    bx(g, -13.85, .21, 93.75, .20, .52, 4.4, '#8d8a84');
+    bx(g, -13.85, .21, 97.60, .20, .52, 2.1, '#8d8a84');
+    bx(g, -13.85, .21, 100.35, .20, .52, 1.0, '#8d8a84');
+    for (const pz of [91.65, 95.85, 96.45, 98.65, 99.75, 100.85, 104.35]) bx(g, -13.85, .21, pz, .26, .88, .26, '#8d8a84');
+    rejaX(-13.85, 91.75, 95.85, .73, .36, '#262a2e', .16);
+    rejaX(-13.85, 96.45, 98.65, .73, .36, '#262a2e', .16);
+    rejaX(-13.85, 99.75, 100.85, .73, .36, '#262a2e', .16);
+    rejaX(-13.85, 101.0, 104.2, .21, .86, '#262a2e', .18);     // reja baja del portón
+    // tanque y casilla arriba del techo
+    bx(g, -20.5, 3.48, 95.2, 2.6, 1.15, 2.4, '#dfd2c4');
+    cylIn(g, -17.5, 4.05, 101.5, .45, .95, '#d8dad8');
+    addCol(-14.6, 91.5, -26.5, 104.5);
+    mapRects.push([-26.5, 91.5, -14.0, 104.5, BG]);
+  }
+
+  // ---- 4) Largo tapial gris gastado + Casita rústica gris + Portón de chapa acanalada (z = 104.5 .. 118.5, fotos 4, 5 y 6) ----
+  {
+    // A) Tapial gris viejo con puerta blanca en el extremo norte (z = 104.5 .. 112.2, fotos 5 y 6) + arboleda frondosa detrás!
+    bx(g, -13.85, .21, 104.75, .26, 2.04, .50, '#a8a49c');
+    bx(g, -13.85, .21, 109.10, .26, 2.04, 6.20, '#a8a49c');
+    bx(g, -13.85, 2.15, 105.50, .26, .12, 1.10, '#a8a49c');    // dintel puerta blanca
+    bx(g, -13.94, .21, 105.50, .08, 1.94, .96, '#f4f4f0');     // puerta blanca tapial
+    addTexPlane(g, .50, 2.04, -13.71, 1.23, 104.75, Math.PI / 2, texRevoqueViejo, 2.4, 2.0, 0, 0);
+    addTexPlane(g, 6.20, 2.04, -13.71, 1.23, 109.10, Math.PI / 2, texRevoqueViejo, 2.4, 2.0, .6, 0);
+    for (const [tx, tz, s, col] of [
+      [-17.2, 106.8, 1.45, '#3b6127'], [-19.5, 109.5, 1.55, '#c9a238'], [-16.8, 111.0, 1.25, '#4d7332']
+    ]) { trunks.add(tx, 0, tz, .24 * s, 2.8 * s, .24 * s, 0, '#5a4634'); crowns.add(tx, 2.8 * s + 1.4 * s, tz, 2.2 * s, 1.9 * s, 2.2 * s, tx, col); }
+
+    // B) Casita rústica gris de textura moteada con puerta blanca y ventana con reja geométrica (z = 112.2 .. 116.5, foto 4)
+    bx(g, -18.55, 0, 114.35, 8.5, 3.18, 4.3, '#aca9a0');
+    frontBandX(-13.85, .42, 0, 3.18, 112.2, 116.5, [[112.6, 113.55, .21, 2.26], [114.25, 115.65, 1.34, 2.10]], '#aca9a0');
+    const addRevX = (z0, z1, y0, y1) => {
+      addTexPlane(g, z1 - z0, y1 - y0, -13.835, (y0 + y1) / 2, (z0 + z1) / 2, Math.PI / 2, texRevoqueViejo, 2.2, 2.2, z0 / 2.2, y0 / 2.2);
+    };
+    addRevX(112.2, 112.6, .21, 3.18); addRevX(112.6, 113.55, 2.26, 3.18);
+    addRevX(113.55, 114.25, .21, 3.18); addRevX(114.25, 115.65, .21, 1.34);
+    addRevX(114.25, 115.65, 2.10, 3.18); addRevX(115.65, 116.5, .21, 3.18);
+    bx(g, -14.22, .21, 113.08, .08, 2.04, .92, '#f2f2ee');     // puerta blanca remetida
+    bx(g, -14.22, 1.34, 114.95, .08, .74, 1.36, '#383e42');    // ventana oscura + reja geométrica crema
+    rejaX(-13.92, 114.30, 115.60, 1.36, .70, '#e6e0d4', .26);
+    bx(g, -13.92, 1.71, 114.95, .03, .035, 1.32, '#e6e0d4');
+    // Portón de chapa gris acanalada (z = 116.5 .. 118.5, foto 4)
+    bx(g, -14.1, .21, 117.5, .08, 2.05, 1.98, '#8a9096');
+    for (let z = 116.6; z <= 118.4; z += .16) bx(g, -14.04, .21, z, .03, 2.05, .04, '#6e747a');
+    addCol(-14.2, 104.5, -22.5, 118.5);
+    mapRects.push([-22.5, 112.2, -13.9, 116.5, '#aca9a0']);
+  }
+
+  // ---- 5) Chalet de tejas rojas con pilares de ladrillo visto, garaje entreabierto + auto + garaje independiente (z = 118.5 .. 132.2, fotos 2 y 3) ----
+  {
+    const LAD = '#a85842', CREM = '#f2efe6', TEJR = '#b45c44';
+    bx(g, -22.9, 0, 120.35, 6.0, 2.86, 3.7, CREM);              // fondo abierto real del garaje (deja libre x = -19.9..-14.4 para el auto!)
+    bx(g, -20.8, 0, 125.8, 10.2, 2.86, 7.2, CREM);              // núcleo casa detrás de galería y cantero
+    // garaje norte (z = 118.5 .. 122.2): pilares de ladrillo visto + portón crema ENTREABIERTO mostrando auto adentro!
+    for (const [pz, w] of [[118.8, .55], [122.0, .65]]) {
+      bx(g, -14.35, .21, pz, .68, 2.48, w, LAD);
+      addTexPlane(g, w, 2.48, -14.00, 1.45, pz, Math.PI / 2, texLadrilloRojo, 1.8, 1.8, 0, 0);
+    }
+    bx(g, -14.55, .21, 120.85, .08, 2.28, 1.65, '#ebe6da');   // hoja portón crema desplazada a la derecha (mitad izquierda abierta!)
+    for (let z = 120.12; z <= 121.62; z += .18) bx(g, -14.49, .21, z, .03, 2.28, .03, '#ccc6b8');
+    { const car = makeCar(0x6e7680); car.g.position.set(-16.6, .21, 119.9); car.g.rotation.y = Math.PI / 2; }
+    // galería central profunda (z = 122.2 .. 126.2) con ventanales blancos, reja negra y macetas
+    bx(g, -14.9, 0, 124.2, 1.8, .24, 4.0, '#dad2c4');
+    bx(g, -15.68, .24, 124.2, .08, 2.20, 2.40, '#f4f4f0');
+    bx(g, -15.62, .32, 124.2, .04, 2.04, 2.24, '#36424a');
+    for (const mz of [123.4, 124.2, 125.0]) bx(g, -15.58, .32, mz, .03, 2.04, .05, '#f4f4f0');
+    rejaX(-14.12, 122.35, 126.05, .24, 1.85, '#262a2e', .16);
+    // cantero elevado de ladrillo sur (z = 126.2 .. 129.4) con reja negra + arbusto frondoso + ventana atrás
+    bx(g, -14.55, .21, 127.8, 1.10, .72, 3.2, LAD);
+    addTexPlane(g, 3.2, .72, -13.99, .57, 127.8, Math.PI / 2, texLadrilloRojo, 1.8, .72, 0, 0);
+    bx(g, -14.35, .21, 129.15, .68, 2.48, .50, LAD);
+    addTexPlane(g, .50, 2.48, -14.00, 1.45, 129.15, Math.PI / 2, texLadrilloRojo, 1.8, 1.8, 0, 0);
+    rejaX(-14.12, 126.2, 128.9, .93, 1.25, '#262a2e', .16);
+    crowns.add(-14.6, 1.65, 127.5, .82, .78, .88, 1.1, '#4c6e32');
+    bx(g, -15.68, .95, 127.6, .08, 1.28, 1.80, '#f4f4f0');
+    // techo inclinado tejas rojas (rz = -0.24) + cenefa blanca limpia
+    bx(g, -14.02, 2.66, 123.95, .24, .18, 10.94, '#f4f4f0');
+    bx(g, -17.4, 3.60, 123.95, 8.2, .14, 10.90, TEJR, 0, -.24);
+    for (let z = 118.65; z <= 129.25; z += .24) bx(g, -17.4, 3.70, z, 8.12, .045, .07, '#8f412e', 0, -.24);
+    bx(g, -23.4, 2.86, 123.95, 4.4, 1.75, 10.86, CREM);
+
+    // Garaje independiente gris al sur (z = 129.4 .. 132.2, foto 2!)
+    const GCG = '#bfb8aa';
+    bx(g, -18.6, 0, 130.8, 8.5, 2.94, 2.8, GCG);
+    frontBandX(-13.85, .48, 0, 2.94, 129.4, 132.2, [[129.8, 131.8, .21, 2.30]], GCG);
+    bx(g, -13.82, 2.74, 130.8, .16, .20, 2.84, '#a29b8e');      // cornisa
+    bx(g, -14.28, .21, 130.8, .08, 2.08, 1.96, '#d8d4ca');
+    for (let z = 129.92; z <= 131.68; z += .18) bx(g, -14.22, .21, z, .03, 2.08, .04, '#88847a');
+    // Cesto de basura metálico doble con pie en la franja de pasto (x = -10.8, z = 126.5, foto 3!)
+    poleIn(g, [-10.8, .21, 126.5], [-10.8, .92, 126.5], .03, '#4a4e52');
+    bx(g, -10.8, .88, 126.5, .52, .38, .68, '#72767a');
+    bx(g, -10.8, 1.32, 126.5, .52, .34, .68, '#72767a');
+    addCol(-14.0, 118.5, -25.8, 132.2);
+    mapRects.push([-25.8, 118.5, -14.0, 132.2, TEJR]);
+  }
+
+  // ---- 6) Esquina Catamarca: Tapial viejo descascarado con ladrillo + Casa crema y casa rosada sobre Catamarca (z = 132.2 .. 139.5, fotos 1 y 2) ----
+  {
+    const TAP = '#c8c3b8';
+    // tramo tapial sobre Av. Centenario (z = 132.2 .. 137.4)
+    bx(g, -14.1, 0, 134.8, .28, 2.18, 5.2, TAP);
+    addTexPlane(g, 5.2, 2.18, -13.94, 1.09, 134.8, Math.PI / 2, texTapialViejo, 3.2, 2.2, 0, 0);
+    // ochava curva/diagonal esquina Catamarca (x = -14.1 .. -16.8, z = 137.4 .. 139.4)
+    { const og = group(-15.45, 138.4, Math.atan2(2.0, 2.7));
+      bx(og, 0, 0, 0, 3.4, 2.18, .28, TAP);
+      addTexPlane(og, 3.4, 2.18, 0, 1.09, .16, 0, texTapialViejo, 3.2, 2.2, .4, 0); }
+    // largo tapial descascarado sobre Catamarca (x = -16.8 .. -29.2, z = 139.5, mirando a +z)
+    bx(g, -23.0, 0, 139.4, 12.4, 2.18, .28, TAP);
+    addTexPlane(g, 12.4, 2.18, -23.0, 1.09, 139.565, 0, texTapialViejo, 3.6, 2.2, 0, 0);
+    // vegetación densa asomando detrás del tapial + poste grueso de hormigón en la esquina (foto 1!)
+    for (const [tx, tz, s, col] of [
+      [-17.5, 135.5, 1.25, '#3b6127'], [-21.5, 136.0, 1.35, '#4c7330'], [-25.0, 135.5, 1.15, '#355823']
+    ]) { trunks.add(tx, 0, tz, .22 * s, 2.5 * s, .22 * s, 0, '#5a4634'); crowns.add(tx, 2.5 * s + 1.3 * s, tz, 2.1 * s, 1.8 * s, 2.1 * s, tx, col); }
+    poles.add(-12.6, 0, 138.8, .24, 8.2, .24, 0, '#aba79c'); addCol(-12.8, 138.6, -12.4, 139.0);
+    poles.add(-16.5, 0, 140.4, .18, 7.2, .18, 0, '#786858');
+
+    // Casita blanca/crema sobre Catamarca (x = -29.2 .. -36.5, z = 132.0 .. 139.5, foto 1 izquierda!)
+    const CC = '#eae5d8';
+    bx(g, -30.35, 0, 136.32, 2.3, 2.85, 5.64, '#f2f1ec');     // ala baja derecha con puerta remetida
+    frontBandZ(139.5, .36, 1, 0, 2.85, -31.5, -29.2, [[-30.75, -29.75, .05, 2.15]], '#f2f1ec');
+    bx(g, -30.25, .05, 139.18, .94, 2.08, .08, '#eaeae4');
+    bx(g, -34.0, 0, 135.53, 5.0, 4.05, 7.06, CC);               // cuerpo clásico crema más alto (z = 132.0..139.06)
+    frontBandZ(139.5, .42, 1, 0, 4.05, -36.5, -31.5, [[-35.8, -34.3, .85, 2.18], [-33.4, -32.2, .85, 2.18]], CC);
+    bx(g, -34.0, 3.72, 139.56, 5.05, .28, .14, '#cfc8b8');
+    for (const px of [-36.3, -33.9, -31.7]) bx(g, px, .21, 139.54, .22, 3.55, .08, '#dfd8ca');
+    for (const wx of [-35.05, -32.8]) { bx(g, wx, .85, 139.15, 1.42, 1.30, .08, '#7a7266'); rejaZ(wx - .68, wx + .68, 139.42, .87, 1.26, '#262a2e', .18); }
+    // motito oscura estacionada frente a la casa crema sobre Catamarca (foto 1)
+    { const bg = group(-32.2, 140.4, 1.4);
+      const yb = .21;
+      for (const wz of [-.42, .42]) { const wh = new THREE.Mesh(new THREE.TorusGeometry(.24, .05, 6, 12), lam({ color: 0x202224 })); wh.rotation.y = Math.PI / 2; wh.position.set(0, yb + .24, wz); bg.add(wh); }
+      bx(bg, 0, yb + .32, 0, .24, .26, .95, '#2b3036');
+      poleIn(bg, [-.22, yb + .84, .32], [.22, yb + .84, .32], .02, '#222426'); }
+    // Casa rosada clásica vecina sobre Catamarca (x = -36.5 .. -41.5)
+    bx(g, -39.0, 0, 135.53, 5.0, 4.10, 7.06, '#e6bcc2');
+    frontBandZ(139.5, .42, 1, 0, 4.10, -41.5, -36.5, [[-40.6, -39.4, .85, 2.20], [-38.4, -37.2, .10, 2.35]], '#e6bcc2');
+    bx(g, -39.0, 3.75, 139.56, 5.05, .28, .14, '#f2eee8');
+    for (const px of [-41.3, -38.9, -36.7]) bx(g, px, .21, 139.54, .22, 3.55, .08, '#f2eee8');
+    bx(g, -40.0, .85, 139.15, 1.15, 1.32, .08, '#6e452b');
+    bx(g, -37.8, .21, 139.15, 1.15, 2.13, .08, '#6e452b');
+    addCol(-41.5, 132.0, -14.0, 139.6);
+    mapRects.push([-41.5, 132.0, -29.2, 139.6, CC]);
+  }
+
+  // ---- Arbolado real de vereda (fotos 1 a 11) ----
+  const treeCols = ['#4d7933', '#5c873b', '#416b2b'];
+  const avTrees = [64.2, 74.6, 82.0, 88.2, 95.8, 100.4, 107.8, 113.6, 125.6, 133.6];
+  for (let i = 0; i < avTrees.length; i++) {
+    arbolVereda(-10.1, avTrees[i], .90 + hsh(i + 60) * .18, treeCols, i + 1);
+  }
+  arbolVereda(-24.8, 55.6, .84, treeCols, 31);                // arbolitos La Rioja
+  arbolVereda(-32.2, 55.6, .84, treeCols, 32);
+  arbolVereda(-21.2, 141.6, .95, treeCols, 33);               // árboles Catamarca (foto 1)
+  arbolVereda(-29.8, 141.6, .92, treeCols, 34);
+  arbolVereda(-35.5, 141.6, .95, treeCols, 35);
+}
 }
