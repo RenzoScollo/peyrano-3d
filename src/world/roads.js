@@ -423,7 +423,7 @@ for (const s of segs) drawSeg(s);
     mapRoads.push({ pts, w: st.w, col: st.map, y: top ? 1 : st.y, top });
   };
   drawPolyRoad(BV_FC_NE.slice(0, 7), 'paved', 63, false, true, false);  // Bv. Ferrocarril NE tramo este (Catamarca -> Santa Fe)
-  drawPolyRoad(BV_FC_NE.slice(6), 'gravel', 38, false, false, true);    // Bv. Ferrocarril NE tramo oeste -> RP20-S (ripio/escoria)
+  drawPolyRoad(BV_FC_NE.slice(6), 'gravel', 64, false, false, true);    // Bv. Ferrocarril NE tramo oeste -> RP20-S (ripio/escoria, por encima de las calles claras!)
   roadLayer.addRibbon(BV_FC_SO, ST.paved.w, 64, ST.paved.c, 0, true, true); // Bv. Ferrocarril SO (asfalto del mismo color que el resto de calles)
   mapRoads.push({ pts: BV_FC_SO.slice(0, 7), w: ST.paved.w, col: ST.paved.map, y: ST.paved.y, top: false });
   mapRoads.push({ pts: BV_FC_SO.slice(6), w: ST.paved.w, col: ST.paved.map, y: 1, top: true });

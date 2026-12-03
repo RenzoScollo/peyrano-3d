@@ -612,11 +612,30 @@ for (let i = 0; i < NA; i++) for (let j = 0; j < NB; j++){
    Árboles y faroles
    ========================================================= */
 
-for (const [x, z, s, c] of treeSpots) addTree(x, z, s, c);
+// Calzada real (sin contar la vereda de 3.5 m, porque pointOnRoad incluye veredas; incluye Bv. Ferrocarril NE/SO y pasos diagonales)
+const onDiagRoad = (x, z, m) => distToPolyline(x, z, BV_FC_NE) < m || distToPolyline(x, z, BV_FC_SO) < m ||
+  distToPolyline(x, z, PASO_OESTE) < m || distToPolyline(x, z, CHACABUCO_PTS) < m || distToPolyline(x, z, CATAMARCA_CONN) < m;
+const onCarriageway = (x, z) => {
+  const [a, b] = AB(x, z);
+  if (inRailZone(x, z) || Math.abs(railDist(a, b)) * S < 5.2) return true;
+  if (onDiagRoad(x, z, 5.5)) return true;
+  const ia = Math.round(a / G), jb = Math.round(b / G);
+  if (ia >= 0 && ia <= NA) {
+    const hw = ia === 5 ? 8.9 : (ia === 2 || ia === 8) ? 8.4 : 4.4;
+    if (Math.abs(a - ia * G) * S < hw && streetReg('A', ia * G, b)) return true;
+  }
+  if (jb >= 0 && jb <= NB) {
+    const hw = (jb === 3 || jb === 11) ? 8.4 : 4.4;
+    if (Math.abs(b - jb * G) * S < hw && streetReg('B', jb * G, a)) return true;
+  }
+  return false;
+};
+
+for (const [x, z, s, c] of treeSpots) if (!onDiagRoad(x, z, 6.2) && !onCarriageway(x, z)) addTree(x, z, s, c);
 const SIN_ARBOLES = [[-37, -435, -23, -429.5], [-90, -336, -54, -327], [-94, -321, -89, -307], [-14, -530.5, -9, -445], [9, -530.5, 14, -445], [13.5, -530.5, 33, -526.5], [-14, -14, -9, 43], [-43, 41.5, -13, 46], [9, -43, 14, 46], [13, -43, 42, -39], [13, 41.5, 46, 46], [9, 54.5, 14, 143.0], [13, 54.0, 44, 58.5], [13, 139.0, 52, 143.5], [-14.0, 54.5, -9.0, 143.0], [-43.0, 54.0, -13.0, 58.5], [-42.0, 139.0, -13.0, 143.5], [-66.5, 139.0, -41.0, 143.5], [-66.5, 82.0, -40.0, 143.5], [-94.5, 53.5, -40.0, 85.0], [-150.0, 53.5, -101.0, 71.0]];   // veredas donde no van árboles automáticos (Taller de Mario, Bv. Lavalle, Lo del Pollo, Av. Centenario Monguillot-Bolívar, Brunet-La Rioja O/E y La Rioja-Catamarca E/O)
 const frentePorton = (x, z) => CAR_OPEN.some(([x0, z0, x1, z1]) => x > x0 - 1.8 && x < x1 + 1.8 && z > z0 - 1.8 && z < z1 + 1.8)
   || SIN_ARBOLES.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1);   // nada de árboles delante de un portón
-for (const [x, z, s] of streetTreeSpots) if (!overlap(x - .8, z - .8, x + .8, z + .8) && !frentePorton(x, z)) addTree(x, z, s, false);
+for (const [x, z, s] of streetTreeSpots) if (!overlap(x - .8, z - .8, x + .8, z + .8) && !frentePorton(x, z) && !onDiagRoad(x, z, 6.2) && !onCarriageway(x, z)) addTree(x, z, s, false);
 for (const [x, z, s] of ruralTreeSpots) if (!nearRuralRoad(x, z) && !nearRail(x, z, 7) && !inTownBox(x, z, 10) && !ruralExcl.some(r => x > r[0] && x < r[2] && z > r[1] && z < r[3])) addTree(x, z, s, false);
 
 // Alambrados rurales tradicionales en los límites de cada parcela de campo (varillas finas + postes/tocones más grandes cada tanto + 4 hilos de alambre)
@@ -845,21 +864,6 @@ for (const [x, z, s] of ruralTreeSpots) if (!nearRuralRoad(x, z) && !nearRail(x,
 // - Av. Centenario y bulevares (Independencia, Lavalle, Constitución, Gálvez): columnas DOBLES en el cantero central
 // - Resto de las calles: columnas SIMPLES en las manzanas/veredas cercanas a la calle, con brazo apuntando hacia la calzada
 {
-  // Calzada real (sin contar la vereda de 3.5 m, porque pointOnRoad incluye veredas)
-  const onCarriageway = (x, z) => {
-    const [a, b] = AB(x, z);
-    if (inRailZone(x, z) || Math.abs(railDist(a, b)) * S < 5.2) return true;
-    const ia = Math.round(a / G), jb = Math.round(b / G);
-    if (ia >= 0 && ia <= NA) {
-      const hw = ia === 5 ? 8.9 : (ia === 2 || ia === 8) ? 8.4 : 4.4;
-      if (Math.abs(a - ia * G) * S < hw && streetReg('A', ia * G, b)) return true;
-    }
-    if (jb >= 0 && jb <= NB) {
-      const hw = (jb === 3 || jb === 11) ? 8.4 : 4.4;
-      if (Math.abs(b - jb * G) * S < hw && streetReg('B', jb * G, a)) return true;
-    }
-    return false;
-  };
   let nDbl = 0, nSng = 0;
   const addLedCol = (x, z, dbl, ang) => {
     const dx = Math.cos(ang), dz = Math.sin(ang), ry = -ang;
@@ -893,12 +897,14 @@ for (const [x, z, s] of ruralTreeSpots) if (!nearRuralRoad(x, z) && !nearRail(x,
     const [a0, b0] = AB(x, z);
     if (inRailZone(x, z) || Math.abs(railDist(a0, b0)) * S < 5.5) continue;
     if (dbl) {
+      // No poner columnas dobles sobre el cruce de Bv. Ferrocarril ni fuera de los extremos del cantero
+      if (onDiagRoad(x, z, 8.5)) continue;
       // Evitar pisar palmeras / troncos / canteros de ladrillo desplazando a lo largo del eje del cantero
       const tx = -dz, tz = dx;
       if (overlap(x - .5, z - .5, x + .5, z + .5)) {
         for (const off of [2.0, -2.0, 4.0, -4.0, 5.8, -5.8, 7.2, -7.2]) {
           const nx = x + tx * off, nz = z + tz * off;
-          if (!overlap(nx - .45, nz - .45, nx + .45, nz + .45)) { x = nx; z = nz; break; }
+          if (!onDiagRoad(nx, nz, 8.5) && !overlap(nx - .45, nz - .45, nx + .45, nz + .45)) { x = nx; z = nz; break; }
         }
       }
       addLedCol(x, z, 1, ang);

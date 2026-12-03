@@ -232,22 +232,22 @@ function makeRanger(){
 // shapes: cajas de la carrocería [medio ancho, medio alto, medio largo, x, y, z] respecto del centro de masa (chY metros sobre el piso).
 // conn: altura de las ruedas respecto del centro de masa, calculada para que en reposo la rueda apoye justo en el piso.
 const CAR_DEFS = {
-  // la más básica: sin turbo, 125 km/h, tracción delantera; ágil y estable en curvas
-  kangoo: { name: 'Renault Kangoo de la Comuna', icon: '🚙', desc: 'La más básica: sin turbo, 125 km/h, tracción delantera; ágil y estable en curvas.', make: makeKangoo, color: 0xf2c40f, mass: 1150, chY: .72, conn: -.145, wheelR: .32, wx: .78, wzf: 1.3, wzr: -1.3,
-    stiff: 42, rest: .32, relax: 2.9, comp: 4.8, travel: .3, shapes: [[.85, .3, 1.98, 0, -.1, 0], [.83, .46, 1.5, 0, .66, -.45]],
-    engine: 6600, vmax: 35, turbo: null, drive: 'fwd', gripF: 2.25, gripR: 2.2, hand: .85, brakeK: 1.05, roll: .11, rollFast: .08, rollFrom: 110, steer: .62, dmg: 1, len: 4, light: [.85, 2.15], flipK: 1.2 },
+  // la más básica: sin turbo, 125 km/h, tracción delantera; ágil pero con balanceo
+  kangoo: { name: 'Renault Kangoo de la Comuna', icon: '🚙', desc: 'La más básica: sin turbo, 125 km/h, tracción delantera; ágil pero con balanceo.', make: makeKangoo, color: 0xf2c40f, mass: 1150, chY: .72, conn: -.145, wheelR: .32, wx: .78, wzf: 1.3, wzr: -1.3,
+    stiff: 40, rest: .32, relax: 2.7, comp: 4.5, travel: .3, shapes: [[.85, .3, 1.98, 0, -.1, 0], [.83, .46, 1.5, 0, .66, -.45]],
+    engine: 6400, vmax: 35, turbo: null, drive: 'fwd', gripF: 1.92, gripR: 1.82, hand: .64, brakeK: 1.02, roll: .16, rollFast: .11, rollFrom: 100, steer: .60, dmg: 1, len: 4, light: [.85, 2.15], flipK: 1.15 },
   // viejito: suspensión juguetona y cola suelta para derrapar fácil; sin turbo, 148 km/h; la chapa se abolla más
   r12: { name: 'Renault 12', icon: '🚘', desc: 'El viejito: suspensión juguetona y cola suelta que derrapa fácil; sin turbo, 148 km/h; se abolla más.', make: makeR12, color: 0x9fb3cf, mass: 950, chY: .62, conn: -.112, wheelR: .3, wx: .72, wzf: 1.25, wzr: -1.27,
-    stiff: 26, rest: .32, relax: 1.8, comp: 2.7, travel: .34, shapes: [[.82, .25, 2.15, 0, 0, 0], [.74, .24, .95, 0, .51, -.15]],
-    engine: 5100, vmax: 41, turbo: null, drive: 'fwd', gripF: 2.15, gripR: 1.75, hand: .72, brakeK: 1.0, roll: .13, rollFast: .08, rollFrom: 115, steer: .64, dmg: 1.15, len: 4.4, light: [.72, 2.2], flipK: 1.1 },
-  // la más rápida: tracción trasera, turbo grande (215 km/h, 265 con turbo), baja, pegada al asfalto y súper reactiva
-  supra: { name: 'Toyota Supra MK4', icon: '🏎️', desc: 'La más rápida: tracción trasera, turbo grande (215 km/h, 265 con turbo), pegada al asfalto y súper reactiva.', make: makeSupra, color: 0x121315, mass: 1850, chY: .5, conn: .035, wheelR: .33, wx: .8, wzf: 1.4, wzr: -1.32,
-    stiff: 78, rest: .25, relax: 4.3, comp: 6.5, travel: .20, shapes: [[.9, .18, 2.22, 0, .04, 0], [.75, .18, .9, 0, .4, -.25]],
-    engine: 15600, vmax: 60, turbo: { vmax: 74, k: 1.65 }, drive: 'rwd', gripF: 2.8, gripR: 2.65, hand: .78, brakeK: 1.18, downforce: .0045, roll: .03, rollFast: .025, rollFrom: 210, steer: .58, dmg: 1, len: 4.6, light: [.62, 2.25], flipK: 1.4 },
+    stiff: 24, rest: .32, relax: 1.65, comp: 2.5, travel: .34, shapes: [[.82, .25, 2.15, 0, 0, 0], [.74, .24, .95, 0, .51, -.15]],
+    engine: 4950, vmax: 41, turbo: null, drive: 'fwd', gripF: 1.85, gripR: 1.42, hand: .52, brakeK: .96, roll: .18, rollFast: .11, rollFrom: 105, steer: .62, dmg: 1.15, len: 4.4, light: [.72, 2.2], flipK: 1.05 },
+  // la más rápida: tracción trasera, turbo grande (215 km/h, 265 con turbo), rápida y nerviosa si acelerás doblando
+  supra: { name: 'Toyota Supra MK4', icon: '🏎️', desc: 'La más rápida: tracción trasera, turbo grande (215 km/h, 265 con turbo), rápida y nerviosa al límite.', make: makeSupra, color: 0x121315, mass: 1850, chY: .5, conn: .035, wheelR: .33, wx: .8, wzf: 1.4, wzr: -1.32,
+    stiff: 74, rest: .25, relax: 4.1, comp: 6.3, travel: .20, shapes: [[.9, .18, 2.22, 0, .04, 0], [.75, .18, .9, 0, .4, -.25]],
+    engine: 15200, vmax: 60, turbo: { vmax: 74, k: 1.62 }, drive: 'rwd', gripF: 2.38, gripR: 2.12, hand: .58, brakeK: 1.12, downforce: .0030, roll: .045, rollFast: .035, rollFrom: 195, steer: .56, dmg: 1, len: 4.6, light: [.62, 2.25], flipK: 1.35 },
   // la tanque: 4x4, pesada, ruedas grandes y suspensión alta (cordones y rampas sin drama); turbo diésel; los choques la dañan menos
   ranger: { name: 'Ford Ranger 2018', icon: '🛻', desc: 'La tanque: 4x4, pesada, ruedas grandes y suspensión alta; turbo diésel; los choques la dañan menos.', make: makeRanger, color: 0x4d5054, mass: 2100, chY: .95, conn: -.182, wheelR: .4, wx: .82, wzf: 1.65, wzr: -1.55,
-    stiff: 34, rest: .45, relax: 2.8, comp: 4.6, travel: .4, shapes: [[.93, .31, 2.65, 0, 0, 0], [.9, .33, 1.05, 0, .65, .25], [.06, .2, 1.0, .87, .5, -1.55], [.06, .2, 1.0, -.87, .5, -1.55], [.9, .2, .05, 0, .5, -2.6]],
-    engine: 11400, vmax: 49, turbo: { vmax: 57, k: 1.38 }, drive: 'awd', gripF: 2.5, gripR: 2.45, hand: .90, brakeK: 1.15, downforce: .002, roll: .08, rollFast: .06, rollFrom: 135, steer: .58, dmg: .55, len: 5.4, light: [1.12, 2.7], flipK: 2.3 }
+    stiff: 32, rest: .45, relax: 2.6, comp: 4.4, travel: .4, shapes: [[.93, .31, 2.65, 0, 0, 0], [.9, .33, 1.05, 0, .65, .25], [.06, .2, 1.0, .87, .5, -1.55], [.06, .2, 1.0, -.87, .5, -1.55], [.9, .2, .05, 0, .5, -2.6]],
+    engine: 11100, vmax: 49, turbo: { vmax: 57, k: 1.36 }, drive: 'awd', gripF: 2.15, gripR: 2.02, hand: .68, brakeK: 1.10, downforce: .0008, roll: .115, rollFast: .085, rollFrom: 125, steer: .56, dmg: .55, len: 5.4, light: [1.12, 2.7], flipK: 2.2 }
 };
 const cars = [];
 let cur = null, car = null, CAR = null, chassis = null, vehicle = null;   // el auto actual (el que manejás o el último que manejaste)
@@ -514,42 +514,38 @@ world.addEventListener('preStep', () => {
         if (aRoll || aPitch) ch.applyTorque(q.vmult(new CANNON.Vec3(aPitch, 0, -aRoll)));
       }
     }
-    // Estabilidad arcade en el suelo: carga aerodinámica, barra anti-rolido, asistencia de giro y anti-trompo
+    // Estabilidad semi-arcade: se siente el peso, desliza en curvas exigidas y pide contravolante en derrapes
     if (upY > .80 && onWheels){
       const v2 = ch.velocity.x * ch.velocity.x + ch.velocity.z * ch.velocity.z;
       const spd = Math.sqrt(v2);
-      // Carga aerodinámica base (mantiene todos los autos plantados en curvas rápidas)
-      const df = (c.def.downforce || .0014);
-      ch.applyForce(new CANNON.Vec3(0, -ch.mass * Math.min(32, v2 * df), 0));
+      // Carga aerodinámica moderada (no pegado en rieles)
+      const df = (c.def.downforce || .0004);
+      ch.applyForce(new CANNON.Vec3(0, -ch.mass * Math.min(26, v2 * df), 0));
 
       const locV = q.inverse().vmult(ch.velocity);
       const locAv = q.inverse().vmult(ch.angularVelocity);
 
-      // Barra estabilizadora firme y amortiguación de cabeceo al frenar
-      locAv.z *= c.key === 'supra' ? .48 : .64;
-      if (c.braking) locAv.x *= .62;
+      // Barra estabilizadora moderada: deja sentir el rolido sin volcar de la nada
+      locAv.z *= c.key === 'supra' ? .60 : .76;
+      if (c.braking) locAv.x *= .68;
 
-      // Asistencia arcade de agarre lateral y control de derrape (sin freno de mano evita trompos; con freno de mano permite derrapar limpio!)
+      // Asistencia suave de estabilidad: deja sacar la cola y exige contravolante en powerslide
       const stIn = c.stInput || 0;
-      if (wheelsOn >= 2 && spd > 2.2){
+      if (wheelsOn >= 2 && spd > 2.8){
         if (!c.hand){
-          // Frena el patinaje lateral excesivo para que el auto muerda las curvas como un arcade
-          const latK = c.key === 'r12' ? 2.4 : 3.8;
+          const latK = c.key === 'r12' ? .50 : c.key === 'supra' ? .95 : 1.15;
           const latF = -locV.x * ch.mass * latK;
           ch.applyForce(q.vmult(new CANNON.Vec3(latF, 0, 0)));
-          // Si soltás el volante (o contravolanteás), endereza el giro suavemente para no hacer trompos
-          if (stIn === 0) locAv.y *= .86;
-          else if (Math.sign(locAv.y) !== Math.sign(stIn * (locV.z >= 0 ? 1 : -1))) locAv.y *= .82;
-          // Pequeño empujón de giro ágil en entrada de curva (turn-in arcade)
-          if (stIn !== 0 && locV.z > 4){
-            const dir = stIn;
-            const wantYaw = dir * Math.min(1.65, .75 + spd * .035);
-            locAv.y += (wantYaw - locAv.y) * .055;
+          if (stIn === 0) locAv.y *= .93;
+          else if (Math.sign(locAv.y) !== Math.sign(stIn * (locV.z >= 0 ? 1 : -1))) locAv.y *= .88;
+          if (stIn !== 0 && locV.z > 5){
+            const wantYaw = stIn * Math.min(1.45, .65 + spd * .028);
+            locAv.y += (wantYaw - locAv.y) * .025;
           }
-        } else if (stIn !== 0 && locV.z > 5){
-          // Con freno de mano (Espacio) + dirección: derrape controlado (powerslide arcade)
-          const wantDrift = stIn * Math.min(2.15, 1.15 + spd * .03);
-          locAv.y += (wantDrift - locAv.y) * .08;
+        } else if (stIn !== 0 && locV.z > 5.5){
+          // Powerslide más desafiante: saca la cola más rápido y tenés que regular/contravolantear para no pasarte
+          const wantDrift = stIn * Math.min(2.45, 1.25 + spd * .035);
+          locAv.y += (wantDrift - locAv.y) * .032;
         }
       }
       ch.angularVelocity.copy(q.vmult(locAv));
@@ -945,11 +941,11 @@ function controlCar(c, dt, me){
   }
   // agarre por eje; con el freno de mano (Espacio) la cola derrapa suave sin clavar el auto en seco si estás doblando
   const rollK = d.roll + d.rollFast * Math.min(1, Math.max(0, (Math.abs(speed) * 3.6 - d.rollFrom) / TUNE.rollSpan));
-  const handBrk = (hand && st !== 0 && speed > 5) ? 92 * d.mass / 1150 : 155 * d.mass / 1150;
+  const handBrk = (hand && st !== 0 && speed > 5) ? 108 * d.mass / 1150 : 155 * d.mass / 1150;
   vh.wheelInfos.forEach((w, i) => { const rear = i > 1; w.frictionSlip = rear ? (hand ? d.hand : d.gripR) : d.gripF; w.rollInfluence = rollK; if (rear && hand) vh.setBrake(Math.max(brake, handBrk), i); });
-  // volante arcade: giro rápido al apretar A/D, retorno instantáneo al soltar y buen radio incluso a alta velocidad
-  const maxSteer = Math.max(.22, d.steer / (1 + Math.abs(speed) * .028));
-  s.steer += (st * maxSteer - s.steer) * (1 - Math.exp(-(st ? 14 : 18) * dt));
+  // volante ágil pero exigiendo dosificar a alta velocidad
+  const maxSteer = Math.max(.19, d.steer / (1 + Math.abs(speed) * .035));
+  s.steer += (st * maxSteer - s.steer) * (1 - Math.exp(-(st ? 11.5 : 15.5) * dt));
   vh.setSteeringValue(STEER_SIGN * s.steer, 0); vh.setSteeringValue(STEER_SIGN * s.steer, 1);
   if (me){   // nafta: tanque lleno ≈ 9 km, el turbo gasta más
     s.fuel = Math.max(0, s.fuel - Math.abs(speed) * dt / 9000 * (turbo ? 2.5 : 1));
