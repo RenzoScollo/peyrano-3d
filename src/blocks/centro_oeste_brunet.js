@@ -2361,10 +2361,11 @@ export function buildCentroOesteBrunet(ctx) {
     bx(gg, 0, 2.26, -.04, 2.94, .05, .12, '#6c7278');
     colLocal(gg, -1.46, -.12, 1.46, .08, '#8d949a'); }
 
-  // B) Tapial premoldeado gris recto (s = 53.5 .. 61.2, bf9 y es1) + cierre este contra casa vintage (el resto de la curva norte se arma abajo con es1..es12!)
+  // B) Tapial premoldeado gris recto (s = 53.5 .. 61.2, bf9 y es1) + empalme al ras con la casita crema remetida + cierre este
   const pTap0 = ptBF(53.5, D_FAC);
   const pTap1 = ptBF(61.2, D_FAC);                             // [-41.76, 92.02]
   addPrefabWall(pTap0, pTap1, 2.38);
+  addPrefabWall(pTap1, [-41.4, 89.9], 2.38);                   // cierra sin rendija contra el frente sur de la casita crema (fix_curva2!)
   // cierre medianero este desde el tapial norte hasta el fondo de la casa vintage de Av. Centenario (x = -26.5, z = 91.5)
   bx(g, -34.1, 0, 91.55, 15.2, 2.30, .24, '#c4c2bc');
   addCol(-41.8, 91.4, -26.4, 91.7);
@@ -2374,17 +2375,19 @@ export function buildCentroOesteBrunet(ctx) {
   bx(g, -33.8, 3.35, 94.8, 9.4, .18, 7.4, '#c8c0b4');
   addCol(-38.4, 91.2, -29.2, 98.4);
   mapRects.push([-38.4, 91.2, -29.2, 98.4, '#e2dad0']);
-  // auto gris claro estacionado afuera del tapial premoldeado (bf9 izquierda!) + tacho rojo junto al árbol
-  { const sc = makeCar(0xc4c8cc); sc.g.position.set(-46.8, .12, 91.2); sc.g.rotation.y = ryBF + Math.PI / 2; }
-  cylIn(g, -45.6, .35, 93.4, .26, .68, '#b8342a');
+  // auto hatchback gris claro estacionado paralelo afuera del tapial premoldeado (libre de paredes y árboles!) + tacho rojo detrás (fix_curva2!)
+  { const [scx, scz] = ptBF(58.4, 11.25);
+    const sc = makeCar(0xc4c8cc); sc.g.position.set(scx, .12, scz); sc.g.rotation.y = ryBF + Math.PI / 2; }
+  { const [rcx, rcz] = ptBF(55.4, 12.15);
+    cylIn(g, rcx, .35, rcz, .26, .68, '#b8342a'); }
 
-  // Arbolado y palmeras del pulmón interior de la manzana (asoman por detrás de los techos en bf1, bf3, bf5 y bf9)
-  for (const [px, pz, h] of [[-38.0, 88.5, 5.2], [-34.5, 117.5, 4.6]]) {
+  // Arbolado y palmeras del pulmón interior de la manzana (asoman por detrás de los techos en bf1, bf3, bf5 y fix_curva2!)
+  for (const [px, pz, h] of [[-32.5, 86.0, 5.4], [-34.5, 117.5, 4.6]]) {
     palmTrunks.add(px, 0, pz, .18, h, .18, 0, '#6a5640');
     for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; crowns.add(px + Math.cos(a) * .72, h + .25 + (k % 2) * .22, pz + Math.sin(a) * .72, .88, .16, .24, -a, '#3d6b2d'); }
   }
   for (const [tx2, tz2, s, col] of [
-    [-31.5, 106.5, 1.40, '#3a6128'], [-34.0, 112.0, 1.50, '#4c7532'], [-32.0, 120.5, 1.30, '#355a24'], [-44.5, 89.0, 1.35, '#466c2e']
+    [-31.5, 106.5, 1.40, '#3a6128'], [-34.0, 112.0, 1.50, '#4c7532'], [-32.0, 120.5, 1.30, '#355a24'], [-38.2, 78.2, 1.22, '#466c2e']
   ]) { trunks.add(tx2, 0, tz2, .22 * s, 2.8 * s, .22 * s, 0, '#5a4634'); crowns.add(tx2, 2.8 * s + 1.5 * s, tz2, 2.3 * s, 2.0 * s, 2.3 * s, tx2, col); }
 
   // =========================================================================
@@ -2525,11 +2528,13 @@ export function buildCentroOesteBrunet(ctx) {
   flat.rect(-68.4, 54.64, -63.2, 58.2, .2076, '#c6bfb2');      // vereda casa 2 plantas (es10)
   flat.rect(-73.0, 54.50, -70.6, 58.2, .2082, '#c6bfb2');      // entrada portón rojo (es9 & es10)
 
-  // Parque verde de la curva norte de Bv. Ferrocarril (empalma al ras con parkPoly en [-56.0, 84.3] -> [-41.2, 90.8] hasta el playón en x = -73.0!)
+  // Parque verde de la curva norte de Bv. Ferrocarril (empalma al ras con parkPoly en [-56.0, 84.3] -> [-41.2, 90.8] y llega hasta la casita crema remetida en x = -41.4!)
   const nwPark = [
-    [-55.98, 84.25], pt3(0.0, 4.68), pt3(15.35, 4.68), [-73.0, 73.0], [-57.5, 76.0], [-48.5, 82.0], [-41.2, 90.8], [-46.5, 84.5], [-53.0, 79.0]
+    [-55.98, 84.25], pt3(0.0, 4.68), pt3(15.35, 4.68), [-73.0, 73.0], [-58.2, 76.0], [-49.2, 79.4], [-41.4, 82.0], [-41.2, 90.8], [-46.5, 84.5], [-53.0, 79.0]
   ];
   fillPoly(nwPark, .2050, '#739044');
+  // Patio abierto de tierra/ripio delante de la casita crema remetida y hasta el auto gris (fix_curva1 y fix_curva2!)
+  fillPoly([[-50.8, 87.6], [-48.2, 80.6], [-41.5, 82.2], [-41.5, 90.2], [-44.2, 96.4], [-49.4, 93.4]], .2072, '#b4a38a');
   // Cordón 3D continuo de Bv. Ferrocarril seg 3 desde la curva hasta el playón de la estación (es1, es2, es3, es4!)
   { const pA = [-56.10, 84.2], pB = pt3(0.0, 4.59), pC = pt3(15.35, 4.59);
     const addCurb = (a, b) => {
@@ -2680,19 +2685,38 @@ export function buildCentroOesteBrunet(ctx) {
   }
 
   // =========================================================================
-  // 3) CURVA NORTE DE BV. FERROCARRIL ENTRE EL TAPIAL PREMOLDEADO Y EL GARAJE DE 3 ARCOS (es1, es2, es3!)
+  // 3) CURVA NORTE DE BV. FERROCARRIL ENTRE EL TAPIAL PREMOLDEADO Y EL GARAJE DE 3 ARCOS (fix_curva1, fix_curva2, es2, es3!)
   // =========================================================================
   {
-    // A) Casita baja crema remetida con paramento cuadrado en el techo y ciprés adelante (x = -41.6 .. -48.2, z = 82.0 .. 91.5, es1!)
-    bx(g, -44.8, 0, 86.8, 6.4, 3.15, 9.2, '#e6dfd2');
-    bx(g, -44.8, 2.95, 86.8, 6.6, .22, 9.4, '#d2c29c');        // cenefa ocre-beige
-    bx(g, -44.8, 3.15, 87.2, 3.4, 1.25, 3.2, '#dfd6c8');       // volumen elevado superior (es1 centro!)
-    bx(g, -47.95, .05, 86.8, .10, 2.15, 2.4, '#363b40');       // abertura sombreada de la galería
-    crowns.add(-48.6, 1.65, 89.3, .72, 1.65, .72, 1, '#3b5e28'); // ciprés junto a la galería (sin tapar la puerta, es1)
-    addCol(-48.0, 82.2, -41.6, 91.4);
-    mapRects.push([-48.0, 82.2, -41.6, 91.4, '#e6dfd2']);
+    // A) Casita baja crema REMETIDA detrás del patio abierto (x = -41.5 .. -34.8, z = 82.0 .. 90.0, mirando al oeste -x, fix_curva2!)
+    const CRM = '#e8e2d5', OCH = '#d4b87e', SAL = '#e0d0c0';
+    bx(g, -37.5, 0, 86.0, 5.4, 3.10, 8.0, CRM);                 // cuerpo principal detrás de la galería remetida
+    bx(g, -40.85, 0, 86.0, 1.35, .14, 8.0, '#d2ccc0');          // piso de la galería delantera
+    bx(g, -40.95, 2.74, 86.0, 1.75, .36, 8.2, CRM);             // losa/cielo de la galería
+    bx(g, -38.35, 2.88, 86.0, 7.35, .28, 8.45, OCH);            // alero y cenefa ocre-mostaza característica (fix_curva2!)
+    bx(g, -38.35, 3.16, 86.0, 7.38, .06, 8.48, '#a69676');      // borde superior
+    // pilares de la galería abierta al oeste (x = -41.32)
+    bx(g, -41.32, 0, 82.6, .36, 2.74, 1.2, '#e4ded2');          // pilar esquina norte (empalma con muro gris!)
+    bx(g, -41.32, 0, 86.1, .32, 2.74, .32, '#ebe6dc');          // columna central
+    bx(g, -41.32, 0, 89.6, .36, 2.74, .80, '#e4ded2');          // pilar esquina sur (empalma con tapial premoldeado!)
+    // aberturas sombreadas en el fondo de la galería (x = -40.22)
+    bx(g, -40.24, .14, 84.4, .06, 2.16, 1.15, '#c6c2b8');       // marco puerta blanca izquierda
+    bx(g, -40.28, .18, 84.4, .04, 2.04, .96, '#d8d5cc');
+    bx(g, -40.24, .65, 87.8, .08, 1.60, 1.55, '#2b3035');       // ventanal sombreado derecha
+    bx(g, -40.23, .58, 87.8, .06, .08, 1.66, '#dcd6ca');
+    // volumen elevado rectangular salmón-arena arriba del techo (fix_curva2 centro!)
+    bx(g, -38.1, 3.22, 86.0, 5.0, 1.44, 5.2, SAL);
+    for (const pz of [83.65, 88.35]) bx(g, -40.62, 3.22, pz, .06, 1.44, .42, '#c8b8a6');
+    bx(g, -38.1, 4.66, 86.0, 5.15, .08, 5.35, '#bdb0a0');
+    // ciprés cónico apoyado en el piso delante de la columna central (fix_curva2!)
+    trunks.add(-42.3, 0, 86.2, .16, .95, .16, 0, '#5a4634');
+    crowns.add(-42.3, 1.25, 86.2, .78, .72, .78, 1.1, '#3e5922');
+    crowns.add(-42.3, 2.05, 86.2, .62, .70, .62, 2.4, '#4d682a');
+    crowns.add(-42.3, 2.80, 86.2, .40, .58, .40, 3.7, '#456026');
+    addCol(-41.5, 82.0, -34.8, 90.0);
+    mapRects.push([-41.5, 82.0, -34.8, 90.0, CRM]);
 
-    // B) Muro revocado + tapial de ladrillo rústico con puerta blanca + casa amarilla con chimeneas detrás (es1 & es2!)
+    // B) Muro revocado gris + tapial de ladrillo rústico con puerta blanca + casa amarilla ocre atrás (CERO CLIPPING!, fix_curva1 y fix_curva2!)
     const addSegWall = (pA, pB, h, col, tex = null, hasWhiteDoor = false) => {
       const dx2 = pB[0] - pA[0], dz2 = pB[1] - pA[1], len = Math.hypot(dx2, dz2);
       const wg = group((pA[0] + pB[0]) / 2, (pA[1] + pB[1]) / 2, Math.atan2(dx2, dz2));
@@ -2703,24 +2727,41 @@ export function buildCentroOesteBrunet(ctx) {
         pm.rotation.y = Math.PI / 2; pm.position.set(.135, h / 2, 0); wg.add(pm);
       }
       if (hasWhiteDoor) {
-        bx(wg, .14, .04, .6, .08, 1.98, .92, '#eeede8');       // puertita blanca estrecha en el frente del tapial de ladrillo (es1 & es2!)
-        bx(wg, .15, 2.02, .6, .12, .12, 1.06, '#dedad2');
+        bx(wg, .14, .04, .75, .08, 1.98, .92, '#eeede8');      // puertita blanca estrecha despejada (fix_curva1!)
+        bx(wg, .15, 2.02, .75, .12, .12, 1.06, '#dedad2');
       }
       colLocal(wg, -.2, -len / 2, .2, len / 2, col);
     };
-    addSegWall([-48.0, 82.2], [-51.5, 79.6], 2.55, '#bdb6a8', texOldWall, false);
-    addSegWall([-51.5, 79.6], [-57.6, 76.0], 2.15, '#965640', texRawBrick, true);
-    // cerco de alambre con arbustos tupidos cerrando hasta el anexo de 3 arcos ([-57.6, 76.0] -> [-60.2, 74.8], es2 & es3!)
-    for (const [bx2, bz2, sc, col] of [[-58.4, 75.7, 1.0, '#3e622a'], [-59.5, 75.2, .95, '#526e2e'], [-56.2, 78.2, 1.15, '#6d5e3a']]) {
-      crowns.add(bx2, 1.05 * sc, bz2, 1.05 * sc, .95 * sc, 1.05 * sc, bx2, col);
+    addSegWall([-41.5, 82.2], [-49.2, 79.4], 2.60, '#bdb6a8', texOldWall, false);
+    // cajita metálica oxidada en el muro revocado gris (fix_curva2)
+    bx(g, -46.2, 1.65, 80.65, .62, .48, .12, '#7c5a44');
+    addSegWall([-49.2, 79.4], [-58.2, 76.0], 2.15, '#965640', texRawBrick, true);
+    // portón metálico bajo + cerco con arbustos tupidos cerrando sin hueco hasta el anexo de 3 arcos ([-58.2, 76.0] -> [-60.2, 74.8], fix_curva1!)
+    addSegWall([-58.2, 76.0], [-60.2, 74.8], 1.95, '#3c4248', null, false);
+    for (const [bx2, bz2, rx, ry, col] of [
+      [-58.8, 76.1, .88, .82, '#3e622a'], [-59.7, 75.5, .82, .78, '#526e2e'],
+      [-56.8, 78.7, .82, .62, '#6f5c3a'], [-49.8, 80.3, .62, .52, '#8b7e3e']
+    ]) {
+      crowns.add(bx2, ry * .85, bz2, rx, ry, rx, bx2, col);
     }
-    // volúmenes traseros color amarillo ocre + torre de tanque gris-crema + chimeneas visibles detrás del tapial (es1 & es2!)
-    bx(g, -53.2, 0, 74.2, 7.6, 3.10, 5.2, '#d8a64e');          // casa amarilla ocre atrás (es1 & es2)
-    bx(g, -53.2, 1.2, 76.82, 1.3, 1.2, .05, '#2b6e56');        // toldo/puerta verde asomando
-    bx(g, -51.4, 3.10, 74.5, .65, 1.05, .65, '#9e7c62');       // chimenea 1
-    bx(g, -54.8, 3.10, 74.0, .65, 1.15, .65, '#9e7c62');       // chimenea 2
-    bx(g, -47.2, 0, 79.0, 3.2, 5.20, 3.2, '#d8d4ca');          // torre alta gris-crema del tanque atrás (es1 & es2!)
-    addCol(-57.0, 71.6, -45.6, 80.6);
+
+    // C) Casa amarilla ocre detrás del tapial de ladrillo (z = 71.6 .. 74.4, 1.7..5.4 m DETRÁS del tapial -> CERO CLIPPING!, fix_curva1!)
+    bx(g, -53.6, 0, 73.0, 8.8, 3.12, 2.8, '#d99f44');           // cuerpo principal amarillo ocre
+    bx(g, -56.9, 3.12, 73.0, 2.2, .32, 2.8, '#d99f44');         // parapeto escalonado izquierdo
+    bx(g, -49.6, 3.12, 73.5, .80, .38, 1.4, '#d99f44');         // remate esquina derecha
+    bx(g, -53.6, 3.08, 74.1, 4.2, .12, 1.2, '#cfd3d6');         // alero horizontal de chapa clara central (fix_curva1!)
+    bx(g, -54.5, 1.25, 74.43, 1.25, 1.65, .05, '#256c54');      // puerta/toldo verde azulado bajo alero
+    bx(g, -52.4, 2.05, 74.43, .85, .58, .05, '#f2f2ee');        // ventanita blanca a la derecha asomando sobre el tapial
+    bx(g, -52.4, 2.12, 74.47, .68, .42, .02, '#4a555e');
+    // dos chimeneas rectangulares altas de mampostería sobre el techo (fix_curva1 centro!)
+    bx(g, -54.2, 3.12, 72.8, .58, 1.32, .52, '#9a8c7c');
+    bx(g, -54.2, 4.44, 72.8, .66, .08, .60, '#7d7266');
+    bx(g, -52.8, 3.12, 72.9, .54, 1.18, .48, '#a69888');
+    bx(g, -52.8, 4.30, 72.9, .62, .08, .56, '#847a6e');
+    // torre alta gris-crema del tanque detrás del muro revocado (fix_curva1 y fix_curva2!)
+    bx(g, -45.6, 0, 76.2, 2.5, 5.75, 2.5, '#d6d2c8');
+    bx(g, -45.6, 4.30, 77.47, 1.15, 1.05, .06, '#585c5e');
+    addCol(-58.0, 71.6, -44.3, 77.6);
   }
 
   // =========================================================================

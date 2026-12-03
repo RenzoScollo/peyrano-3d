@@ -212,10 +212,17 @@ export function createMultiplayer(env) {
       return;
     }
     p.avatar.g.visible = false;
+    const sx = p.hasState ? p.pos.x : p.tgtPos.x;
+    const sy = p.hasState ? p.pos.y : p.tgtPos.y;
+    const sz = p.hasState ? p.pos.z : p.tgtPos.z;
+    const sq = p.hasState ? p.q : p.tgtQ;
+    const ghost = !!isGhost?.(p.id);
     if (want === 'heli') {
       p.veh = buildHeliMesh({ THREE, lam, scene, logoTex, withLight: false });
       const b = new CANNON.Body({ mass: 0, type: CANNON.Body.KINEMATIC, material: matChassis });
       b.addShape(new CANNON.Box(new CANNON.Vec3(.98, .75, 1.9)), new CANNON.Vec3(0, 1.15, .15));
+      b.position.set(sx, sy, sz); b.quaternion.set(sq.x, sq.y, sq.z, sq.w);
+      b.collisionFilterGroup = ghost ? 0 : 1; b.collisionFilterMask = ghost ? 0 : -1;
       b.kind = 'remote'; b.peerId = p.id; b.vehMass = 1450;
       world.addBody(b);
       p.body = b;
@@ -226,11 +233,18 @@ export function createMultiplayer(env) {
       for (const [hx, hy, hz, ox, oy, oz] of def.shapes) {
         b.addShape(new CANNON.Box(new CANNON.Vec3(hx, hy, hz)), new CANNON.Vec3(ox, def.chY + oy, oz));
       }
+      b.position.set(sx, sy, sz); b.quaternion.set(sq.x, sq.y, sq.z, sq.w);
+      b.collisionFilterGroup = ghost ? 0 : 1; b.collisionFilterMask = ghost ? 0 : -1;
       b.kind = 'remote'; b.peerId = p.id; b.vehMass = def.mass;
       world.addBody(b);
       p.body = b;
     }
-    if (p.veh && p.veh.bodyMat && p.vehColor) p.veh.bodyMat.color.set(p.vehColor);
+    if (p.veh) {
+      p.veh.g.position.set(sx, sy, sz);
+      p.veh.g.quaternion.copy(sq);
+      if (p.veh.bodyMat && p.vehColor) p.veh.bodyMat.color.set(p.vehColor);
+    }
+    p.justSpawned = true;
   }
 
   function ensurePeer(id) {
@@ -348,8 +362,6 @@ export function createMultiplayer(env) {
         p.hostId = d.h || '';
         p.seat = d.se || 0;
         p.vehColor = d.vc || '';
-        setPeerVehicle(p, p.mode, p.carKey);
-        if (p.veh && p.veh.bodyMat && p.vehColor) p.veh.bodyMat.color.set(p.vehColor);
         p.tgtPos.set(d.x || 0, d.y || 0, d.z || 0);
         if (d.q) p.tgtQ.set(d.q[0], d.q[1], d.q[2], d.q[3]);
         if (d.v) { p.vx = d.v[0] || 0; p.vy = d.v[1] || 0; p.vz = d.v[2] || 0; }
@@ -367,6 +379,8 @@ export function createMultiplayer(env) {
           p.facing = p.tgtFacing;
           p.hasState = true;
         }
+        setPeerVehicle(p, p.mode, p.carKey);
+        if (p.veh && p.veh.bodyMat && p.vehColor) p.veh.bodyMat.color.set(p.vehColor);
       });
 
       onEvt((e, id) => {
@@ -495,30 +509,33 @@ export function createMultiplayer(env) {
     apply(p.avatar.g); apply(p.veh?.g); apply(p.tag.sp);
   }
 
+  function sendStateNow() {
+    if (!connected || !sendState || peers.size === 0) return;
+    sendAcc = 0;
+    const s = getLocalState();
+    sendState({
+      n: playerName, c: playerColor,
+      m: s.mode, k: s.carKey || '',
+      h: s.hostId || '', se: s.seat || 0,
+      vc: s.vehColor || '',
+      x: +s.x.toFixed(2), y: +s.y.toFixed(2), z: +s.z.toFixed(2),
+      v: [+(s.vx || 0).toFixed(2), +(s.vy || 0).toFixed(2), +(s.vz || 0).toFixed(2)],
+      f: +s.facing.toFixed(3),
+      q: s.q ? [+s.q.x.toFixed(4), +s.q.y.toFixed(4), +s.q.z.toFixed(4), +s.q.w.toFixed(4)] : null,
+      s: +s.speed.toFixed(2),
+      st: +(s.steer || 0).toFixed(3),
+      tb: s.turbo ? 1 : 0,
+      r: +(s.rpm || 0).toFixed(2),
+      g: s.onGround ? 1 : 0,
+    });
+  }
+
   function update(dt, elapsed) {
     if (!connected) return;
 
     // 1) Enviar estado local a 30 Hz
     sendAcc += dt;
-    if (sendAcc >= 1 / SEND_HZ && sendState && peers.size > 0) {
-      sendAcc = 0;
-      const s = getLocalState();
-      sendState({
-        n: playerName, c: playerColor,
-        m: s.mode, k: s.carKey || '',
-        h: s.hostId || '', se: s.seat || 0,
-        vc: s.vehColor || '',
-        x: +s.x.toFixed(2), y: +s.y.toFixed(2), z: +s.z.toFixed(2),
-        v: [+(s.vx || 0).toFixed(2), +(s.vy || 0).toFixed(2), +(s.vz || 0).toFixed(2)],
-        f: +s.facing.toFixed(3),
-        q: s.q ? [+s.q.x.toFixed(4), +s.q.y.toFixed(4), +s.q.z.toFixed(4), +s.q.w.toFixed(4)] : null,
-        s: +s.speed.toFixed(2),
-        st: +(s.steer || 0).toFixed(3),
-        tb: s.turbo ? 1 : 0,
-        r: +(s.rpm || 0).toFixed(2),
-        g: s.onGround ? 1 : 0,
-      });
-    }
+    if (sendAcc >= 1 / SEND_HZ && sendState && peers.size > 0) sendStateNow();
 
     // 2) Interpolar con predicción de velocidad (dead-reckoning) para que viajar de acompañante sea fluido a 60+ FPS
     const kPos = 1 - Math.exp(-18 * dt);
@@ -526,7 +543,7 @@ export function createMultiplayer(env) {
     const loc = getLocalState();
     for (const p of peers.values()) {
       if (!p.hasState) continue;
-      // carreras: los que no están en la carrera se atraviesan (sin choque ni ruedas apoyadas) y el corredor los ve medio transparentes
+      // carreras: los que no están en la carrera (o durante la largada/círculo) se atraviesan sin choque
       const ghost = !!isGhost?.(p.id);
       if (p.body){ p.body.collisionFilterGroup = ghost ? 0 : 1; p.body.collisionFilterMask = ghost ? 0 : -1; }
       setGhostLook(p, !!ghostLook?.(p.id));
@@ -538,10 +555,18 @@ export function createMultiplayer(env) {
         p.tgtPos.z += p.vz * step;
         p.extrapT += step;
       }
-      if (p.pos.distanceToSquared(p.tgtPos) > 160) p.pos.copy(p.tgtPos);
-      else p.pos.lerp(p.tgtPos, kPos);
-      p.q.slerp(p.tgtQ, kRot);
-      p.facing = lerpAngle(p.facing, p.tgtFacing, kRot);
+      const snapped = p.justSpawned || p.pos.distanceToSquared(p.tgtPos) > 100;
+      if (snapped) {
+        p.pos.copy(p.tgtPos);
+        p.prevPos.copy(p.tgtPos);
+        p.q.copy(p.tgtQ);
+        p.facing = p.tgtFacing;
+        p.justSpawned = false;
+      } else {
+        p.pos.lerp(p.tgtPos, kPos);
+        p.q.slerp(p.tgtQ, kRot);
+        p.facing = lerpAngle(p.facing, p.tgtFacing, kRot);
+      }
 
       if (p.mode === 'pass') {
         p.avatar.g.visible = false;
@@ -581,18 +606,22 @@ export function createMultiplayer(env) {
         if (p.body) {
           p.body.position.set(p.pos.x, p.pos.y, p.pos.z);
           p.body.quaternion.set(p.q.x, p.q.y, p.q.z, p.q.w);
-          // Velocidad real del cuerpo cinemático para que cannon-es resuelva choques con desvío físico
-          const dvx = dt > 1e-4 ? (p.pos.x - p.prevPos.x) / dt : p.vx;
-          const dvy = dt > 1e-4 ? (p.pos.y - p.prevPos.y) / dt : p.vy;
-          const dvz = dt > 1e-4 ? (p.pos.z - p.prevPos.z) / dt : p.vz;
-          const rvx = Math.abs(p.vx) > .3 ? p.vx : dvx;
-          const rvy = Math.abs(p.vy) > .3 ? p.vy : dvy;
-          const rvz = Math.abs(p.vz) > .3 ? p.vz : dvz;
-          p.body.velocity.set(
-            Math.max(-80, Math.min(80, rvx)),
-            Math.max(-40, Math.min(40, rvy)),
-            Math.max(-80, Math.min(80, rvz))
-          );
+          if (snapped || ghost) {
+            p.body.velocity.set(0, 0, 0);
+          } else {
+            // Velocidad real del cuerpo cinemático para que cannon-es resuelva choques con desvío físico
+            const dvx = dt > 1e-4 ? (p.pos.x - p.prevPos.x) / dt : p.vx;
+            const dvy = dt > 1e-4 ? (p.pos.y - p.prevPos.y) / dt : p.vy;
+            const dvz = dt > 1e-4 ? (p.pos.z - p.prevPos.z) / dt : p.vz;
+            const rvx = Math.abs(p.vx) > .3 ? p.vx : dvx;
+            const rvy = Math.abs(p.vy) > .3 ? p.vy : dvy;
+            const rvz = Math.abs(p.vz) > .3 ? p.vz : dvz;
+            p.body.velocity.set(
+              Math.max(-80, Math.min(80, rvx)),
+              Math.max(-40, Math.min(40, rvy)),
+              Math.max(-80, Math.min(80, rvz))
+            );
+          }
         }
         if (p.mode === 'heli') {
           const spin = p.rpm * 26 * dt;
@@ -658,6 +687,7 @@ export function createMultiplayer(env) {
     broadcastSfx,
     broadcastRide,
     sendRace,
+    sendStateNow,
     sendVehicleHit,
     getRemoteMarkers,
   };

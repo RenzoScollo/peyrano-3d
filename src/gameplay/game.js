@@ -524,10 +524,18 @@ world.addEventListener('preStep', () => {
 });
 function placeCar(x, y, z, h, c = cur){
   if (!c) return;
-  const ch = c.chassis, s = c.state;
-  ch.position.set(x, y + c.def.chY + .15, z); ch.quaternion.setFromAxisAngle(Y_AXIS, h);
+  const ch = c.chassis, s = c.state, d = c.def, M = c.model;
+  ch.position.set(x, y + d.chY + .15, z); ch.quaternion.setFromAxisAngle(Y_AXIS, h);
   ch.velocity.setZero(); ch.angularVelocity.setZero(); ch.wakeUp();
-  s.x = x; s.z = z; s.y = y; s.h = h; s.flip = 0; s.flipT = 0;
+  if (c.hits) c.hits.length = 0;
+  for (let i = 0; i < 4; i++){ c.vehicle.setBrake(0, i); c.vehicle.applyEngineForce(0, i); }
+  s.x = x; s.z = z; s.y = y; s.vx = 0; s.vz = 0; s.speed = 0; s.h = h; s.flip = 0; s.flipT = 0; s.susPrev = null;
+  if (M?.g){
+    _q.set(ch.quaternion.x, ch.quaternion.y, ch.quaternion.z, ch.quaternion.w);
+    M.g.quaternion.copy(_q);
+    _off.set(0, -d.chY, 0).applyQuaternion(_q);
+    M.g.position.set(ch.position.x + _off.x, ch.position.y + _off.y, ch.position.z + _off.z);
+  }
   if (c === cur) streamStatics(x, z, true, heli ? heli.x : null, heli ? heli.z : null);
 }
 function getOrSpawnCar(key, x, z, h){
@@ -609,9 +617,11 @@ function updateFx(dt){
     smoke.setColorAt(i, smkC.setScalar(p.c + t * (p.c < .1 ? .06 : .15)));
   }
   smoke.instanceMatrix.needsUpdate = true; if (smoke.instanceColor) smoke.instanceColor.needsUpdate = true;
-  // actualizar explosiones activas (bola de fuego, onda expansiva, luz y escombros)
-  for (let i = explosions.length - 1; i >= 0; i--){
-    const ex = explosions[i];
+  // actualizar explosiones activas (pool reutilizable: cero recompilación de shaders y cero allocs en caliente)
+  let bestLight = 0, lx = 0, ly = -500, lz = 0, anyDebris = false;
+  for (let i = 0; i < EXP_POOL; i++){
+    const ex = expSlots[i];
+    if (!ex.active) continue;
     ex.t += dt;
     const f = ex.t / 1.4;
     if (f < 1){
@@ -621,52 +631,93 @@ function updateFx(dt){
       ex.core.scale.setScalar(.4 + fc * 3.1); ex.core.material.opacity = Math.max(0, (1 - fc) * .95);
       const fr = Math.min(1, ex.t / .85);
       ex.ring.scale.setScalar(1 + fr * 11.5); ex.ring.material.opacity = Math.max(0, (1 - fr) * .72);
-      ex.light.intensity = Math.max(0, 12 * (1 - ex.t / 1.1));
-    } else {
+      const li = Math.max(0, 12 * (1 - ex.t / 1.1));
+      if (li > bestLight){ bestLight = li; lx = ex.x; ly = ex.y + 1.2; lz = ex.z; }
+    } else if (ex.fire.visible){
       ex.fire.visible = ex.core.visible = ex.ring.visible = false;
-      ex.light.intensity = 0;
     }
-    for (const d of ex.debris){
-      d.vy -= 14 * dt; d.m.position.x += d.vx * dt; d.m.position.y += d.vy * dt; d.m.position.z += d.vz * dt;
-      d.m.rotation.x += d.rx * dt; d.m.rotation.y += d.ry * dt;
-      if (d.m.position.y < ROAD_Y + .1){ d.m.position.y = ROAD_Y + .1; d.vy *= -.38; d.vx *= .68; d.vz *= .68; }
-      if (ex.t > 1.7) d.m.scale.setScalar(Math.max(.001, 1 - (ex.t - 1.7) / .8));
-    }
+    const base = i * EXP_DEB;
     if (ex.t >= 2.5){
-      scene.remove(ex.fire, ex.core, ex.ring, ex.light);
-      ex.fire.material.dispose(); ex.core.material.dispose(); ex.ring.material.dispose();
-      for (const d of ex.debris) scene.remove(d.m);
-      explosions.splice(i, 1);
+      ex.active = false;
+      ex.fire.visible = ex.core.visible = ex.ring.visible = false;
+      _debObj.scale.set(0, 0, 0); _debObj.updateMatrix();
+      for (let k = 0; k < EXP_DEB; k++) _debMesh.setMatrixAt(base + k, _debObj.matrix);
+      _debDirty = true;
+      continue;
     }
+    anyDebris = true;
+    const sc = ex.t > 1.7 ? Math.max(.001, 1 - (ex.t - 1.7) / .8) : 1;
+    for (let k = 0; k < EXP_DEB; k++){
+      const d = ex.debris[k];
+      d.vy -= 14 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt;
+      d.ax += d.rx * dt; d.ay += d.ry * dt;
+      if (d.y < ROAD_Y + .1){ d.y = ROAD_Y + .1; d.vy *= -.38; d.vx *= .68; d.vz *= .68; }
+      _debObj.position.set(d.x, d.y, d.z);
+      _debObj.rotation.set(d.ax, d.ay, 0);
+      _debObj.scale.setScalar(sc);
+      _debObj.updateMatrix();
+      _debMesh.setMatrixAt(base + k, _debObj.matrix);
+    }
+    _debDirty = true;
   }
+  _expLight.intensity = bestLight;
+  if (bestLight > 0) _expLight.position.set(lx, ly, lz);
+  _debMesh.visible = anyDebris;
+  if (_debDirty){ _debMesh.instanceMatrix.needsUpdate = true; _debDirty = false; }
   camShake *= Math.exp(-7 * dt);
 }
-// ---- Explosiones (helicóptero al caer/estrellarse) ----
-const explosions = [];
+// ---- Explosiones (helicóptero al caer/estrellarse) — todo prealojado para 0 lag al reventar ----
+const EXP_POOL = 3, EXP_DEB = 10;
 const _expGeo = new THREE.IcosahedronGeometry(1, 1);
 const _ringGeo = new THREE.RingGeometry(.72, 1, 24).rotateX(-Math.PI / 2);
 const _debGeo = new THREE.BoxGeometry(.26, .16, .34);
 const _debMat = lam({ color: 0x222326 });
-function explodeAt(x, y, z, broadcast = true){
-  const fire = new THREE.Mesh(_expGeo, new THREE.MeshBasicMaterial({ color: 0xff5a18, transparent: true, opacity: .9, depthWrite: false }));
-  fire.position.set(x, y, z);
-  const core = new THREE.Mesh(_expGeo, new THREE.MeshBasicMaterial({ color: 0xfff0a0, transparent: true, opacity: .95, depthWrite: false }));
-  core.position.set(x, y, z);
-  const ring = new THREE.Mesh(_ringGeo, new THREE.MeshBasicMaterial({ color: 0xffaa38, transparent: true, opacity: .75, side: THREE.DoubleSide, depthWrite: false }));
-  ring.position.set(x, Math.max(ROAD_Y + .08, y - .5), z);
-  const light = new THREE.PointLight(0xff7722, 12, 46, 1.4);
-  light.position.set(x, y + 1.2, z);
-  scene.add(fire, core, ring, light);
-  const debris = [];
-  for (let k = 0; k < 12; k++){
-    const a = (k / 12) * Math.PI * 2 + Math.random() * .4, sp = 5 + Math.random() * 11;
-    const m = new THREE.Mesh(_debGeo, _debMat);
-    m.position.set(x, y + .2, z); m.castShadow = true; scene.add(m);
-    debris.push({ m, vx: Math.cos(a) * sp, vy: 5 + Math.random() * 9, vz: Math.sin(a) * sp, rx: (Math.random() - .5) * 14, ry: (Math.random() - .5) * 14 });
+const _debMesh = new THREE.InstancedMesh(_debGeo, _debMat, EXP_POOL * EXP_DEB);
+_debMesh.frustumCulled = false; _debMesh.visible = false; scene.add(_debMesh);
+const _debObj = new THREE.Object3D();
+let _debDirty = false;
+// Una sola PointLight permanente en escena (intensity=0 en reposo): nunca cambia NUM_POINT_LIGHTS -> cero recompilación de shaders!
+const _expLight = new THREE.PointLight(0xff7722, 0, 46, 1.4);
+_expLight.position.set(0, -500, 0); scene.add(_expLight);
+const expSlots = [];
+{
+  _debObj.scale.set(0, 0, 0); _debObj.updateMatrix();
+  for (let i = 0; i < EXP_POOL; i++){
+    const fire = new THREE.Mesh(_expGeo, new THREE.MeshBasicMaterial({ color: 0xff5a18, transparent: true, opacity: .9, depthWrite: false }));
+    const core = new THREE.Mesh(_expGeo, new THREE.MeshBasicMaterial({ color: 0xfff0a0, transparent: true, opacity: .95, depthWrite: false }));
+    const ring = new THREE.Mesh(_ringGeo, new THREE.MeshBasicMaterial({ color: 0xffaa38, transparent: true, opacity: .75, side: THREE.DoubleSide, depthWrite: false }));
+    fire.visible = core.visible = ring.visible = false;
+    fire.frustumCulled = core.frustumCulled = ring.frustumCulled = false;
+    scene.add(fire, core, ring);
+    const debris = [];
+    for (let k = 0; k < EXP_DEB; k++){
+      _debMesh.setMatrixAt(i * EXP_DEB + k, _debObj.matrix);
+      debris.push({ x: 0, y: -500, z: 0, vx: 0, vy: 0, vz: 0, ax: 0, ay: 0, rx: 0, ry: 0 });
+    }
+    expSlots.push({ active: false, fire, core, ring, debris, x: 0, y: 0, z: 0, t: 0 });
   }
-  explosions.push({ fire, core, ring, light, debris, t: 0 });
-  for (let k = 0; k < 3; k++) emitSparks(x, y, z, Math.cos(k * 2.1), Math.sin(k * 2.1), 22);
-  for (let k = 0; k < 24; k++) emitSmoke(x + (Math.random() - .5) * 2.8, y + Math.random() * 1.8, z + (Math.random() - .5) * 2.8, true);
+  _debMesh.instanceMatrix.needsUpdate = true;
+}
+// alias para shadowTick (mantiene compatibilidad sin disparar recomputación innecesaria)
+const explosions = { get length(){ return expSlots.some(s => s.active) ? 1 : 0; } };
+function explodeAt(x, y, z, broadcast = true){
+  // reutilizar slot libre (o el más viejo si hay más de EXP_POOL a la vez)
+  let ex = expSlots.find(s => !s.active);
+  if (!ex) ex = expSlots.reduce((a, b) => a.t > b.t ? a : b);
+  ex.active = true; ex.t = 0; ex.x = x; ex.y = y; ex.z = z;
+  ex.fire.position.set(x, y, z); ex.fire.scale.setScalar(.7); ex.fire.material.opacity = .9; ex.fire.visible = true;
+  ex.core.position.set(x, y, z); ex.core.scale.setScalar(.4); ex.core.material.opacity = .95; ex.core.visible = true;
+  ex.ring.position.set(x, Math.max(ROAD_Y + .08, y - .5), z); ex.ring.scale.setScalar(1); ex.ring.material.opacity = .75; ex.ring.visible = true;
+  for (let k = 0; k < EXP_DEB; k++){
+    const a = (k / EXP_DEB) * Math.PI * 2 + Math.random() * .4, sp = 5 + Math.random() * 11;
+    const d = ex.debris[k];
+    d.x = x; d.y = y + .2; d.z = z;
+    d.vx = Math.cos(a) * sp; d.vy = 5 + Math.random() * 9; d.vz = Math.sin(a) * sp;
+    d.ax = 0; d.ay = 0; d.rx = (Math.random() - .5) * 14; d.ry = (Math.random() - .5) * 14;
+  }
+  _debDirty = true;
+  for (let k = 0; k < 2; k++) emitSparks(x, y, z, Math.cos(k * 3.1), Math.sin(k * 3.1), 16);
+  for (let k = 0; k < 14; k++) emitSmoke(x + (Math.random() - .5) * 2.6, y + Math.random() * 1.6, z + (Math.random() - .5) * 2.6, true);
   const dCam = Math.hypot(pos.x - x, pos.z - z);
   if (dCam < 130){
     const k = Math.max(.18, 1 - dCam / 130);
@@ -887,7 +938,7 @@ function afterStep(c, dt, me){
       if (!worst || h.imp > worst.imp) worst = h;
       if (h.peerId && (!worstRemote || h.imp > worstRemote.imp)) worstRemote = h;
     }
-    if (worstRemote && worstRemote.imp * 3.6 > 7){
+    if (!raceLock && worstRemote && worstRemote.imp * 3.6 > 7){
       mp.sendVehicleHit(worstRemote.peerId, {
         vx: ch.velocity.x, vy: ch.velocity.y, vz: ch.velocity.z,
         px: worstRemote.x, py: worstRemote.y, pz: worstRemote.z,
@@ -1092,7 +1143,7 @@ const mp = createMultiplayer({
   isGhost: id => !!races?.isGhost(id),
   ghostLook: id => !!races?.ghostLook(id),
   onRemoteHit: h => {
-    if (races?.isGhost(h.fromId)) return;   // en carrera: los que no corren no empujan ni dañan
+    if (raceLock || races?.isGhost(h.fromId)) return;   // en largada o fantasma: no empujan ni dañan
     let body = flying ? heliBody : (driving && cur ? chassis : null);
     let hitCar = (!flying && driving && cur) ? cur : null;
     if (!body){
@@ -2636,12 +2687,20 @@ races = createRaces({
       let old = null;
       if (driving && cur && cur.key !== key){ old = cur; exitCar(); }
       const c = getOrSpawnCar(key, x, z, h);
-      // el auto con el que llegaste al círculo vuelve a su lugar en la Shell (si no, queda en medio del recorrido)
+      // el auto con el que llegaste al círculo y cualquier otro auto local parado cerca de la grilla vuelven a la Shell
       if (old){ const b = SHELL_BAYS.find(q => q.key === old.key); if (b){ placeCar(b.x, ROAD_Y, b.z, b.h, old); old.state.flip = 0; } }
+      for (const other of cars){
+        if (other === c) continue;
+        if (Math.hypot(other.state.x - x, other.state.z - z) < 18){
+          const b = SHELL_BAYS.find(q => q.key === other.key);
+          if (b){ placeCar(b.x, ROAD_Y, b.z, b.h, other); other.state.flip = 0; }
+        }
+      }
       placeCar(x, ROAD_Y, z, h, c);
       if (!driving) enterCar(c);
       c.state.fuel = 1;
       yaw = h + Math.PI; lastMouse = -10;
+      mp.sendStateNow?.();
       return c;
     },
     setTempPaint: (c, hex) => { c.raceColor = hex || null; refreshCarPaint(c); },
@@ -2650,6 +2709,7 @@ races = createRaces({
       placeCar(x, ROAD_Y, z, h, c);
       if (c.state.broken){ c.state.broken = false; c.state.hp = Math.max(c.state.hp, 35); refreshCarPaint(c); }
       yaw = h + Math.PI; lastMouse = -10;
+      mp.sendStateNow?.();
       audio.playSpawn();
     },
     sfx: k => {
@@ -2678,7 +2738,7 @@ function shadowTick(dt){
   if (heli.spawned){ add(HELI.g); v.push(HELI.mainRotor ? HELI.mainRotor.rotation.y : 0); }
   for (const pt of rag.parts) add(pt.mesh);
   for (const rm of mp.getRemoteMarkers()) v.push(rm.x, rm.z);
-  let changed = v.length !== shPrev.length || explosions.length > 0;
+  let changed = v.length !== shPrev.length;
   if (!changed) for (let i = 0; i < v.length; i++) if (Math.abs(v[i] - shPrev[i]) > 1e-3){ changed = true; break; }
   shT += dt;
   if (changed || shT > .25){ renderer.shadowMap.needsUpdate = true; shT = 0; }

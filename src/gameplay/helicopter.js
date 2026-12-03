@@ -396,9 +396,9 @@ export function createHelicopter(env) {
 
     // ---- Humo del motor si está dañado ----
     if (heli.hp < 45) {
-      const rate = heli.hp <= 0 ? 15 : heli.hp < 20 ? 10 : 5;
-      hSmkT += dt * rate;
-      while (hSmkT > 1) {
+      const rate = heli.hp <= 0 ? 12 : heli.hp < 20 ? 9 : 5;
+      hSmkT = Math.min(hSmkT + dt * rate, 4);
+      while (hSmkT >= 1) {
         hSmkT -= 1;
         emitSmoke(
           heli.x + (Math.random() - .5) * .6,
