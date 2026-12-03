@@ -15,9 +15,13 @@ export function buildHogarSurBolivar(ctx) {
 
   // ---- San Juan, desde Bolívar hacia Monguillot ----
   q.lote({ lado: 'O', desde: 0,    lote: 12, tipo: 'baldio', monte: 1 });
-  q.lote({ lado: 'O', desde: 12,   lote: 12.5, frente: 12.3, fondo: 10.2, retiro: 0, tipo: 'ladrillo', pared: '#eceae4', zocalo: '#8a8d90', cochera: 'izq', arbol: true });   // casa blanca de techo plano (se ve al fondo desde Bolívar)
-  q.lote({ lado: 'O', desde: 18.5, lote: 3.5, frente: 3.5, fondo: 4.2, retiro: 11, tipo: 'galpon', medianeras: false, tapial: null });   // quincho del fondo
-  q.lote({ lado: 'O', desde: 30,   lote: 30, tipo: 'baldio' });
+  // casa de ladrillo visto con techo de chapa, cochera abierta a la izquierda, postigos de madera, jardín con árboles y sin reja (Street View San Juan)
+  q.lote({ lado: 'O', desde: 12,   lote: 17, frente: 11.5, fondo: 8, retiro: 7.5, tipo: 'ladrillo', pared: '#a8644c', zocalo: '#7d4331', cubierta: 'chapa', techo: '#8f979c',
+    cochera: 'izq', carport: true, postigos: true, reja: false, tapial: null, alinear: 'der', arbolesFrente: 2, medianeras: false });
+  q.lote({ lado: 'O', desde: 21,   lote: 3.5, frente: 3.5, fondo: 4.2, retiro: 17, tipo: 'galpon', medianeras: false, tapial: null });   // quincho del fondo
+  // galpón blanco con base de ladrillo, atrás de un tapialito blanco, y después yuyos hasta Monguillot
+  q.lote({ lado: 'O', desde: 29,   lote: 12, frente: 10, fondo: 9, retiro: 9, tipo: 'galpon', pared: '#e6e3dc', zocalo: '#a8644c', tapial: 'muro', medianeras: false });
+  q.lote({ lado: 'O', desde: 41,   lote: 19, tipo: 'baldio', monte: .6 });
 
   // ---- Monguillot: casa grande retirada en el medio de la manzana ----
   q.lote({ lado: 'S', desde: 14,   lote: 30, frente: 20, fondo: 12.5, retiro: 21.4, tipo: 'chalet', alinear: 'centro', cochera: 'der', tapial: 'alambre', arbol: true });

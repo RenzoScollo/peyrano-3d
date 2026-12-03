@@ -2324,19 +2324,19 @@ function mergeStaticMeshes(){
   let before = 0, after = 0;
   for (const b of buckets.values()){
     if (b.list.length < 2 && !b.vc) continue;
-    const geos = []; let n = 0;
+    const geos = [], gcols = []; let n = 0;   // colores aparte: los clones de una geometría compartida comparten userData
     for (const o of b.list){
       const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
       if (!g.attributes.normal) g.computeVertexNormals();
       g.applyMatrix4(o.matrixWorld);
-      g.userData.col = o.material.color;
+      gcols.push(o.material.color);
       geos.push(g); n += g.attributes.position.count;
     }
     const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = b.vc ? new Float32Array(n * 3) : null; let off = 0;
-    for (const g of geos){
+    for (let gi = 0; gi < geos.length; gi++){ const g = geos[gi];
       const cnt = g.attributes.position.count;
       pos.set(g.attributes.position.array, off); nor.set(g.attributes.normal.array, off);
-      if (col){ const c = g.userData.col; for (let i = 0; i < cnt; i++){ col[off + i * 3] = c.r; col[off + i * 3 + 1] = c.g; col[off + i * 3 + 2] = c.b; } }
+      if (col){ const c = gcols[gi]; for (let i = 0; i < cnt; i++){ col[off + i * 3] = c.r; col[off + i * 3 + 1] = c.g; col[off + i * 3 + 2] = c.b; } }
       off += cnt * 3; g.dispose();
     }
     const geo = new THREE.BufferGeometry();

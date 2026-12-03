@@ -15,6 +15,8 @@
 // tipo: 'ladrillo' | 'chalet' | 'clasica' | 'moderna' | 'galpon' | 'local' | 'baldio'
 // opcionales: pared, techo, zocalo, abert (color de aberturas), reja (true/false), tapial ('reja'|'muro'|'alambre'|null),
 //             medianeras (true por defecto), cumbrera ('costado' | 'frente', solo techos a dos aguas), cartel (texto, locales)
+//             cubierta ('chapa' | 'aguas' | 'plano' | 'parapeto': cambia el techo del tipo), carport (con cochera: cochera
+//             abierta al costado, fuera de la casa), postigos (true/false), arbolesFrente (cantidad en el jardín de adelante)
 //             monte (baldíos: 1 = enmalezado con árboles y matas; 0,5 = menos; 2 = muy cerrado)
 
 const TIPOS = {
@@ -74,8 +76,10 @@ export function createCasas(ctx) {
   function casa(g, s){
     const t = { ...TIPOS[s.tipo] || TIPOS.ladrillo };
     for (const k of ['pared', 'zocalo', 'abert', 'marco']) if (s[k]) t[k] = s[k];
-    if (s.techo) { if (t.teja) t.teja = s.techo; else t.losa = s.techo; }
+    if (s.cubierta){ t.techo = s.cubierta; if ((s.cubierta === 'chapa' || s.cubierta === 'aguas') && !t.teja) t.teja = s.cubierta === 'chapa' ? '#9aa1a6' : '#9a4632'; }
+    if (s.techo) { if (t.techo === 'chapa' || t.techo === 'aguas') t.teja = s.techo; else t.losa = s.techo; }
     if (s.reja != null) t.reja = s.reja;
+    if (s.postigos != null) t.postigos = s.postigos;
     const F = s.frente, D = s.fondo, H = s.alto || t.alto, zf = D / 2;
     bx(g, 0, 0, 0, F, H, D, t.pared);                                       // cuerpo
     bx(g, 0, 0, zf + .01, F + .02, .55, .03, t.zocalo);                     // zócalo
@@ -83,7 +87,14 @@ export function createCasas(ctx) {
     const top = techo(g, t, F, D, H, s.cumbrera);
     // aberturas del frente: cochera a un costado, puerta y ventanas repartidas
     let x0 = -F / 2 + .6, x1 = F / 2 - .6;
-    if (s.cochera && F >= 6.5){
+    if (s.cochera && s.carport){
+      // cochera abierta al costado de la casa: pared del fondo, dos postes adelante y techo de chapa (el auto entra)
+      const sd = s.cochera === 'der' ? 1 : -1, cw = 3.3, cx = sd * (F / 2 + cw / 2), ch = H - .25;
+      bx(g, cx, 0, -D / 2 + 1.5, cw, ch, .2, t.pared);
+      for (const px of [cx - sd * (cw / 2 - .12), cx + sd * (cw / 2 - .12)]) bx(g, px, 0, zf - .2, .16, ch, .16, '#5a4a3a');
+      bx(g, cx, ch, (zf - .2 + (-D / 2 + 1.5)) / 2, cw + .3, .08, zf - .2 + D / 2 - 1.5 + .5, s.techo || '#9aa1a6');
+      bx(g, cx, 0, zf - 2, cw - .2, .02, 4, '#9e978a');   // piso de la cochera
+    } else if (s.cochera && F >= 6.5){
       const cw = Math.min(3, F * .38), cx = (s.cochera === 'der' ? 1 : -1) * (F / 2 - cw / 2 - .35);
       porton(g, cx, zf, cw, t);
       if (s.cochera === 'der') x1 = cx - cw / 2 - .5; else x0 = cx + cw / 2 + .5;
@@ -188,6 +199,12 @@ export function createCasas(ctx) {
         for (let k = 0; k < nT; k++){ at(rnd(), rnd()); addTree(v.x, v.z, .8 + rnd() * .6); }
         for (let k = 0; k < nB; k++){ at(rnd(), rnd()); addBush(v.x, v.z, .7 + rnd() * .9); }
         for (let k = 0; k < nB * 2; k++){ at(rnd(), rnd()); addGrassTuft(v.x, v.z); }
+      }
+      // árboles en el jardín de adelante (n), repartidos sobre el frente
+      if (s.arbolesFrente && ret > 2.5){
+        g.updateMatrixWorld(true);
+        const v = new THREE.Vector3();
+        for (let k = 0; k < s.arbolesFrente; k++){ v.set(-lw / 2 + lw * (k + .5) / s.arbolesFrente, 0, -ret * .5).applyMatrix4(g.matrixWorld); addTree(v.x, v.z, .9 + (k % 2) * .2); }
       }
       // un árbol en el fondo, si se pide
       if (s.arbol){ g.updateMatrixWorld(true); const v = new THREE.Vector3(hx, 0, -ret - s.fondo - 4).applyMatrix4(g.matrixWorld); addTree(v.x, v.z, .95 + Math.random() * .3); }
