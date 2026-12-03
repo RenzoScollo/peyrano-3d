@@ -2361,15 +2361,13 @@ export function buildCentroOesteBrunet(ctx) {
     bx(gg, 0, 2.26, -.04, 2.94, .05, .12, '#6c7278');
     colLocal(gg, -1.46, -.12, 1.46, .08, '#8d949a'); }
 
-  // B) Tapial premoldeado gris recto (s = 53.5 .. 62.5) + curva hacia el fondo de La Rioja + cierre este contra casa vintage (cero rendijas!)
+  // B) Tapial premoldeado gris recto (s = 53.5 .. 61.2, bf9 y es1) + cierre este contra casa vintage (el resto de la curva norte se arma abajo con es1..es12!)
   const pTap0 = ptBF(53.5, D_FAC);
-  const pTap1 = ptBF(62.5, D_FAC);                             // [-41.39, 90.78]
+  const pTap1 = ptBF(61.2, D_FAC);                             // [-41.76, 92.02]
   addPrefabWall(pTap0, pTap1, 2.38);
-  addPrefabWall(pTap1, [-46.5, 84.5], 2.38);                   // vuelta siguiendo la curva de Bv. Ferrocarril
-  addPrefabWall([-46.5, 84.5], [-53.5, 78.5], 2.38);           // empalme detrás de las casas de La Rioja
   // cierre medianero este desde el tapial norte hasta el fondo de la casa vintage de Av. Centenario (x = -26.5, z = 91.5)
-  bx(g, -33.9, 0, 91.15, 15.0, 2.30, .24, '#c4c2bc');
-  addCol(-41.4, 91.0, -26.4, 91.3);
+  bx(g, -34.1, 0, 91.55, 15.2, 2.30, .24, '#c4c2bc');
+  addCol(-41.8, 91.4, -26.4, 91.7);
 
   // Casa moderna baja crema/beige detrás del tapial premoldeado (asoma en bf9 izquierda!) + arboleda/palmera interna
   bx(g, -33.8, 0, 94.8, 9.2, 3.35, 7.2, '#e2dad0');
@@ -2443,5 +2441,501 @@ export function buildCentroOesteBrunet(ctx) {
     lampSpots.push([lx, lz]);
     addCol(lx - .14, lz - .14, lx + .14, lz + .14);
   }
+}
+
+// =========================================================================
+// Resto de la manzana: La Rioja lado sur (x = -41.4 .. -93.0), curva norte de Bv. Ferrocarril (es1..es4)
+// y la histórica Vieja Estación de Servicio / Gomería en la esquina La Rioja × Córdoba × Bv. Ferrocarril (es4..es9):
+//  · La Rioja (de este a oeste): cochera abierta blanca con reja baja, casa blanca/crema con garaje de 3 vidrios + auto gris + galería amarilla,
+//    cerco vivo tupido + casa de techo verde a dos aguas, casa de 2 plantas con balcón de hierro, tapial blanco + portón rojo metálico + bicicletero,
+//  · Curva norte Bv. Ferrocarril (de este a oeste): casita crema remetida con paramento superior, muro revocado + tapial de ladrillo con puerta blanca
+//    y fondo amarillo con chimeneas, cerco verde, anexo garaje de 3 arcos blancos + trasera de 2 plantas con balcón, portón oxidado + pilas de cubiertas,
+//  · Vieja Estación de Servicio / Gomería: playón abierto sin cordón, taller/gomería con 2 fosas abiertas y franja roja, gran tinglado alto
+//    de chapa acanalada sobre vigas y 4 columnas, kiosco blanco racionalista de esquinas redondeadas con parasoles horizontales, marquesina baja curva
+//    con surtidores antiguos, isla norte con jaula oxidada, baranda blanca de esquina, camioneta roja vintage, Hilux blanca y auto gris.
+// =========================================================================
+{
+  const g = group(0, 0);
+  const ZR = 58.0;                                             // línea municipal sur de La Rioja (cordón 3D en z = 54.50..54.62)
+  const hsh = k => { const s = Math.sin(k * 73.1 + 29.7) * 43758.5453; return s - Math.floor(s); };
+  plazaRects.push([-93.5, 57.0, -40.5, 85.0]);
+
+  // Helper de frente recortado mirando al norte (-z, sobre La Rioja)
+  const frontBandN = (zFace, recessD, yMin, yMax, x0, x1, holes, col) => {
+    const xs = [x0, x1], ys = [yMin, yMax];
+    for (const h of holes) { xs.push(h[0], h[1]); ys.push(h[2], h[3]); }
+    const ux = [...new Set(xs)].sort((a, b) => a - b), uy = [...new Set(ys)].sort((a, b) => a - b);
+    for (let i = 0; i < ux.length - 1; i++) for (let j = 0; j < uy.length - 1; j++) {
+      const xa = ux[i], xb = ux[i + 1], ya = uy[j], yb = uy[j + 1];
+      if (xb - xa < .02 || yb - ya < .02) continue;
+      const mx = (xa + xb) / 2, my = (ya + yb) / 2;
+      if (holes.some(h => mx > h[0] && mx < h[1] && my > h[2] && my < h[3])) continue;
+      bx(g, mx, ya, zFace + recessD / 2, xb - xa, yb - ya, recessD, col);
+    }
+  };
+  const rejaZ = (x0, x1, z, y0, h, col = '#262a2e', step = .16) => {
+    bx(g, (x0 + x1) / 2, y0, z, x1 - x0, .032, .03, col);
+    bx(g, (x0 + x1) / 2, y0 + h - .032, z, x1 - x0, .032, .03, col);
+    for (let x = x0; x <= x1 + .01; x += step) bx(g, x, y0, z, .022, h, .022, col);
+  };
+  const makeTexNW = (bg, cols, mode) => {
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512;
+    const c = cv.getContext('2d'); c.fillStyle = bg; c.fillRect(0, 0, 512, 512);
+    if (mode === 'brick') {
+      for (let y = 0; y < 512; y += 22) {
+        const off = (Math.floor(y / 22) % 2) ? 30 : 0;
+        for (let x = -30; x < 512; x += 60) {
+          c.fillStyle = cols[Math.floor(hsh(x * 2.3 + y * 4.7) * cols.length)];
+          c.fillRect(x + off + 2, y + 2, 56, 18);
+        }
+      }
+    } else {
+      c.globalAlpha = .26;
+      for (let i = 0; i < 850; i++) {
+        c.fillStyle = cols[i % cols.length];
+        c.fillRect(hsh(i * 11.3) * 512, hsh(i * 17.7) * 512, 8 + hsh(i * 5.1) * 26, 14 + hsh(i * 9.3) * 48);
+      }
+      c.globalAlpha = 1;
+    }
+    const tx2 = new THREE.CanvasTexture(cv); tx2.colorSpace = THREE.SRGBColorSpace;
+    tx2.wrapS = tx2.wrapT = THREE.RepeatWrapping; return tx2;
+  };
+  const texOldWall = makeTexNW('#b6b1a8', ['#8e8980', '#9f9a91', '#77726a', '#c4bfb6', '#69645e'], 'grime');
+  const texRawBrick = makeTexNW('#9c8d7e', ['#965640', '#844834', '#a4644c', '#7b4330'], 'brick');
+
+  // Segmento 3 de Bv. Ferrocarril: [-59.7, 87.0] -> [-96.3, 75.5]
+  const Q0 = [-59.7, 87.0], Q1 = [-96.3, 75.5];
+  const qdx = Q1[0] - Q0[0], qdz = Q1[1] - Q0[1], qL = Math.hypot(qdx, qdz);
+  const qtx = qdx / qL, qtz = qdz / qL;                        // WNW
+  const qnx = -qtz, qnz = qtx;                                 // NNE (hacia adentro de la manzana)
+  const pt3 = (s, d) => [Q0[0] + s * qtx + d * qnx, Q0[1] + s * qtz + d * qnz];
+
+  // =========================================================================
+  // 1) VEREDAS, PLAYÓN DE LA ESTACIÓN DE SERVICIO Y CORDÓN DE BV. FC CURVA NORTE (CERO Z-FIGHTING!)
+  // =========================================================================
+  // Pasto interior del pulmón NO (detrás de casas de La Rioja hasta la curva de Bv. FC)
+  fillPoly([[-73.0, 58.0], [-41.2, 58.0], [-41.2, 84.5], [-53.5, 79.0], [-73.0, 74.0]], .065, '#6a9442');
+
+  // Vereda sur de La Rioja (x = -73.0 .. -41.4, libre 2 cm del cordón 3D z = 54.50..54.62; entradas en CAR_OPEN llegan a z = 54.50!)
+  flat.rect(-73.0, 54.64, -41.4, 58.2, .2052, '#6f9a47');
+  flat.rect(-47.8, 54.50, -42.8, 64.0, .2082, '#ccc5b8');      // entrada amplia cochera abierta blanca (es12)
+  flat.rect(-51.4, 54.50, -50.3, 58.2, .2082, '#ccc5b8');      // huella izquierda auto gris (es11 & es12)
+  flat.rect(-49.2, 54.50, -48.3, 58.2, .2082, '#ccc5b8');      // huella derecha auto gris (es11 & es12)
+  flat.rect(-54.8, 54.64, -52.2, 58.2, .2076, '#c6bfb2');      // caminito peatonal casa amarilla (es11)
+  flat.rect(-68.4, 54.64, -63.2, 58.2, .2076, '#c6bfb2');      // vereda casa 2 plantas (es10)
+  flat.rect(-73.0, 54.50, -70.6, 58.2, .2082, '#c6bfb2');      // entrada portón rojo (es9 & es10)
+
+  // Parque verde de la curva norte de Bv. Ferrocarril (empalma al ras con parkPoly en [-56.0, 84.3] -> [-41.2, 90.8] hasta el playón en x = -73.0!)
+  const nwPark = [
+    [-55.98, 84.25], pt3(0.0, 4.68), pt3(15.35, 4.68), [-73.0, 73.0], [-57.5, 76.0], [-48.5, 82.0], [-41.2, 90.8], [-46.5, 84.5], [-53.0, 79.0]
+  ];
+  fillPoly(nwPark, .2050, '#739044');
+  // Cordón 3D continuo de Bv. Ferrocarril seg 3 desde la curva hasta el playón de la estación (es1, es2, es3, es4!)
+  { const pA = [-56.10, 84.2], pB = pt3(0.0, 4.59), pC = pt3(15.35, 4.59);
+    const addCurb = (a, b) => {
+      const dx2 = b[0] - a[0], dz2 = b[1] - a[1], len = Math.hypot(dx2, dz2);
+      const cg = group((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.atan2(dx2, dz2));
+      bx(cg, 0, 0, 0, .14, .112, len, '#c8c3b8');
+    };
+    addCurb(pA, pB); addCurb(pB, pC); }
+
+  // GRAN PLAYÓN ABIERTO DE HORMIGÓN DE LA VIEJA ESTACIÓN DE SERVICIO (sin cordón en La Rioja, Córdoba ni Bv. FC, es4..es9!)
+  // Extiende 14 cm hasta el borde del asfalto (donde CAR_OPEN quita el cordón) para cero filo verde!
+  fillPoly([[-93.14, 54.38], [-73.0, 54.38], [-73.0, 78.15], [-93.14, 71.82]], .2070, '#c0bab0');
+  // Juntas de dilatación sutiles en el playón y mancha de tierra/ripio frente a la gomería (es4, es5, es6)
+  for (const jx of [-89.0, -85.0, -81.0, -77.0]) flat.rect(jx - .03, 55.0, jx + .03, 72.2, .2086, '#9c968c');
+  for (const jz of [58.5, 63.0, 67.5, 71.5]) flat.rect(-92.2, jz - .03, -73.5, jz + .03, .2086, '#9c968c');
+  flat.rect(-77.5, 73.2, -73.0, 77.2, .2082, '#a89f92');
+  mapRects.push([-93.0, 54.6, -73.0, 74.5, '#c0bab0']);
+
+  // =========================================================================
+  // 2) CASAS SOBRE LA RIOJA SUR (de este x = -41.4 hacia el oeste x = -73.0, es12 -> es9)
+  // =========================================================================
+
+  // ---- 2A) Cochera / galería blanca abierta con reja baja (x = -41.4 .. -47.8, z = 58.0 .. 70.0, es12.jpg!) ----
+  {
+    const WH = '#f2f1ec', TAN = '#d4bca0';
+    bx(g, -44.6, 0, 67.0, 6.4, 3.25, 6.0, WH);                 // cuerpo de la casa detrás del gran porche abierto
+    bx(g, -41.8, 0, 61.0, .80, 3.25, 6.0, WH);                 // pilar ancho este (cierra al ras con la casa moderna!)
+    bx(g, -47.4, 0, 61.0, .80, 3.25, 6.0, WH);                 // pilar ancho oeste
+    bx(g, -44.6, 2.75, 61.0, 6.4, .52, 6.0, WH);               // losa/techo del porche
+    bx(g, -44.6, 2.84, 57.95, 6.6, .16, .55, TAN);             // alero fino color arena saliente (es12)
+    bx(g, -44.6, 3.00, 58.05, 6.45, .36, .24, '#b5ada0');      // carga superior envejecida
+    // pared del fondo del porche (z = 64.0): puerta blanca, ventana, AC y macetas
+    bx(g, -43.0, .05, 63.96, .95, 2.15, .06, '#e6e4de');
+    bx(g, -45.5, .05, 63.96, .88, 2.05, .06, '#dcdad4');
+    bx(g, -44.3, 2.15, 63.82, .75, .48, .30, '#e8e6e0');       // aire acondicionado interior
+    for (const mx of [-43.9, -46.2]) crowns.add(mx, .75, 63.2, .45, .58, .45, mx, '#3b6428');
+    // reja baja rústica en el frente del porche (z = 58.2) + cesto de basura de alambre en vereda + poste de madera
+    rejaZ(-47.0, -42.2, 58.2, .05, 1.18, '#665b50', .22);
+    poles.add(-41.5, 0, 57.6, .16, 7.6, .16, 0, '#726454');
+    { const cg = group(-42.8, 56.2); bx(cg, 0, .05, 0, .75, .85, .52, '#6d5e50'); }
+    addCol(-47.8, 58.0, -41.4, 70.0);
+    mapRects.push([-47.8, 58.0, -41.4, 70.0, WH]);
+  }
+
+  // ---- 2B) Casa blanca/crema con garaje de 3 vidrios verticales + auto gris + galería amarilla (x = -47.8 .. -55.2, es11 y es12!) ----
+  {
+    const WH = '#f5f2e8', OCH = '#ecd896', ZOC = '#e6c884';
+    // Ala este: garaje blanco con parapeto almenado/escalonado (x = -47.8 .. -51.6, z = 58.0 .. 70.5, h = 3.55 m)
+    bx(g, -49.7, 0, 64.5, 3.8, 3.55, 12.2, WH);
+    frontBandN(58.0, .42, 0, 3.55, -51.6, -47.8, [[-51.05, -48.35, .05, 2.38]], WH);
+    // zócalo ocre bajo + molduras horizontales + parapeto escalonado (es11!)
+    bx(g, -48.05, 0, 57.96, .52, 1.15, .06, ZOC); bx(g, -51.35, 0, 57.96, .52, 1.15, .06, ZOC);
+    bx(g, -49.7, 2.48, 57.94, 3.84, .18, .10, '#e8d8b0');
+    bx(g, -48.1, 3.55, 58.12, .62, .24, .22, WH); bx(g, -51.3, 3.55, 58.12, .62, .24, .22, WH);
+    bx(g, -49.7, 3.55, 58.12, .85, .18, .22, WH);
+    // portón blanco con 3 paños verticales oscuros de vidrio (es11 & es12!)
+    bx(g, -49.7, .05, 58.36, 2.66, 2.30, .08, '#f6f6f2');
+    for (const gx of [-50.45, -49.70, -48.95]) bx(g, gx, .25, 58.31, .22, 1.85, .03, '#3c464e');
+    // auto hatchback gris claro estacionado de frente sobre las dos huellas hacia el garaje + balde blanco en vereda (es11 & es12!)
+    { const ag = makeCar(0xc8ccd0); ag.g.position.set(-49.7, .12, 56.4); ag.g.rotation.y = 0; }
+    cylIn(g, -47.6, .18, 55.4, .16, .34, '#f0f0ec');
+
+    // Ala oeste: galería remetida color amarillo manteca con reja negra y banquito de madera (x = -51.6 .. -55.2, es11!)
+    bx(g, -53.4, 0, 66.0, 3.6, 2.95, 9.0, '#e5d4b2');
+    bx(g, -53.4, 2.52, 59.7, 3.6, .46, 3.5, OCH);              // fascia amarilla saliente
+    bx(g, -55.05, 0, 59.7, .30, 2.95, 3.5, OCH);
+    bx(g, -53.4, .05, 61.44, 1.8, 1.4, .06, '#3a4248');        // ventana interior galería
+    bx(g, -53.4, .25, 60.4, 1.45, .62, .52, '#9a6b3e');        // banquito de madera en la galería (es11)
+    rejaZ(-54.9, -51.65, 58.2, .05, 1.55, '#262a2e', .18);     // reja negra frente a la galería
+    bx(g, -52.8, 2.95, 63.2, .72, .85, .58, '#8d5640');        // chimenea de ladrillo arriba del techo (es11)
+    addCol(-55.2, 58.0, -47.8, 70.5);
+    mapRects.push([-55.2, 58.0, -47.8, 70.5, OCH]);
+  }
+
+  // ---- 2C) Cerco vivo verde alto + Casa de techo verde metálico y planta alta (x = -55.2 .. -63.2, es11.jpg derecha!) ----
+  {
+    const VTE = '#4a7352', CRG = '#dedbc8', VTE2 = '#5e8260';
+    // cerco vivo muy tupido verde brillante sobre La Rioja (x = -55.2 .. -59.5, z = 58.2, h = 2.35 m, es11!)
+    bx(g, -57.35, 0, 58.25, 4.3, 2.28, .48, '#3f6e26');
+    for (let x = -59.3; x <= -55.4; x += .65) crowns.add(x, 1.9 + (hsh(x) - .5) * .35, 58.25, .62, .72, .54, x, '#4d7f2c');
+    // casa principal atrás con techo inclinado de chapa verde (x = -55.2 .. -63.2, z = 60.2 .. 71.5)
+    bx(g, -59.2, 0, 65.8, 8.0, 2.95, 11.2, CRG);
+    // techo verde inclinado hacia La Rioja (-z -> rx = +0.26) + volumen 2do piso verde claro detrás (es11!)
+    bx(g, -59.2, 3.65, 64.2, 8.3, .14, 7.6, VTE, .24, 0);
+    bx(g, -59.2, 2.95, 69.2, 7.8, 2.35, 5.2, '#d9d8c4');
+    bx(g, -59.2, 5.45, 69.2, 8.1, .16, 5.6, VTE2, .16, 0);
+    // ventanal blanco cuadriculado en planta baja oeste (x = -60.0 .. -62.8, es11!)
+    bx(g, -61.3, .75, 60.16, 2.25, 1.65, .08, '#f4f4f0');
+    bx(g, -61.3, .82, 60.11, 2.08, 1.50, .03, '#2d3740');
+    for (let x = -62.1; x <= -60.5; x += .40) bx(g, x, .82, 60.08, .03, 1.50, .02, '#f4f4f0');
+    for (let y = 1.15; y <= 2.05; y += .36) bx(g, -61.3, y, 60.08, 2.08, .03, .02, '#f4f4f0');
+    // canasto de basura metálico en vereda + macetas (es11)
+    bx(g, -60.8, .05, 56.2, .72, .72, .52, '#4a4e52');
+    addCol(-63.2, 58.2, -55.2, 71.5);
+    mapRects.push([-63.2, 60.2, -55.2, 71.5, VTE]);
+  }
+
+  // ---- 2D) Casa de 2 plantas color arena con balcón de hierro en AMBOS frentes (La Rioja y Bv. FC) + anexo garaje 3 arcos (x = -63.2 .. -68.5, es10, es3 y es4!) ----
+  {
+    const AR = '#ddd0b6', GRM = '#bcb7ac', BALC = '#3b332e';
+    // Cuerpo principal de 2 pisos cruzando de La Rioja (z = 58.4) a Bv. Ferrocarril (z = 74.5)
+    bx(g, -65.85, 0, 66.45, 5.3, 5.95, 16.1, AR);
+    // pared lateral oeste lisa grisácea (mira hacia el portón rojo y la estación, es10 & es4!)
+    bx(g, -68.52, 0, 66.45, .06, 5.95, 16.05, GRM);
+    // A) Frente NORTE sobre La Rioja (z = 58.4, es10.jpg!)
+    bx(g, -65.85, 3.12, 57.85, 5.36, .20, 1.15, '#c7b89c');    // losa balcón norte
+    rejaZ(-68.4, -63.3, 57.32, 3.32, .94, BALC, .16);          // baranda balcón norte
+    bx(g, -68.4, 3.32, 57.85, .04, .94, 1.08, BALC); bx(g, -63.3, 3.32, 57.85, .04, .94, 1.08, BALC);
+    bx(g, -65.85, 3.32, 58.36, 1.45, 2.05, .06, '#eeeae0');    // puerta balcón alta
+    // ventanal/puerta vidriada en PB con reja blanca y oscura (es10!)
+    bx(g, -65.85, .05, 58.36, 2.35, 2.48, .07, '#343c42');
+    for (let x = -66.85; x <= -64.85; x += .33) bx(g, x, .05, 58.31, .04, 2.48, .03, '#f2f1ec');
+    for (let y = .55; y <= 2.25; y += .45) bx(g, -65.85, y, 58.31, 2.30, .04, .03, '#f2f1ec');
+
+    // B) Frente SUR sobre Bv. Ferrocarril (z = 74.5, es3.jpg y es4.jpg!)
+    { const wm = new THREE.Mesh(new THREE.PlaneGeometry(5.28, 5.92), lam({ map: texOldWall }));
+      wm.position.set(-65.85, 2.96, 74.53); g.add(wm); }
+    bx(g, -65.85, 3.12, 75.05, 5.36, .20, 1.15, '#a8a298');    // losa balcón sur
+    rejaZ(-68.4, -63.3, 75.58, 3.32, .94, BALC, .16);          // baranda balcón sur (es3 & es4)
+    bx(g, -68.4, 3.32, 75.05, .04, .94, 1.08, BALC); bx(g, -63.3, 3.32, 75.05, .04, .94, 1.08, BALC);
+    bx(g, -65.85, 3.32, 74.55, 1.35, 2.05, .05, '#d6d2ca');    // puerta balcón tapiada/blanca sur
+    // puerta/ventanal blanco cuadriculado en PB sur (es3 & es4!)
+    bx(g, -65.85, .05, 74.56, 2.45, 2.48, .06, '#ecebe6');
+    for (let x = -66.8; x <= -64.9; x += .62) bx(g, x, .72, 74.60, .44, 1.65, .03, '#2d353a');
+    for (let y = 1.0; y <= 2.15; y += .32) bx(g, -65.85, y, 74.62, 2.38, .035, .02, '#ecebe6');
+
+    // C) Anexo garaje bajo adosado al este sobre Bv. FC con portón blanco de 3 arcos (x = -60.2 .. -63.2, z = 71.5 .. 74.8, es2 y es3!)
+    bx(g, -61.7, 0, 73.15, 3.0, 2.75, 3.3, '#bab5ab');
+    bx(g, -61.7, 2.95, 73.15, 3.1, .16, 3.5, '#9d988e', 0, -.16); // techo inclinado hacia la derecha (es3)
+    bx(g, -61.7, .05, 74.84, 2.25, 2.05, .06, '#f2f2ee');      // portón blanco doble
+    for (const ax of [-62.4, -61.7, -61.0]) {
+      const semi = new THREE.Mesh(new THREE.CircleGeometry(.24, 12, 0, Math.PI), lam({ color: '#3b444c' }));
+      semi.position.set(ax, 1.65, 74.88); g.add(semi);         // 3 ventanitas semicirculares del portón (es2 & es3!)
+    }
+    cylIn(g, -61.8, 3.85, 72.2, .42, .82, '#2a2e32');          // tanque negro asomando atrás (es3)
+    addCol(-68.5, 58.2, -60.2, 74.9);
+    mapRects.push([-68.5, 58.4, -63.2, 74.5, AR]);
+  }
+
+  // ---- 2E) Muro blanco + Portón metálico rojo sobre La Rioja (x = -68.5 .. -73.0, z = 58.2, es9 y es10!) ----
+  {
+    bx(g, -69.55, 0, 58.2, 2.1, 2.08, .24, '#eeede8');         // tapial blanco entre casa 2 plantas y portón rojo
+    bx(g, -71.8, 0, 58.2, 2.4, 2.18, .12, '#c84c48');          // portón metálico rojo de 2 hojas (es9 & es10!)
+    for (const rx of [-72.6, -71.8, -71.0]) bx(g, rx, .05, 58.12, .05, 2.10, .03, '#a23834');
+    bx(g, -71.8, 1.05, 58.12, 2.36, .06, .03, '#a23834');
+    // cierre trasero interior entre casa 2 plantas y gomería (z = 73.2 se cierra en el bloque de la estación!)
+    addCol(-73.0, 58.0, -68.5, 58.4);
+  }
+
+  // =========================================================================
+  // 3) CURVA NORTE DE BV. FERROCARRIL ENTRE EL TAPIAL PREMOLDEADO Y EL GARAJE DE 3 ARCOS (es1, es2, es3!)
+  // =========================================================================
+  {
+    // A) Casita baja crema remetida con paramento cuadrado en el techo y ciprés adelante (x = -41.6 .. -48.2, z = 82.0 .. 91.5, es1!)
+    bx(g, -44.8, 0, 86.8, 6.4, 3.15, 9.2, '#e6dfd2');
+    bx(g, -44.8, 2.95, 86.8, 6.6, .22, 9.4, '#d2c29c');        // cenefa ocre-beige
+    bx(g, -44.8, 3.15, 87.2, 3.4, 1.25, 3.2, '#dfd6c8');       // volumen elevado superior (es1 centro!)
+    bx(g, -47.95, .05, 86.8, .10, 2.15, 2.4, '#363b40');       // abertura sombreada de la galería
+    crowns.add(-48.6, 1.65, 89.3, .72, 1.65, .72, 1, '#3b5e28'); // ciprés junto a la galería (sin tapar la puerta, es1)
+    addCol(-48.0, 82.2, -41.6, 91.4);
+    mapRects.push([-48.0, 82.2, -41.6, 91.4, '#e6dfd2']);
+
+    // B) Muro revocado + tapial de ladrillo rústico con puerta blanca + casa amarilla con chimeneas detrás (es1 & es2!)
+    const addSegWall = (pA, pB, h, col, tex = null, hasWhiteDoor = false) => {
+      const dx2 = pB[0] - pA[0], dz2 = pB[1] - pA[1], len = Math.hypot(dx2, dz2);
+      const wg = group((pA[0] + pB[0]) / 2, (pA[1] + pB[1]) / 2, Math.atan2(dx2, dz2));
+      bx(wg, 0, 0, 0, .24, h, len, col);
+      if (tex) {
+        // +x local apunta hacia Bv. Ferrocarril (calle, SSW) cuando pA->pB va hacia el oeste!
+        const pm = new THREE.Mesh(new THREE.PlaneGeometry(len, h), lam({ map: tex }));
+        pm.rotation.y = Math.PI / 2; pm.position.set(.135, h / 2, 0); wg.add(pm);
+      }
+      if (hasWhiteDoor) {
+        bx(wg, .14, .04, .6, .08, 1.98, .92, '#eeede8');       // puertita blanca estrecha en el frente del tapial de ladrillo (es1 & es2!)
+        bx(wg, .15, 2.02, .6, .12, .12, 1.06, '#dedad2');
+      }
+      colLocal(wg, -.2, -len / 2, .2, len / 2, col);
+    };
+    addSegWall([-48.0, 82.2], [-51.5, 79.6], 2.55, '#bdb6a8', texOldWall, false);
+    addSegWall([-51.5, 79.6], [-57.6, 76.0], 2.15, '#965640', texRawBrick, true);
+    // cerco de alambre con arbustos tupidos cerrando hasta el anexo de 3 arcos ([-57.6, 76.0] -> [-60.2, 74.8], es2 & es3!)
+    for (const [bx2, bz2, sc, col] of [[-58.4, 75.7, 1.0, '#3e622a'], [-59.5, 75.2, .95, '#526e2e'], [-56.2, 78.2, 1.15, '#6d5e3a']]) {
+      crowns.add(bx2, 1.05 * sc, bz2, 1.05 * sc, .95 * sc, 1.05 * sc, bx2, col);
+    }
+    // volúmenes traseros color amarillo ocre + torre de tanque gris-crema + chimeneas visibles detrás del tapial (es1 & es2!)
+    bx(g, -53.2, 0, 74.2, 7.6, 3.10, 5.2, '#d8a64e');          // casa amarilla ocre atrás (es1 & es2)
+    bx(g, -53.2, 1.2, 76.82, 1.3, 1.2, .05, '#2b6e56');        // toldo/puerta verde asomando
+    bx(g, -51.4, 3.10, 74.5, .65, 1.05, .65, '#9e7c62');       // chimenea 1
+    bx(g, -54.8, 3.10, 74.0, .65, 1.15, .65, '#9e7c62');       // chimenea 2
+    bx(g, -47.2, 0, 79.0, 3.2, 5.20, 3.2, '#d8d4ca');          // torre alta gris-crema del tanque atrás (es1 & es2!)
+    addCol(-57.0, 71.6, -45.6, 80.6);
+  }
+
+  // =========================================================================
+  // 4) VIEJA ESTACIÓN DE SERVICIO Y GOMERÍA (es4, es5, es6, es7, es8 y es9!)
+  // =========================================================================
+  {
+    const WH = '#f2f1ed', ROJO = '#a84636', GRIS = '#8e9296', OX = '#7e5642';
+
+    // ---- 4A) Edificio Este: Oficina blanca sobre La Rioja + Taller / Gomería con 2 fosas abiertas (x = -73.0 .. -78.4, z = 59.0 .. 73.2) ----
+    // Ala norte blanca lisa mirando a La Rioja (x = -78.4 .. -73.0, z = 59.0 .. 64.6, es8, es9 & es10!)
+    bx(g, -75.7, 0, 61.8, 5.4, 3.85, 5.6, WH);
+    bx(g, -75.7, 3.72, 59.0, 5.44, .18, .12, '#cfcbc2');
+    bx(g, -78.43, .05, 60.5, .06, 2.15, 1.02, '#231e1c');      // puerta oscura oeste (es8 & es9)
+    bx(g, -78.43, 1.55, 62.6, .06, .62, .72, '#3a4248');       // ventanita cuadrada oeste (es8 & es9)
+    // Bicicletero metálico + bici apoyada sobre la pared blanca de La Rioja + poste de madera (es9 & es10!)
+    poles.add(-73.2, 0, 57.2, .16, 7.2, .16, 0, '#726250');
+    poleIn(g, [-77.4, .85, 58.5], [-73.8, .85, 58.5], .025, '#868a8e');
+    for (const rx of [-77.4, -75.6, -73.8]) poleIn(g, [rx, 0, 58.5], [rx, .85, 58.5], .025, '#868a8e');
+    { const bg = group(-73.5, 58.6, .18);
+      for (const bx2 of [-.42, .42]) { const wh = new THREE.Mesh(new THREE.TorusGeometry(.27, .03, 6, 12), lam({ color: 0x202224 })); wh.position.set(bx2, .27, 0); bg.add(wh); }
+      poleIn(bg, [-.42, .27, 0], [0, .60, 0], .02, '#4a4e52'); poleIn(bg, [.42, .27, 0], [.30, .74, 0], .02, '#4a4e52'); }
+
+    // Cuerpo del Taller / Gomería con 2 grandes bocas abiertas hacia el oeste (x = -78.4 .. -73.0, z = 64.6 .. 73.2, es5, es6, es9!)
+    bx(g, -73.4, 0, 68.9, .80, 3.95, 8.6, '#d8d4ca');          // muro trasero este
+    bx(g, -73.82, 0, 68.9, .06, 1.85, 8.4, '#2d5c3e');         // zócalo interior verde oscuro del taller (es9!)
+    bx(g, -75.7, 0, 72.9, 5.4, 3.95, .60, '#b5b0a6');          // muro sur del taller
+    bx(g, -75.7, 3.55, 68.9, 5.4, .42, 8.6, '#d6d2c8');        // techo del taller
+    bx(g, -78.2, 0, 68.8, .44, 3.55, .48, '#d4d0c6');          // pilar central entre las 2 bocas
+    bx(g, -78.2, 0, 64.8, .44, 3.55, .42, '#d4d0c6');          // pilar norte
+    bx(g, -78.2, 0, 72.9, .44, 3.55, .52, '#d4d0c6');          // pilar sur
+    bx(g, -78.44, 3.24, 68.9, .08, .46, 8.65, ROJO);           // franja roja clásica de estación sobre las bocas (es5, es6, es9!)
+    bx(g, -75.7, 3.24, 64.6, 5.4, .46, .08, ROJO);
+    addCol(-78.4, 59.0, -73.0, 64.6); addCol(-73.9, 64.6, -73.0, 73.2);
+
+    // Muro sur envejecido + portón oxidado corredizo de la gomería cerrando contra la casa de 2 plantas (x = -78.4 .. -68.4, z = 73.2, es4!)
+    bx(g, -75.7, 0, 73.2, 5.4, 3.85, .36, '#b3aea4');
+    { const sm = new THREE.Mesh(new THREE.PlaneGeometry(5.36, 3.82), lam({ map: texOldWall }));
+      sm.position.set(-75.7, 1.91, 73.40); g.add(sm); }
+    bx(g, -76.0, 1.48, 73.42, 1.15, .82, .08, '#4a3a2e');      // ventanita oscura con reja en el muro sur (es4 & es5!)
+    bx(g, -70.9, 0, 73.6, 5.1, 3.15, .36, '#b8b3a8');          // muro de unión hasta la casa de 2 plantas (-68.4)
+    { const sm2 = new THREE.Mesh(new THREE.PlaneGeometry(5.06, 3.12), lam({ map: texOldWall }));
+      sm2.position.set(-70.9, 1.56, 73.80); g.add(sm2); }
+    bx(g, -70.7, .05, 73.82, 3.45, 2.55, .08, '#5f5246');      // portón oxidado verde/marrón de chapa (es4 centro!)
+    for (let px = -72.0; px <= -69.4; px += .85) bx(g, px, .05, 73.87, .05, 2.55, .03, '#4c4036');
+    addCol(-78.4, 72.8, -68.4, 73.9);
+
+    // Pilas de cubiertas negras de gomería + tambores junto al árbol y la columna del tinglado (es4 & es5!)
+    const addTireStack = (tx2, tz2, count, tilt = false) => {
+      for (let i = 0; i < count; i++) {
+        const tm = new THREE.Mesh(new THREE.TorusGeometry(.30, .11, 8, 14), lam({ color: 0x1e2022 }));
+        if (tilt) { tm.position.set(tx2, .38, tz2); tm.rotation.y = .4; }
+        else { tm.rotation.x = Math.PI / 2; tm.position.set(tx2 + (i % 2) * .03, .12 + i * .22, tz2); }
+        g.add(tm);
+      }
+    };
+    addTireStack(-73.9, 75.3, 5);
+    addTireStack(-74.6, 75.7, 3);
+    addTireStack(-75.2, 74.1, 1, true);
+    cylIn(g, -77.6, .42, 73.9, .26, .84, '#b84232');           // tambor rojo de taller junto a la columna (es4)
+
+    // ---- 4B) GRAN TINGLADO ALTO ACANALADO DE CHAPA (x = -91.4 .. -78.0, z = 65.8 .. 73.8, y = 4.92 m, es4..es9!) ----
+    {
+      const X0 = -91.4, X1 = -78.0, Z0 = 65.8, Z1 = 73.8, YD = 4.92;
+      // 4 columnas metálicas grises + 2 apoyos junto al taller + vigas longitudinales oxidadas
+      for (const cx of [-87.4, -82.6, -78.3]) for (const cz of [66.8, 72.8]) {
+        bx(g, cx, 0, cz, .22, YD - .26, .22, GRIS);
+        addCol(cx - .16, cz - .16, cx + .16, cz + .16);
+      }
+      for (const cz of [66.8, 72.8]) bx(g, (X0 + X1) / 2 + .3, YD - .28, cz, X1 - X0 - .4, .26, .24, OX);
+      for (const cx of [-87.4, -82.6, -78.3]) bx(g, cx, YD - .28, (Z0 + Z1) / 2, .20, .24, Z1 - Z0 - 1.2, OX);
+      // Techo plegado/acanalado profundo (18 ondas trapezoidales corriendo N-S, igual que es5, es6 y es9!)
+      const nWave = 18, step = (X1 - X0) / nWave;
+      for (let i = 0; i < nWave; i++) {
+        const wx = X0 + (i + .5) * step;
+        bx(g, wx - step * .24, YD + .16, (Z0 + Z1) / 2, step * .56, .08, Z1 - Z0 + .2, '#a4a9ae', 0, .62);
+        bx(g, wx + step * .24, YD + .16, (Z0 + Z1) / 2, step * .56, .08, Z1 - Z0 + .2, '#7c8288', 0, -.62);
+      }
+      mapRects.push([X0, Z0, X1, Z1, '#989da2']);
+    }
+
+    // ---- 4C) KIOSCO BLANCO RACIONALISTA DE ESQUINAS REDONDEADAS + MARQUESINA BAJA CURVA + SURTIDORES (es5..es9!) ----
+    {
+      // Cuerpo del kiosco (x = -80.8 .. -86.6, z = 61.4 .. 65.4, h = 3.32 m) con esquinas oeste redondeadas
+      bx(g, -83.4, 0, 63.4, 5.2, 3.32, 4.0, WH);
+      bx(g, -86.25, 0, 63.4, .70, 3.32, 2.9, WH);
+      for (const cz of [61.95, 64.85]) cylIn(g, -86.05, 1.66, cz, .55, 3.32, WH);
+      // Zócalo cerámico gris clarito en el lado oeste (es7)
+      bx(g, -86.62, 0, 63.4, .05, 1.25, 2.8, '#dcdcd6');
+      // Ventanas con parasoles horizontales blancos (2 al norte mirando La Rioja, 2 al sur mirando el playón, es5, es7 & es8!)
+      const addLouvers = (wx, wz, dirZ) => {
+        bx(g, wx, 1.38, wz + dirZ * .02, 1.48, 1.02, .05, '#2d353c');
+        for (let y = 1.46; y <= 2.34; y += .14) bx(g, wx, y, wz + dirZ * .08, 1.56, .045, .10, '#f4f4f0');
+      };
+      addLouvers(-82.4, 61.4, -1); addLouvers(-84.5, 61.4, -1);
+      addLouvers(-82.4, 65.4, 1);  addLouvers(-84.5, 65.4, 1);
+      // Puerta oeste con reja gris + ventanitas esquineras con parasoles (es6 & es7!)
+      bx(g, -86.63, .05, 63.4, .06, 2.25, 1.05, '#7e8388');
+      bx(g, -86.66, .12, 63.4, .03, 2.12, .88, '#363f46');
+      for (let y = .40; y <= 2.10; y += .32) bx(g, -86.68, y, 63.4, .02, .025, .88, '#c8ccd0');
+      for (const vz of [62.35, 64.45]) {
+        bx(g, -86.62, 1.38, vz, .05, .96, .58, '#2d353c');
+        for (let y = 1.48; y <= 2.26; y += .14) bx(g, -86.68, y, vz, .10, .04, .62, '#f4f4f0');
+      }
+
+      // Marquesina baja monolítica curva (UNA sola extrusión, cero Z-fighting! x = -80.4 .. -90.4, z = 60.8 .. 66.0, y = 3.32 .. 3.96)
+      const extrudeCanopy = (y0, h, col, pad = 0) => {
+        const sh = new THREE.Shape(), r = .68;
+        const xE = -80.4 + pad, xW = -90.4 - pad, zN = 60.8 - pad, zS = 66.0 + pad;
+        sh.moveTo(xE, -zN); sh.lineTo(xW + r, -zN);
+        sh.absarc(xW + r, -(zN + r), r, Math.PI / 2, Math.PI, false);
+        sh.lineTo(xW, -(zS - r));
+        sh.absarc(xW + r, -(zS - r), r, Math.PI, Math.PI * 1.5, false);
+        sh.lineTo(xE, -zS); sh.closePath();
+        const m = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false, curveSegments: 16 }), lam({ color: col }));
+        m.rotation.x = -Math.PI / 2; m.position.y = y0; m.castShadow = m.receiveShadow = true; g.add(m);
+      };
+      extrudeCanopy(3.32, .62, WH, 0);
+      extrudeCanopy(3.94, .08, '#b5b2a8', .02);                // borde superior envejecido
+      // Franja roja clásica en el frente sur y este de la marquesina baja (es5 & es6!) + frente amarillento desgastado al oeste (es7)
+      bx(g, -85.1, 3.44, 66.03, 9.4, .42, .05, ROJO);
+      bx(g, -80.37, 3.44, 63.4, .05, .42, 5.2, ROJO);
+      bx(g, -90.43, 3.44, 63.4, .05, .36, 3.8, '#b8a662');
+
+      // 2 columnas cilíndricas blancas sobre la isla oeste + 2 surtidores antiguos entre ellas (es6 & es7!)
+      bx(g, -89.4, .05, 63.4, 1.35, .18, 3.8, '#e8e6e0');
+      for (const cz of [62.1, 64.7]) cylIn(g, -89.4, 1.78, cz, .20, 3.10, WH);
+      for (const sz of [62.85, 63.95]) {
+        bx(g, -89.4, .23, sz, .44, 1.32, .52, '#d4d6d2');
+        bx(g, -89.4, 1.02, sz, .48, .34, .42, '#2d3740');      // visor del surtidor
+      }
+      // Marco metálico oxidado vacío arriba de la marquesina (es7 & es8!)
+      for (const px of [-88.8, -84.2]) poleIn(g, [px, 4.02, 62.6], [px, 5.18, 62.6], .04, OX);
+      poleIn(g, [-88.8, 5.15, 62.6], [-84.2, 5.15, 62.6], .04, OX);
+      addCol(-86.6, 61.4, -80.8, 65.4); addCol(-90.1, 61.5, -88.7, 65.3);
+      mapRects.push([-90.4, 60.8, -80.4, 66.0, WH]);
+    }
+
+    // ---- 4D) Isla de surtidor norte sobre La Rioja con jaula tubular oxidada (x = -83.8, z = 59.4, es7 & es8!) ----
+    { const ig = group(-83.8, 59.4);
+      bx(ig, 0, .05, 0, 1.72, .28, 1.04, '#e6e4de');
+      bx(ig, 0, .33, 0, .54, 1.28, .44, '#c4c7c4');            // surtidor viejo gris-plata
+      bx(ig, 0, 1.05, -.23, .42, .34, .04, '#2a3238');
+      bx(ig, 0, 1.05, .23, .42, .34, .04, '#2a3238');
+      // jaula protectora tubular oxidada (es8 primer plano!)
+      for (const sx of [-.92, .92]) for (const sz of [-.58, .58]) poleIn(ig, [sx, .05, sz], [sx, .74, sz], .026, OX);
+      for (const sz of [-.58, .58]) poleIn(ig, [-.92, .72, sz], [.92, .72, sz], .026, OX);
+      for (const sx of [-.92, .92]) poleIn(ig, [sx, .72, -.58], [sx, .72, .58], .026, OX);
+      addCol(-84.8, 58.8, -82.8, 60.0); }
+    // Surtidor/caja azul del lado sur bajo el tinglado (es5!)
+    bx(g, -84.6, .05, 66.3, .72, 1.15, .58, '#46586e');
+
+    // ---- 4E) Baranda blanca horizontal en la esquina Córdoba & La Rioja (es6 & es7!) ----
+    { for (const bz of [64.0, 66.6, 69.2]) poleIn(g, [-92.1, .05, bz], [-92.1, 1.05, bz], .045, '#f2f2ee');
+      bx(g, -92.1, .86, 66.6, .07, .12, 5.4, '#f2f2ee');
+      bx(g, -92.1, .86, 65.2, .08, .12, .75, '#d64c2a');       // franja naranja-roja reflectiva (es6 & es7)
+      addCol(-92.3, 63.8, -91.9, 69.4); }
+
+    // ---- 4F) Vehículos icónicos en el playón (es4, es5, es6, es7!): Ford F-100 roja vieja, Hilux blanca y auto gris ----
+    // Camioneta vieja roja (Ford F-100) mirando hacia Córdoba/Bv. FC
+    { const fg = group(-88.0, 70.6, -.28);
+      const RED = '#9e3830', REDO = '#7e2a24';
+      bx(fg, 0, .42, 0, 1.88, .54, 4.65, RED);                 // caja y trompa
+      bx(fg, 0, .96, -.45, 1.76, .74, 1.65, RED);              // cabina
+      bx(fg, 0, 1.04, -.45, 1.80, .54, 1.40, '#2e3840');       // vidrios cabina
+      bx(fg, 0, .68, 1.25, 1.64, .32, 1.85, REDO);             // caja trasera abierta con carga
+      bx(fg, -.25, .96, 1.05, .65, .36, .65, '#d8c242');       // bolsas/carga en la caja (es6)
+      for (const wx of [-.92, .92]) for (const wz of [-1.45, 1.35]) {
+        const wh = new THREE.Mesh(new THREE.CylinderGeometry(.38, .38, .24, 12).rotateZ(Math.PI / 2), lam({ color: 0x202224 }));
+        wh.position.set(wx, .38, wz); fg.add(wh);
+      }
+      addCol(-90.2, 68.5, -85.8, 72.7); }
+    // Hilux blanca moderna con barra antivuelco plateada bajo el borde sur del tinglado (libre de columnas!) (es4, es5, es6!)
+    { const hg = group(-80.2, 74.4, -1.35);
+      bx(hg, 0, .44, 0, 1.92, .60, 4.85, '#f4f4f2');
+      bx(hg, 0, 1.04, -.28, 1.78, .72, 2.05, '#f4f4f2');
+      bx(hg, 0, 1.12, -.28, 1.82, .52, 1.82, '#2a333c');
+      bx(hg, 0, .74, 1.48, 1.70, .34, 1.55, '#242628');        // caja negra
+      for (const rx of [-.80, .80]) poleIn(hg, [rx, 1.04, .78], [rx, 1.66, .78], .038, '#d4d8dc');
+      poleIn(hg, [-.80, 1.66, .78], [.80, 1.66, .78], .038, '#d4d8dc');
+      for (const wx of [-.94, .94]) for (const wz of [-1.52, 1.45]) {
+        const wh = new THREE.Mesh(new THREE.CylinderGeometry(.40, .40, .25, 12).rotateZ(Math.PI / 2), lam({ color: 0x1e2022 }));
+        wh.position.set(wx, .40, wz); hg.add(wh);
+      }
+      addCol(-82.4, 72.8, -78.0, 76.0); }
+    // Auto compacto gris estacionado junto al kiosco (centrado entre columnas -82.6 y -78.3, cero choque!) (es5 & es6!)
+    { const sc2 = makeCar(0xbac0c6); sc2.g.position.set(-80.5, .12, 68.4); sc2.g.rotation.y = .12; }
+
+    mapLabels.push([-83.0, 66.0, 'Vieja Estación / Gomería']);
+  }
+
+  // =========================================================================
+  // 5) ARBOLADO DE VEREDA DE LA RIOJA SUR Y CURVA NORTE DE BV. FERROCARRIL (es1..es12)
+  // =========================================================================
+  const addTreeNW = (x, z, s, cols, k) => {
+    const th = 3.25 * s, cr = 1.95 * s;
+    trunks.add(x, 0, z, .28 * s, th, .28 * s, 0, '#5f5040');
+    crowns.add(x, th + cr * .72, z, cr, cr * .88, cr, k, cols[k % cols.length]);
+    addCol(x - .22 * s, z - .22 * s, x + .22 * s, z + .22 * s);
+  };
+  const gCols = ['#4d7832', '#5d883a', '#6d843c'];
+  const aCols = ['#9c763e', '#7c7e38', '#b5843c'];
+  // Árboles sobre La Rioja sur (libre del auto gris en x = -49.7!) (es10, es11, es12)
+  addTreeNW(-47.4, 55.6, .88, aCols, 1);
+  addTreeNW(-54.8, 55.6, .82, gCols, 2);
+  addTreeNW(-58.8, 55.6, .86, gCols, 3);
+  addTreeNW(-64.2, 55.6, .95, gCols, 4);
+  addTreeNW(-69.8, 55.6, 1.02, aCols, 5);
+  // Árboles en el parque verde de la curva norte de Bv. Ferrocarril (es1, es2, es3, es4!)
+  for (const [tx2, tz2, sc, k] of [
+    [-49.5, 84.5, 1.12, 11], [-53.2, 81.8, 1.18, 12], [-58.8, 79.4, .92, 13],
+    [-67.2, 77.2, 1.12, 14], [-72.6, 75.8, 1.16, 15]
+  ]) addTreeNW(tx2, tz2, sc, aCols, k);
+  // Columna de alumbrado color óxido en la curva de Bv. Ferrocarril (libre entre árboles!) (es3.jpg!)
+  { const [lx, lz] = pt3(2.2, 5.2);
+    poles.add(lx, 0, lz, .13, 7.2, .13, 0, '#b85a3a');
+    lampSpots.push([lx, lz]); addCol(lx - .14, lz - .14, lx + .14, lz + .14); }
 }
 }
