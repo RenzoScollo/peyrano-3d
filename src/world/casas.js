@@ -15,6 +15,7 @@
 // tipo: 'ladrillo' | 'chalet' | 'clasica' | 'moderna' | 'galpon' | 'local' | 'baldio'
 // opcionales: pared, techo, zocalo, abert (color de aberturas), reja (true/false), tapial ('reja'|'muro'|'alambre'|null),
 //             medianeras (true por defecto), cumbrera ('costado' | 'frente', solo techos a dos aguas), cartel (texto, locales)
+//             monte (baldíos: 1 = enmalezado con árboles y matas; 0,5 = menos; 2 = muy cerrado)
 
 const TIPOS = {
   ladrillo: { pared: '#b5654a', zocalo: '#7d4331', techo: 'plano', losa: '#bdb6a8', abert: '#3a2a1e', marco: '#efe9de', reja: true, alto: 3.3 },
@@ -26,7 +27,7 @@ const TIPOS = {
 };
 
 export function createCasas(ctx) {
-  const { THREE, group, bx, gableIn, colLocal, inner, flat, plazaRects, addTree } = ctx;
+  const { THREE, group, bx, gableIn, colLocal, inner, flat, plazaRects, addTree, addBush, addGrassTuft } = ctx;
 
   // ---- piezas de fachada (coordenadas locales de la casa: frente en z = +D/2, x a lo ancho) ----
   function ventana(g, x, y, zf, w, h, t, reja, postigos, persianas){
@@ -175,6 +176,18 @@ export function createCasas(ctx) {
       if (s.medianeras !== false && s.tipo !== 'baldio'){
         const len = Math.min(30, (lado === 'N' || lado === 'S' ? Z1 - Z0 : X1 - X0) / 2 - 1);
         for (const sx of [-1, 1]) bx(g, sx * (lw / 2 + .02), 0, -len / 2 - .2, .16, sx > 0 ? 1.9 : 1.87, len - .4, '#d9d1c0');   // corrida del costado de la casa (sin z-fighting)
+      }
+      // baldío con "monte": pasto alto, matas y árboles (al azar pero fijo: igual para todos los jugadores)
+      if (s.tipo === 'baldio' && s.monte){
+        let seed = Math.abs(Math.round(ox * 73 + oz * 131)) % 2147483647 || 1;
+        const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+        g.updateMatrixWorld(true);
+        const dep = s.fondo || 30, v = new THREE.Vector3();
+        const at = (u, w) => v.set(-lw / 2 + 1 + u * (lw - 2), 0, -1.5 - w * (dep - 2)).applyMatrix4(g.matrixWorld);
+        const nT = Math.round(lw * dep / 140 * s.monte), nB = Math.round(lw * dep / 25 * s.monte);
+        for (let k = 0; k < nT; k++){ at(rnd(), rnd()); addTree(v.x, v.z, .8 + rnd() * .6); }
+        for (let k = 0; k < nB; k++){ at(rnd(), rnd()); addBush(v.x, v.z, .7 + rnd() * .9); }
+        for (let k = 0; k < nB * 2; k++){ at(rnd(), rnd()); addGrassTuft(v.x, v.z); }
       }
       // un árbol en el fondo, si se pide
       if (s.arbol){ g.updateMatrixWorld(true); const v = new THREE.Vector3(hx, 0, -ret - s.fondo - 4).applyMatrix4(g.matrixWorld); addTree(v.x, v.z, .95 + Math.random() * .3); }
