@@ -269,18 +269,18 @@ export function createHelicopter(env) {
       if (heli.active) {
         const c = heli.inColl;
         if (c > 0) {
-          // Subir (W): potencia fuerte, compensa el ladeo y suaviza tope de trepada (~18 m/s) y techo (210-240 m)
-          const climbCap = Math.max(0, 1 - Math.max(0, heliBody.velocity.y - 10) / 10);
+          // Subir (W): respuesta rápida y trepada firme (~20 m/s), tope 210-240 m
+          const climbCap = Math.max(0, 1 - Math.max(0, heliBody.velocity.y - 12) / 10);
           const ceilCap = Math.max(0, 1 - Math.max(0, alt - 205) / 35);
           const hover = mg / Math.max(.72, _hUp.y);
-          thrust = hover + mg * .62 * c * climbCap * ceilCap;
+          thrust = hover + mg * .78 * c * climbCap * ceilCap;
         } else if (c < 0) {
-          // Bajar (S): descenso controlado; si ya apoya en patines corta el empuje para quedar firme
-          thrust = onGnd ? mg * .12 : mg * .48;
+          // Bajar (S): descenso controlado y ágil; si ya apoya en patines corta el empuje para quedar firme
+          thrust = onGnd ? mg * .08 : mg * .40;
         } else {
-          // Sin W ni S: en tierra queda apoyado; en el aire mantiene altura suave estilo GTA V
-          if (onGnd) thrust = mg * .3;
-          else thrust = mg / Math.max(.76, _hUp.y) - heliBody.velocity.y * mass * .95;
+          // Sin W ni S: en tierra queda apoyado; en el aire frena verticalmente y clava altura (estilo arcade)
+          if (onGnd) thrust = mg * .22;
+          else thrust = mg / Math.max(.76, _hUp.y) - heliBody.velocity.y * mass * 2.1;
         }
       } else {
         // Piloto bajó: si todavía gira el rotor, empuje decreciente (cae suave si estaba en el aire)
@@ -290,39 +290,42 @@ export function createHelicopter(env) {
       thrust = Math.max(0, thrust) * liftK;
       heliBody.applyForce(new CANNON.Vec3(_hUp.x * thrust, _hUp.y * thrust, _hUp.z * thrust));
 
-      // 2) Estabilización PD + controles de inclinación (Pitch/Roll) y guiñada (Yaw A/D) estilo GTA
+      // 2) Estabilización PD rápida (arcade) + inclinación (Pitch/Roll) y guiñada ágil (Yaw A/D)
       const curPitch = -Math.atan2(_locUp.z, _locUp.y);                                 // + = nariz abajo (acelerar adelante)
       const curRoll = Math.atan2(_locUp.x, _locUp.y);                                   // + = inclinado a la derecha (-X)
       const airCtl = heli.active && (!onGnd || heli.inColl > 0);
-      const tgtPitch = airCtl ? heli.inPitch * .58 : 0;                                 // máx ~33°
+      const tgtPitch = airCtl ? heli.inPitch * .60 : 0;                                 // máx ~34°
       const tgtRoll = airCtl ? heli.inRoll * .62 : 0;                                   // máx ~35°
-      const tgtYawRate = (heli.active && (!onGnd || heli.inColl > 0 || heli.rpm > .55)) ? heli.inYaw * 1.65 : 0;
+      const tgtYawRate = (heli.active && (!onGnd || heli.inColl > 0 || heli.rpm > .50)) ? heli.inYaw * 2.35 : 0;
 
       const Ix = heliBody.inertia.x, Iy = heliBody.inertia.y, Iz = heliBody.inertia.z;
-      const eff = Math.min(1, liftK * 1.35);
-      const wnP = 4.3, zP = .92;
-      const wnR = 4.7, zR = .92;
+      const eff = Math.min(1, liftK * 1.45);
+      const wnP = 6.2, zP = .96;
+      const wnR = 6.5, zR = .96;
       _locTau.set(
         Ix * (wnP * wnP * (tgtPitch - curPitch) - 2 * zP * wnP * _locAv.x) * eff,
-        Iy * (5.8 * (tgtYawRate - _locAv.y)) * eff,
+        Iy * (8.5 * (tgtYawRate - _locAv.y)) * eff,
         Iz * (wnR * wnR * (tgtRoll - curRoll) - 2 * zR * wnR * _locAv.z) * eff
       );
       q.vmult(_locTau, _wTau);
       heliBody.applyTorque(_wTau);
     }
 
-    // 3) Resistencia aerodinámica realista (velocidad crucero ~165-185 km/h, frenado suave al nivelar)
+    // 3) Resistencia aerodinámica arcade: rápido al inclinar, freno suave automático al soltar flechas para aterrizar fácil
     const v = heliBody.velocity;
     const spd = v.length();
+    const hovering = heli.active && !onGnd && heli.inPitch === 0 && heli.inRoll === 0;
     if (spd > .05) {
-      const dragK = mass * (.055 + .0021 * spd);
-      heliBody.applyForce(new CANNON.Vec3(-v.x * dragK, -v.y * mass * .04, -v.z * dragK));
+      const baseDrag = hovering ? .52 : .065;
+      const dragK = mass * (baseDrag + .0021 * spd);
+      heliBody.applyForce(new CANNON.Vec3(-v.x * dragK, -v.y * mass * .05, -v.z * dragK));
     }
-    // Amortiguación lateral suave en vuelo para maniobras precisas
+    // Amortiguación lateral firme en vuelo para maniobras precisas
     if (!onGnd && canFly) {
       q.vmult(new CANNON.Vec3(1, 0, 0), _hRight);
       const vSide = v.dot(_hRight);
-      heliBody.applyForce(new CANNON.Vec3(-_hRight.x * vSide * mass * .18, 0, -_hRight.z * vSide * mass * .18));
+      const sideK = heli.inRoll === 0 ? .65 : .24;
+      heliBody.applyForce(new CANNON.Vec3(-_hRight.x * vSide * mass * sideK, 0, -_hRight.z * vSide * mass * sideK));
     }
   });
 
@@ -341,14 +344,14 @@ export function createHelicopter(env) {
     heli.inPitch = ctl ? ((keys.ArrowUp || keys.Numpad8) ? 1 : 0) - ((keys.ArrowDown || keys.Numpad5) ? 1 : 0) : 0;
     heli.inRoll = ctl ? ((keys.ArrowRight || keys.Numpad6) ? 1 : 0) - ((keys.ArrowLeft || keys.Numpad4) ? 1 : 0) : 0;
 
-    // ---- Aceleración / desaceleración realista del rotor ----
+    // ---- Aceleración / desaceleración ágil del rotor ----
     if (ctl) {
-      const tgtRpm = heli.inColl > 0 ? 1 : !heli.grounded ? .92 : .7;
-      const rate = tgtRpm > heli.rpm ? .55 : .28;
+      const tgtRpm = heli.inColl > 0 ? 1 : !heli.grounded ? .94 : .75;
+      const rate = tgtRpm > heli.rpm ? 1.15 : .36;
       heli.rpm += Math.sign(tgtRpm - heli.rpm) * Math.min(Math.abs(tgtRpm - heli.rpm), rate * dt);
       if (heli.inColl > 0 || !heli.grounded) heliBody.wakeUp();
     } else {
-      heli.rpm = Math.max(0, heli.rpm - .22 * dt);
+      heli.rpm = Math.max(0, heli.rpm - .26 * dt);
     }
 
     // ---- Procesar impactos, chispas y daño ----
@@ -359,12 +362,12 @@ export function createHelicopter(env) {
     heliHits = [];
     if (worst) {
       const piso = worst.kind === 'piso' || worst.kind === 'vereda' || worst.kind === 'rampa';
-      const hardLand = piso && (_hUp.y < .75 || worst.imp > 6.5);
-      const wallHit = !piso && worst.imp > 3.2;
+      const hardLand = piso && (_hUp.y < .70 || worst.imp > 8.5);
+      const wallHit = !piso && worst.imp > 4.2;
       const crashBoom = !heli.exploded && (
-        (piso && worst.imp > 8.8) ||
-        (piso && _hUp.y < .5 && worst.imp > 4.2) ||
-        (!piso && worst.imp > 11)
+        (piso && worst.imp > 12.5) ||
+        (piso && _hUp.y < .45 && worst.imp > 5.8) ||
+        (!piso && worst.imp > 14.5)
       );
       if (crashBoom) {
         triggerHeliExplosion();
