@@ -1,7 +1,7 @@
 // Predio ferroviario (Estación, silos, mesa giratoria), RP 26-S, 25 de Mayo 1070, Acopio, Hogar, Iriondo/RP 10-S y Plazoleta del Inmigrante
 export function buildOesteFerrocarrilRural(ctx) {
   const {
-    AB, CA, G, GALP26_POLY, HOGAR_POLY, OSM, PLAZA_INM, R, REAL_BUILDINGS, RP26S_PTS, S, THREE, W, addBush, addCol, addFlowers, addTree, anims, bboxOf, box, boxIn, bx, canvas, colLocal, crowns, cylIn, darks, fillPoly, flat, gableIn, group, inPoly, lam, latLonToXZ, mapLabels, mapRects, osmPts, pick, plazaRects, poleIn, poles, railAngAt, railDist, railFrame, rnd, roofs, ruralExcl, scene, signIn, trims, trunks, walls
+    AB, CA, G, GALP26_POLY, HOGAR_POLY, OSM, PLAZA_INM, PLAZA_SAGRADA_POLY, R, REAL_BUILDINGS, RP26S_PTS, S, THREE, W, addBush, addCol, addFlowers, addTree, anims, bboxOf, box, boxIn, bx, canvas, colLocal, crowns, cylIn, darks, fillPoly, flat, gableIn, group, inPoly, lam, latLonToXZ, ledHeads, mapLabels, mapRects, osmPts, pick, plazaRects, poleIn, poles, railAngAt, railDist, railFrame, rnd, roofs, ruralExcl, scene, signIn, trims, trunks, walls
   } = ctx;
 
 // Estación Peyrano y andén (lado SO, a ≈ 84)
@@ -965,6 +965,231 @@ const RP26_F = (d, t) => { const [x, z, ux, uz] = RP26_AT(d); return [x + uz * t
   for (const [x, z] of [[-428.5, -40.6], [-423.5, -40.8]]) addTree(x, z, .9, false, ['#4b7a30', '#557f35']);
   mapRects.push([...bboxOf(P), '#3f9a3a']);
   mapLabels.push([-410, -37, 'Pl. del Inmigrante']);
+}
+
+// Plazoleta de la Sagrada Familia (triángulo La Rioja / Córdoba / Bv. Ferrocarril NE — fotos Street View)
+{
+  const P = [[-146.50, 54.64], [-102.14, 54.64], [-102.14, 68.88]];
+  plazaRects.push(bboxOf(PLAZA_SAGRADA_POLY));
+  // Césped triangular recortado 2 cm adentro de los cordones de La Rioja (54.62), Córdoba (-102.12) y Bv. Ferrocarril (cero Z-fighting)
+  fillPoly(P, .2055, '#68933e');
+
+  // Cordón 3D propio sobre la hipotenusa de Bv. Ferrocarril NE ([-102.14, 68.88] -> [-146.50, 54.64]) + cordones amarillos en las esquinas
+  {
+    const dx = -146.50 - (-102.14), dz = 54.64 - 68.88, len = Math.hypot(dx, dz);
+    const ry = -Math.atan2(dz, dx);
+    // Desplazado 7 cm hacia afuera (+SO) para no superponerse con el polígono de pasto
+    const ox = -0.3056 * .07, oz = 0.9522 * .07;
+    box(-124.32 + ox, 0, 61.76 + oz, len, .115, .14, '#cbc5b8', ry);
+    // Tramo amarillo esquina Córdoba y Bv. Ferrocarril (sf1)
+    const yl = 5.2, ux = dx / len, uz = dz / len;
+    box(-102.14 + ux * (yl / 2) + ox, .01, 68.88 + uz * (yl / 2) + oz, yl, .122, .16, '#d9b536', ry);
+    box(-102.06, .01, 66.25, .16, .122, 5.4, '#d9b536');
+    // Cordón amarillo esquina Córdoba y La Rioja (sf4)
+    box(-102.06, .01, 56.15, .16, .122, 3.2, '#d9b536');
+    box(-104.70, .01, 54.56, 5.2, .122, .16, '#d9b536');
+  }
+
+  // Veredas de hormigón claro (#d4cfc3) y explanada trapezoidal del monumento (contiguas sin solapes)
+  const HC = '#d4cfc3', JNT = '#b8b2a5';
+  flat.rect(-110.35, 54.64, -102.14, 56.45, .2072, HC);                                      // vereda norte (La Rioja) pegada al cordón sin astillas
+  flat.quad([-117.4, 54.64], [-110.0, 54.64], [-110.6, 60.45], [-116.4, 60.45], .2072, HC); // explanada trapezoidal del monumento (sf5)
+  flat.rect(-105.55, 56.45, -103.80, 66.65, .2072, HC);                                     // vereda paralela a Córdoba (deja franja verde junto al cordón, sf1/sf4)
+  flat.quad([-105.55, 66.65], [-103.80, 66.65], [-102.40, 68.68], [-105.75, 67.62], .2072, HC); // remate en esquina Córdoba y Bv. Ferrocarril (sf1)
+  flat.quad([-113.60, 62.10], [-105.55, 64.68], [-105.55, 66.15], [-114.08, 63.42], .2072, HC); // vereda diagonal paralela a Bv. Ferrocarril (sf1/sf2)
+  flat.quad([-114.25, 60.45], [-112.55, 60.45], [-113.85, 65.10], [-115.60, 64.55], .2072, HC); // caminito de acceso desde Bv. Ferrocarril a la explanada (sf2)
+  // Juntas de dilatación sutiles en la explanada y veredas
+  for (const jz of [56.45, 58.45]) flat.rect(-116.8, jz - .025, -110.3, jz + .025, .2080, JNT);
+  for (const jx of [-114.8, -112.0]) flat.rect(jx - .025, 54.68, jx + .025, 60.40, .2080, JNT);
+  for (const jz of [59.5, 62.5, 65.5]) flat.rect(-105.52, jz - .025, -103.83, jz + .025, .2080, JNT);
+
+  // Monumento principal "PLAZOLETA DE LA SAGRADA FAMILIA" (x = -113.4, z = 57.7)
+  // Local: -z = frente de vitrina mirando a La Rioja (sf5), +z = espalda inclinada con venecitas azules mirando a Bv. Ferrocarril (sf2)
+  {
+    const mg = group(-113.4, 57.7, 0);
+    // Zócalo y pedestal frontal de hormigón claro
+    bx(mg, 0, 0, -.58, 2.50, .14, 1.30, '#ceccc4');
+    bx(mg, 0, .14, -.58, 2.42, 1.01, 1.24, '#e5e3dc');
+    // Techo superior grueso de hormigón con leve visera frontal
+    bx(mg, 0, 2.28, -.60, 2.54, .22, 1.34, '#e8e6e0');
+    // Fondo y laterales inclinados traseros: prisma triangular de mármol/hormigón gris moteado (perfil exacto de sf4)
+    {
+      const sh = new THREE.Shape();
+      sh.moveTo(0.04, 0); sh.lineTo(2.28, 0); sh.lineTo(0.04, 2.48); sh.closePath();
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: 2.42, bevelEnabled: false });
+      // ExtrudeGeometry extruye en +Z local; rotamos Y = -PI/2 para mapear shape X->+Z, shape Y->+Y, extrude Z->-X
+      geo.rotateY(-Math.PI / 2);
+      geo.translate(1.21, 0, 0);
+      const pr = new THREE.Mesh(geo, lam({ color: 0xbac0c4 }));
+      pr.castShadow = true; pr.receiveShadow = true;
+      mg.add(pr);
+      // Reborde triangular lateral en ambos costados (detalle de sf4 derecha)
+      const sh2 = new THREE.Shape();
+      sh2.moveTo(0.18, .12); sh2.lineTo(1.88, .12); sh2.lineTo(0.18, 2.02); sh2.closePath();
+      const gTri = new THREE.ShapeGeometry(sh2);
+      gTri.rotateY(-Math.PI / 2);
+      for (const sx of [-1.23, 1.23]) {
+        const mTri = new THREE.Mesh(gTri, new THREE.MeshLambertMaterial({ color: 0x8f969c, side: THREE.DoubleSide }));
+        mTri.position.set(sx, 0, 0);
+        mg.add(mTri);
+      }
+    }
+    // Cara inclinada trasera revestida en VENECITAS AZULES + placa "PLAZOLETA DE LA SAGRADA FAMILIA" (sf2 y sf1)
+    {
+      const cv = document.createElement('canvas'); cv.width = 512; cv.height = 640;
+      const cx = cv.getContext('2d');
+      cx.fillStyle = '#c8d0d8'; cx.fillRect(0, 0, 512, 640);
+      const cols = ['#4a74a8', '#6892c2', '#8aaacc', '#3d6394', '#b8c8d8', '#5a84b8', '#78a0cc'];
+      const ts = 16;
+      for (let y = 0; y < 640; y += ts) {
+        for (let x = 0; x < 512; x += ts) {
+          const h = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+          cx.fillStyle = cols[Math.floor((h - Math.floor(h)) * cols.length)];
+          cx.fillRect(x + 1, y + 1, ts - 2, ts - 2);
+        }
+      }
+      // Recuadro central azul-gris para la inscripción
+      cx.fillStyle = 'rgba(112, 146, 184, 0.88)';
+      cx.fillRect(56, 110, 400, 310);
+      cx.strokeStyle = '#dce6f0'; cx.lineWidth = 6;
+      cx.strokeRect(62, 116, 388, 298);
+      cx.fillStyle = '#eef4fa'; cx.textAlign = 'center';
+      cx.font = 'bold 46px Georgia, serif';
+      cx.fillText('PLAZOLETA', 256, 195);
+      cx.font = 'bold 38px Georgia, serif';
+      cx.fillText('DE LA', 256, 252);
+      cx.font = 'bold 50px Georgia, serif';
+      cx.fillText('SAGRADA', 256, 318);
+      cx.fillText('FAMILIA', 256, 382);
+      const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
+      const slopeLen = Math.hypot(2.24, 2.48);
+      const rotX = -Math.atan2(2.24, 2.48);
+      const ny = Math.sin(-rotX), nz = Math.cos(-rotX);
+      const pl = new THREE.Mesh(new THREE.PlaneGeometry(2.38, slopeLen - .04), lam({ map: tx }));
+      pl.rotation.x = rotX;
+      pl.position.set(0, 1.24 + ny * .028, 1.16 + nz * .028);
+      mg.add(pl);
+    }
+    // Interior de la vitrina acristalada (mirando a La Rioja, -z, sf5)
+    bx(mg, 0, 1.15, -.58, 2.34, .06, 1.16, '#eceae2');                // piso interior vitrina
+    bx(mg, 0, 1.18, .01, 2.34, 1.10, .06, '#dcd9d0');                 // fondo claro vitrina
+    // Marco metálico fino oscuro alrededor del vidrio
+    for (const sx of [-1.18, 1.18]) {
+      bx(mg, sx, 1.15, -1.16, .06, 1.13, .06, '#3a3e42');
+      bx(mg, sx, 1.15, -.02, .06, 1.13, .06, '#3a3e42');
+      bx(mg, sx, 2.24, -.59, .05, .05, 1.18, '#3a3e42');
+    }
+    bx(mg, 0, 2.24, -1.16, 2.40, .05, .05, '#3a3e42');
+    bx(mg, 0, 1.15, -1.16, 2.40, .05, .05, '#3a3e42');
+    // Escultura de la Sagrada Familia sobre peana interior + 2 macetitas rosadas (sf5)
+    bx(mg, 0, 1.21, -.52, 1.10, .12, .52, '#f0ede6');
+    // San José (izq)
+    cylIn(mg, -.24, 1.66, -.52, .11, .66, '#e6dcc8');
+    cylIn(mg, -.26, 1.72, -.50, .12, .44, '#c49c62');
+    { const hd = new THREE.Mesh(new THREE.SphereGeometry(.085, 10, 8), lam({ color: 0xe6c8a8 })); hd.position.set(-.24, 2.06, -.52); mg.add(hd); }
+    // Virgen María (der)
+    cylIn(mg, .24, 1.63, -.52, .10, .60, '#f0ece4');
+    cylIn(mg, .25, 1.68, -.50, .11, .42, '#bdd4e6');
+    { const hd = new THREE.Mesh(new THREE.SphereGeometry(.08, 10, 8), lam({ color: 0xe8ccb0 })); hd.position.set(.24, 2.00, -.52); mg.add(hd); }
+    // Niño Jesús (centro)
+    cylIn(mg, 0, 1.48, -.64, .08, .32, '#f7f5ef');
+    { const hd = new THREE.Mesh(new THREE.SphereGeometry(.065, 10, 8), lam({ color: 0xebd0b4 })); hd.position.set(0, 1.69, -.64); mg.add(hd); }
+    // 2 macetitas bajas con flores rosadas a ambos lados (sf5)
+    for (const fx of [-.82, .82]) {
+      cylIn(mg, fx, 1.30, -.64, .12, .16, '#b86852');
+      const fl = new THREE.Mesh(new THREE.DodecahedronGeometry(.15, 0), lam({ color: 0xd87a8c, flatShading: true }));
+      fl.position.set(fx, 1.44, -.64); mg.add(fl);
+    }
+    // Vidrios translúcidos frontal y laterales (sin escribir depth para que se vea limpio el interior)
+    const gMat = new THREE.MeshLambertMaterial({ color: 0xb8d4d8, transparent: true, opacity: .24, depthWrite: false, side: THREE.DoubleSide });
+    const gFront = new THREE.Mesh(new THREE.PlaneGeometry(2.32, 1.08), gMat);
+    gFront.position.set(0, 1.70, -1.16); mg.add(gFront);
+    for (const sx of [-1.18, 1.18]) {
+      const gSide = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 1.08), gMat);
+      gSide.rotation.y = Math.PI / 2; gSide.position.set(sx, 1.70, -.59); mg.add(gSide);
+    }
+    // Luz interior cálida suave para la noche
+    const vBulb = new THREE.Mesh(new THREE.BoxGeometry(.9, .04, .12), new THREE.MeshBasicMaterial({ color: 0xfff0cc }));
+    vBulb.position.set(0, 2.24, -.55); mg.add(vBulb);
+    addCol(-114.7, 56.3, -112.1, 60.1);
+  }
+
+  // Segundo monolito / ermita blanca pequeña con techito a dos aguas terracota (x = -108.5, z = 61.5, sf1/sf2/sf4/sf5)
+  {
+    const eg = group(-108.5, 61.5, 0);
+    flat.rect(-109.25, 60.75, -107.75, 62.25, .2076, '#cfc9be');
+    bx(eg, 0, 0, 0, 1.12, .22, .86, '#dedcd4');               // base escalonada
+    bx(eg, 0, .22, 0, .72, .88, .66, '#e5e3db');              // cuerpo pedestal
+    // contrafuertes inclinados laterales en la base (sf2)
+    for (const sx of [-.44, .44]) bx(eg, sx, .22, 0, .20, .52, .48, '#dcdad2', 0, sx > 0 ? .32 : -.32);
+    bx(eg, 0, .62, .34, .34, .22, .03, '#52565a');            // pequeña placa oscura mirando a Bv. Ferrocarril
+    bx(eg, 0, 1.10, 0, .66, .52, .56, '#eceae2');             // nicho superior
+    bx(eg, 0, 1.16, -.29, .38, .38, .03, '#2f3438');          // abertura frontal mirando a La Rioja / Córdoba
+    for (let rx = -.14; rx <= .14; rx += .07) bx(eg, rx, 1.16, -.31, .02, .38, .02, '#c8c6be');
+    // techito a dos aguas de teja rojiza (sf1 y sf5)
+    bx(eg, -.20, 1.68, 0, .46, .08, .66, '#b86548', 0, .48);
+    bx(eg, .20, 1.68, 0, .46, .08, .66, '#b86548', 0, -.48);
+    addCol(-109.1, 60.9, -107.9, 62.1);
+  }
+
+  // 6 faroles modernos de plaza (poste fino oscuro + cabezal plato claro + aro luminoso cálido, sf1/sf2/sf4/sf5)
+  for (const [fx, fz] of [[-106.4, 57.6], [-106.6, 62.0], [-106.8, 65.5], [-110.2, 63.8], [-114.4, 62.8], [-116.8, 60.5]]) {
+    const fg = group(fx, fz);
+    bx(fg, 0, 0, 0, .28, .12, .28, '#464a4e');
+    poleIn(fg, [0, .12, 0], [0, 3.15, 0], .045, '#2b2f33');
+    cylIn(fg, 0, 3.22, 0, .36, .07, '#dcded8');               // sombrero circular plato
+    cylIn(fg, 0, 3.14, 0, .18, .06, '#fff0c8');               // difusor cálido
+    if (ledHeads) ledHeads.add(fx, 3.12, fz, .22, .04, .22, 0, '#ffe6a8');
+    addCol(fx - .14, fz - .14, fx + .14, fz + .14);
+  }
+
+  // 2 bancos de hormigón gris sin respaldo (sf2, sf4, sf5)
+  for (const [bx0, bz0, bry] of [[-108.4, 56.9, 0], [-111.8, 62.6, Math.PI / 2]]) {
+    const bg = group(bx0, bz0, bry);
+    bx(bg, 0, .40, 0, 1.65, .10, .48, '#d4d1c8');
+    for (const sx of [-.62, .62]) bx(bg, sx, 0, 0, .18, .40, .44, '#c2bfb6');
+    addCol(bx0 - .85, bz0 - .35, bx0 + .85, bz0 + .35);
+  }
+
+  // Cesto cilíndrico metálico de malla negra junto a la explanada sobre La Rioja (sf4 y sf5)
+  {
+    const cg = group(-110.0, 57.0);
+    cylIn(cg, 0, .44, 0, .26, .88, '#282c30');
+    cylIn(cg, 0, .89, 0, .28, .04, '#1c1f22');
+    cylIn(cg, 0, .03, 0, .28, .06, '#3a3e42');
+    addCol(-110.3, 56.7, -109.7, 57.3);
+  }
+
+  // 3 macetones rústicos de hormigón con enredadera/pasto desbordando (sf1, sf2, sf4)
+  for (const [mx, mz] of [[-105.9, 63.6], [-106.1, 58.9], [-115.6, 62.2]]) {
+    const mg2 = group(mx, mz);
+    cylIn(mg2, 0, .40, 0, .38, .80, '#a8a49c');
+    crowns.add(mx, .78, mz, .92, .55, .92, mx, '#6a7446');
+    crowns.add(mx + .08, .58, mz - .05, .86, .48, .86, mz, '#7c7652');
+    addCol(mx - .4, mz - .4, mx + .4, mz + .4);
+  }
+
+  // Poste alto de hormigón de luz (esquina Córdoba/La Rioja) y arco metálico blanco de esquina (la columna roja sobre Bv. Ferrocarril ya existe en el trazado vial)
+  poles.add(-104.2, 0, 57.4, .22, 8.8, .22, 0, '#9c988e');
+  bx(group(-104.2, 57.4), 0, 8.35, 0, 1.5, .14, .14, '#7a766e');
+  addCol(-104.35, 57.25, -104.05, 57.55);
+  // Arco metálico blanco en U invertida en la esquina Córdoba/La Rioja (sf1 derecha y sf4 izquierda)
+  {
+    const ag = group(-102.6, 55.2, Math.PI / 4);
+    poleIn(ag, [-.75, 0, 0], [-.75, 1.95, 0], .045, '#ecece8');
+    poleIn(ag, [.75, 0, 0], [.75, 1.95, 0], .045, '#ecece8');
+    poleIn(ag, [-.75, 1.95, 0], [.75, 1.95, 0], .045, '#ecece8');
+  }
+
+  // Vegetación real de la mitad oeste del triángulo (sf2, sf3, sf5)
+  addTree(-119.5, 59.5, 1.05, false, ['#5c7e3b', '#6a8a44', '#4f7032']); // árbol mediano al oeste del monumento (sf5 der / sf2 izq)
+  addBush(-117.6, 60.8, .75, 0);                                        // arbustito al costado de la explanada
+  addTree(-126.5, 58.6, 1.38, false, ['#5a6f36', '#4c612c', '#6b7e42']); // gran árbol de copa abierta (protagonista de sf3)
+  addBush(-123.0, 56.8, 1.05, 0);                                       // arbusto redondo grande junto al árbol (sf3)
+  addTree(-134.5, 56.5, .92, false, ['#4e7430', '#5c823a']);            // árbol en la punta oeste (sf1 fondo)
+
+  mapRects.push([...bboxOf(P), '#4fa044']);
+  mapLabels.push([-115, 59, 'Pl. Sagrada Familia']);
 }
 
 // Tanque de agua potable de la Comuna / Cooperativa de Obras y Servicios Públicos (Entre Ríos 978, esquina Bv. Lavalle)
