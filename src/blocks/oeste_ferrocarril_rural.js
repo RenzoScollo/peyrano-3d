@@ -1,7 +1,7 @@
 // Predio ferroviario (Estación, silos, mesa giratoria), RP 26-S, 25 de Mayo 1070, Acopio, Hogar, Iriondo/RP 10-S y Plazoleta del Inmigrante
 export function buildOesteFerrocarrilRural(ctx) {
   const {
-    AB, CA, G, GALP26_POLY, HOGAR_POLY, OSM, PLAZA_INM, PLAZA_SAGRADA_POLY, R, REAL_BUILDINGS, RP26S_PTS, S, THREE, W, addBush, addCol, addFlowers, addTree, anims, bboxOf, box, boxIn, bx, canvas, colLocal, crowns, cylIn, darks, fillPoly, flat, gableIn, group, inPoly, lam, latLonToXZ, ledHeads, mapLabels, mapRects, osmPts, pick, plazaRects, poleIn, poles, railAngAt, railDist, railFrame, rnd, roofs, ruralExcl, scene, signIn, trims, trunks, walls
+    AB, CA, G, GALP26_POLY, HOGAR_POLY, OSM, PLAZA_INM, PLAZA_SAGRADA_POLY, R, REAL_BUILDINGS, RP26S_PTS, S, THREE, W, addBush, addCol, addFlowers, addTree, anims, bboxOf, box, boxIn, bx, canvas, colLocal, crowns, cylIn, darks, fillPoly, flat, gableIn, group, inPoly, lam, lampSpots, latLonToXZ, ledHeads, mapLabels, mapRects, osmPts, pick, plazaRects, poleIn, poles, railAngAt, railDist, railFrame, rnd, roofs, ruralExcl, scene, signIn, trims, trunks, walls
   } = ctx;
 
 // Estación Peyrano y andén (lado SO, a ≈ 84)
@@ -1034,12 +1034,12 @@ const RP26_F = (d, t) => { const [x, z, ux, uz] = RP26_AT(d); return [x + uz * t
         mg.add(mTri);
       }
     }
-    // Cara inclinada trasera revestida en VENECITAS AZULES + placa "PLAZOLETA DE LA SAGRADA FAMILIA" (sf2 y sf1)
+    // Cara inclinada trasera revestida en VENECITAS GRISES + placa "PLAZOLETA DE LA SAGRADA FAMILIA"
     {
       const cv = document.createElement('canvas'); cv.width = 512; cv.height = 640;
       const cx = cv.getContext('2d');
-      cx.fillStyle = '#c8d0d8'; cx.fillRect(0, 0, 512, 640);
-      const cols = ['#4a74a8', '#6892c2', '#8aaacc', '#3d6394', '#b8c8d8', '#5a84b8', '#78a0cc'];
+      cx.fillStyle = '#c4c7ca'; cx.fillRect(0, 0, 512, 640);
+      const cols = ['#84888d', '#989ca1', '#adb1b6', '#72767b', '#c2c5c9', '#8e9297', '#a2a6ab'];
       const ts = 16;
       for (let y = 0; y < 640; y += ts) {
         for (let x = 0; x < 512; x += ts) {
@@ -1048,12 +1048,12 @@ const RP26_F = (d, t) => { const [x, z, ux, uz] = RP26_AT(d); return [x + uz * t
           cx.fillRect(x + 1, y + 1, ts - 2, ts - 2);
         }
       }
-      // Recuadro central azul-gris para la inscripción
-      cx.fillStyle = 'rgba(112, 146, 184, 0.88)';
+      // Recuadro central gris medio para la inscripción
+      cx.fillStyle = 'rgba(118, 122, 127, 0.90)';
       cx.fillRect(56, 110, 400, 310);
-      cx.strokeStyle = '#dce6f0'; cx.lineWidth = 6;
+      cx.strokeStyle = '#e2e5e8'; cx.lineWidth = 6;
       cx.strokeRect(62, 116, 388, 298);
-      cx.fillStyle = '#eef4fa'; cx.textAlign = 'center';
+      cx.fillStyle = '#f5f7f8'; cx.textAlign = 'center';
       cx.font = 'bold 46px Georgia, serif';
       cx.fillText('PLAZOLETA', 256, 195);
       cx.font = 'bold 38px Georgia, serif';
@@ -1132,15 +1132,30 @@ const RP26_F = (d, t) => { const [x, z, ux, uz] = RP26_AT(d); return [x + uz * t
     addCol(-109.1, 60.9, -107.9, 62.1);
   }
 
-  // 6 faroles modernos de plaza (poste fino oscuro + cabezal plato claro + aro luminoso cálido, sf1/sf2/sf4/sf5)
-  for (const [fx, fz] of [[-106.4, 57.6], [-106.6, 62.0], [-106.8, 65.5], [-110.2, 63.8], [-114.4, 62.8], [-116.8, 60.5]]) {
-    const fg = group(fx, fz);
-    bx(fg, 0, 0, 0, .28, .12, .28, '#464a4e');
-    poleIn(fg, [0, .12, 0], [0, 3.15, 0], .045, '#2b2f33');
-    cylIn(fg, 0, 3.22, 0, .36, .07, '#dcded8');               // sombrero circular plato
-    cylIn(fg, 0, 3.14, 0, .18, .06, '#fff0c8');               // difusor cálido
-    if (ledHeads) ledHeads.add(fx, 3.12, fz, .22, .04, .22, 0, '#ffe6a8');
-    addCol(fx - .14, fz - .14, fx + .14, fz + .14);
+  // 6 faroles modernos de plaza con iluminación cálida nocturna (poste fino oscuro + cabezal plato claro + difusor emisivo + luces nocturnas)
+  {
+    const sfWarmMat = new THREE.MeshLambertMaterial({ color: 0xfff4d6, emissive: 0xffd27a, emissiveIntensity: .55 });
+    (ctx.warmBulbMats = ctx.warmBulbMats || []).push(sfWarmMat);
+    const bulbGeo = new THREE.CylinderGeometry(.20, .18, .08, 12);
+    for (const [fx, fz] of [[-106.4, 57.6], [-106.6, 62.0], [-106.8, 65.5], [-110.2, 63.8], [-114.4, 62.8], [-116.8, 60.5]]) {
+      const fg = group(fx, fz);
+      bx(fg, 0, 0, 0, .28, .12, .28, '#464a4e');
+      poleIn(fg, [0, .12, 0], [0, 3.15, 0], .045, '#2b2f33');
+      cylIn(fg, 0, 3.22, 0, .36, .07, '#dcded8');             // sombrero circular plato
+      const df = new THREE.Mesh(bulbGeo, sfWarmMat);
+      df.position.set(0, 3.13, 0); fg.add(df);                 // difusor cálido emisivo
+      if (ledHeads) ledHeads.add(fx, 3.10, fz, .22, .04, .22, 0, '#ffe6a8');
+      if (lampSpots) lampSpots.push([fx, fz]);
+      addCol(fx - .14, fz - .14, fx + .14, fz + .14);
+    }
+    // Luces puntuales cálidas que iluminan la plazoleta y la vitrina de noche (manejadas por daynight.js)
+    ctx.warmLights = ctx.warmLights || [];
+    for (const [lx, ly, lz, dist] of [[-106.6, 3.0, 61.6, 16], [-113.8, 3.0, 62.2, 16], [-113.4, 2.15, 57.15, 7]]) {
+      const pl = new THREE.PointLight(0xffd996, .35, dist, 1.6);
+      pl.position.set(lx, ly, lz);
+      scene.add(pl);
+      ctx.warmLights.push(pl);
+    }
   }
 
   // 2 bancos de hormigón gris sin respaldo (sf2, sf4, sf5)
@@ -1169,17 +1184,10 @@ const RP26_F = (d, t) => { const [x, z, ux, uz] = RP26_AT(d); return [x + uz * t
     addCol(mx - .4, mz - .4, mx + .4, mz + .4);
   }
 
-  // Poste alto de hormigón de luz (esquina Córdoba/La Rioja) y arco metálico blanco de esquina (la columna roja sobre Bv. Ferrocarril ya existe en el trazado vial)
+  // Poste alto de hormigón de luz en esquina Córdoba/La Rioja (la columna roja sobre Bv. Ferrocarril ya existe en el trazado vial)
   poles.add(-104.2, 0, 57.4, .22, 8.8, .22, 0, '#9c988e');
   bx(group(-104.2, 57.4), 0, 8.35, 0, 1.5, .14, .14, '#7a766e');
   addCol(-104.35, 57.25, -104.05, 57.55);
-  // Arco metálico blanco en U invertida en la esquina Córdoba/La Rioja (sf1 derecha y sf4 izquierda)
-  {
-    const ag = group(-102.6, 55.2, Math.PI / 4);
-    poleIn(ag, [-.75, 0, 0], [-.75, 1.95, 0], .045, '#ecece8');
-    poleIn(ag, [.75, 0, 0], [.75, 1.95, 0], .045, '#ecece8');
-    poleIn(ag, [-.75, 1.95, 0], [.75, 1.95, 0], .045, '#ecece8');
-  }
 
   // Vegetación real de la mitad oeste del triángulo (sf2, sf3, sf5)
   addTree(-119.5, 59.5, 1.05, false, ['#5c7e3b', '#6a8a44', '#4f7032']); // árbol mediano al oeste del monumento (sf5 der / sf2 izq)
