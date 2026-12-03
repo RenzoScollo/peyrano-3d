@@ -8,6 +8,7 @@ import { buildPlazaSEAgua } from './plaza_se_agua.js';
 import { buildManzanaAmfacMalvinas } from './manzana_amfac_malvinas.js';
 import { buildSanLuisSurOeste } from './sanluis_sur_oeste.js';
 import { buildSurTerminalQuinta } from './sur_terminal_quinta.js';
+import { buildHogarSurBolivar } from './hogar_sur_bolivar.js';
 
 export function buildAllBlocks(ctx) {
   buildNorteIriondoShell(ctx);
@@ -19,4 +20,5 @@ export function buildAllBlocks(ctx) {
   buildManzanaAmfacMalvinas(ctx);
   buildSanLuisSurOeste(ctx);
   buildSurTerminalQuinta(ctx);
+  buildHogarSurBolivar(ctx);
 }

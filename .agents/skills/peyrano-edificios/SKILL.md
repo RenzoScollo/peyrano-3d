@@ -144,6 +144,21 @@ Al modelar un lote o cuadra nueva que reemplaza edificios genéricos de Overture
    - Preferir `lam({ color })` opaco sin mapa en geometrías fijas: `game.js` las fusiona por zona con colores por vértice automáticamente.
    - Evitar crear cientos de `CanvasTexture` o `PointLight` innecesarios; reutilizar geometrías/materiales en bucles.
 
+## 6b. Cuadras de relleno con el generador de casas por tipo (`src/world/casas.js`)
+
+Para cuadras comunes (no edificios icónicos) usar el generador: cada lote es UNA línea de datos y arma fachada, zócalo, puerta, ventanas (marcos, rejas, postigos, persianas), techo (plano, parapeto, tejas, chapa), cochera, cerco del frente (reja, muro o alambrado), pasto del jardín, medianeras y colisión.
+
+```js
+import { createCasas } from '../world/casas.js';
+const q = createCasas(ctx).cuadra(9, 1);   // manzana (i, j) de la grilla
+q.lote({ lado: 'N', desde: 48, lote: 13, frente: 9, fondo: 6.5, retiro: 2.6, tipo: 'chalet', alinear: 'der', cochera: 'izq' });
+```
+
+- `lado`: calle del frente (`N`, `S`, `O`, `E`); `desde`: metros desde la esquina oeste (N/S) o norte (O/E) de la línea municipal; `lote`: ancho del lote.
+- `tipo`: `ladrillo`, `chalet`, `clasica`, `moderna`, `galpon`, `local`, `baldio`. Colores opcionales: `pared`, `techo`, `zocalo`, `abert`, `marco`.
+- Partir de las huellas de Overture de la manzana y corregir con fotos cambiando solo los datos. Ejemplo completo: `src/blocks/hogar_sur_bolivar.js`.
+- La manzana igual se excluye del autofill con su `_POLY` (sección 5); `cuadra()` ya hace el `plazaRects.push`.
+
 ## 7. Verificación y entrega
 
 1. Correr `node --check` sobre **todos** los archivos `.js` modificados antes de commitear.

@@ -22,6 +22,7 @@ const CENT_E_MONG_BOL_POLY = [[13.5, -529.5], [33.0, -529.5], [33.0, -518.0], [2
 const CENT_BOL_POLY = [[13.5, -582], [47, -582], [47, -543], [13.5, -543]];   // Av. Centenario lado este, de la Shell a la esquina de Bolívar (casas armadas a mano)
 const SHELL_POLY = [[12, -628], [89.5, -628], [89.5, -582], [12, -582]];   // Shell de Av. Centenario e Iriondo y patio de camiones hasta Entre Ríos (armado a mano)
 const HOGAR_POLY = [[398, -624.5], [428, -624.5], [436, -629], [479.5, -680], [479.5, -543], [398, -543]];   // cuadra San Juan / Iriondo-RP 10-S / Av. 9 de Julio / Bolívar: Hogar de Ancianos y casas de Bolívar (armada a mano)
+const HOGAR_SUR_POLY = [[392, -533], [485.5, -533], [485.5, -439.5], [392, -439.5]];   // manzana San Juan / 9 de Julio / Bolívar / Monguillot (generador de casas por tipo)
 // RP 10-S (OSM): sale de Iriondo antes de 9 de Julio, dobla en diagonal, recibe a 9 de Julio y sigue de tierra hasta cruzar la Ruta 18
 const RP10S_E = [[412, -632.5], [421, -632.8], [429.8, -636], [437.5, -640.8], [482.3, -694.4], [827.7, -1118.5], [842.5, -1140.7], [849.8, -1158.1], [853.8, -1175], [865.4, -1271.1], [870.8, -1284.9], [878.2, -1296], [1224.5, -1580.9], [1747, -2010.3]];
 const IRIONDO_TIERRA = [[419, -632.5], [432, -631.2], [450, -630.6], [468, -631], [481, -632.2], [488, -632.5]];   // callecita de tierra: Iriondo sigue derecho hasta 9 de Julio, entre el Hogar y la diagonal
@@ -131,6 +132,7 @@ export {
   CENT_BOL_POLY,
   SHELL_POLY,
   HOGAR_POLY,
+  HOGAR_SUR_POLY,
   RP10S_E,
   IRIONDO_TIERRA,
   NUEVE_JULIO_N,
