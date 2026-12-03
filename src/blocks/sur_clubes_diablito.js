@@ -1447,7 +1447,7 @@ civic(-33.540797, -60.806948, { w: 18, d: 12, h: 3.8, wall: '#fff3d6', trim: '#f
   // ---- 5) Lotería de Santa Fe / Franchelli: marquesina volada 85 cm + 3 vidrieras/accesos REMETIDOS 65 cm con interior + cartel 3D (z = +28.2 .. +36.4, fotos 3 y 4) ----
   {
     const WH = '#f6f6f2', H = 4.24;
-    bx(g, 20.7, 0, 32.3, 12.6, H, 8.2, WH);
+    bx(g, 20.75, 0, 32.3, 12.5, H - .04, 8.16, WH);
     // frente real con 3 vanos profundos (0.65 m remetidos!)
     frontBandX(13.8, .65, 0, H, 28.2, 36.4, [[28.5, 30.8, .34, 2.52], [31.1, 33.4, 0, 2.54], [33.7, 36.1, .38, 2.52]], WH);
     // gran marquesina blanca volada 85 cm + molduras horizontales de cornisa
@@ -1502,9 +1502,9 @@ civic(-33.540797, -60.806948, { w: 18, d: 12, h: 3.8, wall: '#fff3d6', trim: '#f
   // ---- 6) Esquina La Rioja: Casa antigua con ochava de piedra naranja-rojiza (puerta remetida + parapeto elevado) y frente La Rioja 3D (fotos 1, 2 y 3) ----
   {
     const CR = '#e2dacb', COR = '#9a9285';
-    // núcleo trasero detrás de fachadas remetidas
-    bx(g, 29.2, 0, 38.0, 29.6, 3.55, 2.9, CR);
-    bx(g, 30.6, 0, 40.3, 26.8, 3.55, 2.6, CR);
+    // núcleo trasero detrás de fachadas remetidas (bajo 3 cm respecto de frontBand y separado del respaldo de ochava para cero Z-fighting)
+    bx(g, 29.13, 0, 37.90, 29.74, 3.52, 2.70, CR);
+    bx(g, 30.55, 0, 40.37, 26.7, 3.52, 2.24, CR);
     // frente sobre Av. Centenario (-x = 13.8, z = 36.4 .. 39.2): 2 ventanas con persianas blancas REMETIDAS 45 cm!
     frontBandX(13.8, .48, 0, 3.55, 36.4, 39.2, [[36.62, 37.72, .88, 2.26], [37.98, 39.02, .88, 2.26]], CR);
     for (const wz of [37.17, 38.50]) {
@@ -1513,7 +1513,7 @@ civic(-33.540797, -60.806948, { w: 18, d: 12, h: 3.8, wall: '#fff3d6', trim: '#f
     }
     // OCHAVA EN ESQUINA revestida en piedra laja naranja-rojiza con puerta blanca remetida 34 cm + parapeto elevado limpio
     { const og = group(15.2, 40.6, -Math.PI / 4);
-      bx(og, 0, 0, -1.10, 3.96, 3.55, 1.5, '#c48d6d');
+      bx(og, 0, 0, -1.10, 3.96, 3.49, 1.5, '#c48d6d');
       // 4 bloques exactos sin solapamiento: pilastra izq [-1.98..-1.32], dintel [-1.32..-0.22], pilastra der [-0.22..+1.98], parapeto superior [3.55..4.21]
       bx(og, -1.65, 0, -.17, .66, 3.55, .36, '#c07a52');
       bx(og, -.77, 2.22, -.17, 1.10, 1.33, .36, '#c07a52');
@@ -1720,7 +1720,7 @@ civic(-33.540797, -60.806948, { w: 18, d: 12, h: 3.8, wall: '#fff3d6', trim: '#f
   flat.rect(9.2, 121.1, 10.6, 122.2, .2072, '#cfc9bc');      // caminito peatonal casa blanca (foto 8)
   flat.rect(9.2, 122.2, 10.6, 125.5, .2062, '#6f9a47');
   // Tramo 3 (gran parque verde esquina Catamarca, z = 125.5..139.5): pasto + sendero angosto de losas + cordón amarillo
-  flat.rect(9.2, 125.5, 11.4, 143.0, .2062, '#6f9a47');
+  flat.rect(9.22, 125.5, 11.4, 142.86, .2062, '#6f9a47');
   flat.rect(11.4, 125.5, 12.5, 140.2, .2072, '#c8c4b8');
   flat.rect(12.5, 125.5, 13.6, 140.2, .2062, '#6f9a47');
   bx(g, 9.12, .05, 138.0, .18, .12, 4.8, '#d9b536');         // cordón amarillo esquina Catamarca (foto 9)
@@ -1728,8 +1728,9 @@ civic(-33.540797, -60.806948, { w: 18, d: 12, h: 3.8, wall: '#fff3d6', trim: '#f
   flat.rect(16.5, 54.6, 31.5, 58.6, .2062, '#6f9a47');
   flat.rect(16.5, 57.6, 31.5, 58.6, .2072, '#cfc9bc');       // umbral limpio bajo aberturas sobre La Rioja
   flat.rect(31.5, 54.6, 44.0, 58.6, .2072, '#d2cabd');       // vereda frente a Cotillón El Ciclón
-  // Vereda Catamarca norte (x = 11.4..50.0, z = 139.5..143.0)
-  flat.rect(11.4, 139.5, 50.0, 143.0, .2062, '#6f9a47');
+  // Vereda Catamarca norte (x = 11.4..50.0, z = 139.5..142.86, libre del cordón en 142.88..143.0)
+  flat.rect(11.4, 140.2, 13.6, 142.86, .2062, '#6f9a47');
+  flat.rect(13.6, 139.5, 50.0, 142.86, .2062, '#6f9a47');
 
   // ---- 1) Esquina La Rioja: Casona histórica de ladrillo visto con ochava + anexo + portón alambre + Cotillón El Ciclón (fotos 1, 2 y 3) ----
   {

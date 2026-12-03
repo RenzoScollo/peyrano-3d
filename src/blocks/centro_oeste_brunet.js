@@ -93,7 +93,7 @@ export function buildCentroOesteBrunet(ctx) {
   const listones = tex((x, W, H) => { for (let y = 0; y < H; y += 6){ let px = -R(0, 20); while (px < W){ const L = R(16, 40); x.fillStyle = pick(['#a9a9a6', '#8f908e', '#bdbdb9', '#9c9d9a', '#b3b2ae']); x.fillRect(px, y, L - 1, 5); px += L; } } });
   const plano = (g, x, y, z, w, h, t, rx, ry, rotY = 0) => { const tt = t.clone(); tt.needsUpdate = true; tt.repeat.set(rx, ry); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), lam({ map: tt })); m.position.set(x, y, z); m.rotation.y = rotY; g.add(m); return m; };
   const piedra = (g, x, y0, z, w, h, rotY = 0) => plano(g, x, y0 + h / 2, z, w, h, laja, w / 1.4, h / 1.4, rotY);
-  const pasto = (x0, x1) => flat.rect(x0, -150.8, x1, -149.5, .205, '#6f8f45');   // franja de pasto junto al cordón
+  const pasto = (x0, x1) => flat.rect(x0, -150.8, x1, -149.64, .205, '#6f8f45');   // franja de pasto junto al cordón
 
   // 1) casa baja con losa de hormigón gris, pilastras de piedra, persianas blancas, jardín y cochera
   { const { g, w, cx } = casa(-67.2, -56.7);   // w = 10.5 · local -5.25..5.25
@@ -1497,29 +1497,32 @@ export function buildCentroOesteBrunet(ctx) {
   flat.rect(-10.8, 118.5, -9.2, 122.4, .2072, '#ccc5b7');      // entrada auto chalet
   flat.rect(-10.8, 122.4, -9.2, 129.2, .2062, '#6f9a47');
   flat.rect(-10.8, 129.2, -9.2, 132.2, .2072, '#ccc5b7');      // entrada garaje independiente
-  // Esquina Catamarca (z = 132.2..143.0): pasto + senderito losas + cordón amarillo + vereda Catamarca
-  flat.rect(-14.5, 132.2, -9.2, 143.0, .2062, '#6f9a47');
+  // Esquina Catamarca (z = 132.2..142.86): pasto + senderito losas + cordón amarillo + vereda Catamarca (libre 2 cm antes del cordón)
+  flat.rect(-14.5, 132.2, -9.2, 142.86, .2062, '#6f9a47');
   flat.rect(-12.4, 132.2, -11.3, 140.2, .2072, '#c8c4b8');
   bx(g, -9.12, .05, 138.0, .18, .12, 4.8, '#d9b536');          // cordón amarillo esquina Catamarca (foto 1)
-  flat.rect(-42.5, 139.5, -13.6, 143.0, .2062, '#6f9a47');
+  flat.rect(-42.5, 139.5, -13.6, 142.86, .2062, '#6f9a47');
   flat.rect(-41.5, 139.0, -29.0, 140.4, .2072, '#c8c4b8');     // umbral vereda limpia bajo las casitas de Catamarca
-  flat.rect(-34.2, 139.5, -31.8, 143.0, .2072, '#c8c4b8');     // caminito acceso casita crema Catamarca
+  flat.rect(-34.2, 139.5, -31.8, 142.86, .2072, '#c8c4b8');     // caminito acceso casita crema Catamarca
 
   // ---- 1) Esquina La Rioja: Casa moderna blanca con laja beige, madera rojiza, torre alta, portón madera y camioneta roja (fotos 9, 10 y 11) ----
   {
     const WH = '#f5f5f2', MAD = '#be5c3a', MADD = '#9e4729';
-    // núcleo principal detrás de aberturas remetidas (x = -41.35 .. -15.65, z = 60.62 .. 69.90)
-    bx(g, -28.5, 0, 65.26, 25.7, 3.12, 9.28, WH);
+    // núcleo principal detrás de aberturas remetidas, dejando libre la esquina NE vidriada (x = -20.25..-15.25, z = 60.2..62.6)
+    bx(g, -28.5, 0, 66.25, 25.7, 3.06, 7.30, WH);
+    bx(g, -30.8, 0, 61.61, 21.1, 3.06, 1.98, WH);
+    bx(g, -17.75, 0, 61.61, 5.0, .85, 1.98, WH);                // base murete bajo en esquina NE bajo ventanal en L
+    bx(g, -18.05, .85, 61.85, 4.4, 2.21, 1.50, '#2a3238');      // interior oscuro tras ventanal en L de esquina
     // losa plana blanca saliente cubriendo toda la casa con vuelo hacia La Rioja y Av. Centenario (y = 3.08..3.46)
     bx(g, -28.2, 3.08, 64.9, 26.8, .38, 9.8, WH);
     // 4 aletas blancas salientes dividiendo paños sobre La Rioja (foto 11!)
-    for (const fx of [-20.4, -27.2, -33.2, -39.2]) bx(g, fx, .21, 59.85, .24, 3.25, .95, WH);
-    // frente sobre La Rioja (z = 60.2, mirando a -z): aberturas REMETIDAS con marcos madera rojiza + pared blanca ciega al este!
+    for (const fx of [-20.4, -27.2, -33.2, -39.2]) bx(g, fx, 0, 59.85, .24, 3.46, .95, WH);
+    // frente sobre La Rioja (z = 60.2, mirando a -z): aberturas REMETIDAS con marcos madera rojiza + esquina NE vidriada en L!
     frontBandZ(60.2, .45, -1, 0, 3.12, -41.4, -15.65, [
       [-37.8, -34.2, .21, 2.52], [-32.8, -28.0, .82, 2.65], [-27.0, -21.2, .82, 2.65],
-      [-24.2, -21.8, .21, 2.65], [-20.2, -16.8, 2.38, 2.94]
+      [-24.2, -21.8, .21, 2.65], [-20.2, -15.65, .85, 2.94]
     ], WH);
-    // puerta doble madera rojiza remetida (x = -23.0) + paño ciego blanco con piedra beige en esquina NE
+    // puerta doble madera rojiza remetida (x = -23.0)
     bx(g, -23.0, .21, 60.58, 2.24, 2.38, .08, MAD);
     bx(g, -23.0, .21, 60.52, .05, 2.38, .04, MADD);
     // ventanales horizontales con carpintería madera rojiza y vidrio oscuro reflejante
@@ -1530,21 +1533,28 @@ export function buildCentroOesteBrunet(ctx) {
       bx(g, cx, 2.15, 60.53, ww, .06, .04, MAD);
       for (let mx = xa + .04; mx <= xb - .04; mx += (xb - xa) / 3) bx(g, mx, .82, 60.53, .06, 1.80, .04, MAD);
     }
-    // ventanas altas sobre paño ciego este (x = -20.2 .. -16.8) + muro bajo delantero de piedra/blanco
-    bx(g, -18.5, 2.38, 60.58, 3.35, .54, .06, '#343e44');
-    bx(g, -18.5, 2.38, 60.53, 3.35, .06, .04, MAD); bx(g, -18.5, 2.88, 60.53, 3.35, .06, .04, MAD);
+    // gran ventanal en L de la esquina NE (La Rioja x = -20.2..-15.2 + murete cantero bajo en L)
+    bx(g, -17.7, .85, 60.58, 4.95, 2.09, .06, '#343e44');
+    bx(g, -17.7, .85, 60.53, 4.95, .07, .04, MAD); bx(g, -17.7, 2.88, 60.53, 4.95, .07, .04, MAD);
+    bx(g, -17.7, 2.34, 60.53, 4.95, .06, .04, MAD);
+    for (let mx = -20.1; mx <= -15.3; mx += 1.2) bx(g, mx, .85, 60.53, .06, 2.09, .04, MAD);
+    bx(g, -15.22, .85, 60.40, .12, 2.09, .12, MAD);           // parteluz de esquina NE
+    // cantero/murete bajo delantero de esquina sobre La Rioja (sv_fix_esq.jpg)
+    bx(g, -17.7, 0, 59.95, 5.2, .85, .45, WH);
+    bx(g, -17.7, .72, 59.95, 4.9, .16, .30, '#4d7830');
     // frente sobre Av. Centenario (x = -15.2, z = 60.2 .. 70.0): gran panel flotante de piedra laja beige + ventanales altos madera!
-    frontBandX(-15.2, .45, 0, 3.12, 60.2, 70.0, [[61.2, 68.8, 2.34, 2.94], [61.2, 62.6, .82, 2.34]], WH);
-    bx(g, -15.16, 2.34, 65.0, .06, .58, 7.5, '#343e44');
-    for (let mz = 61.4; mz <= 68.6; mz += 1.44) bx(g, -15.12, 2.34, mz, .04, .58, .06, MAD);
-    bx(g, -15.16, .82, 61.9, .06, 1.52, 1.35, '#343e44');
-    bx(g, -15.12, .82, 61.9, .04, 1.52, .06, MAD);
+    frontBandX(-15.2, .45, 0, 3.12, 60.2, 70.0, [[60.6, 68.8, 2.34, 2.94], [60.6, 62.6, .85, 2.34]], WH);
+    bx(g, -15.16, 2.34, 64.7, .06, .58, 8.1, '#343e44');
+    for (let mz = 60.8; mz <= 68.6; mz += 1.55) bx(g, -15.12, 2.34, mz, .04, .58, .06, MAD);
+    bx(g, -15.16, .85, 61.6, .06, 1.49, 1.95, '#343e44');
+    bx(g, -15.12, .85, 61.6, .04, 1.49, .06, MAD);
     // gran muro flotante revestido en piedra laja beige mirando a Av. Centenario (z = 62.6 .. 68.6, fotos 9 y 10!)
     bx(g, -14.78, .55, 65.6, .28, 1.75, 5.95, '#d8cfbe');
     addTexPlane(g, 5.95, 1.75, -14.62, 1.425, 65.6, Math.PI / 2, texLajaBeige, 2.4, 2.0, 0, 0);
-    // murete bajo blanco perimetral rodeando el césped (abierto en acceso y entrada garaje, fotos 10 y 11)
-    for (const [xa, xb] of [[-41.4, -38.5], [-34.0, -24.5], [-21.5, -14.5]]) bx(g, (xa + xb) / 2, .21, 59.2, xb - xa, .30, .20, WH);
-    bx(g, -14.5, .21, 64.6, .20, .30, 11.0, WH);
+    // murete bajo blanco perimetral apoyado en y = 0 (cero flotación sobre el pasto!)
+    for (const [xa, xb] of [[-41.4, -38.5], [-34.0, -24.5], [-21.5, -14.5]]) bx(g, (xa + xb) / 2, 0, 59.2, xb - xa, .48, .20, WH);
+    bx(g, -41.4, 0, 59.7, .20, .48, 1.2, WH);
+    bx(g, -14.5, 0, 64.6, .20, .48, 11.0, WH);
     // garaje madera rojiza al oeste sobre La Rioja (x = -37.8 .. -34.2) + camioneta roja Hilux estacionada en la entrada!
     bx(g, -36.0, .21, 60.58, 3.55, 2.30, .08, MAD);
     for (let gx = -37.5; gx <= -34.5; gx += .36) bx(g, gx, .21, 60.53, .03, 2.30, .03, MADD);
@@ -1554,16 +1564,18 @@ export function buildCentroOesteBrunet(ctx) {
     bx(g, -28.68, 4.10, 65.8, .06, 1.15, 1.45, '#343e44');
     bx(g, -29.6, 4.10, 64.98, 1.55, 1.15, .06, '#343e44');
     cylIn(g, -29.4, 4.6, 67.2, .08, 2.6, '#c4c8cc'); cylIn(g, -28.5, 4.3, 66.4, .06, 2.0, '#c4c8cc');
-    // patio sur sobre Av. Centenario: portón de madera vertical cálida + muros blancos con pilastras de piedra (z = 69.8 .. 76.5, foto 9!)
+    // patio sur sobre Av. Centenario: portón de madera vertical cálida + muros blancos con pilastras de piedra + cierres perpendiculares sin rendijas!
+    bx(g, -15.35, 0, 69.95, 2.4, 2.75, .28, WH);             // cierre norte entre casa moderna y patio sur
     bx(g, -14.2, 0, 70.1, .34, 2.75, .62, '#d8cfbe');
     addTexPlane(g, .62, 2.75, -14.01, 1.375, 70.1, Math.PI / 2, texLajaBeige, 1.8, 2.0, 0, 0);
-    bx(g, -14.48, .21, 71.8, .08, 2.48, 2.84, '#a64d26');      // portón madera vertical
-    for (let z = 70.48; z <= 73.12; z += .18) bx(g, -14.42, .21, z, .03, 2.48, .03, '#7d3618');
+    bx(g, -14.48, 0, 71.8, .08, 2.69, 2.84, '#a64d26');        // portón madera vertical apoyado al piso
+    for (let z = 70.48; z <= 73.12; z += .18) bx(g, -14.42, 0, z, .03, 2.69, .03, '#7d3618');
     bx(g, -14.2, 0, 73.4, .34, 2.75, .52, '#d8cfbe');
     addTexPlane(g, .52, 2.75, -14.01, 1.375, 73.4, Math.PI / 2, texLajaBeige, 1.8, 2.0, 0, 0);
     bx(g, -14.2, 0, 75.05, .36, 2.68, 2.9, WH);
-    // 2 palmeritas en el jardín + cartel nomenclador azul esquina + postes en La Rioja
-    for (const [px, pz, h] of [[-14.9, 61.5, 2.2], [-29.0, 61.0, 1.9], [-20.5, 72.2, 4.2]]) {
+    bx(g, -15.35, 0, 76.42, 2.4, 2.86, .24, WH);             // cierre sur entre patio y casa de tejas grises
+    // 2 palmeritas AFUERA en el jardín delantero (sv_fix_esq.jpg) + palmera interna + cartel nomenclador azul esquina
+    for (const [px, pz, h] of [[-14.5, 59.4, 2.2], [-29.0, 59.45, 1.9], [-20.5, 72.2, 4.2]]) {
       palmTrunks.add(px, 0, pz, .16, h, .16, 0, '#6a5640');
       for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; crowns.add(px + Math.cos(a) * .58, h + .2 + (k % 2) * .22, pz + Math.sin(a) * .58, .72, .14, .22, -a, '#3e6e2e'); }
     }
@@ -1592,17 +1604,26 @@ export function buildCentroOesteBrunet(ctx) {
     frontBandX(-14.2, .52, 0, 2.88, 76.5, 80.0, [[76.9, 79.7, .21, 2.36]], CREM);
     bx(g, -14.68, .21, 78.3, .08, 2.14, 2.76, '#6e452b');
     for (let z = 77.05; z <= 79.55; z += .22) bx(g, -14.62, .21, z, .03, 2.14, .03, '#4c2e1b');
-    // galería/porche central profundo 1.4 m (z = 80.0 .. 87.2, x = -15.4 .. -14.0)
+    // galería/porche central profundo 1.4 m (z = 80.0 .. 87.2, x = -15.4 .. -14.0, sv_fix_dos_puertas.jpg):
+    // izq/sur: ventana alta horizontal enrejada; centro: 2 puertas de madera; der/norte: gran ventanal 3 hojas + 2 canteros con pasto!
     bx(g, -14.7, 0, 83.6, 1.4, .24, 7.2, '#d4c9be');
     bx(g, -14.7, 2.48, 83.6, 1.4, .40, 7.2, CREM);
-    bx(g, -15.35, .24, 81.85, .08, 2.18, .92, '#6b4228');      // puerta madera 1
-    bx(g, -15.35, .24, 82.95, .08, 2.18, .92, '#6b4228');      // puerta madera 2
-    bx(g, -15.35, .92, 85.15, .08, 1.42, 2.40, '#6b4228');     // gran ventanal 3 hojas madera
-    bx(g, -15.30, .98, 85.15, .04, 1.30, 2.26, '#363f46');
-    for (const mz of [84.35, 85.15, 85.95]) bx(g, -15.27, .98, mz, .03, 1.30, .05, '#6b4228');
-    // murete cantero bajo delante del porche (z = 80.0 .. 87.2) revestido en cerámico vertical
-    bx(g, -14.05, .21, 84.55, .28, .66, 5.1, '#9c7d6b');
-    addTexPlane(g, 5.1, .66, -13.89, .54, 84.55, Math.PI / 2, texCeramicoVert, 1.6, .66, 0, 0);
+    bx(g, -15.35, .92, 81.55, .08, 1.42, 2.35, '#6b4228');     // gran ventanal 3 hojas madera (norte)
+    bx(g, -15.30, .98, 81.55, .04, 1.30, 2.21, '#363f46');
+    for (const mz of [80.78, 81.55, 82.32]) bx(g, -15.27, .98, mz, .03, 1.30, .05, '#6b4228');
+    bx(g, -15.35, .24, 83.45, .08, 2.18, .92, '#6b4228');      // puerta madera 1
+    bx(g, -15.35, .24, 84.55, .08, 2.18, .92, '#6b4228');      // puerta madera 2
+    bx(g, -14.05, 0, 84.0, .45, .24, 2.30, '#d4c9be');         // escalón central libre
+    bx(g, -15.35, 1.62, 86.18, .08, .60, 1.55, '#2b333a');     // ventana alta horizontal con rejas (sur)
+    rejaX(-15.28, 85.45, 86.90, 1.64, .56, '#22201e', .16);
+    // 2 canteros bajos de cerámico vertical dejando abierta la entrada central, con pasto adentro!
+    bx(g, -14.05, 0, 81.42, .28, .66, 2.75, '#9c7d6b');
+    addTexPlane(g, 2.75, .66, -13.89, .33, 81.42, Math.PI / 2, texCeramicoVert, 1.6, .66, 0, 0);
+    bx(g, -14.70, .42, 81.42, 1.15, .14, 2.65, '#4f7d32');
+    bx(g, -13.78, 0, 88.32, .28, .66, 6.25, '#9c7d6b');
+    addTexPlane(g, 6.25, .66, -13.62, .33, 88.32, Math.PI / 2, texCeramicoVert, 1.6, .66, 0, 0);
+    bx(g, -14.58, .42, 86.20, 1.40, .14, 1.90, '#4f7d32');
+    bx(g, -13.94, .42, 89.32, .22, .14, 4.20, '#4f7d32');
     // ala sur saliente revestida en cerámico vertical (z = 87.2 .. 91.5, x = -15.4 .. -14.0) + ventana horizontal reja + AC + cantero!
     frontBandX(-14.0, .48, 0, 2.88, 87.2, 91.5, [[87.7, 90.3, 1.32, 2.14]], '#9c7d6b');
     const addCerX = (z0, z1, y0, y1) => {
@@ -1629,6 +1650,7 @@ export function buildCentroOesteBrunet(ctx) {
       bx(mg, 0, yb + .62, -.12, .26, .12, .52, '#242628');
       bx(mg, 0, yb + .58, .38, .22, .38, .20, '#2656b8');
       poleIn(mg, [-.26, yb + .92, .36], [.26, yb + .92, .36], .022, '#26282a'); }
+    bx(g, -14.70, 0, 91.50, 1.8, 2.88, .22, '#dcd0c4');         // cierre limpio entre ala sur y casa vintage
     addCol(-15.5, 76.5, -26.5, 91.5);
     mapRects.push([-26.5, 76.5, -14.0, 91.5, TEJG]);
   }
@@ -1684,13 +1706,15 @@ export function buildCentroOesteBrunet(ctx) {
 
   // ---- 4) Largo tapial gris gastado + Casita rústica gris + Portón de chapa acanalada (z = 104.5 .. 118.5, fotos 4, 5 y 6) ----
   {
-    // A) Tapial gris viejo con puerta blanca en el extremo norte (z = 104.5 .. 112.2, fotos 5 y 6) + arboleda frondosa detrás!
-    bx(g, -13.85, .21, 104.75, .26, 2.04, .50, '#a8a49c');
-    bx(g, -13.85, .21, 109.10, .26, 2.04, 6.20, '#a8a49c');
+    // A) Tapial gris viejo con puerta blanca en el extremo norte (z = 104.5 .. 112.2, fotos 5 y 6) + cierres sin rendijas!
+    bx(g, -14.65, 0, 104.48, 1.6, 2.26, .26, '#a8a49c');       // cierre perpendicular entre casa vintage y tapial gris
+    bx(g, -13.85, 0, 104.75, .26, 2.25, .50, '#a8a49c');
+    bx(g, -13.85, 0, 109.10, .26, 2.25, 6.20, '#a8a49c');
     bx(g, -13.85, 2.15, 105.50, .26, .12, 1.10, '#a8a49c');    // dintel puerta blanca
-    bx(g, -13.94, .21, 105.50, .08, 1.94, .96, '#f4f4f0');     // puerta blanca tapial
-    addTexPlane(g, .50, 2.04, -13.71, 1.23, 104.75, Math.PI / 2, texRevoqueViejo, 2.4, 2.0, 0, 0);
-    addTexPlane(g, 6.20, 2.04, -13.71, 1.23, 109.10, Math.PI / 2, texRevoqueViejo, 2.4, 2.0, .6, 0);
+    bx(g, -13.94, 0, 105.50, .08, 2.15, .96, '#f4f4f0');       // puerta blanca tapial
+    addTexPlane(g, .50, 2.25, -13.71, 1.125, 104.75, Math.PI / 2, texRevoqueViejo, 2.4, 2.2, 0, 0);
+    addTexPlane(g, 6.20, 2.25, -13.71, 1.125, 109.10, Math.PI / 2, texRevoqueViejo, 2.4, 2.2, .6, 0);
+    bx(g, -14.25, 0, 112.22, .95, 2.26, .24, '#aca9a0');       // cierre entre tapial y casita rústica
     for (const [tx, tz, s, col] of [
       [-17.2, 106.8, 1.45, '#3b6127'], [-19.5, 109.5, 1.55, '#c9a238'], [-16.8, 111.0, 1.25, '#4d7332']
     ]) { trunks.add(tx, 0, tz, .24 * s, 2.8 * s, .24 * s, 0, '#5a4634'); crowns.add(tx, 2.8 * s + 1.4 * s, tz, 2.2 * s, 1.9 * s, 2.2 * s, tx, col); }
@@ -1708,26 +1732,28 @@ export function buildCentroOesteBrunet(ctx) {
     bx(g, -14.22, 1.34, 114.95, .08, .74, 1.36, '#383e42');    // ventana oscura + reja geométrica crema
     rejaX(-13.92, 114.30, 115.60, 1.36, .70, '#e6e0d4', .26);
     bx(g, -13.92, 1.71, 114.95, .03, .035, 1.32, '#e6e0d4');
-    // Portón de chapa gris acanalada (z = 116.5 .. 118.5, foto 4)
-    bx(g, -14.1, .21, 117.5, .08, 2.05, 1.98, '#8a9096');
-    for (let z = 116.6; z <= 118.4; z += .16) bx(g, -14.04, .21, z, .03, 2.05, .04, '#6e747a');
+    // Portón de chapa gris acanalada (z = 116.5 .. 118.5) con muretes perpendiculares y respaldo cerrado sin rendijas!
+    bx(g, -15.20, 0, 116.50, 2.5, 2.26, .24, '#aca9a0');
+    bx(g, -14.22, 0, 117.50, .14, 2.24, 2.04, '#8a9096');
+    bx(g, -14.1, 0, 117.5, .08, 2.26, 2.00, '#8a9096');
+    for (let z = 116.6; z <= 118.4; z += .16) bx(g, -14.04, 0, z, .03, 2.26, .04, '#6e747a');
+    bx(g, -15.40, 0, 118.52, 2.8, 2.48, .26, '#f2efe6');       // cierre entre portón gris y chalet de tejas rojas
     addCol(-14.2, 104.5, -22.5, 118.5);
     mapRects.push([-22.5, 112.2, -13.9, 116.5, '#aca9a0']);
   }
 
-  // ---- 5) Chalet de tejas rojas con pilares de ladrillo visto, garaje entreabierto + auto + garaje independiente (z = 118.5 .. 132.2, fotos 2 y 3) ----
+  // ---- 5) Chalet de tejas rojas con pilares de ladrillo visto, garaje CERRADO + garaje independiente (z = 118.5 .. 132.2, fotos 2 y 3) ----
   {
     const LAD = '#a85842', CREM = '#f2efe6', TEJR = '#b45c44';
-    bx(g, -22.9, 0, 120.35, 6.0, 2.86, 3.7, CREM);              // fondo abierto real del garaje (deja libre x = -19.9..-14.4 para el auto!)
+    bx(g, -22.9, 0, 120.35, 6.0, 2.86, 3.7, CREM);
     bx(g, -20.8, 0, 125.8, 10.2, 2.86, 7.2, CREM);              // núcleo casa detrás de galería y cantero
-    // garaje norte (z = 118.5 .. 122.2): pilares de ladrillo visto + portón crema ENTREABIERTO mostrando auto adentro!
+    // garaje norte (z = 118.5 .. 122.2): pilares de ladrillo visto + portón crema CERRADO completo (sin auto atravesado!)
     for (const [pz, w] of [[118.8, .55], [122.0, .65]]) {
       bx(g, -14.35, .21, pz, .68, 2.48, w, LAD);
       addTexPlane(g, w, 2.48, -14.00, 1.45, pz, Math.PI / 2, texLadrilloRojo, 1.8, 1.8, 0, 0);
     }
-    bx(g, -14.55, .21, 120.85, .08, 2.28, 1.65, '#ebe6da');   // hoja portón crema desplazada a la derecha (mitad izquierda abierta!)
-    for (let z = 120.12; z <= 121.62; z += .18) bx(g, -14.49, .21, z, .03, 2.28, .03, '#ccc6b8');
-    { const car = makeCar(0x6e7680); car.g.position.set(-16.6, .21, 119.9); car.g.rotation.y = Math.PI / 2; }
+    bx(g, -14.55, .21, 120.375, .08, 2.28, 2.65, '#ebe6da');   // portón crema cerrado de lado a lado
+    for (let z = 119.12; z <= 121.62; z += .18) bx(g, -14.49, .21, z, .03, 2.28, .03, '#ccc6b8');
     // galería central profunda (z = 122.2 .. 126.2) con ventanales blancos, reja negra y macetas
     bx(g, -14.9, 0, 124.2, 1.8, .24, 4.0, '#dad2c4');
     bx(g, -15.68, .24, 124.2, .08, 2.20, 2.40, '#f4f4f0');
@@ -1768,6 +1794,7 @@ export function buildCentroOesteBrunet(ctx) {
     const TAP = '#c8c3b8';
     // tramo tapial sobre Av. Centenario (z = 132.2 .. 137.4)
     bx(g, -14.1, 0, 134.8, .28, 2.18, 5.2, TAP);
+    bx(g, -14.35, 0, 132.20, 1.2, 2.22, .24, '#c8c3b8');        // cierre limpio contra tapial esquina Catamarca
     addTexPlane(g, 5.2, 2.18, -13.94, 1.09, 134.8, Math.PI / 2, texTapialViejo, 3.2, 2.2, 0, 0);
     // ochava curva/diagonal esquina Catamarca (x = -14.1 .. -16.8, z = 137.4 .. 139.4)
     { const og = group(-15.45, 138.4, Math.atan2(2.0, 2.7));

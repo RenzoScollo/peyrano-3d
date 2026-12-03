@@ -373,12 +373,12 @@ export function buildManzanaAmfacMalvinas(ctx) {
     const ZJ = -153;
     // local: frente en z = 0 sobre la línea de Jujuy, +z = hacia la calle, +x = hacia Entre Ríos (= la derecha en las fotos)
     const casaJ = (x0, x1) => { const cx = (x0 + x1) / 2; return { g: group(cx, ZJ, 0), w: x1 - x0, cx, Wd: (lx, lz) => [cx + lx, ZJ + lz] }; };
-    const pastoJ = (cx, lx0, lx1, col = '#6f8f45') => flat.rect(cx + lx0, -150.8, cx + lx1, -149.5, .205, col);
+    const pastoJ = (cx, lx0, lx1, col = '#6f8f45') => flat.rect(cx + lx0, -150.8, cx + lx1, -149.64, .205, col);
     const arbolJ = (cx, lx, s = .9, cols) => addTree(cx + lx, -150.1, s, false, cols);
     const VERDE = ['#4b7a30', '#557f35', '#3f6b2a', '#5e8a3a'];
     const chapa = (g, x, w, h, col, rib) => { bx(g, x, 0, 0, w, h, .06, col); for (let k = 1; k < Math.round(w / .25); k++) bx(g, x - w / 2 + k * .25, 0, .04, .04, h, .02, rib); bx(g, x, h - .06, .04, w, .06, .03, rib); };
-    // lateral del galpón: pasto sin vereda y dos árboles pelados
-    flat.rect(13.6, -153, 46.6, -149.5, .205, '#6f8f45'); addTree(23, -150.6, .85, false); addTree(40.5, -150.6, .8, false);
+    // lateral del galpón: pasto sin vereda y dos árboles pelados (detiene 2 cm antes del cordón de Jujuy)
+    flat.rect(13.6, -153, 46.6, -149.64, .205, '#6f8f45'); addTree(23, -150.6, .85, false); addTree(40.5, -150.6, .8, false);
     // 1) cerco de chapa gris con grafiti "AGUANTE MILEI", detrás un edificio alto de ladrillo con tanque de hormigón
     { const { g, w, cx } = casaJ(46.6, 53);
       chapa(g, -1.6, 3.1, 2.3, '#9a9ea2', '#868a8e'); chapa(g, 1.6, 3.1, 2.3, '#9a9ea2', '#868a8e'); bx(g, 0, 0, 0, .12, 2.4, .12, '#7a7e82');
@@ -428,7 +428,7 @@ export function buildManzanaAmfacMalvinas(ctx) {
       for (const x of [3.2, 6.4]) bx(g, x, 0, .07, .5, 3.0, .2, LO);
       bx(g, 4.8, 0, .06, 2.7, 2.5, .06, '#8a3a2a'); for (const x of [4.15, 4.8, 5.45]) bx(g, x, 0, .1, .04, 2.5, .02, '#6f2d20');
       bx(g, 3.2, 1.5, .18, .4, .7, .04, '#e9e9e6'); bx(g, 6.95, 0, .05, .6, 3.2, .25, LO); bx(g, 6.95, 1.2, .19, .45, .6, .04, '#e9e9e6');
-      flat.rect(cx - w / 2, -151, cx + w / 2, -149.5, .205, '#7d6a4f');
+      flat.rect(cx - w / 2, -151, cx + w / 2, -149.64, .205, '#7d6a4f');
       for (const lx of [-5.6, -2.0, 1.6, 5.0]) arbolJ(cx, lx, 1.1, VERDE);
       addTree(cx - 6.5, ZJ - 12, 1.5, false, ['#2c4a26', '#34552b']);
     }
