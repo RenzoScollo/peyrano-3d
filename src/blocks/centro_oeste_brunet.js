@@ -1,7 +1,7 @@
 // Centro Oeste: Comisaría, Jujuy SO/N, Av. Centenario O, Farmacia Ferretti, Dr. Brunet N/S, Lo del Ariga y Córdoba E
 export function buildCentroOesteBrunet(ctx) {
   const {
-    BUSH_W, FLAT_W, G, GROUP_W, MZ, NA, R, THREE, TREE_W, W, addBush, addCol, addPalm, addTree, boxIn, bx, canvas, colLocal, crowns, cylIn, extrudePoly, flat, group, lam, makeCar, mapLabels, mapRects, palmTrunks, pick, plazaRects, poleIn, poles, signIn, trims, trunks, zs
+    BUSH_W, FLAT_W, G, GROUP_W, MZ, NA, R, THREE, TREE_W, W, addBush, addCol, addPalm, addTree, boxIn, bx, canvas, colLocal, crowns, cylIn, extrudePoly, fillPoly, flat, group, lam, lampSpots, makeCar, mapLabels, mapRects, palmTrunks, pick, plazaRects, poleIn, poles, signIn, trims, trunks, zs
   } = ctx;
 
 // (el Correo Argentino se arma junto a la Plaza de Malvinas, en el bloque "Plaza Islas Malvinas y Correo")
@@ -1501,9 +1501,7 @@ export function buildCentroOesteBrunet(ctx) {
   flat.rect(-14.5, 132.2, -9.2, 142.86, .2062, '#6f9a47');
   flat.rect(-12.4, 132.2, -11.3, 140.2, .2072, '#c8c4b8');
   bx(g, -9.12, .05, 138.0, .18, .12, 4.8, '#d9b536');          // cordón amarillo esquina Catamarca (foto 1)
-  flat.rect(-42.5, 139.5, -13.6, 142.86, .2062, '#6f9a47');
-  flat.rect(-41.5, 139.0, -29.0, 140.4, .2072, '#c8c4b8');     // umbral vereda limpia bajo las casitas de Catamarca
-  flat.rect(-34.2, 139.5, -31.8, 142.86, .2072, '#c8c4b8');     // caminito acceso casita crema Catamarca
+  flat.rect(-22.2, 139.5, -13.6, 142.86, .2062, '#6f9a47');    // vereda verde Catamarca frente al tapial de esquina (libre 2 cm del cordón)
 
   // ---- 1) Esquina La Rioja: Casa moderna blanca con laja beige, madera rojiza, torre alta, portón madera y camioneta roja (fotos 9, 10 y 11) ----
   {
@@ -1800,44 +1798,20 @@ export function buildCentroOesteBrunet(ctx) {
     { const og = group(-15.45, 138.4, Math.atan2(2.0, 2.7));
       bx(og, 0, 0, 0, 3.4, 2.18, .28, TAP);
       addTexPlane(og, 3.4, 2.18, 0, 1.09, .16, 0, texTapialViejo, 3.2, 2.2, .4, 0); }
-    // largo tapial descascarado sobre Catamarca (x = -16.8 .. -29.2, z = 139.5, mirando a +z)
-    bx(g, -23.0, 0, 139.4, 12.4, 2.18, .28, TAP);
-    addTexPlane(g, 12.4, 2.18, -23.0, 1.09, 139.565, 0, texTapialViejo, 3.6, 2.2, 0, 0);
+    // tramo tapial descascarado sobre Catamarca hasta el anexo blanco de "SE VENDE" (x = -16.8 .. -22.2, bf1.jpg)
+    bx(g, -19.5, 0, 139.4, 5.4, 2.18, .28, TAP);
+    addTexPlane(g, 5.4, 2.18, -19.5, 1.09, 139.565, 0, texTapialViejo, 3.4, 2.2, 0, 0);
+    for (let x = -22.0; x <= -17.0; x += .9) crowns.add(x, 2.22, 139.32, .52, .24, .34, x, '#4d6630');
     // vegetación densa asomando detrás del tapial + poste grueso de hormigón en la esquina (foto 1!)
     for (const [tx, tz, s, col] of [
-      [-17.5, 135.5, 1.25, '#3b6127'], [-21.5, 136.0, 1.35, '#4c7330'], [-25.0, 135.5, 1.15, '#355823']
+      [-17.5, 135.5, 1.25, '#3b6127'], [-20.5, 135.8, 1.30, '#4c7330']
     ]) { trunks.add(tx, 0, tz, .22 * s, 2.5 * s, .22 * s, 0, '#5a4634'); crowns.add(tx, 2.5 * s + 1.3 * s, tz, 2.1 * s, 1.8 * s, 2.1 * s, tx, col); }
     poles.add(-12.6, 0, 138.8, .24, 8.2, .24, 0, '#aba79c'); addCol(-12.8, 138.6, -12.4, 139.0);
     poles.add(-16.5, 0, 140.4, .18, 7.2, .18, 0, '#786858');
-
-    // Casita blanca/crema sobre Catamarca (x = -29.2 .. -36.5, z = 132.0 .. 139.5, foto 1 izquierda!)
-    const CC = '#eae5d8';
-    bx(g, -30.35, 0, 136.32, 2.3, 2.85, 5.64, '#f2f1ec');     // ala baja derecha con puerta remetida
-    frontBandZ(139.5, .36, 1, 0, 2.85, -31.5, -29.2, [[-30.75, -29.75, .05, 2.15]], '#f2f1ec');
-    bx(g, -30.25, .05, 139.18, .94, 2.08, .08, '#eaeae4');
-    bx(g, -34.0, 0, 135.53, 5.0, 4.05, 7.06, CC);               // cuerpo clásico crema más alto (z = 132.0..139.06)
-    frontBandZ(139.5, .42, 1, 0, 4.05, -36.5, -31.5, [[-35.8, -34.3, .85, 2.18], [-33.4, -32.2, .85, 2.18]], CC);
-    bx(g, -34.0, 3.72, 139.56, 5.05, .28, .14, '#cfc8b8');
-    for (const px of [-36.3, -33.9, -31.7]) bx(g, px, .21, 139.54, .22, 3.55, .08, '#dfd8ca');
-    for (const wx of [-35.05, -32.8]) { bx(g, wx, .85, 139.15, 1.42, 1.30, .08, '#7a7266'); rejaZ(wx - .68, wx + .68, 139.42, .87, 1.26, '#262a2e', .18); }
-    // motito oscura estacionada frente a la casa crema sobre Catamarca (foto 1)
-    { const bg = group(-32.2, 140.4, 1.4);
-      const yb = .21;
-      for (const wz of [-.42, .42]) { const wh = new THREE.Mesh(new THREE.TorusGeometry(.24, .05, 6, 12), lam({ color: 0x202224 })); wh.rotation.y = Math.PI / 2; wh.position.set(0, yb + .24, wz); bg.add(wh); }
-      bx(bg, 0, yb + .32, 0, .24, .26, .95, '#2b3036');
-      poleIn(bg, [-.22, yb + .84, .32], [.22, yb + .84, .32], .02, '#222426'); }
-    // Casa rosada clásica vecina sobre Catamarca (x = -36.5 .. -41.5)
-    bx(g, -39.0, 0, 135.53, 5.0, 4.10, 7.06, '#e6bcc2');
-    frontBandZ(139.5, .42, 1, 0, 4.10, -41.5, -36.5, [[-40.6, -39.4, .85, 2.20], [-38.4, -37.2, .10, 2.35]], '#e6bcc2');
-    bx(g, -39.0, 3.75, 139.56, 5.05, .28, .14, '#f2eee8');
-    for (const px of [-41.3, -38.9, -36.7]) bx(g, px, .21, 139.54, .22, 3.55, .08, '#f2eee8');
-    bx(g, -40.0, .85, 139.15, 1.15, 1.32, .08, '#6e452b');
-    bx(g, -37.8, .21, 139.15, 1.15, 2.13, .08, '#6e452b');
-    addCol(-41.5, 132.0, -14.0, 139.6);
-    mapRects.push([-41.5, 132.0, -29.2, 139.6, CC]);
+    addCol(-22.2, 132.0, -14.0, 139.6);
   }
 
-  // ---- Arbolado real de vereda (fotos 1 a 11) ----
+  // ---- Arbolado real de vereda Av. Centenario / La Rioja / esquina Catamarca ----
   const treeCols = ['#4d7933', '#5c873b', '#416b2b'];
   const avTrees = [64.2, 74.6, 82.0, 88.2, 95.8, 100.4, 107.8, 113.6, 125.6, 133.6];
   for (let i = 0; i < avTrees.length; i++) {
@@ -1845,8 +1819,629 @@ export function buildCentroOesteBrunet(ctx) {
   }
   arbolVereda(-24.8, 55.6, .84, treeCols, 31);                // arbolitos La Rioja
   arbolVereda(-32.2, 55.6, .84, treeCols, 32);
-  arbolVereda(-21.2, 141.6, .95, treeCols, 33);               // árboles Catamarca (foto 1)
-  arbolVereda(-29.8, 141.6, .92, treeCols, 34);
-  arbolVereda(-35.5, 141.6, .95, treeCols, 35);
+  arbolVereda(-18.8, 141.6, .92, treeCols, 33);               // árbol Catamarca frente al tapial esquina
+}
+
+// =========================================================================
+// Resto de la manzana sobre Catamarca (lado norte, x = -22.2 .. -52.6) y Bv. Ferrocarril (lado este, bf1 a bf9):
+//  · Catamarca: anexo blanco descascarado con puerta vidriada, casa beige clásica "SE VENDE" con pared oeste de ladrillo y moto + balde amarillo,
+//    terreno alambrado con portón oxidado + casona/ruina al fondo con tanque elevado, casa clásica rosa y blanca con arcos,
+//  · Esquina Catamarca & Bv. Ferrocarril: edificio amarillo manteca "CCA Centro Cristiano de Adoración" con ochava, cartel violeta y frente sobre Bv. FC,
+//  · Bv. Ferrocarril hacia el norte: casa baja blanca con zócalo rosa y bici, gran casona colonial histórica de 8 paños con balaustrada de ladrillo rojo
+//    (incluyendo tramo roto al norte) y caminito de hormigón, portón de chapa gris acanalada, tapial premoldeado gris con auto gris estacionado,
+//    vereda parque ancha con plátanos otoñales de tronco moteado y cordón 3D limpio (amarillo en la esquina).
+// =========================================================================
+{
+  const g = group(0, 0);
+  const P0 = [-71.9, 146.9], P1 = [-56.6, 95.6];
+  const bdx = P1[0] - P0[0], bdz = P1[1] - P0[1], bL = Math.hypot(bdx, bdz);
+  const tx = bdx / bL, tz = bdz / bL;                          // dirección norte a lo largo de Bv. Ferrocarril
+  const nx = -bdz / bL, nz = bdx / bL;                         // normal hacia el este (adentro de la manzana)
+  const ptBF = (s, d) => [P0[0] + s * tx + d * nx, P0[1] + s * tz + d * nz];
+  const ryBF = Math.atan2(-nx, -nz);                           // grupo con +z hacia Bv. FC, +x hacia el sur (derecha en fotos), -x hacia el norte (izquierda)
+  const D_FAC = 13.2;                                          // línea municipal sobre Bv. Ferrocarril (parque verde de ~8.5 m desde el cordón d=4.66)
+  const hsh = k => { const s = Math.sin(k * 91.7 + 17.3) * 43758.5453; return s - Math.floor(s); };
+  plazaRects.push([-65.0, 82.0, -22.2, 141.0]);
+
+  // Helper de frente recortado sobre Catamarca (+z) para aberturas remetidas sin Z-fighting
+  const frontBandCat = (zFace, recessD, yMin, yMax, x0, x1, holes, col) => {
+    const xs = [x0, x1], ys = [yMin, yMax];
+    for (const h of holes) { xs.push(h[0], h[1]); ys.push(h[2], h[3]); }
+    const ux = [...new Set(xs)].sort((a, b) => a - b), uy = [...new Set(ys)].sort((a, b) => a - b);
+    for (let i = 0; i < ux.length - 1; i++) for (let j = 0; j < uy.length - 1; j++) {
+      const xa = ux[i], xb = ux[i + 1], ya = uy[j], yb = uy[j + 1];
+      if (xb - xa < .02 || yb - ya < .02) continue;
+      const mx = (xa + xb) / 2, my = (ya + yb) / 2;
+      if (holes.some(h => mx > h[0] && mx < h[1] && my > h[2] && my < h[3])) continue;
+      bx(g, mx, ya, zFace - recessD / 2, xb - xa, yb - ya, recessD, col);
+    }
+  };
+  const rejaCat = (x0, x1, z, y0, h, col = '#262a2e', step = .16) => {
+    bx(g, (x0 + x1) / 2, y0, z, x1 - x0, .032, .03, col);
+    bx(g, (x0 + x1) / 2, y0 + h - .032, z, x1 - x0, .032, .03, col);
+    for (let x = x0; x <= x1 + .01; x += step) bx(g, x, y0, z, .022, h, .022, col);
+  };
+  const makeBrickTex = (bg, cols, brickW = 64, brickH = 22) => {
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512;
+    const c = cv.getContext('2d'); c.fillStyle = bg; c.fillRect(0, 0, 512, 512);
+    for (let y = 0; y < 512; y += brickH) {
+      const off = (Math.floor(y / brickH) % 2) ? brickW / 2 : 0;
+      for (let x = -brickW; x < 512; x += brickW) {
+        c.fillStyle = cols[Math.floor(hsh(x * 2.1 + y * 5.3) * cols.length)];
+        c.fillRect(x + off + 2, y + 2, brickW - 4, brickH - 4);
+      }
+    }
+    const tx2 = new THREE.CanvasTexture(cv); tx2.colorSpace = THREE.SRGBColorSpace;
+    tx2.wrapS = tx2.wrapT = THREE.RepeatWrapping; return tx2;
+  };
+  const makePeelTex = (bg, peelCols) => {
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512;
+    const c = cv.getContext('2d'); c.fillStyle = bg; c.fillRect(0, 0, 512, 512);
+    c.globalAlpha = .25;
+    for (let i = 0; i < 600; i++) {
+      c.fillStyle = peelCols[i % peelCols.length];
+      c.fillRect(hsh(i * 7.3) * 512, 220 + hsh(i * 11.1) * 290, 12 + hsh(i * 3.7) * 34, 10 + hsh(i * 13.9) * 38);
+    }
+    c.globalAlpha = 1;
+    for (const [px, py, pw, ph] of [[70, 340, 140, 150], [270, 380, 165, 115]]) {
+      c.fillStyle = peelCols[0]; c.fillRect(px, py, pw, ph);
+      for (let k = 0; k < 28; k++) {
+        c.fillStyle = peelCols[k % peelCols.length];
+        c.fillRect(px - 18 + hsh(k * 9 + px) * (pw + 26), py - 14 + hsh(k * 5 + py) * (ph + 16), 24, 18);
+      }
+    }
+    const tx2 = new THREE.CanvasTexture(cv); tx2.colorSpace = THREE.SRGBColorSpace;
+    return tx2;
+  };
+  const texTanBrick = makeBrickTex('#b7a892', ['#c9b296', '#b89f82', '#d2bc9f', '#a99175'], 58, 22);
+  const texRuinWall = makePeelTex('#c8c3ba', ['#9a7d6c', '#a89d90', '#8d5b49', '#b5ada0']);
+  const texWhitePeel = makePeelTex('#ecebe6', ['#b6aea0', '#a0988a', '#c9c2b5']);
+
+  // Helper de arco 3D (arco de medio punto o rebajado) con moldura perimetral saliente y fondo interior sin Z-fighting (lz=0 = plano de pared)
+  const addArch = (parent, lx, y0, w, hTot, trimCol, fillCol, mode = 'shutter', archStyle = 'round') => {
+    const hw = w / 2, r = archStyle === 'segmental' ? w * .22 : hw;
+    const ySpring = hTot - r;
+    const mW = .13;
+    // 1) Moldura exterior del arco (hollow shape extruida de lz = 0.005 a 0.090)
+    const outer = new THREE.Shape();
+    outer.moveTo(-(hw + mW), 0);
+    outer.lineTo(-(hw + mW), ySpring);
+    if (archStyle === 'pointedRim') {
+      outer.lineTo(-(hw + mW), hTot + .06);
+      outer.lineTo(0, hTot + .22);
+      outer.lineTo(hw + mW, hTot + .06);
+      outer.lineTo(hw + mW, ySpring);
+    } else if (archStyle === 'segmental') {
+      outer.quadraticCurveTo(0, hTot + mW + .10, hw + mW, ySpring);
+    } else {
+      outer.absarc(0, ySpring, hw + mW, Math.PI, 0, true);
+    }
+    outer.lineTo(hw + mW, 0);
+    outer.lineTo(hw, 0);
+    outer.lineTo(hw, ySpring);
+    if (archStyle === 'segmental') {
+      outer.quadraticCurveTo(0, hTot + .06, -hw, ySpring);
+    } else {
+      outer.absarc(0, ySpring, hw, 0, Math.PI, false);
+    }
+    outer.lineTo(-hw, 0);
+    outer.closePath();
+    const trimM = new THREE.Mesh(new THREE.ExtrudeGeometry(outer, { depth: .092, bevelEnabled: false, curveSegments: 14 }), lam({ color: trimCol }));
+    trimM.position.set(lx, y0, .005); trimM.castShadow = trimM.receiveShadow = true; parent.add(trimM);
+
+    // 2) Relleno interior del arco (lz = 0.036 .. 0.064, siempre delante del zócalo y por detrás de la moldura!)
+    const inner = new THREE.Shape();
+    inner.moveTo(-hw, 0); inner.lineTo(-hw, ySpring);
+    if (archStyle === 'segmental') inner.quadraticCurveTo(0, hTot + .06, hw, ySpring);
+    else inner.absarc(0, ySpring, hw, Math.PI, 0, true);
+    inner.lineTo(hw, 0); inner.closePath();
+    const fillM = new THREE.Mesh(new THREE.ExtrudeGeometry(inner, { depth: .028, bevelEnabled: false, curveSegments: 14 }), lam({ color: fillCol }));
+    fillM.position.set(lx, y0, .036); parent.add(fillM);
+
+    // 3) Detalles de carpintería / rejas / banderola (lz = 0.072)
+    if (mode === 'shutter') {
+      bx(parent, lx, y0, .072, .04, ySpring + r * .82, .022, '#5c3c24');      // junta central postigos
+      for (let y = y0 + .18; y < y0 + ySpring - .08; y += .14) bx(parent, lx, y, .068, w - .10, .022, .016, '#6a462c');
+    } else if (mode === 'ornateDoor' || mode === 'darkDoor') {
+      const fCol = mode === 'ornateDoor' ? '#8c6a48' : '#22262a';
+      bx(parent, lx, y0 + ySpring - .04, .076, w - .04, .07, .026, fCol);      // travesaño bajo banderola
+      bx(parent, lx, y0, .076, .055, ySpring, .026, fCol);                     // parteluz central
+      for (const sx of [-hw * .52, hw * .52]) {
+        bx(parent, lx + sx, y0 + .06, .072, hw * .72, .68, .024, fCol);        // tablero inferior de madera
+        bx(parent, lx + sx, y0 + .78, .070, hw * .68, ySpring - .88, .02, '#283138'); // vidrio oscuro
+      }
+      // reja fina de hierro sobre las hojas y rayos en la banderola semicircular
+      for (let x = -hw + .14; x <= hw - .12; x += .18) bx(parent, lx + x, y0 + .78, .082, .018, ySpring - .86, .018, '#1e2226');
+      for (let k = 1; k <= 4; k++) {
+        const ang = (k / 5) * Math.PI;
+        poleIn(parent, [lx, y0 + ySpring, .080], [lx + Math.cos(ang) * (hw - .04), y0 + ySpring + Math.sin(ang) * (r - .04), .080], .014, '#1e2226');
+      }
+    } else if (mode === 'barredWin') {
+      const barH = archStyle === 'segmental' ? (ySpring - .02) : (ySpring + r * .52);
+      for (let x = -hw + .14; x <= hw - .12; x += .16) bx(parent, lx + x, y0 + .04, .080, .02, barH, .02, '#1d2024');
+      for (let y = y0 + .32; y < y0 + ySpring - .06; y += .42) bx(parent, lx, y, .080, w - .06, .022, .02, '#1d2024');
+    } else if (mode === 'barnDoor') {
+      bx(parent, lx, y0, .076, .06, ySpring + r * .78, .026, '#4d301d');
+      for (let x = -hw + .18; x <= hw - .16; x += .20) bx(parent, lx + x, y0 + .04, .068, .025, ySpring + r * .36, .016, '#5c3b24');
+      for (const py of [.55, 1.75]) bx(parent, lx, y0 + py, .076, w - .12, .08, .022, '#5c3b24');
+    } else if (mode === 'blindVent') {
+      bx(parent, lx, y0 + .42, .074, .48, .28, .03, '#4e4c48');
+    } else if (mode === 'blindAC') {
+      bx(parent, lx, y0 + 1.05, .22, .86, .56, .34, '#e2e0d8');
+      cylIn(parent, lx - .14, y0 + 1.33, .40, .20, .03, '#52565a', Math.PI / 2).rotation.set(Math.PI / 2, 0, 0);
+      for (const sx of [-.34, .34]) bx(parent, lx + sx, y0 + 1.00, .14, .04, .05, .28, '#8a8c90');
+    }
+  };
+
+  // =========================================================================
+  // 1) VEREDAS, PARQUE DE BV. FERROCARRIL Y CORDÓN 3D (CERO Z-FIGHTING!)
+  // =========================================================================
+  // Pasto interior de los lotes (x = -56 .. -22.2, z = 82 .. 139.5)
+  fillPoly([[-53.5, 84.0], [-22.2, 84.0], [-22.2, 139.5], [-52.6, 139.5], ptBF(15.0, D_FAC), ptBF(53.5, D_FAC), [-41.4, 90.8]], .065, '#6a9442');
+
+  // Vereda Catamarca norte (x = -65.8 .. -22.2, z = 139.5 .. 142.86 — entradas rebajadas en CAR_OPEN llegan limpias al asfalto z = 143.00!)
+  flat.rect(-65.8, 139.5, -22.2, 142.86, .2052, '#6f9a47');
+  flat.rect(-32.4, 139.5, -22.2, 140.95, .2076, '#9c786c');    // veredita de baldosas rojizas desgastadas frente a "SE VENDE" y anexo blanco (bf1)
+  flat.rect(-35.1, 139.5, -32.3, 143.00, .2082, '#c6bfb2');    // entrada vehicular de hormigón del lote alambrado (bf2, sin franja verde!)
+  flat.rect(-41.8, 139.5, -39.2, 143.00, .2078, '#9e9688');    // huella de tierra/ladrillo junto a la casa rosa (bf3, sin franja verde!)
+
+  // Gran vereda parque verde de Bv. Ferrocarril (detiene 2 cm detrás del cordón 3D en todo el tramo y curva norte!)
+  const parkPoly = [
+    ptBF(5.45, 4.68), ptBF(53.5, 4.68), [-51.94, 95.6], [-51.94, 90.9], [-52.94, 88.1], [-55.98, 84.25],
+    [-53.0, 79.0], [-46.5, 84.5], [-41.2, 90.8], ptBF(53.5, D_FAC + .3), ptBF(15.0, D_FAC + .3), [-52.6, 139.5], [-65.8, 139.5], [-65.8, 142.86]
+  ];
+  fillPoly(parkPoly, .2050, '#769146');
+
+  // Parches sutiles de hojas secas otoñales bajo los plátanos de Bv. Ferrocarril (claramente por encima del pasto para cero rasado!)
+  for (const [sl, dl, sw, dw] of [
+    [17, 6.4, 5.2, 2.4], [24, 7.8, 5.8, 2.8], [32, 6.8, 6.5, 2.8], [40, 8.2, 7.0, 3.0], [47, 6.6, 6.2, 2.6], [55, 7.6, 5.5, 2.6]
+  ]) {
+    const a = ptBF(sl - sw / 2, dl - dw / 2), b = ptBF(sl + sw / 2, dl - dw / 2);
+    const c = ptBF(sl + sw / 2, dl + dw / 2), d = ptBF(sl - sw / 2, dl + dw / 2);
+    flat.quad(a, b, c, d, .2074, '#9e8452');
+  }
+
+  // Caminito recto de hormigón desde la puerta principal de la casona (s = 30.9) hasta el cordón de Bv. Ferrocarril (bf7.jpg!)
+  flat.quad(ptBF(30.35, 4.70), ptBF(31.45, 4.70), ptBF(31.45, D_FAC), ptBF(30.35, D_FAC), .2088, '#cbc5b8');
+  // Caminito diagonal de hormigón desde la ochava de CCA hasta la esquina de Catamarca & Bv. Ferrocarril (bf4.jpg!)
+  flat.quad([-53.6, 138.1], [-54.4, 137.3], [-59.4, 142.84], [-58.0, 142.84], .2088, '#cbc5b8');
+
+  // Cordón 3D continuo a lo largo de Bv. Ferrocarril lado este (d = 4.52..4.66, h = 0.112) + cordón amarillo en la esquina de Catamarca (bf4!)
+  const addCurbSeg = (pA, pB, col = '#c8c3b8') => {
+    const dx2 = pB[0] - pA[0], dz2 = pB[1] - pA[1], len = Math.hypot(dx2, dz2);
+    const cg = group((pA[0] + pB[0]) / 2, (pA[1] + pB[1]) / 2, Math.atan2(dx2, dz2));
+    bx(cg, 0, 0, 0, .14, .112, len, col);
+  };
+  addCurbSeg(ptBF(5.45, 4.59), ptBF(10.8, 4.59), '#d9b536');   // cordón amarillo esquina Bv. FC (bf4)
+  addCurbSeg(ptBF(10.8, 4.59), ptBF(53.5, 4.59), '#c8c3b8');   // cordón hormigón Bv. FC recto
+  addCurbSeg(ptBF(53.5, 4.59), [-52.04, 95.6], '#c8c3b8');     // empalme continuo hacia curva norte (cero cuña verde!)
+  addCurbSeg([-52.04, 95.6], [-52.04, 90.9], '#c8c3b8');       // curva norte tramo 1
+  addCurbSeg([-52.04, 90.9], [-53.04, 88.1], '#c8c3b8');       // curva norte transición
+  addCurbSeg([-53.04, 88.1], [-56.10, 84.2], '#c8c3b8');       // curva norte tramo 2
+  bx(g, -61.0, .01, 142.94, 9.6, .112, .14, '#d9b536');        // cordón amarillo esquina sobre Catamarca (bf4)
+
+  // =========================================================================
+  // 2) CATAMARCA NORTE (bf1, bf2, bf3): ANEXO BLANCO, CASA "SE VENDE", LOTE ALAMBRADO + RUINA Y CASA ROSA
+  // =========================================================================
+
+  // ---- 2A) Anexo bajo blanco descascarado con puerta blanca vidriada (x = -22.2 .. -25.8, z = 132.0 .. 139.5, bf1.jpg) ----
+  {
+    const AW = '#ecebe6';
+    bx(g, -24.0, 0, 135.58, 3.6, 2.68, 7.16, AW);
+    frontBandCat(139.5, .34, 0, 2.68, -25.8, -22.2, [[-25.55, -24.65, .05, 2.24]], AW);
+    // textura de revoque blanco descascarado al pie derecho del anexo (bf1)
+    { const pm = new THREE.Mesh(new THREE.PlaneGeometry(2.42, 2.65), lam({ map: texWhitePeel }));
+      pm.position.set(-23.42, 1.33, 139.528); g.add(pm); }
+    // puerta estrecha blanca con paño superior vidriado oscuro (bf1)
+    bx(g, -25.10, .05, 139.22, .88, 2.18, .06, '#f4f4f0');
+    bx(g, -25.10, .92, 139.26, .64, 1.18, .03, '#2d3740');
+    bx(g, -25.10, .14, 139.26, .64, .68, .03, '#e4e3de');
+    // termotanque/tanque chico asomando atrás en el techo (bf1)
+    cylIn(g, -24.2, 3.15, 135.2, .38, .95, '#d6d8da');
+    addCol(-25.8, 132.0, -22.2, 139.6);
+    mapRects.push([-25.8, 132.0, -22.2, 139.5, AW]);
+  }
+
+  // ---- 2B) Casa clásica beige "SE VENDE" (x = -25.8 .. -32.4, z = 128.0 .. 139.5, h = 4.18 m, bf1 y bf2) ----
+  {
+    const BG = '#dcd3c4', ZOC = '#b7ab98', MLD = '#cfc4b2';
+    bx(g, -29.1, 0, 133.55, 6.6, 4.18, 11.10, BG);
+    frontBandCat(139.5, .40, 0, 4.18, -32.4, -25.8, [
+      [-31.65, -30.15, .78, 1.94], [-29.50, -28.55, .05, 2.26], [-28.00, -26.45, .78, 1.98]
+    ], BG);
+    // zócalo taupe bajo continuo (entre aberturas y a los lados)
+    for (const [xa, xb] of [[-32.4, -29.52], [-28.53, -25.8]]) bx(g, (xa + xb) / 2, 0, 139.53, xb - xa, .72, .05, ZOC);
+    // molduras horizontales clásicas, pilastra derecha + media pilastra izquierda + remate superior derecho (bf1 & bf2)
+    bx(g, -29.1, 3.30, 139.54, 6.62, .12, .08, MLD);
+    bx(g, -29.1, 3.74, 139.55, 6.66, .18, .12, MLD);
+    bx(g, -29.1, 3.96, 139.54, 6.64, .22, .10, '#8f8474');
+    bx(g, -26.02, .72, 139.53, .42, 3.24, .06, MLD);
+    bx(g, -26.02, 4.18, 139.46, .48, .28, .28, '#9c907e');      // pequeño remate elevado en esquina derecha (bf1)
+    bx(g, -31.10, 2.15, 139.53, .44, 1.25, .06, MLD);
+    // pared oeste de LADRILLO VISTO desgastado mirando al lote baldío (bf2.jpg!)
+    { const wm = new THREE.Mesh(new THREE.PlaneGeometry(11.4, 4.16), lam({ map: texTanBrick }));
+      wm.rotation.y = -Math.PI / 2; wm.position.set(-32.425, 2.08, 133.75); g.add(wm); }
+    // ventana izquierda tapiada/postigos marrón rojizo (x = -30.9, bf1 & bf2)
+    bx(g, -30.90, .78, 139.18, 1.46, 1.14, .08, '#935946');
+    for (let y = .86; y < 1.88; y += .10) bx(g, -30.90, y, 139.23, 1.42, .025, .02, '#754232');
+    // puerta central madera oscura (x = -29.02, bf2)
+    bx(g, -29.02, .05, 139.16, .92, 2.18, .08, '#4e483c');
+    bx(g, -29.02, 1.38, 139.21, .68, .66, .03, '#333a40');
+    // ventana derecha con persiana/vidrio (x = -27.22, bf1)
+    bx(g, -27.22, .78, 139.18, 1.50, 1.18, .08, '#6a5d52');
+    for (let y = .88; y < 1.90; y += .12) bx(g, -27.22, y, 139.23, 1.46, .02, .02, '#9a8e82');
+    // cartel "SE VENDE" arriba de la ventana derecha (bf1 & bf2!)
+    { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128; const c = cv.getContext('2d');
+      c.fillStyle = '#f5f4ef'; c.fillRect(0, 0, 256, 128);
+      c.strokeStyle = '#c83430'; c.lineWidth = 6; c.strokeRect(4, 4, 248, 120);
+      c.fillStyle = '#c42220'; c.textAlign = 'center'; c.font = 'bold 46px Arial'; c.fillText('SE VENDE', 128, 56);
+      c.fillStyle = '#33363a'; c.font = 'bold 20px Arial'; c.fillText('03460 - 15697719', 128, 88); c.fillText('03460 - 15489763', 128, 112);
+      const tx2 = new THREE.CanvasTexture(cv); tx2.colorSpace = THREE.SRGBColorSpace;
+      const sm = new THREE.Mesh(new THREE.PlaneGeometry(.92, .46), lam({ map: tx2 }));
+      sm.position.set(-27.22, 2.34, 139.535); g.add(sm); }
+    // moto oscura 110cc estacionada en la vereda frente a la casa (bf1 & bf2)
+    { const mg = group(-29.3, 140.5, 1.45);
+      const yb = .21;
+      for (const wz of [-.46, .46]) { const wh = new THREE.Mesh(new THREE.TorusGeometry(.25, .055, 6, 12), lam({ color: 0x202224 })); wh.rotation.y = Math.PI / 2; wh.position.set(0, yb + .25, wz); mg.add(wh); }
+      bx(mg, 0, yb + .34, 0, .26, .28, 1.02, '#222830');
+      bx(mg, 0, yb + .62, -.12, .25, .12, .50, '#181a1d');
+      bx(mg, 0, yb + .58, .36, .22, .36, .18, '#283448');
+      poleIn(mg, [-.24, yb + .90, .34], [.24, yb + .90, .34], .02, '#222426'); }
+    addCol(-32.4, 128.0, -25.8, 139.6);
+    mapRects.push([-32.4, 128.0, -25.8, 139.5, BG]);
+  }
+
+  // ---- 2C) Lote abierto con portón oxidado, alambrado y casona vieja/ruina al fondo con tanque elevado (x = -32.4 .. -41.8, bf2 y bf3) ----
+  {
+    flat.rect(-41.8, 128.5, -32.4, 139.5, .088, '#baa88e');      // patio de tierra apisonada (sobre pasto interior)
+    // portón oxidado de hierro en la entrada derecha (x = -32.4 .. -35.0, z = 139.5)
+    rejaCat(-35.0, -32.42, 139.5, .05, 1.55, '#6b4836', .24);
+    bx(g, -33.7, .82, 139.5, 2.58, .035, .035, '#6b4836');
+    // alambrado con postes de madera y tejido translúcido (x = -35.0 .. -41.6)
+    for (const px of [-35.0, -37.2, -39.4, -41.5]) bx(g, px, 0, 139.5, .12, 1.55, .12, '#69533e');
+    { const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128; const c = cv.getContext('2d');
+      c.clearRect(0, 0, 128, 128); c.strokeStyle = 'rgba(135,130,122,0.82)'; c.lineWidth = 3;
+      for (let d = -128; d <= 256; d += 18) {
+        c.beginPath(); c.moveTo(d, 0); c.lineTo(d + 128, 128); c.stroke();
+        c.beginPath(); c.moveTo(d, 128); c.lineTo(d + 128, 0); c.stroke();
+      }
+      const wt = new THREE.CanvasTexture(cv); wt.wrapS = wt.wrapT = THREE.RepeatWrapping; wt.repeat.set(5, 1.2);
+      const wm = new THREE.Mesh(new THREE.PlaneGeometry(6.5, 1.42), new THREE.MeshLambertMaterial({ map: wt, transparent: true, side: THREE.DoubleSide }));
+      wm.position.set(-38.25, .74, 139.5); g.add(wm); }
+    addCol(-41.6, 139.35, -32.4, 139.65);
+
+    // casona/ruina vieja en el fondo del lote (z = 128.5, x = -41.8 .. -32.4, bf2 & bf3)
+    bx(g, -37.1, 0, 127.0, 9.4, 3.35, 3.0, '#b9b4aa');
+    { const rm = new THREE.Mesh(new THREE.PlaneGeometry(9.38, 3.32), lam({ map: texRuinWall }));
+      rm.position.set(-37.1, 1.67, 128.53); g.add(rm); }
+    bx(g, -39.8, .05, 128.56, 1.25, 2.20, .06, '#235e40');       // abertura con lona/puerta verde oscuro (bf2 & bf3)
+    bx(g, -36.5, .05, 128.56, 1.15, 2.45, .06, '#23201e');       // pasillo oscuro abierto
+    // tanque de agua gris elevado sobre 4 patas en el fondo del lote (bf3 derecha!)
+    for (const [lx, lz] of [[-34.4, 128.0], [-33.6, 128.0], [-34.4, 128.8], [-33.6, 128.8]]) poleIn(g, [lx, 3.35, lz], [lx, 4.15, lz], .05, '#787672');
+    bx(g, -34.0, 4.15, 128.4, 1.05, .95, 1.05, '#9d9a92');
+    // balaustrada vieja asomando atrás + arboleda densa verde oscura detrás de la ruina (bf2 & bf3)
+    for (let x = -40.8; x <= -35.0; x += .36) bx(g, x, 3.35, 126.5, .10, .62, .12, '#aba498');
+    bx(g, -37.9, 3.96, 126.5, 6.2, .10, .18, '#aba498');
+    for (const [tx2, tz2, s, col] of [
+      [-34.2, 125.0, 1.45, '#345824'], [-37.5, 124.2, 1.55, '#2d4e20'], [-40.5, 125.5, 1.30, '#3d6329']
+    ]) { trunks.add(tx2, 0, tz2, .22 * s, 2.5 * s, .22 * s, 0, '#5a4634'); crowns.add(tx2, 2.5 * s + 1.4 * s, tz2, 2.2 * s, 1.9 * s, 2.2 * s, tx2, col); }
+    addCol(-41.8, 125.5, -32.4, 128.6);
+  }
+
+  // ---- 2D) Casa clásica rosa oscuro y blanca sobre Catamarca (x = -41.8 .. -48.8, z = 131.8 .. 139.5, h = 4.18 m, bf3 y bf4) ----
+  {
+    const BLUSH = '#e5dce0', PINK = '#c75b74', PARAP = '#8b7b76';
+    bx(g, -45.3, 0, 135.65, 7.0, 4.18, 7.70, BLUSH);
+    // pared lateral este blanqueada que da al terreno baldío + puerta lateral (bf2 izquierda!)
+    bx(g, -41.78, 0, 135.65, .06, 3.45, 7.66, '#dcdbd6');
+    bx(g, -41.74, .05, 132.9, .06, 2.15, .95, '#665346');
+    // zócalo rosa, 3 pilastras rosa, ancha faja/entablamento rosa y remate superior de ladrillo desgastado (bf3!)
+    bx(g, -45.3, 0, 139.53, 7.0, .66, .06, PINK);
+    for (const px of [-42.02, -45.30, -48.58]) bx(g, px, .66, 139.54, .44, 2.60, .09, PINK);
+    bx(g, -45.3, 3.24, 139.55, 7.02, .62, .11, PINK);
+    bx(g, -45.3, 3.86, 139.54, 7.04, .32, .12, PARAP);
+    // 2 arcos moldurados en rosa (izq: ventana alta con reja negra; der: arco ciego blanco con ventanita chica abajo, bf3!)
+    { const pg = group(-45.3, 139.5, 0);
+      addArch(pg, -1.70, .66, 1.24, 2.34, PINK, '#282c30', 'barredWin', 'pointedRim');
+      addArch(pg, 1.65, .66, 1.26, 2.34, PINK, '#e2dce0', 'blindVent', 'pointedRim'); }
+    // antena satelital negra chiquita en la unión con la esquina amarilla (bf3 & bf4)
+    bx(g, -48.72, 2.72, 139.72, .38, .38, .08, '#262a2e');
+    // poste de madera de luz en la vereda (bf3 & bf4)
+    poles.add(-47.3, 0, 140.7, .18, 7.6, .18, 0, '#726250');
+    bx(g, -47.3, 7.1, 140.7, 1.4, .12, .12, '#625242');
+    addCol(-48.8, 131.8, -41.8, 139.6);
+    mapRects.push([-48.8, 131.8, -41.8, 139.5, PINK]);
+  }
+
+  // =========================================================================
+  // 3) ESQUINA CATAMARCA & BV. FERROCARRIL: "CCA Centro Cristiano de Adoración" (bf4 y bf5)
+  // =========================================================================
+  {
+    const YEL = '#e4d898', YELM = '#cfc282', ZG = '#6c6d72', ZGD = '#515054';
+    const pCatE = [-48.8, 139.5], pCatW = [-52.6, 139.5], pBfS = ptBF(15.0, D_FAC), pBfN = ptBF(22.0, D_FAC);
+    // Volumen pentagonal 100% convexo, monolítico y sin solapes con la casa rosa ni la casa blanca!
+    const ccaFoot = [pCatE, pCatW, pBfS, pBfN, [-48.8, 130.83]];
+    extrudePoly(ccaFoot, 0, 4.18, YEL);
+    extrudePoly(ccaFoot, 4.18, .08, '#9e9784');
+    // A) Frente sobre Catamarca (x = -48.8 .. -52.6, z = 139.5, bf4)
+    bx(g, -50.7, 0, 139.53, 3.80, .66, .06, ZG);
+    bx(g, -50.7, 3.74, 139.55, 3.82, .22, .12, YELM);
+    bx(g, -50.7, 3.96, 139.54, 3.82, .22, .10, '#968c74');
+    bx(g, -48.95, .66, 139.53, .30, 3.10, .07, YELM);
+    // ventana con persiana metálica enrollable gris clara cerrada (bf4!)
+    bx(g, -50.85, .88, 139.53, 1.82, 1.66, .06, '#a9a69d');
+    bx(g, -50.85, .94, 139.57, 1.68, 1.54, .03, '#cbc8bf');
+    for (let y = 1.02; y < 2.46; y += .09) bx(g, -50.85, y, 139.595, 1.66, .018, .012, '#9e9b93');
+
+    // B) Ochava diagonal ([-52.6, 139.5] -> ptBF(15.0, D_FAC), L = 3.98 m, bf4.jpg!)
+    { const odx = pBfS[0] - pCatW[0], odz = pBfS[1] - pCatW[1], oL = Math.hypot(odx, odz);
+      // normal exterior (hacia SO): (odz/oL, -odx/oL) = (-0.80, +0.59)
+      const og = group((pCatW[0] + pBfS[0]) / 2, (pCatW[1] + pBfS[1]) / 2, Math.atan2(odz, -odx));
+      bx(og, 0, 3.74, .06, oL + .08, .22, .12, YELM);
+      bx(og, 0, 3.96, .05, oL + .08, .22, .10, '#968c74');
+      // puerta doble vidriada con reja romboidal negra y escudo blanco (bf4!)
+      bx(og, 0, .05, .04, 1.98, 2.40, .07, '#22262a');
+      bx(og, 0, .10, .08, 1.82, 2.28, .03, '#3b444c');
+      bx(og, .12, .10, .10, .05, 2.28, .02, '#e2e4e6');
+      for (let x = -.85; x <= .85; x += .20) bx(og, x, .10, .105, .02, 2.28, .02, '#1d2024');
+      for (let y = .40; y <= 2.20; y += .32) bx(og, 0, y, .105, 1.80, .02, .02, '#1d2024');
+      bx(og, 0, 2.52, .18, 2.55, .10, .34, '#c8bc82');          // visera delgada sobre la entrada
+      // cartel violeta "CCA Centro Cristiano de Adoración" con escudo (bf4.jpg!)
+      const cv = document.createElement('canvas'); cv.width = 512; cv.height = 176; const c = cv.getContext('2d');
+      c.fillStyle = '#583072'; c.fillRect(0, 0, 512, 176);
+      c.fillStyle = '#ffffff'; c.font = 'bold 54px Arial'; c.fillText('CCA', 26, 98);
+      c.font = 'bold 26px Arial'; c.fillText('Centro Cristiano', 152, 74);
+      c.font = '24px Arial'; c.fillText('de Adoración', 152, 108);
+      c.font = '13px Arial'; c.fillStyle = '#ddd2e8'; c.fillText('Peyrano · Santa Fe', 152, 140);
+      // escudo blanco a la derecha
+      c.strokeStyle = '#ffffff'; c.lineWidth = 5; c.beginPath();
+      c.moveTo(410, 44); c.lineTo(466, 44); c.lineTo(466, 96); c.quadraticCurveTo(438, 138, 410, 96); c.closePath(); c.stroke();
+      c.beginPath(); c.moveTo(438, 56); c.lineTo(438, 114); c.moveTo(422, 76); c.lineTo(454, 76); c.stroke();
+      const tx2 = new THREE.CanvasTexture(cv); tx2.colorSpace = THREE.SRGBColorSpace;
+      const bm = new THREE.Mesh(new THREE.PlaneGeometry(2.85, .96), lam({ map: tx2 }));
+      bm.position.set(0, 3.22, .10); og.add(bm);
+    }
+
+    // C) Frente sobre Bv. Ferrocarril (s = 15.0 .. 22.0, L = 7.0 m, bf5.jpg!)
+    { const mid = ptBF(18.5, D_FAC);
+      const fg = group(mid[0], mid[1], ryBF);
+      bx(fg, 0, 0, .035, 7.0, .68, .06, ZGD);                  // zócalo gris oscuro (bf5)
+      bx(fg, 0, 3.68, .06, 7.02, .22, .12, YELM);
+      bx(fg, 0, 3.92, .05, 7.02, .24, .10, '#968c74');
+      for (const lx of [-3.32, -.15, 3.30]) bx(fg, lx, .68, .045, .36, 3.00, .08, YELM);
+      // paño derecho/sur (lx = +1.65): arco ciego con unidad exterior de aire acondicionado (bf5!)
+      addArch(fg, 1.65, .68, 1.38, 2.25, YELM, '#dcd090', 'blindAC', 'round');
+      // paño izquierdo/norte (lx = -1.65): puerta alta arqueada oscura de hierro y vidrio (bf5!)
+      addArch(fg, -1.65, .05, 1.42, 2.90, YELM, '#1e2428', 'darkDoor', 'round');
+    }
+    addCol(-54.8, 130.0, -48.8, 139.6);
+    mapRects.push([-54.8, 130.2, -48.8, 139.5, YEL]);
+  }
+
+  // =========================================================================
+  // 4) CASA BAJA BLANCA CON ZÓCALO ROSA SOBRE BV. FERROCARRIL (s = 22.0 .. 29.6, L = 7.6 m, h = 3.25 m, bf5 y bf6)
+  // =========================================================================
+  {
+    const WH = '#f1f0eb', ZROSA = '#c68992', D_WH = 6.0;
+    const mid = ptBF(25.8, D_FAC);
+    const wg = group(mid[0], mid[1], ryBF);
+    bx(wg, 0, 0, -D_WH / 2, 7.6, 3.25, D_WH, WH);
+    bx(wg, 0, 3.12, .03, 7.62, .13, .08, '#d4d0c8');           // remate superior sutil
+    // zócalo rosa continuo con cortes en las 2 puertas (lx = +3.15 y lx = -0.20)
+    for (const [xa, xb] of [[-3.8, -1.25], [.85, 2.68], [3.62, 3.80]]) bx(wg, (xa + xb) / 2, 0, .035, xb - xa, .62, .06, ZROSA);
+    // 1) puertita crema derecha junto a CCA (lx = +3.15, bf5 & bf6)
+    bx(wg, 3.15, .05, .04, .88, 2.18, .06, '#e6e2d8');
+    bx(wg, 3.15, 1.05, .075, .56, .95, .02, '#4a5258');
+    // 2) ventana horizontal derecha con persiana/reja clara (lx = +1.70, bf5 & bf6)
+    bx(wg, 1.70, 1.02, .04, 1.38, 1.12, .06, '#b8b4aa');
+    bx(wg, 1.70, 1.08, .075, 1.24, 1.00, .02, '#d8d4ca');
+    for (let y = 1.16; y < 2.04; y += .10) bx(wg, 1.70, y, .092, 1.22, .016, .012, '#9a968e');
+    // 3) porche/alero central remetido con puerta blanca y ventanitas laterales (lx = -0.20, bf5 & bf6!)
+    bx(wg, -.20, .05, .04, 2.04, 2.22, .06, '#3b3734');        // sombra interior del nicho
+    bx(wg, -.20, .05, .075, .82, 2.15, .04, '#f4f4f0');        // puerta blanca central
+    bx(wg, -.20, 1.48, .10, .54, .52, .02, '#3a444c');
+    for (const sx of [-.72, .72]) {
+      bx(wg, -.20 + sx, .62, .075, .44, 1.50, .03, '#4e463e');
+      bx(wg, -.20 + sx, 0, .075, .44, .62, .04, ZROSA);
+    }
+    // 4) ventana horizontal izquierda (lx = -2.35, bf6)
+    bx(wg, -2.35, 1.02, .04, 1.44, 1.12, .06, '#b8b4aa');
+    bx(wg, -2.35, 1.08, .075, 1.30, 1.00, .02, '#e2dfd6');
+    for (let y = 1.16; y < 2.04; y += .10) bx(wg, -2.35, y, .092, 1.28, .016, .012, '#a8a49c');
+    // bicicleta apoyada contra la pared cerca de la unión con CCA (lx = +3.65, bf5 & bf6!)
+    { const bg = new THREE.Group(); bg.position.set(3.55, .21, .35); bg.rotation.y = .15; wg.add(bg);
+      for (const bx2 of [-.42, .42]) { const wh = new THREE.Mesh(new THREE.TorusGeometry(.28, .032, 6, 12), lam({ color: 0x202224 })); wh.position.set(bx2, .28, 0); bg.add(wh); }
+      poleIn(bg, [-.42, .28, 0], [0, .62, 0], .02, '#2d7a42');
+      poleIn(bg, [0, .62, 0], [.36, .66, 0], .02, '#2d7a42');
+      poleIn(bg, [.42, .28, 0], [.32, .78, 0], .02, '#2d7a42');
+      poleIn(bg, [-.05, .32, 0], [0, .68, 0], .02, '#2d7a42'); }
+    colLocal(wg, -3.8, -D_WH, 3.8, .1, WH);
+  }
+
+  // =========================================================================
+  // 5) GRAN CASONA COLONIAL HISTÓRICA CON BALAUSTRADA DE LADRILLO ROJO (s = 29.6 .. 50.6, L = 21.0 m, bf6..bf9)
+  // =========================================================================
+  {
+    const CAS = '#dfd4bc', ZOC = '#b5a78e', MLD = '#cfc2a6', LADR = '#a44d37', LADRO = '#853c2a', BAL = '#dad0b8';
+    const L_CAS = 21.0, D_CAS = 8.4, H_CAS = 4.25;
+    const mid = ptBF(40.1, D_FAC);
+    const cg = group(mid[0], mid[1], ryBF);
+    bx(cg, 0, 0, -D_CAS / 2, L_CAS, H_CAS, D_CAS, CAS);
+    // zócalo clásico continuo (lz = 0..0.030, detrás de los arcos lz = 0.036 para cero solape en puertas!) + ladrillo descascarado
+    bx(cg, 0, 0, .015, L_CAS, .68, .030, ZOC);
+    for (const lx of [-2.4, -4.8, 1.2]) bx(cg, lx, .05, .034, 1.35, .52, .014, '#9a5842');
+    // 9 pilastras clásicas dividiendo en 8 paños iguales (2.625 m c/u) + cornisa escalonada proyectada (y = 3.76..4.25)
+    const bayW = L_CAS / 8;
+    for (let k = 0; k <= 8; k++) {
+      const px = L_CAS / 2 - k * bayW;
+      const pw = (k === 0 || k === 8) ? .34 : .38;
+      const pxAdj = k === 0 ? px - pw / 2 : k === 8 ? px + pw / 2 : px;
+      bx(cg, pxAdj, .68, .045, pw, 3.10, .09, MLD);
+      bx(cg, pxAdj, 3.58, .065, pw + .12, .16, .13, MLD);      // capitel de pilastra
+    }
+    bx(cg, 0, 3.76, .06, L_CAS + .06, .14, .14, MLD);
+    bx(cg, 0, 3.90, .10, L_CAS + .12, .18, .22, '#c8ba9e');
+    bx(cg, 0, 4.08, .06, L_CAS + .08, .17, .14, MLD);
+
+    // BALAUSTRADA DE LADRILLO ROJO Y BALUSTRES CREMA EN TODA LA AZOTEA (y = 4.25 .. 5.28, bf6..bf9!)
+    bx(cg, 0, H_CAS, -.14, L_CAS, .18, .28, LADR);             // base corrida de ladrillo
+    for (let k = 0; k <= 8; k++) {
+      const px = L_CAS / 2 - k * bayW;
+      const pxAdj = k === 0 ? px - .22 : k === 8 ? px + .22 : px;
+      bx(cg, pxAdj, H_CAS + .18, -.14, .44, .88, .36, LADR);   // pilar cuadrado de ladrillo visto
+      bx(cg, pxAdj, H_CAS + 1.06, -.14, .54, .10, .44, LADRO); // sombrerete saliente del pilar
+    }
+    // tramos de balustres + pasamanos de ladrillo (paños 0..6 íntegros, paño 7 norte con rotura real como en bf8/bf9!)
+    for (let b = 0; b < 8; b++) {
+      const xR = L_CAS / 2 - b * bayW - .24;
+      const xL = L_CAS / 2 - (b + 1) * bayW + .24;
+      const span = xR - xL;
+      const isBroken = (b === 7);                              // último paño norte tiene el pasamanos roto (bf8 & bf9!)
+      const nBal = 8;
+      for (let i = 0; i < nBal; i++) {
+        if (isBroken && i >= 2 && i <= 5) continue;
+        const bx2 = xL + (i + .5) * (span / nBal);
+        bx(cg, bx2, H_CAS + .18, -.14, .11, .68, .13, BAL);
+        bx(cg, bx2, H_CAS + .36, -.14, .15, .28, .15, '#e2d9c4');
+      }
+      if (!isBroken) {
+        bx(cg, (xL + xR) / 2, H_CAS + .86, -.14, span + .06, .16, .30, LADR);
+      } else {
+        bx(cg, xR - .25, H_CAS + .86, -.14, .52, .16, .30, LADR);
+        bx(cg, xL + .22, H_CAS + .86, -.14, .46, .16, .30, LADR);
+      }
+    }
+
+    // 8 PAÑOS CON SUS ABERTURAS REALES (orden de sur/derecha b=0 a norte/izquierda b=7, fiel a bf6, bf7, bf8 y bf9!)
+    const bayCenter = b => L_CAS / 2 - (b + .5) * bayW;
+    // Paño 0 (sur, bf6/bf7): puerta principal doble arqueada con reja artística y banderola + cajita medidor derecha
+    addArch(cg, bayCenter(0), .05, 1.38, 3.16, MLD, '#6e523a', 'ornateDoor', 'round');
+    bx(cg, bayCenter(0) + 1.02, 1.62, .10, .48, .34, .18, '#b8a890'); // caja/buzón junto a la puerta (bf6 & bf7)
+    // Paño 1 (bf7): ventana arqueada con postigos de madera marrón
+    addArch(cg, bayCenter(1), .78, 1.24, 2.24, MLD, '#7a5438', 'shutter', 'round');
+    // Paño 2 (bf7): arco ciego revocado del mismo color crema
+    addArch(cg, bayCenter(2), .78, 1.24, 2.24, MLD, '#d2c6ac', 'blind', 'round');
+    // Paño 3 (bf7/bf8): ventana arqueada con postigos de madera desgastada
+    addArch(cg, bayCenter(3), .78, 1.24, 2.24, MLD, '#7c5539', 'shutter', 'round');
+    // Paño 4 (bf8): segunda puerta alta arqueada de madera oscura con banderola
+    addArch(cg, bayCenter(4), .05, 1.26, 3.12, MLD, '#4d3a2c', 'ornateDoor', 'round');
+    // Paño 5 (bf8): ventana arqueada con postigos marrones
+    addArch(cg, bayCenter(5), .78, 1.20, 2.20, MLD, '#7e583b', 'shutter', 'round');
+    // Paño 6 (bf8): ventana ancha de arco rebajado con madera oscura y reja negra
+    addArch(cg, bayCenter(6), 1.02, 1.62, 1.48, MLD, '#463326', 'barredWin', 'segmental');
+    // Paño 7 (norte, bf8/bf9): gran portón arqueado de madera rústica (cochera/galpón)
+    addArch(cg, bayCenter(7), .05, 1.84, 2.84, MLD, '#754e35', 'barnDoor', 'round');
+
+    colLocal(cg, -L_CAS / 2, -D_CAS, L_CAS / 2, .12, CAS);
+    mapLabels.push([mid[0] + 4, mid[1], 'Casona Bv. Ferrocarril']);
+  }
+
+  // =========================================================================
+  // 6) PORTÓN DE CHAPA GRIS + TAPIAL PREMOLDEADO GRIS + CIERRE NORTE E INTERIOR (s = 50.6 .. 62.5+, bf9.jpg)
+  // =========================================================================
+  // Helper para tapial premoldeado de placas horizontales de hormigón entre columnas H cada 2 m (bf9.jpg)
+  const addPrefabWall = (pA, pB, h = 2.38) => {
+    const dx2 = pB[0] - pA[0], dz2 = pB[1] - pA[1], len = Math.hypot(dx2, dz2);
+    const pg = group((pA[0] + pB[0]) / 2, (pA[1] + pB[1]) / 2, Math.atan2(dx2, dz2));
+    bx(pg, 0, 0, 0, .14, h, len, '#c2c4c2');
+    for (let y = .46; y < h - .1; y += .46) bx(pg, 0, y, 0, .165, .025, len, '#96999c');
+    const nCol = Math.max(1, Math.round(len / 2.0));
+    for (let i = 0; i <= nCol; i++) {
+      const z = -len / 2 + (i / nCol) * len;
+      bx(pg, 0, 0, z, .22, h + .04, .18, '#9da0a4');
+    }
+    colLocal(pg, -.15, -len / 2, .15, len / 2, '#b6b8b6');
+  };
+
+  // A) Portón de chapa gris acanalada (s = 50.6 .. 53.5, L = 2.9 m, h = 2.28 m, pegado sin rendijas a la casona y al tapial!)
+  { const mid = ptBF(52.05, D_FAC);
+    const gg = group(mid[0], mid[1], ryBF);
+    bx(gg, 0, 0, -.06, 2.92, 2.28, .10, '#8d949a');
+    for (let lx = -1.38; lx <= 1.38; lx += .14) bx(gg, lx, 0, .01, .035, 2.26, .03, '#6e757b');
+    bx(gg, 0, 2.26, -.04, 2.94, .05, .12, '#6c7278');
+    colLocal(gg, -1.46, -.12, 1.46, .08, '#8d949a'); }
+
+  // B) Tapial premoldeado gris recto (s = 53.5 .. 62.5) + curva hacia el fondo de La Rioja + cierre este contra casa vintage (cero rendijas!)
+  const pTap0 = ptBF(53.5, D_FAC);
+  const pTap1 = ptBF(62.5, D_FAC);                             // [-41.39, 90.78]
+  addPrefabWall(pTap0, pTap1, 2.38);
+  addPrefabWall(pTap1, [-46.5, 84.5], 2.38);                   // vuelta siguiendo la curva de Bv. Ferrocarril
+  addPrefabWall([-46.5, 84.5], [-53.5, 78.5], 2.38);           // empalme detrás de las casas de La Rioja
+  // cierre medianero este desde el tapial norte hasta el fondo de la casa vintage de Av. Centenario (x = -26.5, z = 91.5)
+  bx(g, -33.9, 0, 91.15, 15.0, 2.30, .24, '#c4c2bc');
+  addCol(-41.4, 91.0, -26.4, 91.3);
+
+  // Casa moderna baja crema/beige detrás del tapial premoldeado (asoma en bf9 izquierda!) + arboleda/palmera interna
+  bx(g, -33.8, 0, 94.8, 9.2, 3.35, 7.2, '#e2dad0');
+  bx(g, -33.8, 3.35, 94.8, 9.4, .18, 7.4, '#c8c0b4');
+  addCol(-38.4, 91.2, -29.2, 98.4);
+  mapRects.push([-38.4, 91.2, -29.2, 98.4, '#e2dad0']);
+  // auto gris claro estacionado afuera del tapial premoldeado (bf9 izquierda!) + tacho rojo junto al árbol
+  { const sc = makeCar(0xc4c8cc); sc.g.position.set(-46.8, .12, 91.2); sc.g.rotation.y = ryBF + Math.PI / 2; }
+  cylIn(g, -45.6, .35, 93.4, .26, .68, '#b8342a');
+
+  // Arbolado y palmeras del pulmón interior de la manzana (asoman por detrás de los techos en bf1, bf3, bf5 y bf9)
+  for (const [px, pz, h] of [[-38.0, 88.5, 5.2], [-34.5, 117.5, 4.6]]) {
+    palmTrunks.add(px, 0, pz, .18, h, .18, 0, '#6a5640');
+    for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; crowns.add(px + Math.cos(a) * .72, h + .25 + (k % 2) * .22, pz + Math.sin(a) * .72, .88, .16, .24, -a, '#3d6b2d'); }
+  }
+  for (const [tx2, tz2, s, col] of [
+    [-31.5, 106.5, 1.40, '#3a6128'], [-34.0, 112.0, 1.50, '#4c7532'], [-32.0, 120.5, 1.30, '#355a24'], [-44.5, 89.0, 1.35, '#466c2e']
+  ]) { trunks.add(tx2, 0, tz2, .22 * s, 2.8 * s, .22 * s, 0, '#5a4634'); crowns.add(tx2, 2.8 * s + 1.5 * s, tz2, 2.3 * s, 2.0 * s, 2.3 * s, tx2, col); }
+
+  // =========================================================================
+  // 7) PLÁTANOS OTOÑALES DE BV. FERROCARRIL, ÁRBOLES DE CATAMARCA Y MOBILIARIO URBANO (bf1..bf9)
+  // =========================================================================
+  const addPlatano = (x, z, s, k) => {
+    const th = 3.9 * s, cr = 2.4 * s * (.9 + hsh(k) * .2);
+    const autumnCols = ['#b87c36', '#c9903e', '#9e6230', '#7c7e38'];
+    trunks.add(x, 0, z, .34 * s, th, .34 * s, 0, '#b5afa4');   // tronco moteado claro típico del plátano (bf5..bf9!)
+    crowns.add(x, th + cr * .70, z, cr, cr * .90, cr, hsh(k + 3) * 6, autumnCols[k % autumnCols.length]);
+    crowns.add(x + (hsh(k + 7) - .5) * 1.3 * s, th + cr * 1.15, z + (hsh(k + 11) - .5) * 1.3 * s, cr * .72, cr * .68, cr * .72, hsh(k + 13) * 6, autumnCols[(k + 1) % autumnCols.length]);
+    addCol(x - .26 * s, z - .26 * s, x + .26 * s, z + .26 * s);
+  };
+  // Hilera fiel de plátanos y árboles en la ancha vereda parque de Bv. Ferrocarril (bf4..bf9)
+  const bfTrees = [
+    [12.8, 7.6, .88], [15.8, 10.6, 1.12], [19.8, 10.4, 1.15], [23.8, 10.6, 1.12],
+    [27.8, 10.4, 1.18], [34.2, 8.8, 1.08], [40.8, 8.6, 1.15], [44.6, 8.2, .96],
+    [50.2, 9.2, 1.22], [56.8, 8.6, 1.05], [61.2, 8.4, 1.02]
+  ];
+  bfTrees.forEach(([s, d, sc], idx) => {
+    const [wx, wz] = ptBF(s, d);
+    addPlatano(wx, wz, sc, idx + 10);
+  });
+
+  // Árboles reales sobre la vereda de Catamarca (bf1, bf2, bf3, bf4)
+  const addCatTree = (x, z, s, k) => {
+    const th = 3.2 * s, cr = 1.9 * s;
+    trunks.add(x, 0, z, .28 * s, th, .28 * s, 0, '#625242');
+    crowns.add(x, th + cr * .72, z, cr, cr * .88, cr, k, k % 2 ? '#5a7f38' : '#73823d');
+    addCol(x - .22 * s, z - .22 * s, x + .22 * s, z + .22 * s);
+  };
+  addCatTree(-23.3, 141.6, 1.02, 1);                           // árbol alto frente al anexo blanco (bf1)
+  addCatTree(-29.7, 141.6, .86, 2);                            // árbol podado frente a "SE VENDE" con balde amarillo colgado de su rama (bf1!)
+  poleIn(g, [-29.7, 2.38, 141.6], [-30.08, 2.02, 141.6], .045, '#625242');
+  poleIn(g, [-30.08, 2.02, 141.6], [-30.08, 1.84, 141.6], .012, '#3a3a3a');
+  cylIn(g, -30.08, 1.67, 141.6, .16, .34, '#e6b822');          // balde amarillo colgado de la rama del árbol (bf1!)
+  addCatTree(-36.2, 141.6, 1.05, 3);                           // árbol frente al lote alambrado (bf2)
+  addCatTree(-43.6, 141.6, .95, 4);                            // árbol frente a la casa rosa (bf3)
+  addCatTree(-50.6, 141.5, .74, 5);                            // arbolito inclinado frente a la ventana de CCA (bf3 & bf4)
+
+  // Mobiliario urbano sobre Bv. Ferrocarril (bf5, bf6, bf8, bf9): tacho gris, cartel blanco informativo y columna de alumbrado óxido
+  { const [tx3, tz3] = ptBF(24.4, 6.6);
+    cylIn(g, tx3, .30, tz3, .22, .56, '#7a7e82');              // tacho gris en el pasto (bf5 & bf6)
+    const [sx, sz] = ptBF(47.2, 6.2);
+    const sg = group(sx, sz, ryBF);
+    poleIn(sg, [0, 0, 0], [0, 2.05, 0], .03, '#8a8e92');
+    bx(sg, 0, 1.45, .03, .55, .72, .03, '#f2f2ee');            // cartelito blanco sobre poste (bf8 & bf9)
+    // farola/columna curva color óxido típica de Bv. Ferrocarril (libre entre plátanos 34.2 y 40.8!)
+    const [lx, lz] = ptBF(37.6, 5.1);
+    const lg = group(lx, lz, ryBF);
+    poleIn(lg, [0, 0, 0], [0, 6.8, 0], .065, '#b85a3a');
+    poleIn(lg, [0, 6.75, 0], [0, 7.65, 1.35], .045, '#b85a3a');
+    bx(lg, 0, 7.62, 1.55, .26, .10, .58, '#c8ccd0');
+    lampSpots.push([lx, lz]);
+    addCol(lx - .14, lz - .14, lx + .14, lz + .14);
+  }
 }
 }

@@ -57,6 +57,7 @@ const CENT_O_BRUNET_RIOJA_POLY = [[-43, -13], [-13.4, -13], [-13.4, 42.5], [-43,
 const CENT_E_BRUNET_RIOJA_POLY = [[13.0, -39.5], [42.0, -39.5], [42.0, -25.0], [38.0, -25.0], [38.0, 18.0], [46.0, 18.0], [46.0, 43.5], [13.0, 43.5]];   // Av. Centenario lado este, de Dr. Brunet hasta La Rioja (armado a mano)
 const CENT_E_RIOJA_CAT_POLY = [[13.0, 57.5], [45.0, 57.5], [45.0, 82.0], [50.0, 82.0], [50.0, 140.5], [13.0, 140.5]];   // Av. Centenario lado este, de La Rioja hasta Catamarca + vueltas por La Rioja y Catamarca (armado a mano)
 const CENT_O_RIOJA_CAT_POLY = [[-43.0, 57.5], [-13.0, 57.5], [-13.0, 140.5], [-43.0, 140.5]];   // Av. Centenario lado oeste, de La Rioja hasta Catamarca + vueltas por La Rioja y Catamarca (armado a mano)
+const BV_FC_CAT_POLY = [[-55.0, 82.0], [-38.0, 82.0], [-38.0, 141.0], [-65.0, 141.0], [-52.0, 95.0]];   // resto de la manzana Catamarca + Bv. Ferrocarril (SE VENDE, baldío, casa rosa, CCA, casa blanca, casona con balaustrada y tapial premoldeado)
 const BRUNET_N_POLY =[[-89.6, -80], [-26, -80], [-26, -55.4], [-89.6, -55.4]];   // Dr. Brunet lado norte, de la Ferretti a la esquina de Córdoba (casas armadas a mano)
 const MANZANA_BRUNET_POLY = [[-89.6, -137], [-13.5, -137], [-13.5, -55.4], [-89.6, -55.4]];   // manzana completa Dr. Brunet / Av. Centenario / Jujuy / Córdoba (frentes e interior armados a mano)
 const JUJUY_N_POLY =[[-60.8, -137], [-13.5, -137], [-13.5, -118], [-60.8, -118]];   // Jujuy lado norte, del Banco Macro a la esquina de Av. Centenario (casas armadas a mano)
@@ -89,6 +90,7 @@ const CAR_OPEN = [[8.8, -624.5, 13.7, -586],
   [8.5, -33.4, 14.2, -23.0], [8.5, -10.2, 14.2, -7.2], [8.5, 3.6, 14.2, 14.8], [8.5, 17.0, 14.2, 20.4],
   [8.5, 93.8, 14.2, 101.2], [8.5, 113.5, 14.2, 117.2],
   [-38.5, 54.0, -34.0, 59.0], [-14.2, 69.8, -8.5, 73.6], [-14.2, 76.5, -8.5, 80.2], [-14.2, 101.0, -8.5, 104.2], [-14.2, 118.4, -8.5, 122.4], [-14.2, 129.2, -8.5, 132.4],
+  [-35.2, 139.2, -32.2, 143.2], [-41.8, 139.2, -39.2, 143.2],   // entradas vehiculares sobre Catamarca (lote alambrado / casa rosa)
   // portones de Dr. Brunet lado sur (casa rosada, portón de chapa, galpón, esquina del Punto Digital)
   [-43.5, -44.5, -41, -38.5], [-53.9, -44.5, -51.4, -38.5], [-69.9, -44.5, -66.1, -38.5], [-86.1, -44.5, -83.7, -38.5],
   // portones de Córdoba lado este (portón de chapa acanalada, portón marrón, portón de reja del pasillo)
@@ -160,6 +162,7 @@ export {
   CENT_E_BRUNET_RIOJA_POLY,
   CENT_E_RIOJA_CAT_POLY,
   CENT_O_RIOJA_CAT_POLY,
+  BV_FC_CAT_POLY,
   BRUNET_N_POLY,
   MANZANA_BRUNET_POLY,
   JUJUY_N_POLY,
