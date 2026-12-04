@@ -353,7 +353,7 @@ export function buildParqueEstacion(ctx) {
     {
     const LAD = '#9c5a43', ZAN = '#56623a', HOR = '#a19d93', BL = '#f2f2ee';
     // zanja a lo largo de la calle (lado del parque, con borde de ladrillo) y del lado del descampado
-    for (const [w0, w1, lad] of [[12.6, 13.6, true], [20.4, 34.6, true], [37.6, 45, true], [61.5, 126, false]]){
+    for (const [w0, w1, lad] of [[12.6, 13.6, true], [20.4, 45, true], [61.5, 126, false]]){
       quad(5, w0, 6.4, w1, .057, ZAN); quad(5.25, w0 + .3, 6.15, w1 - .3, .059, '#46512f');
       if (lad){ B(6.55, 0, (w0 + w1) / 2, .3, .3, w1 - w0, LAD); for (let w = w0 + .5; w < w1; w += .6) B(6.55, .13, w, .31, .025, .02, '#7d4535'); }
     }
@@ -410,15 +410,10 @@ export function buildParqueEstacion(ctx) {
       const [lx, lz] = P(t - 3.4, w); lampSpots.push([lx, lz, 0, -U[0], -U[1]]); col(t - .12, w - .12, t + .12, w + .12);
     };
     farolAlto(6.95, 14.3, '#d0552a');
-    farolAlto(6.95, 29.4, '#8e9094');                               // el gris de la foto de los rieles
-    // rieles viejos de un desvío que cruzan la calle en diagonal y se pierden en el pasto, con bloques de hormigón
+    farolAlto(6.95, 29.4, '#8e9094');                               // el gris de la foto del paso a nivel
+    // cruz de San Andrés junto a la calle, antes de las vías
     {
-      const a = [-6, 31.8], b = [10, 37.6], dt = b[0] - a[0], dw = b[1] - a[1], L = Math.hypot(dt, dw), nt = -dw / L, nw = dt / L;
-      for (const s of [-.84, .84]) poleIn(g, [a[0] + nt * s, .15, -(a[1] + nw * s)], [b[0] + nt * s, .15, -(b[1] + nw * s)], .045, '#5b4a3c');
-      for (let k = 0; k <= 1; k += .09){ const t = a[0] + dt * k, w = a[1] + dw * k; if (t > 5 && t < 6.7) continue; quad(t - .35, w - 1.3, t + .35, w + 1.3, .135, '#6e6458'); }
-      for (const [t, w] of [[6.9, 34.2], [8.6, 35.6], [11.2, 36.4], [7.6, 37.9]]) B(t, 0, w, .7, .32, .45, HOR);
-      // cruz de San Andrés
-      const ct = 6.95, cw = 32.6;
+      const ct = 6.95, cw = 43.4;
       B(ct, 0, cw, .08, 2.6, .08, '#8e9094');
       for (const a2 of [Math.PI / 5, -Math.PI / 5]) Bc(ct - .06, 2.85, cw, .03, .2, 1.25, BL, a2);
     }
