@@ -1637,6 +1637,8 @@ function update(dt){
   const tgt = new THREE.Vector3(pos.x, pos.y + (rag.active ? .75 : (flying || ridingHeli) ? 1.85 : (driving || ridingCar) ? 1.3 : 1.6), pos.z);
   const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
   let cd = isInsideComuna() ? Math.min(dist, 5.2) : dist;   // la cámara no se mete adentro de las paredes ni atraviesa el techo de la Comuna
+  // interiores de bloques (ctx.interiors: p. ej. el galpón grande junto al comedor): cámara más cerca y techo escondido
+  { let inn = null; for (const f of (ctx.interiors || [])){ const inside = !inn && f.test(pos.x, pos.z); if (inside) inn = f; if (f._in !== inside){ f._in = inside; f.setInside(inside); } } if (inn) cd = Math.min(cd, inn.cam); }
   for (let d = 1.5; d <= cd; d += .5){
     const x = tgt.x + dir.x * d, y = tgt.y + dir.y * d, z = tgt.z + dir.z * d;
     if (!(ADMIN.on && ADMIN.noclip) && y < 7 && insideCol(x, z)){ cd = Math.max(1.2, d - .7); break; }
@@ -2287,7 +2289,7 @@ function mergeStaticMeshes(){
   if (ctx.ground) skip.add(ctx.ground);
   const cands = [];
   scene.traverse(o => {
-    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || skip.has(o) || o.children.length) return;
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || skip.has(o) || o.children.length || o.userData.noMerge) return;
     const m = o.material;
     if (!m || Array.isArray(m) || !m.isMeshLambertMaterial || m.map || m.transparent || m.vertexColors || m.alphaTest > 0 || m.opacity < 1) return;
     const g = o.geometry;
