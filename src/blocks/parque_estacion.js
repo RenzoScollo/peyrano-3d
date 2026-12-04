@@ -313,8 +313,8 @@ export function buildParqueEstacion(ctx) {
         for (const d of [-3.66, 3.66]) poleIn(g, [e, 2.4, -(AW + d)], [e - s * 1.6, 0, -(AW + d)], .04, '#e6e6e4');
         quad(Math.min(e, e + s * 7), AW - 4.5, Math.max(e, e + s * 7), AW + 4.5, .058, '#a8966a');   // pasto gastado en el arco
       };
-      arcoD(96, -1, false);                                             // hacia el Semillero, a unos 70 m del otro (satélite)
-      arcoD(28, 1, true);                                               // lado del cementerio (con palos de rugby)
+      arcoD(72, -1, false);                                             // hacia el Semillero, a unos 42 m del otro
+      arcoD(30, 1, true);                                               // lado del cementerio (con palos de rugby)
       // línea eléctrica a lo largo de la calle: postes simples y la torre doble
       const HORM = '#b9b3a6', LW = 131, TT = 42, HT = 9.6;
       const cruceta = (t, w) => {
