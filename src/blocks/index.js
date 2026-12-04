@@ -10,6 +10,7 @@ import { buildSanLuisSurOeste } from './sanluis_sur_oeste.js';
 import { buildSurTerminalQuinta } from './sur_terminal_quinta.js';
 import { buildHogarSurBolivar } from './hogar_sur_bolivar.js';
 import { buildComedorFerroviario } from './comedor_ferroviario.js';
+import { buildSemilleroMaipu } from './semillero_maipu.js';
 
 export function buildAllBlocks(ctx) {
   buildNorteIriondoShell(ctx);
@@ -23,4 +24,5 @@ export function buildAllBlocks(ctx) {
   buildSurTerminalQuinta(ctx);
   buildHogarSurBolivar(ctx);
   buildComedorFerroviario(ctx);
+  buildSemilleroMaipu(ctx);
 }

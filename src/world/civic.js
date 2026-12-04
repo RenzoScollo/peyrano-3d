@@ -1,7 +1,7 @@
 // Edificios cívicos centrales (Parroquia, Escuela 186, Córdoba×Lavalle, Museo, Bomberos, Comuna, Banco Macro) y parques/arroyo OSM
 export function buildCivic(ctx) {
   const {
-    AB, BV_FC_NE, CA, CB, G, MX, MZ, OSM, OSM_PARKS, R, ROAD_Y, S, THREE, W, addBush, addCol, addPalm, addTree, bboxOf, bikeWheels, boxIn, bx, canvas, colLocal, cylIn, distToPolyline, extrudePoly, fillPoly, flat, frustumMesh, gableIn, group, hipIn, inPoly, inTownBox, lam, makeCar, mapLabels, mapRects, mapRoads, obb, offsetPoly, osmPts, overlap, pick, plazaRects, poleIn, poles, polyArea, polyCenter, railDist, rnd, scene, shA, shB, signIn, treeSpots, trims
+    AB, SEMILLERO_POLY, BV_FC_NE, CA, CB, G, MX, MZ, OSM, OSM_PARKS, R, ROAD_Y, S, THREE, W, addBush, addCol, addPalm, addTree, bboxOf, bikeWheels, boxIn, bx, canvas, colLocal, cylIn, distToPolyline, extrudePoly, fillPoly, flat, frustumMesh, gableIn, group, hipIn, inPoly, inTownBox, lam, makeCar, mapLabels, mapRects, mapRoads, obb, offsetPoly, osmPts, overlap, pick, plazaRects, poleIn, poles, polyArea, polyCenter, railDist, rnd, scene, shA, shB, signIn, treeSpots, trims
   } = ctx;
 
 // Iglesia: Parroquia Ntra. Sra. de Luján (en el brazo de la L que toca la avenida principal — Street View)
@@ -966,7 +966,12 @@ export function buildCivic(ctx) {
     mapRects.push([...bboxOf(pts), '#3f9a3a']); if (w.n) mapLabels.push([cx, cz, w.n]);
   }
   // desvíos ferroviarios en desuso / abandonados
-  for (const w of OSM.siding){ const pts = []; for (let i = 0; i < w.p.length; i += 2) pts.push([w.p[i], w.p[i + 1]]); flat.ribbon(pts, 3.4, .058, '#8f8676'); for (const o of [-.72, .72]) flat.ribbon(pts, .12, .3, '#8a7766', o); }
+  // (se cortan donde entran a la planta del Semillero: ninguna vía pasa por adentro de la instalación)
+  const sidingRuns = pts => { const runs = []; let cur = null;
+    for (let i = 0; i < pts.length - 1; i++){ const [ax, az] = pts[i], [bx2, bz] = pts[i + 1], n = Math.max(1, Math.ceil(Math.hypot(bx2 - ax, bz - az) / 2));
+      for (let k = (i ? 1 : 0); k <= n; k++){ const p = [ax + (bx2 - ax) * k / n, az + (bz - az) * k / n]; if (inPoly(p[0], p[1], SEMILLERO_POLY)){ if (cur && cur.length > 1) runs.push(cur); cur = null; } else (cur = cur || []).push(p); } }
+    if (cur && cur.length > 1) runs.push(cur); return runs; };
+  for (const w of OSM.siding){ const pts = []; for (let i = 0; i < w.p.length; i += 2) pts.push([w.p[i], w.p[i + 1]]); for (const run of sidingRuns(pts)){ flat.ribbon(run, 3.4, .058, '#8f8676'); for (const o of [-.72, .72]) flat.ribbon(run, .12, .3, '#8a7766', o); } }
   // hileras de árboles
   for (const w of OSM.treerow){ for (let i = 0; i + 3 < w.p.length; i += 2){ const ax = w.p[i], az = w.p[i + 1], bx2 = w.p[i + 2], bz = w.p[i + 3], l = Math.hypot(bx2 - ax, bz - az); for (let t = 0; t < l; t += 7) treeSpots.push([ax + (bx2 - ax) * t / l, az + (bz - az) * t / l, R(1, 1.4), false]); } }
   // Predio del SEMILLERO (silos y galpones junto a Maipú, NO es de la estación): galpones de chapa gris con su forma real (OSM).

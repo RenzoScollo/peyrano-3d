@@ -13,6 +13,7 @@ const CASA1070_POLY = [[-480, -430], [-434, -430], [-434, -383], [-480, -383]]; 
 const LAV25_POLY = [[-480, -386], [-449, -386], [-449, -350.4], [-480, -350.4]];   // esquina Av. 25 de Mayo y Bv. Lavalle (lado norte): casa de ladrillo con cipreses y pileta (armada a mano)
 const LAV25_E_POLY = [[-449, -386], [-437, -386], [-437, -350.4], [-449, -350.4]];   // Bv. Lavalle lado norte, al lado de la esquina de 25 de Mayo: casa del cartel VENDO (armada a mano)
 const ACOPIO_POLY = [[-437.5, -405.5], [-398.5, -405.5], [-398.5, -350.4], [-437.5, -350.4]];   // planta de acopio de Bv. Lavalle y Buenos Aires: galpón, silos y maquinaria (armada a mano)
+const SEMILLERO_POLY = [[-280.6, 23.2], [-130.8, 72.0], [-153.3, 141.0], [-303.1, 92.2]];   // planta de silos del Semillero entre las vías y Maipú (alambrado alto; ninguna vía pasa por adentro)
 const BRUNET_IND_POLY = [[-282, -39.5], [-257, -39.5], [-257, -16.5], [-282, -16.5]];   // Dr. Brunet lado sur, de la escuela a la esquina de Bv. Independencia (cerco de piedra, chalet de techo azul, esquina con tuyas)
 const ESC_BRUNET_POLY = [[-257, -39.5], [-203, -39.5], [-203, -25.5], [-231, -25.5], [-231, -8], [-257, -8]];   // Escuela Secundaria sobre Dr. Brunet y casas hasta la esquina de Santa Fe (armadas a mano)
 const CASA_IRI_POLY = [[-52, -624.5], [-13.5, -624.5], [-13.5, -590], [-52, -590]];   // casa grande de ladrillo de Av. Centenario e Iriondo, enfrente de la Shell (armada a mano)
@@ -123,6 +124,7 @@ export {
   LAV25_POLY,
   LAV25_E_POLY,
   ACOPIO_POLY,
+  SEMILLERO_POLY,
   BRUNET_IND_POLY,
   ESC_BRUNET_POLY,
   CASA_IRI_POLY,
