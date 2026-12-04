@@ -311,10 +311,15 @@ const RP26_F = (d, t) => { const [x, z, ux, uz] = RP26_AT(d); return [x + uz * t
   rectL(-HW, -FD, HW, 0, .05, '#6a9a45');
   rectL(HW, -FD, XC1, 0, .05, '#7d9a4a');
   for (let k = 0; k < 6; k++){ const lx = R(HW + 2, XC1 - 3), lz = R(-FD + 3, -5); rectL(lx, lz, lx + R(1.5, 3), lz + R(1, 2.5), .052, '#a89a6a'); }
-  // entrada de dos huellas de cemento hacia el portón, ripio blanco, alcantarilla, buzón, poste de luz
-  rectL(2.0, 0, 2.7, 3.6, .07, '#cfcac0'); rectL(4.0, 0, 4.7, 3.6, .07, '#cfcac0'); rectL(2.7, 0, 4.0, 3.6, .06, '#8d8a7a');
-  rectL(.2, .5, 5.6, 1.9, .068, '#e2e0da');
-  { const [x, z] = Wd(3.35, 2.6); const pg = group(x, z); poleIn(pg, [0, .22, -2.2], [0, .22, 2.2], .26, '#a5a29a'); }
+  // entrada (panorámicas del usuario): caminito de lajas cuadradas sobre ripio blanco con borde de madera hacia la puerta de rejas,
+  // y al lado las dos huellas de cemento hacia el portón negro; alcantarilla enterrada bajo la entrada (solo asoman las bocas), buzón, poste de luz
+  rectL(1.0, 0, 2.45, 3.6, .068, '#e4e2dc');                                     // ripio blanco del caminito
+  for (let lz = .45; lz < 3.5; lz += .78) rectL(1.3, lz - .22, 2.15, lz + .22, .072, '#c9c2b2');   // lajas
+  rectL(2.45, 0, 2.6, 3.6, .074, '#8a6a48');                                     // borde de madera (durmiente)
+  rectL(2.9, 0, 3.55, 3.6, .07, '#cfcac0'); rectL(4.55, 0, 5.2, 3.6, .07, '#cfcac0'); rectL(2.6, 0, 5.4, 3.6, .06, '#8d8a7a');
+  rectL(-4.7, .7, -1.9, 1.95, .067, '#e2e0da');                                  // manchón de ripio blanco junto a la zanja
+  { const [x, z] = Wd(3.35, 2.6); const pg = group(x, z); poleIn(pg, [0, -.12, -2.3], [0, -.12, 2.3], .26, '#a5a29a');
+    for (const s of [-1, 1]){ boxIn(pg, 0, .02, s * 2.33, .9, .22, .1, '#b8b4aa'); const m = new THREE.Mesh(new THREE.CircleGeometry(.2, 14), lam({ color: 0x1b1c1d })); m.position.set(0, -.04, s * 2.39); m.rotation.y = s > 0 ? 0 : Math.PI; pg.add(m); } }   // bocas de la alcantarilla
   { const [x, z] = Wd(.4, 1.1); poles.add(x, 0, z, .04, 1.0, .04, 0, '#3a3a3a'); trims.add(x, 1.0, z, .3, .3, .45, 0, '#3a3a3a'); }
   { const [x, z] = Wd(6.3, 1.2); poles.add(x, 0, z, .14, 8.5, .14, 0, '#8a7a66'); trims.add(x - .6, 8.2, z, 1.4, .08, .08, 0, '#8a7a66'); trims.add(x - 1.3, 8.1, z, .35, .12, .35, 0, '#d8d4c8'); addCol(x - .15, z - .15, x + .15, z + .15); }
 
@@ -327,8 +332,17 @@ const RP26_F = (d, t) => { const [x, z, ux, uz] = RP26_AT(d); return [x + uz * t
   rectL(-.9, -.4, .6, -4, .06, '#cfcac0');                                       // caminito a la puerta
   tablas(-.9, -.3, .55, -.3, 1.9);
   bx(G, .85, 0, -.3, .6, 2.1, .6, OCRE); bx(G, .85, 1.2, -.02, .3, .25, .05, '#c9c4b8'); colLocal(G, .55, -.6, 1.15, 0, null);
-  bx(G, 3.3, 0, -.3, 4.2, 1.95, .1, '#5a6066'); for (let x = 1.4; x < 5.3; x += .5) bx(G, x, 0, -.24, .03, 1.95, .03, '#4a5056');
-  bx(G, 3.3, .97, -.24, 4.2, .04, .04, '#4a5056');                               // portón (sin colisión: se entra a la cochera)
+  // puerta de rejas negra (peatonal), poste negro con el número 1070 y portón negro ciego (sin colisión: se entra a la cochera)
+  for (const y of [0, 1.9]) bx(G, 1.68, y, -.3, .95, .05, .06, '#1e1f21');      // marco de la puerta de rejas
+  for (const x of [1.22, 2.14]) bx(G, x, 0, -.3, .05, 1.95, .06, '#1e1f21');
+  bx(G, 1.68, .95, -.3, .9, .04, .04, '#1e1f21');
+  for (let x = 1.34; x < 2.1; x += .12) bx(G, x, .05, -.3, .025, 1.85, .025, '#1e1f21');
+  bx(G, 2.27, 0, -.3, .2, 2.05, .2, '#1e1f21');
+  { const c = document.createElement('canvas'); c.width = 64; c.height = 256; const x = c.getContext('2d');
+    x.fillStyle = '#1e1f21'; x.fillRect(0, 0, 64, 256); x.save(); x.translate(32, 128); x.rotate(Math.PI / 2); x.fillStyle = '#f2f2ee'; x.font = 'bold 44px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('1070', 0, 2); x.restore();
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const n = new THREE.Mesh(new THREE.PlaneGeometry(.16, .62), new THREE.MeshLambertMaterial({ map: t })); n.position.set(2.27, 1.55, -.195); G.add(n); }
+  bx(G, 3.85, 0, -.3, 2.95, 1.95, .08, '#232527'); bx(G, 3.85, 1.95, -.3, 3.0, .05, .1, '#1a1b1c');   // portón negro de chapa
   tablas(5.4, -.3, HW, -.3, 2.0);
 
   // --- casa ocre de techo plano, a todo el ancho (adelante del lado del baldío; la cochera ocupa la esquina del lado de la canchita)
@@ -393,6 +407,34 @@ const RP26_F = (d, t) => { const [x, z, ux, uz] = RP26_AT(d); return [x + uz * t
   for (const y of [.5, .9, 1.3]) bx(G, XC1, y, -FD / 2, .02, .02, FD, '#9a9a95');
   for (let lz = -4; lz > -FD; lz -= 4.5) addTree(...Wd(XC1 - .8, lz), .45, false, ['#6b8f3d', '#7a9a4a']);
   for (const [lx, lz, s] of [[XC1 - 1.5, -3, 1.5], [XC1 - 3.5, -27, 1.4]]) addTree(...Wd(lx, lz), s, false, ['#2c4a26', '#34552b', '#2f5a24']);
+  // --- vereda (panorámicas): parrilla de pie con la tapa levantada, arbolitos nuevos, caño blanco de la bajada de luz con su cable
+  { const px = -1.7, pz = 1.05;
+    bx(G, px, 0, pz, .06, .82, .06, '#1c1c1c'); bx(G, px, 0, pz, .5, .03, .35, '#1c1c1c');          // pie y base
+    bx(G, px, .82, pz, .95, .26, .55, '#232323');                                                   // batea
+    for (let x = px - .42; x <= px + .42; x += .07) bx(G, x, 1.08, pz, .015, .015, .55, '#3a3a3a');  // parrilla
+    boxIn(G, px, 1.4, pz - .32, .95, .62, .03, '#262626', -.25);                                     // tapa levantada
+    colLocal(G, px - .5, pz - .3, px + .5, pz + .3, null); }
+  addTree(...Wd(-1.0, 1.45), .55, false, ['#6f9a3a', '#7fae45', '#5e8a3a']);
+  addTree(...Wd(-6.3, 1.2), .5, false, ['#6f9a3a', '#7fae45']);
+  poleIn(G, [1.7, 0, -.9], [1.7, 5.9, -.9], .045, '#f2f2ee');
+  { const [px, pz] = Wd(6.3, 1.2), [qx, qz] = Wd(1.7, -.9); const cg = group(0, 0); poleIn(cg, [qx, 5.8, qz], [px, 8.0, pz], .012, '#202020'); }
+
+  // --- enfrente, del otro lado de la Av. 25 de Mayo: cortina larga y cerrada de cipreses al borde del camino,
+  //     con su zanja y la línea de postes de luz (se ve en las dos panorámicas, de punta a punta)
+  { const CX = -499.5, ZA = -626, ZB = -248;
+    flat.rect(-495.8, ZA, -494.6, ZB, .062, '#4f6b33');                                            // zanja del lado de enfrente
+    let k = 0;
+    for (let z = ZA; z <= ZB; z += 2.1, k++){
+      const j = Math.sin(k * 12.9898) * 43758.5453, r = j - Math.floor(j);                          // variación fija (igual para todos)
+      const x = CX + (r - .5) * .7, h = 7.2 + r * 2.2, w = 1.35 + r * .35;
+      trunks.add(x, 0, z, .32, 1.0, .32, 0, '#4a3a2a');
+      crowns.add(x, h / 2 - .15, z, w, h / 2, w, r * 6, ['#2f4a2a', '#35522e', '#2b4426', '#3a5a30'][k % 4]);
+    }
+    addCol(CX - 1.4, ZA, CX + 1.4, ZB);
+    for (let z = ZA + 20; z < ZB; z += 42){ poles.add(-496.6, 0, z, .14, 8.2, .14, 0, '#8a7a66'); trims.add(-496.6, 7.9, z, 1.4, .08, .08, 0, '#8a7a66'); addCol(-496.75, z - .15, -496.45, z + .15); }
+    const lg = group(0, 0);
+    for (const y of [7.7, 7.95]) poleIn(lg, [-496.6, y, ZA + 20], [-496.6, y, ZA + 20 + 42 * Math.floor((ZB - ZA - 20) / 42)], .012, '#202020');
+  }
   mapLabels.push([...Wd(0, -10), 'Av. 25 de Mayo 1070']);
   plazaRects.push([-479.5, ZC + XB0, -479.5 + FD, ZC + XC1]);   // sin árboles ni casas al azar en el baldío, la casa y la canchita
 }
