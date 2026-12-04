@@ -1,7 +1,7 @@
 // Parque de la Estación: toda la franja entre Chacabuco (Bv. Ferrocarril lado SO) y las vías, desde el paso a nivel oeste
 // hasta el Comedor Comunitario (dibujo del usuario sobre el satélite + Street View de Chacabuco, jun 2026):
 // cordón, vereda de pasto con hilera de árboles, sendero de cemento paralelo a la calle, faroles naranjas, la radio con su
-// antena al lado de la Estación, casillas de ladrillo con su playa de tierra y bolardos de madera, juegos (hamacas, tobogán,
+// antena al lado de la Estación, juegos (hamacas, tobogán,
 // torre), mesas, el playón de básquet y fútbol, la canchita de pasto gastado con solo los arcos, montones de árboles del
 // lado de la vía, alambrado de palos con montículos de tierra y carteles amarillos. Ninguna cosa va sobre la calle ni la vía.
 export function buildParqueEstacion(ctx) {
@@ -29,7 +29,7 @@ export function buildParqueEstacion(ctx) {
   // ---- pasto de todo el parque (tapa la playa ferroviaria), cordón, vereda de pasto y sendero de cemento
   for (let t = T0; t < T1; t += 5){ const t1 = Math.min(T1, t + 5); flat.quad(P(t, 4.7), P(t1, 4.7), P(t1, wT(t1) + 3), P(t, wT(t) + 3), .05, '#6f9a45'); }
   quad(T0, 4.7, T1, 10.5, .052, '#79a34b');
-  const ENTR = [[168, 3.6], [236, 2.6], [270, 2.4]];        // bocas de los caminos que salen de la calle (cordón amarillo)
+  const ENTR = [[175, 4], [236, 2.6], [270, 2.4]];        // bocas de los caminos que salen de la calle (cordón amarillo)
   B((T0 + T1) / 2, 0, 4.6, T1 - T0, .16, .22, '#b8b4aa');
   for (const [t, a] of ENTR) B(t, 0, 4.6, a + 2.5, .17, .24, '#e2b52a');
   quad(T0, 10.6, T1, 12.1, .072, '#c9c4b8');
@@ -49,14 +49,13 @@ export function buildParqueEstacion(ctx) {
   // unidas por atajos; la de la vía cruza las vías (t ≈ 150) y sigue por el descampado junto al alambrado del Semillero
   // hasta la calle del otro lado. RUTAS en (t, w).
   const RUTAS = [
-    [[4, 17], [12, 21], [24, 21.5], [62, 28], [94, 29], [125, 24], [147, 18], [160, 16], [168, 15]],                       // huella del lado de la calle
+    [[4, 17], [12, 21], [24, 21.5], [62, 28], [94, 29], [125, 24], [147, 18], [162, 14], [171, 9.5], [176, 4.7]],          // huella del lado de la calle (sale a Chacabuco antes de la Estación)
     [[12, 21], [24, 31], [60, 36], [81, 37], [110, 38.6], [130, 40], [144, 42], [150, 50.5], [155, 60], [161, 78], [164.5, 100], [165.5, 120], [164, 141]],   // huella de la vía, cruce y descampado
     [[150, 50.5], [158, 63], [161, 90], [162, 118], [161.5, 141]],                                                        // segunda huella del descampado
-    [[62, 28], [72, 36.6]], [[94, 29], [110, 38.6]], [[125, 24], [140, 41]], [[160, 16], [172, 23.5], [184, 27]]          // atajos y la playa de los camiones
+    [[62, 28], [72, 36.6]], [[94, 29], [110, 38.6]], [[125, 24], [140, 41]]          // atajos
   ];
   for (const r of RUTAS) flat.ribbon(r.map(p => P(...p)), 3.4, .061, TIERRA);
   const cercaRuta = (t, w, m) => RUTAS.some(r => r.some((p, i) => { if (!i) return false; const [a0, b0] = r[i - 1], [a1, b1] = p, dt = a1 - a0, dw = b1 - b0, k = Math.max(0, Math.min(1, ((t - a0) * dt + (w - b0) * dw) / (dt * dt + dw * dw))); return Math.hypot(t - a0 - k * dt, w - b0 - k * dw) < m; }));
-  quad(166.2, 4.7, 169.8, 21, .057, TIERRA);
   const enDiag = (t, w, m) => { const [a0, b0] = DG[0], [a1, b1] = DG[1], dt = a1 - a0, dw = b1 - b0, k = Math.max(0, Math.min(1, ((t - a0) * dt + (w - b0) * dw) / (dt * dt + dw * dw))); return Math.hypot(t - a0 - k * dt, w - b0 - k * dw) < m; };
 
   // ---- faroles naranjas del parque (columna fina con el brazo curvo y la luz para la noche)
@@ -115,11 +114,7 @@ export function buildParqueEstacion(ctx) {
     for (const [t, x] of [[sT - 4, -1.2], [sT + 7.5, 1.5]]) bx(gs, x, 5.3, zs * (t - sT), .6, 1.1, .6, '#9a5340');   // chimeneas
     for (const t of [sT - 6, sT - 1.5, sT + 3.5, sT + 8.5]){ B(t, 0, fw - 3, .14, 2.4, .14, '#e8c21a'); B(t, 2.4, fw - 3, .15, .25, .15, '#1c1c1c'); col(t - .1, fw - 3.1, t + .1, fw - 2.9); }
   }
-
-  // ---- casillas de ladrillo con su playa de tierra (camión cisterna verde y un auto), bolardos de madera
-  quad(150, 19, 188, 30.5, .056, TIERRA);
   {
-    // casetas del satélite junto al camino de tierra: galpón chico de chapa verde oscuro, casilla y casillita blanca
     // descampado antes del paso a nivel oeste (Street View): viejo tanque de agua ferroviario de ladrillo con arcos y el
     // tanque de chapa negra arriba, un caño que sale de costado sobre postes, y enfrente, cruzando el camino, la casilla oscura
     {
@@ -141,33 +136,12 @@ export function buildParqueEstacion(ctx) {
       for (const t of [t0 - 4, t0 - 8.5]){ poleIn(g, [t, 0, -(w0 + 2)], [t, 3.6, -(w0 + 2)], .08, '#6f6f6a'); }
       poleIn(g, [t0 - 11, 3.7, -(w0 + 2)], [t0 - 11, 1, -(w0 + 2)], .14, '#8f8f8a');
       // casilla oscura (alta, de chapa/hormigón viejo) del otro lado del camino
-      B(91, 0, 33.4, 2.8, 3.7, 2.8, '#4b4a46'); B(91, 3.7, 33.4, 3.1, .12, 3.1, '#3a3a37'); B(91, .4, 31.98, .7, .7, .05, '#2a2a28');
-      col(89.6, 32, 92.4, 34.8);
+      B(100, 0, 32.5, 2.8, 3.7, 2.8, '#4b4a46'); B(100, 3.7, 32.5, 3.1, .12, 3.1, '#3a3a37'); B(100, .4, 31.08, .7, .7, .05, '#2a2a28');
+      col(98.6, 31.1, 101.4, 33.9);
     }
     // casita cuadrada de ladrillo pegada a la vía (dibujo: violeta)
     B(172, 0, 43.2, 3.4, 2.9, 3.4, '#a65a40'); B(172, 2.9, 43.2, 3.7, .18, 3.7, '#8e4f3a'); for (let y = .35; y < 2.9; y += .6) B(172, y, 41.48, 3.42, .04, .03, '#8e4a35');
     B(172, 0, 41.47, .85, 1.95, .05, '#3c3a36'); B(173.2, 1.3, 41.47, .5, .5, .05, '#2a2a28'); col(170.3, 41.5, 173.7, 44.9, '#a65a40');
-    const casilla = (t0, t1, w0, w1, h) => {
-      B((t0 + t1) / 2, 0, (w0 + w1) / 2, t1 - t0, h, w1 - w0, '#a65a40'); B((t0 + t1) / 2, h, (w0 + w1) / 2, t1 - t0 + .3, .18, w1 - w0 + .3, '#8d8a84');
-      for (let y = .35; y < h; y += .7) B((t0 + t1) / 2, y, w0 - .02, t1 - t0 + .02, .05, .04, '#8e4a35');   // hiladas
-      B((t0 + t1) / 2, 0, w0 - .04, 1, 2.05, .06, '#3c3a36'); col(t0, w0, t1, w1, '#a65a40');
-    };
-    casilla(158, 165, 31, 37, 3.1); casilla(171, 175, 32, 36, 4.6);
-    B(173, 3.2, 31.97, .8, .5, .06, '#2a2a2a');                  // ventanita alta de la casilla torre
-    // camión cisterna verde y blanco
-    const ct = 183, cw = 27, tr = new THREE.Group(); tr.position.set(ct, 0, -cw); g.add(tr);
-    for (const [x, z] of [[-2.6, .95], [-2.6, -.95], [1.2, .95], [1.2, -.95], [2.6, .95], [2.6, -.95]]){ const wh = new THREE.Mesh(new THREE.CylinderGeometry(.48, .48, .32, 12).rotateX(Math.PI / 2), ctx.lam({ color: 0x222222 })); wh.position.set(x, .48, z); tr.add(wh); }
-    bx(tr, 0, .55, 0, 7.4, .35, 2.1, '#2d2d2d'); bx(tr, -2.75, .8, 0, 1.9, 2.2, 2.3, '#2f8a3c'); bx(tr, -3.68, 1.75, 0, .06, .8, 1.9, '#24323c');
-    const tank = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 4.8, 16).rotateZ(Math.PI / 2), ctx.lam({ color: 0xeef0ee })); tank.position.set(1.2, 2.0, 0); tank.castShadow = true; tr.add(tank);
-    bx(tr, 1.2, .95, 0, 4.9, .14, 2.2, '#2f8a3c');
-    colLocal(g, ct - 3.8, -cw - 1.2, ct + 3.8, -cw + 1.2, null);
-    // auto blanco estacionado
-    bx(g, 165, .3, -24, 4.2, .62, 1.75, '#e8e8e6'); bx(g, 164.8, .92, -24, 2.1, .5, 1.6, '#2c3a44'); bx(g, 164.8, 1.42, -24, 2, .07, 1.62, '#e8e8e6');
-    for (const [x, z] of [[163.6, -23.2], [163.6, -24.8], [166.4, -23.2], [166.4, -24.8]]) cylIn(g, x, .32, z, .32, .22, '#222222', Math.PI / 2);
-    col(162.9, 23.1, 167.1, 24.9);
-    // bolardos de madera (cortos, cabeza amarilla) que separan la playa de tierra del parque
-    for (let t = 140; t <= 192; t += 1.7){ if (Math.abs(t - 168) < 2.4) continue; B(t, 0, 14.4, .18, .62, .18, '#8b6a44'); B(t, .62, 14.4, .19, .08, .19, '#e2b52a'); }
-    for (let w = 15; w <= 31; w += 1.7) B(189.2, 0, w, .18, .62, .18, '#8b6a44');   // corta la tierra de los juegos
   }
 
   // ---- juegos sobre el pasto (satélite + foto): el ROBOT gigante con dos toboganes de tubo, hamacas verde-amarillas,
@@ -273,7 +247,7 @@ export function buildParqueEstacion(ctx) {
   // ---- lote con alambrado de palos (dibujo: celeste) en la punta oeste, de la calle casi hasta la vía; abierto donde
   //      entran y salen las huellas de tierra
   {
-    const LT0 = 8, LT1 = 88, LW0 = 13.6, LW1 = 44.5, PALO = '#7a5f42';
+    const LT0 = 18, LT1 = 88, LW0 = 13.6, LW1 = 44.5, PALO = '#7a5f42';
     const lado = (a0, b0, a1, b1, gaps = []) => {                 // tramo recto de (t,w) a (t,w) con huecos [desde, hasta] (en metros)
       const L = Math.hypot(a1 - a0, b1 - b0), at = s => [a0 + (a1 - a0) * s / L, b0 + (b1 - b0) * s / L];
       let s0 = 0; const cortes = [...gaps.map(([p, q]) => [p, q]), [L, L]].sort((p, q) => p[0] - q[0]);
@@ -298,16 +272,16 @@ export function buildParqueEstacion(ctx) {
   // ---- DESCAMPADO del otro lado de las vías (dibujo: verde punteado): pasto, árboles y maleza en manchones, y la
   //      montaña de piedras junto al camino (es una rampa: ver RAMPS en game.js, la loma con piedras encima)
   {
-    const manchas = [[18, 86, 3], [50, 89, 3], [79, 70, 4], [87, 87, 3], [99, 83, 3], [107, 95, 4], [126, 99, 3], [140, 121, 4], [118, 108, 2], [62, 104, 2], [30, 118, 2]];
+    const manchas = [[24, 85, 3], [57, 88, 3], [85, 69, 4], [92, 87, 3], [105, 84, 3], [112, 94, 4], [130, 98, 3], [144, 120, 4], [137, 59, 3]];   // manchas rojas del dibujo
     for (const [t0, w0, n] of manchas){
       for (let k = 0; k < n; k++){ const t = t0 + R(-5, 5), w = w0 + R(-5, 5); if (cercaRuta(t, w, 3)) continue; const [x, z] = P(t, w); addTree(x, z, R(1, 1.6), false, ['#4a6a2e', '#5a7a36', '#6b7f3e', '#7d8746']); }
       for (let k = 0; k < n * 3; k++){ const t = t0 + R(-8, 8), w = w0 + R(-8, 8); if (cercaRuta(t, w, 2.5)) continue; const [x, z] = P(t, w); addBush(x, z, R(.9, 1.8)); }
     }
     // maleza pegada a la vía de este lado (punta oeste) y del lado de las casillas
-    for (let k = 0; k < 22; k++){ const t = R(66, 92), w = R(46, 49.5); const [x, z] = P(t, w); addBush(x, z, R(.9, 1.6)); }
-    for (let k = 0; k < 7; k++){ const t = R(70, 88), w = R(47, 49); const [x, z] = P(t, w); addTree(x, z, R(.9, 1.3), false, ARB); }
-    for (let k = 0; k < 16; k++){ const t = R(133, 168), w = R(45.5, 49); if (cercaRuta(t, w, 2.5) || (t > 169 && t < 175)) continue; const [x, z] = P(t, w); addBush(x, z, R(.9, 1.6)); }
-    for (const [t, w] of [[136, 46.5], [142, 47], [155, 46.8], [163, 47.2]]){ const [x, z] = P(t, w); addTree(x, z, R(1.1, 1.5), false, ARB); }
+    for (let k = 0; k < 22; k++){ const t = R(78, 96), w = R(46, 49.5); const [x, z] = P(t, w); addBush(x, z, R(.9, 1.6)); }
+    for (let k = 0; k < 7; k++){ const t = R(79, 95), w = R(47, 49); const [x, z] = P(t, w); addTree(x, z, R(.9, 1.3), false, ARB); }
+    for (let k = 0; k < 30; k++){ const t = R(133, 160), w = R(40, 49); if (cercaRuta(t, w, 2.5) || (t > 169 && t < 175)) continue; const [x, z] = P(t, w); addBush(x, z, R(.9, 1.6)); }
+    for (const [t, w] of [[135, 45.5], [139, 41.5], [141, 47], [146, 43.5], [151, 46.5], [154, 40.8], [157, 44.2]]){ if (cercaRuta(t, w, 2.8)) continue; const [x, z] = P(t, w); addTree(x, z, R(1.1, 1.5), false, ARB); }
     // piedras sueltas arriba y alrededor de la loma (la loma en sí, con su física, está en game.js)
     const PIE = ['#8d8a83', '#9b978e', '#7d7a73', '#a8a399', '#6f6b64'];
     for (let k = 0; k < 70; k++){
@@ -330,10 +304,9 @@ export function buildParqueEstacion(ctx) {
 
   // ---- árboles: grupos grandes del lado de la vía (dibujo verde), al lado de la Estación y alrededor de los juegos
   const ocupado = (t, w) =>
-    (t > 145 && t < 192 && w > 14 && w < 38.5) ||                    // playa de tierra, casillas y casillita blanca
     cercaRuta(t, w, 3) ||                                            // caminos de tierra
-    (t > 84 && t < 105 && w > 30 && w < 48) || (t > 168 && t < 176 && w > 40) ||   // tanque, caño, casilla oscura y casita de ladrillo
-    (Math.abs(t - 8) < 1.5 || Math.abs(t - 88) < 1.5 || ((t > 7 && t < 89) && (Math.abs(w - 44.5) < 1.5))) ||   // alambrado del lote
+    (t > 84 && t < 105 && w > 31 && w < 48) || (t > 168 && t < 176 && w > 40) ||   // tanque, caño, casilla oscura y casita de ladrillo
+    (Math.abs(t - 18) < 1.5 || Math.abs(t - 88) < 1.5 || ((t > 17 && t < 89) && (Math.abs(w - 44.5) < 1.5))) ||   // alambrado del lote
     (t > 180 && t < 236 && w > 33) ||                                // Estación, radio y antena
     (t > 238 && t < 266 && w < 32.5) || (t > 194 && t < 222 && w > 32) ||                              // juegos
     enDiag(t, w, 3) ||                                               // camino en diagonal a la Estación
@@ -349,9 +322,7 @@ export function buildParqueEstacion(ctx) {
       puestos.push([t, w]); const [x, z] = P(t, w); addTree(x, z, R(s0, s1), false, ARB); k++;
     }
   };
-  grupo(105, 150, 16, 12, 1.1, 1.6);          // montecito al NO de la Estación, entre las huellas
   grupo(224, 264, 14, 9, 1, 1.5, 6);          // sueltos entre la diagonal y el playón
   grupo(224, 357, 29.5, 40, 1.1, 1.7, 3.6);   // el monte grande entre el playón/canchita y la vía
-  grupo(10, 88, 16, 9, 1, 1.5, 8);            // algunos sueltos adentro del lote alambrado
   for (let k = 0; k < 18; k++){ const t = R(112, 350), w = R(29.5, wT(t)); if (!ocupado(t, w) && w < wT(t) - 1){ const [x, z] = P(t, w); addBush(x, z, R(.9, 1.5)); } }
 }
