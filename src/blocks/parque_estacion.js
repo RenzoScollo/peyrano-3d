@@ -565,14 +565,21 @@ export function buildParqueEstacion(ctx) {
       Wb(-523.6, .5, 93, 1.8, .9, 2.6, '#c8382c'); cil(-523.6, .35, 92, .35, .2, '#222222'); }
 
     // hilera de plátanos sobre la RP 26-S desde la esquina (la de más adelante está en oeste_ferrocarril_rural.js)
-    // y el alambrado de ese lado hasta donde arranca el otro, con el hueco de la entrada sobre la alcantarilla
+    // y el alambrado de ese lado hasta donde arranca el otro (corrido, sin entrada desde la ruta de tierra)
     { const S26 = [-478.9, 66.9], u = [-0.9505, -0.3109], n = [-0.3109, 0.9505];
       const q = (d, t) => [S26[0] + u[0] * d + n[0] * t, S26[1] + u[1] * d + n[1] * t];
       const PLAT = ['#b08a3e', '#a5773a', '#93a04a', '#8aa552', '#b5733e'];
       for (const d of [9.5, 15, 20.5]){ const [x, z] = q(d, 10); addTree(x, z, R(1.3, 1.55), false, PLAT); }
+      // el senderito al cementerio arranca en la calle de cemento: puentecito con barandas de caño sobre la zanja
+      flat.ribbon([q(7.4, 12.6), q(18.6, 12.6)], 1.9, .074, '#a8825a');
+      flat.ribbon([q(3.9, 12.6), q(7.6, 12.6)], 2.3, .1, '#c9c6bd');
+      for (const s of [-1.2, 1.2]){
+        let pv = null;
+        for (const d of [4.2, 5.8, 7.4]){ const [x, z] = q(d, 12.6 + s); caño([x, 0, z], [x, 1.05, z], .04, '#8d8f8c'); colW(x - .08, z - .08, x + .08, z + .08); if (pv) caño([pv[0], 1.05, pv[1]], [x, 1.05, z], .035, '#8d8f8c'); pv = [x, z]; }
+      }
+      for (const d of [4.6, 7]){ const [x, z] = q(d, 12.6); Wc(x, .22, z, .35, .44, 2.6, '#a19d93', 0, 0).rotation.y = Math.atan2(-u[1], u[0]); }
       let prev = null;
       for (let d = 7; d <= 40.01; d += 3.2){
-        if (d > 23 && d < 29){ prev = null; continue; }
         const [x, z] = q(d, 14.8);
         Wb(x, 0, z, .14, 1.35, .14, POSTE); colW(x - .1, z - .1, x + .1, z + .1);
         if (prev) for (const y of [.5, .85, 1.2]) caño([prev[0], y, prev[1]], [x, y, z], .012, ALAM);

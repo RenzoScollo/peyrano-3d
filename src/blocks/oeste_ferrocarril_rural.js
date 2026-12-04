@@ -131,16 +131,6 @@ const RP26_F = (d, t) => { const [x, z, ux, uz] = RP26_AT(d); return [x + uz * t
     boxIn(g, 0, 2, -dd / 2 - .03, 5, 4, .08, '#e6e4dc');
     boxIn(g, 0, 2, -dd / 2 - .08, .06, 4, .04, '#9c9a92'); boxIn(g, 0, 4.08, -dd / 2 - .08, 5.4, .1, .06, '#7c7a74');
     colLocal(g, -w / 2, -dd / 2, w / 2, dd / 2, '#9a5f45'); }
-  { const dL = 26;
-    flat.ribbon([xz(RP26_F(dL, 4)), xz(RP26_F(dL, 22))], 5, .085, '#a98a5f');
-    for (const s of [-1, 1]){
-      const [x, z, ry] = RP26_F(dL + s * 2.8, 7);
-      trims.add(x, 0, z, .35, .55, 3.4, ry, '#c9c6bd');                       // cabezal de hormigón de la alcantarilla
-      for (const tt of [5.6, 8.4]){ const [px, pz] = RP26_F(dL + s * 2.8, tt); poles.add(px, .55, pz, .05, .75, .05, 0, '#8d8f8c'); }
-      trims.add(x, 1.28, z, .06, .06, 2.9, ry, '#8d8f8c');                     // baranda de caño
-      addCol(x - .3, z - .3, x + .3, z + .3);
-    }
-  }
   // arco de caño al empezar el senderito
   { const [x, z, ry] = RP26_F(31, 12.6), g = group(x, z, ry);
     for (const s of [-1, 1]) cylIn(g, 0, 1.25, s * 1.15, .05, 2.5, '#c8c8c4');
