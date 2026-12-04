@@ -29,15 +29,21 @@ export function buildParqueEstacion(ctx) {
   // ---- pasto de todo el parque (tapa la playa ferroviaria), cordón, vereda de pasto y sendero de cemento
   for (let t = T0; t < T1; t += 5){ const t1 = Math.min(T1, t + 5); flat.quad(P(t, 4.7), P(t1, 4.7), P(t1, wT(t1) + 3), P(t, wT(t) + 3), .05, '#6f9a45'); }
   quad(T0, 4.7, T1, 10.5, .052, '#79a34b');
-  const ENTR = [[168, 2.4], [203, 2.4], [270, 2.4]];        // bocas de los caminos que salen de la calle (cordón amarillo)
+  const ENTR = [[168, 3.6], [240, 2.6], [270, 2.4]];        // bocas de los caminos que salen de la calle (cordón amarillo)
   B((T0 + T1) / 2, 0, 4.6, T1 - T0, .16, .22, '#b8b4aa');
   for (const [t, a] of ENTR) B(t, 0, 4.6, a + 2.5, .17, .24, '#e2b52a');
   quad(T0, 10.6, T1, 12.1, .072, '#c9c4b8');
 
-  // caminos perpendiculares: a las casillas, a la Estación y al playón; y uno que serpentea por los juegos
-  for (const [t, w1] of [[168, 30], [203, 39.3], [270, 16]]) quad(t - 1.1, 4.7, t + 1.1, w1, .073, '#c9c4b8');
-  flat.ribbon([P(212, 12), P(224, 15.5), P(238, 17), P(252, 16), P(262, 14), P(266, 14)], 1.5, .073, '#c4bfb4');
-  flat.ribbon([P(298, 12), P(306, 15), P(316, 15.5), P(332, 13), P(345, 12.1)], 1.3, .072, '#c4bfb4');
+  // entrada a la Estación (satélite): camino de cemento en diagonal desde Chacabuco hasta el frente, y vereda a lo largo
+  // del edificio; al playón un caminito recto. El camino de tierra (camiones) entra por la punta oeste y por t = 168.
+  const DG = [[240, 4.7], [213, 39]];
+  flat.ribbon([P(...DG[0]), P(...DG[1])], 2, .074, '#c9c4b8');
+  flat.ribbon([P(194, 38.4), P(228, 38.4)], 1.6, .074, '#c9c4b8');
+  quad(268.9, 4.7, 271.1, 14.4, .073, '#c9c4b8');
+  const TIERRA = '#ad9c7e';
+  flat.ribbon([P(13, 8.5), P(24, 15), P(45, 18.5), P(90, 19.5), P(130, 20.5), P(155, 21.5), P(172, 23.5), P(184, 27)], 3.6, .057, TIERRA);
+  quad(166.2, 4.7, 169.8, 21, .057, TIERRA);
+  const enDiag = (t, w, m) => { const [a0, b0] = DG[0], [a1, b1] = DG[1], dt = a1 - a0, dw = b1 - b0, k = Math.max(0, Math.min(1, ((t - a0) * dt + (w - b0) * dw) / (dt * dt + dw * dw))); return Math.hypot(t - a0 - k * dt, w - b0 - k * dw) < m; };
 
   // ---- faroles naranjas del parque (columna fina con el brazo curvo y la luz para la noche)
   const farol = (t, w, dir = 1) => {
@@ -57,31 +63,35 @@ export function buildParqueEstacion(ctx) {
     const [x, z] = P(t, R(7, 8.6)); addTree(x, z, R(.95, 1.35), false, ARB);
   }
 
-  // ---- RADIO al lado de la Estación (casita blanca) y su antena alta con riendas
+  // ---- RADIO FM SOL 88.7 pegada a la punta SE de la Estación (casita blanca) y su antena alta con riendas
   {
-    const t0 = 186.6, t1 = 194, w0 = 40, w1 = 47.4;
+    const t0 = 221.1, t1 = 227, w0 = 40.4, w1 = 46.8;
     B((t0 + t1) / 2, 0, (w0 + w1) / 2, t1 - t0, 3.3, w1 - w0, '#efede6'); B((t0 + t1) / 2, 3.3, (w0 + w1) / 2, t1 - t0 + .3, .35, w1 - w0 + .3, '#dedbd2');
     B((t0 + t1) / 2, 0, (w0 + w1) / 2, t1 - t0 + .06, .45, w1 - w0 + .06, '#b9b4aa');
-    B(189, 0, w0 - .03, 1, 2.1, .08, '#2b2b2b'); B(192, 1, w0 - .03, 1.3, 1, .08, '#3a4248');   // puerta y ventana hacia el parque
-    Bc(190.3, 2.75, w0 - .05, 2.6, .45, .05, '#1d4f8a'); signIn(g, 'RADIO FM', 190.3, 2.75, -(w0 - .1), 2.4, .38, '#1d4f8a', '#ffffff', Math.PI);
+    B(222.6, 0, w0 - .03, 1, 2.1, .08, '#2b2b2b'); B(225.4, 1, w0 - .03, 1.3, 1, .08, '#3a4248');   // puerta y ventana hacia el parque
+    Bc(224, 2.75, w0 - .05, 3, .45, .05, '#e8a21c'); signIn(g, 'FM SOL 88.7', 224, 2.75, -(w0 - .1), 2.8, .38, '#e8a21c', '#1c1c1c', Math.PI);
     col(t0, w0, t1, w1, '#efede6');
-    const at = 183, aw = 44, H = 34, r = .55;
+    const at = 229.8, aw = 43.5, H = 34, r = .55;
     for (let s = 0; s < H; s += 4){
       const s1 = Math.min(H, s + 4), k = [0, 1, 2].map(i => i * Math.PI * 2 / 3);
       k.forEach((a, i) => { const a2 = k[(i + 1) % 3];
         poleIn(g, [at + Math.cos(a) * r, s, -aw + Math.sin(a) * r], [at + Math.cos(a) * r, s1, -aw + Math.sin(a) * r], .045, '#9aa0a4');
         poleIn(g, [at + Math.cos(a) * r, s, -aw + Math.sin(a) * r], [at + Math.cos(a2) * r, s1, -aw + Math.sin(a2) * r], .02, '#9aa0a4'); });
     }
-    for (const a of [.4, 2.5, 4.6]){ const ex = at + Math.cos(a) * 11, ez = -aw + Math.sin(a) * 11; poleIn(g, [at, H * .8, -aw], [ex, 0, ez], .012, '#6c6f72'); poleIn(g, [at, H * .45, -aw], [ex, 0, ez], .012, '#6c6f72'); Bc(ex, .15, -ez, .4, .3, .4, '#9a958a'); }
+    for (const a of [.4, 2.5, 4.6]){ const ex = at + Math.cos(a) * 8, ez = -aw + Math.sin(a) * 8; poleIn(g, [at, H * .8, -aw], [ex, 0, ez], .012, '#6c6f72'); poleIn(g, [at, H * .45, -aw], [ex, 0, ez], .012, '#6c6f72'); Bc(ex, .15, -ez, .4, .3, .4, '#9a958a'); }
     const lmp = new THREE.Mesh(new THREE.SphereGeometry(.25, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff3020 })); lmp.position.set(at, H + .2, -aw); g.add(lmp); lmp.userData.noMerge = true;
     ctx.anims.push(t => { lmp.visible = Math.sin(t * 2.6) > 0; });
     const [ax, az] = P(at, aw); addCol(ax - .6, az - .6, ax + .6, az + .6);
-    mapLabels.push([...P(190, 44), 'Radio']);
+    mapLabels.push([...P(224, 44), 'FM Sol 88.7']);
   }
 
   // ---- casillas de ladrillo con su playa de tierra (camión cisterna verde y un auto), bolardos de madera
-  quad(146, 15, 199, 34, .056, '#a59b84');
+  quad(150, 19, 188, 30.5, .056, TIERRA);
   {
+    // casetas del satélite junto al camino de tierra: galpón chico de chapa verde oscuro, casilla y casillita blanca
+    B(120, 0, 28.5, 5, 3.4, 5, '#2f4a3a'); B(120, 3.4, 28.5, 5.4, .15, 5.4, '#26392e'); B(120, 0, 25.97, 1.8, 2.4, .06, '#1e2a22'); col(117.5, 26, 122.5, 31, '#2f4a3a');
+    B(111, 0, 25, 2.6, 2.4, 2.6, '#9a6a4e'); B(111, 2.4, 25, 3, .12, 3, '#7d7b76'); col(109.7, 23.7, 112.3, 26.3);
+    B(190.5, 0, 33.5, 2.4, 2.5, 2.4, '#efede6'); B(190.5, 2.5, 33.5, 2.7, .12, 2.7, '#a9a8a2'); B(190.5, 0, 32.28, .8, 1.9, .05, '#3c3a36'); col(189.3, 32.3, 191.7, 34.7);
     const casilla = (t0, t1, w0, w1, h) => {
       B((t0 + t1) / 2, 0, (w0 + w1) / 2, t1 - t0, h, w1 - w0, '#a65a40'); B((t0 + t1) / 2, h, (w0 + w1) / 2, t1 - t0 + .3, .18, w1 - w0 + .3, '#8d8a84');
       for (let y = .35; y < h; y += .7) B((t0 + t1) / 2, y, w0 - .02, t1 - t0 + .02, .05, .04, '#8e4a35');   // hiladas
@@ -101,34 +111,52 @@ export function buildParqueEstacion(ctx) {
     for (const [x, z] of [[163.6, -23.2], [163.6, -24.8], [166.4, -23.2], [166.4, -24.8]]) cylIn(g, x, .32, z, .32, .22, '#222222', Math.PI / 2);
     col(162.9, 23.1, 167.1, 24.9);
     // bolardos de madera (cortos, cabeza amarilla) que separan la playa de tierra del parque
-    for (let t = 146; t <= 199; t += 1.7){ if (Math.abs(t - 168) < 1.6 || Math.abs(t - 203) < 1.6) continue; B(t, 0, 14.4, .18, .62, .18, '#8b6a44'); B(t, .62, 14.4, .19, .08, .19, '#e2b52a'); }
-    for (let w = 16; w <= 38; w += 1.7) B(205, 0, w, .18, .62, .18, '#8b6a44');
+    for (let t = 140; t <= 192; t += 1.7){ if (Math.abs(t - 168) < 2.4) continue; B(t, 0, 14.4, .18, .62, .18, '#8b6a44'); B(t, .62, 14.4, .19, .08, .19, '#e2b52a'); }
+    for (let w = 15; w <= 31; w += 1.7) B(189.2, 0, w, .18, .62, .18, '#8b6a44');   // corta la tierra de los juegos
   }
 
-  // ---- juegos: hamacas, tobogán, torre naranja, mesa roja y bancos (Street View: delante de la Estación)
-  quad(224, 18.5, 252, 31, .058, '#cdbb8f');
+  // ---- juegos sobre el pasto (satélite + foto): el ROBOT gigante con dos toboganes de tubo, hamacas verde-amarillas,
+  //      trepador blanco, caballito de resorte, mesa roja y bancos — entre la Estación y Chacabuco, antes del camino en diagonal
   {
+    // robot: patas verdes con escalera, jaula naranja, jaula de malla verde y la cabeza con ojos, sonrisa y antenitas
+    const rt = 207, rw = 24, VERDE = '#2f5d3c', NAR = '#e0602a';
+    for (const [a, b] of [[-1.2, -1.2], [-1.2, 1.2], [1.2, -1.2], [1.2, 1.2]]) B(rt + a, 0, rw + b, .25, 4.1, .25, VERDE);
+    B(rt, 0, rw - 1.22, 2.2, 1.5, .08, VERDE); B(rt, 0, rw + 1.22, 2.2, 1.5, .08, VERDE);
+    for (let k = 0; k < 4; k++) B(rt, .25 + k * .33, rw - 1.3, .9, .05, .06, '#9aa0a4');                 // escalera del frente
+    B(rt, 1.5, rw, 2.6, .12, 2.6, '#c9a24a');
+    for (const s of [-1, 1]){ B(rt, 1.6, rw + s * 1.25, 2.5, 1.2, .05, NAR); B(rt + s * 1.25, 1.6, rw, .05, 1.2, 2.5, NAR); }   // jaula naranja
+    for (let k = -1; k <= 1; k += .25) for (const s of [-1, 1]){ B(rt + k, 2.8, rw + s * 1.24, .03, 1.2, .03, VERDE); B(rt + s * 1.24, 2.8, rw + k, .03, 1.2, .03, VERDE); }   // malla verde
+    B(rt, 2.8, rw, 2.6, .1, 2.6, VERDE); B(rt, 4.0, rw, 2.6, .12, 2.6, VERDE);
+    B(rt, 4.1, rw, 2.2, 1.4, 1.9, '#f2b62a'); for (let k = -.9; k <= .9; k += .3) B(rt + k, 4.1, rw - .97, .05, 1.4, .05, NAR);   // cabeza
+    for (const s of [-.5, .5]){ Bc(rt + s, 4.95, (rw - 1.08), .52, .52, .08, '#f4f4f2'); Bc(rt + s, 4.95, (rw - 1.14), .28, .28, .06, '#2a5aa8'); }
+    Bc(rt, 4.48, (rw - 1.1), .9, .12, .06, '#c8261e'); for (const s of [-.6, .6]) poleIn(g, [rt + s, 5.5, -rw], [rt + s * 1.2, 6.1, -rw], .04, '#c8261e');
+    // dos toboganes de tubo, uno a cada lado
+    for (const s of [-1, 1]){
+      const pts = [[rt + s * 1.3, 3.0, rw], [rt + s * 2.3, 2.6, rw - .4], [rt + s * 2.7, 1.8, rw - 1.2], [rt + s * 2.6, 1.0, rw - 2.2], [rt + s * 2.4, .45, rw - 3.1]];
+      for (let i = 0; i < pts.length - 1; i++){ const [a0, y0, b0] = pts[i], [a1, y1, b1] = pts[i + 1]; poleIn(g, [a0, y0, -b0], [a1, y1, -b1], .45, '#d9d6ce'); }
+      col(rt + s * 2.4 - .5, rw - 3.4, rt + s * 2.7 + .5, rw - .2);
+    }
+    col(rt - 1.4, rw - 1.4, rt + 1.4, rw + 1.4);
+    // hamacas: travesaño verde-amarillo, patas blancas
     const hamacas = (t, w) => {
-      for (const s of [-2.1, 2.1]) for (const d of [-.9, .9]) poleIn(g, [t + s, 0, -(w + d)], [t + s, 2.5, -w], .06, '#3d6fa8');
-      poleIn(g, [t - 2.1, 2.5, -w], [t + 2.1, 2.5, -w], .06, '#3d6fa8');
+      for (const s of [-2.1, 2.1]) for (const d of [-.9, .9]) poleIn(g, [t + s, 0, -(w + d)], [t + s, 2.5, -w], .05, '#e8e8e4');
+      poleIn(g, [t - 2.2, 2.5, -w], [t + 2.2, 2.5, -w], .07, '#b8c83a');
       for (const s of [-1, 1]){ for (const d of [-.25, .25]) poleIn(g, [t + s + d, 2.5, -w], [t + s + d, .55, -w], .01, '#777777'); B(t + s, .5, w, .6, .05, .26, '#2a2a2a'); }
       col(t - 2.2, w - 1, t + 2.2, w + 1);
     };
-    hamacas(228, 22); hamacas(236, 22);
-    // torre naranja con techito y tobogán
-    B(243, 0, 25, 2.2, 1.6, 2.2, '#e0702e'); for (const [a, b] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) B(243 + a, 1.6, 25 + b, .14, 1.8, .14, '#e0702e');
-    Bc(243, 3.55, -25, 2.5, .2, 2.5, '#5b6470'); B(243, 1.6, 25, 2.2, .1, 2.2, '#c9a24a');
-    Bc(245.6, .9, -25, 3.4, .1, .7, '#d9c13a', 0, .43); for (const s of [-.37, .37]) Bc(245.6, 1.05, -(25 + s), 3.4, .22, .05, '#d9c13a', 0, .43);
-    for (let k = 0; k < 4; k++) B(241.6, .3 + k * .4, 25, .1, .06, .8, '#3d6fa8');
-    col(241.9, 23.9, 244.1, 26.1);
-    // tobogán chico y sube y baja
-    poleIn(g, [249, 0, -21.4], [249, 1.6, -21.4], .05, '#3d6fa8'); poleIn(g, [249, 0, -22.4], [249, 1.6, -22.4], .05, '#3d6fa8'); Bc(250.4, .85, -21.9, 3, .08, .7, '#d14c3a', 0, -.55);
-    B(231, .1, 28.5, 3.4, .1, .3, '#d14c3a', 0, .12); B(231, 0, 28.5, .3, .45, .3, '#3d6fa8');
-    // mesa roja con bancos (de madera pintada) y bancos de plaza
-    B(255, .72, 30, 2.2, .08, 1, '#a8322a'); for (const s of [-.9, .9]) B(255 + s, 0, 30, .1, .72, .9, '#a8322a');
-    for (const s of [-.95, .95]){ B(255, .42, 30 + s, 2.2, .06, .35, '#a8322a'); for (const e of [-.9, .9]) B(255 + e, 0, 30 + s, .08, .42, .08, '#a8322a'); }
-    col(253.8, 28.8, 256.2, 31.2);
-    for (const [t, w] of [[226, 16.6], [240, 17.4], [250, 33.5], [218, 13.7], [262, 13.7], [300, 13.7], [130, 13.7], [80, 13.7]]){ const [x, z] = P(t, w), [x2, z2] = P(t, w - 3); addBench(x, z, Math.atan2(x2 - x, z2 - z)); }
+    hamacas(215.5, 28); hamacas(200, 18.5);
+    // trepador blanco (escalerita horizontal sobre dos caballetes) y caballito de resorte negro
+    for (const s of [-1.1, 1.1]){ poleIn(g, [213 + s, 0, -16.6], [213 + s, 1.1, -17], .04, '#f2f2f0'); poleIn(g, [213 + s, 0, -17.4], [213 + s, 1.1, -17], .04, '#f2f2f0'); }
+    for (const d of [-.25, .25]) poleIn(g, [211.6, 1.1, -(17 + d)], [214.4, 1.1, -(17 + d)], .035, '#f2f2f0');
+    for (let k = 211.8; k < 214.4; k += .4) poleIn(g, [k, 1.1, -16.75], [k, 1.1, -17.25], .025, '#f2f2f0');
+    col(211.6, 16.5, 214.4, 17.5);
+    cylIn(g, 211, .25, -21, .12, .5, '#333333'); B(211, .5, 21, .35, .5, .8, '#1e1e1e'); B(211, .9, 21.3, .25, .3, .25, '#1e1e1e');
+    // mesa roja con bancos
+    B(201, .72, 28, 2.2, .08, 1, '#a8322a'); for (const s of [-.9, .9]) B(201 + s, 0, 28, .1, .72, .9, '#a8322a');
+    for (const s of [-.95, .95]){ B(201, .42, 28 + s, 2.2, .06, .35, '#a8322a'); for (const e of [-.9, .9]) B(201 + e, 0, 28 + s, .08, .42, .08, '#a8322a'); }
+    col(199.8, 26.8, 202.2, 29.2);
+    for (const [t, w] of [[204, 15.4], [218, 15.4], [262, 13.7], [130, 13.7], [80, 13.7]]){ const [x, z] = P(t, w), [x2, z2] = P(t, w - 3); addBench(x, z, Math.atan2(x2 - x, z2 - z)); }
+    for (const [t, w, s] of [[203.5, 31, 1.5], [219.5, 22.5, 1.4], [197, 25, 1.3]]){ const [x, z] = P(t, w); addTree(x, z, s, false, ARB); }
   }
 
   // ---- PLAYÓN de básquet y fútbol (cemento con líneas, aros en las dos puntas, arcos chicos, columnas de luz)
@@ -152,15 +180,27 @@ export function buildParqueEstacion(ctx) {
     for (const [t, w, d] of [[t0 - 1.6, w0 - 1.4, -1], [t1 + 1.6, w0 - 1.4, -1], [t0 - 1.6, w1 + 1.4, 1], [t1 + 1.6, w1 + 1.4, 1]]) farol(t, w, d);
     { const cs = [P(t0, w0), P(t1, w0), P(t1, w1), P(t0, w1)]; mapRects.push([Math.min(...cs.map(c => c[0])), Math.min(...cs.map(c => c[1])), Math.max(...cs.map(c => c[0])), Math.max(...cs.map(c => c[1])), '#c2beb5']); }
     mapLabels.push([...P(tc, wc), 'Playón']);
-    // mesas de cemento con bancos al lado del playón y el mástil
-    for (const [t, w] of [[300, 18], [300, 23.5], [305.5, 20.8]]){
+    poleIn(g, [296.6, 0, -13.4], [296.6, 7.5, -13.4], .045, '#e8e8e6'); B(297.15, 6.6, 13.4, 1.1, .7, .02, '#f4f4f4');   // mástil
+  }
+
+  // ---- entre el playón y la canchita: 9 árboles grandotes en ta-te-ti (3 × 3) y, a su sombra, entre ellos y las vías,
+  //      las mesas de cemento y las parrillas de ladrillo
+  {
+    for (const t of [299.5, 305, 310.5]) for (const w of [16.5, 21.5, 26.5]){ const [x, z] = P(t, w); addTree(x, z, R(1.65, 1.9), false, ['#3f6a2c', '#4a7432', '#56803a']); }
+    for (const t of [299, 305.5, 312]){
+      const w = 30.2;
       B(t, 0, w, .4, .7, .4, '#a9a49a'); B(t, .7, w, 1.8, .08, 1, '#bab5ab');
       for (const s of [-1, 1]){ B(t, 0, w + s * .95, .3, .42, .3, '#a9a49a'); B(t, .42, w + s * .95, 1.8, .07, .32, '#bab5ab'); }
       col(t - .9, w - 1.1, t + .9, w + 1.1);
     }
-    poleIn(g, [297, 0, -14.2], [297, 7.5, -14.2], .045, '#e8e8e6'); B(297.55, 6.6, 14.2, 1.1, .7, .02, '#f4f4f4');
+    for (const t of [302.2, 308.8]){
+      const w = 33.1;
+      B(t, 0, w, 1.6, .95, .9, '#a65a40'); B(t, .95, w, 1.4, .06, .7, '#2a2a2a');          // parrilla: base de ladrillo y la grilla
+      for (let k = -.6; k <= .6; k += .15) B(t + k, 1.0, w, .02, .02, .7, '#4a4a4a');
+      B(t, .95, w + .4, 1.6, .7, .12, '#a65a40'); B(t - .55, 1.65, w + .35, .35, .9, .3, '#9a523a');   // respaldo y chimenea
+      col(t - .8, w - .45, t + .8, w + .45);
+    }
   }
-
   // ---- canchita de pasto gastado: solo los arcos
   {
     const t0 = 316, t1 = 350, w0 = 14.4, w1 = 28.6, wc = (w0 + w1) / 2;
@@ -177,29 +217,33 @@ export function buildParqueEstacion(ctx) {
 
   // ---- alambrado de palos de madera con montículos de tierra (punta oeste del parque)
   {
-    const w = 16.5, ta = 26, tb = 128;
-    for (let t = ta; t <= tb; t += 3){ B(t, 0, w, .14, 1.35, .14, '#7a5f42'); if ((t - ta) % 15 === 0 && t < tb) Bc(t + .9, .62, -w, .1, 1.7, .1, '#6e5640', 0, -.95); }
+    const w = 14, ta = 41, tb = 128;
+    for (let t = ta; t <= tb; t += 3){ B(t, 0, w, .14, 1.35, .14, '#7a5f42'); if ((t - ta) % 15 === 0 && t < tb) Bc(t + .9, .62, w, .1, 1.7, .1, '#6e5640', 0, -.95); }
     for (const y of [.45, .8, 1.15]) poleIn(g, [ta, y, -w], [tb, y, -w], .008, '#6b6b6b');
     col(ta, w - .08, tb, w + .08);
-    for (const [t, ww, r] of [[58, 22, 2.2], [92, 21, 1.8], [104, 24, 1.4]]){ const m = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), ctx.lam({ color: 0x6e5236 })); m.scale.y = .45; m.position.set(t, 0, -ww); g.add(m); }
+    for (const [t, ww, r] of [[58, 28, 2.2], [92, 27.5, 1.8], [104, 29, 1.4]]){ const m = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), ctx.lam({ color: 0x6e5236 })); m.scale.y = .45; m.position.set(t, 0, -ww); g.add(m); }
   }
 
   // ---- carteles amarillos (niños jugando y lomo de burro a 50 m) sobre la vereda de pasto
   const cartel = (t, txt) => {
     B(t, 0, 5.4, .07, 2.05, .07, '#9a9a9a');
-    Bc(t, 2.2, -5.36, .78, .78, .02, '#1c1c1c', 0, Math.PI / 4); Bc(t, 2.2, -5.34, .7, .7, .02, '#f0c419', 0, Math.PI / 4);
+    Bc(t, 2.2, 5.36, .78, .78, .02, '#1c1c1c', 0, Math.PI / 4); Bc(t, 2.2, 5.34, .7, .7, .02, '#f0c419', 0, Math.PI / 4);
     signIn(g, txt, t, 2.2, -5.31, .55, .2, '#f0c419', '#1c1c1c', Math.PI);
   };
   cartel(140, 'NIÑOS'); cartel(258, '50 mts');
 
   // ---- árboles: grupos grandes del lado de la vía (dibujo verde), al lado de la Estación y alrededor de los juegos
   const ocupado = (t, w) =>
-    (t > 145 && t < 200 && w > 14 && w < 38.5) ||                      // playa de tierra y casillas
-    (t > 180 && t < 226 && w > 35) ||                                // radio, antena y Estación con su andén
-    (t > 222 && t < 258 && w < 32.5) ||                                // juegos
-    (t > 264 && t < 310 && w < 30) ||                                // playón y mesas
+    (t > 145 && t < 192 && w > 14 && w < 38.5) ||                    // playa de tierra, casillas y casillita blanca
+    (t > 10 && t < 186 && w > 14.5 && w < 24.5) ||                   // camino de tierra
+    (t > 107 && t < 125 && w > 22 && w < 32) ||                      // galpón verde y casilla
+    (t > 180 && t < 236 && w > 33) ||                                // Estación, radio y antena
+    (t > 194 && t < 224 && w < 32.5) ||                              // juegos
+    enDiag(t, w, 3) ||                                               // camino en diagonal a la Estación
+    (t > 264 && t < 296.5 && w < 30) ||                              // playón
+    (t > 296.5 && t < 315) ||                                        // ta-te-ti, mesas y parrillas
     (t > 313 && t < 354 && w < 31) ||                                // canchita
-    (w < 13.5) || (t > 24 && t < 130 && Math.abs(w - 16.5) < 1.5);   // sendero y alambrado
+    (w < 13.5) || (t > 39 && t < 130 && Math.abs(w - 14) < 1.5);     // sendero y alambrado
   const puestos = [];
   const grupo = (ta, tb, wa, n, s0, s1, sep = 4.2) => {
     for (let k = 0, tries = 0; k < n && tries < n * 12; tries++){
@@ -208,11 +252,9 @@ export function buildParqueEstacion(ctx) {
       puestos.push([t, w]); const [x, z] = P(t, w); addTree(x, z, R(s0, s1), false, ARB); k++;
     }
   };
-  grupo(112, 146, 17, 14, 1.1, 1.6);          // montecito al NO de la Estación, pegado a la vía
-  grupo(146, 186, 38.5, 4, 1, 1.4);
-  grupo(198, 224, 15, 6, .9, 1.3);            // al lado de la Estación, hacia Chacabuco
-  grupo(224, 357, 29.5, 44, 1.1, 1.7, 3.6);   // el monte grande entre el playón/canchita y la vía
-  grupo(256, 266, 15, 5, 1, 1.5); grupo(309, 315, 15, 4, 1, 1.4);
-  grupo(20, 112, 19, 12, 1, 1.5, 7);          // algunos sueltos en la punta oeste
+  grupo(112, 150, 24, 12, 1.1, 1.6);          // montecito al NO de la Estación, pegado a la vía
+  grupo(224, 264, 14, 9, 1, 1.5, 6);          // sueltos entre la diagonal y el playón
+  grupo(224, 357, 29.5, 40, 1.1, 1.7, 3.6);   // el monte grande entre el playón/canchita y la vía
+  grupo(20, 112, 24, 10, 1, 1.5, 7);          // algunos sueltos en la punta oeste, del otro lado del camino de tierra
   for (let k = 0; k < 18; k++){ const t = R(112, 350), w = R(29.5, wT(t)); if (!ocupado(t, w) && w < wT(t) - 1){ const [x, z] = P(t, w); addBush(x, z, R(.9, 1.5)); } }
 }
