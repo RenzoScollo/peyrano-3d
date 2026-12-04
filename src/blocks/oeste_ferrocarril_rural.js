@@ -9,9 +9,9 @@ export function buildOesteFerrocarrilRural(ctx) {
   const [sx, sz] = latLonToXZ(-33.5394806, -60.8067806), [px, pz] = latLonToXZ(-33.5396081, -60.8065863), ang = railAngAt(85);
   const pg = group(px, pz, ang); bx(pg, 0, 0, 0, 4.5, .9, 80, '#bdb6a8'); bx(pg, -2.1, .9, 0, .3, .02, 80, '#f2c21b');
   const g = group(sx, sz, ang);
-  bx(g, 0, 0, 0, 8, 5, 26, '#e9d9b8'); bx(g, 0, 0, 0, 8.3, 1, 26.3, '#a5795a');
+  bx(g, 0, 0, 0, 8, 5, 26, '#a65f45'); bx(g, 0, 0, 0, 8.3, .8, 26.3, '#d9d2c4'); bx(g, 0, 4.6, 0, 8.25, .4, 26.25, '#e6e0d4');   // ladrillo visto con zócalo y cornisa claros (Street View)
   gableIn(g, 0, 5, 0, 27, 2.4, 9.6, '#7a3229', Math.PI/2);
-  for (const z of [-9, -4, 4, 9]) for (const s of [-1, 1]) bx(g, s * 4.05, 1.1, z, .1, 2.4, 1.4, '#3a2f28');
+  for (const z of [-9, -4, 4, 9]) for (const s of [-1, 1]) bx(g, s * 4.05, .85, z, .1, 2.6, 1.4, '#2f5a3a');
   signIn(g, 'PEYRANO', -4.2, 4.1, 0, 4, .6, '#1d1d1d', '#ffffff', -Math.PI/2);
   signIn(g, 'PEYRANO', 4.2, 4.1, 0, 4, .6, '#1d1d1d', '#ffffff', Math.PI/2);
   colLocal(g, -4.2, -13.2, 4.2, 13.2, '#c9b7a0');
