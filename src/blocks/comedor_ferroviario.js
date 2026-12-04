@@ -11,12 +11,18 @@ export function buildComedorFerroviario(ctx) {
   const W = (lx, lz) => [C0[0] + lx * U[0] + lz * V[0], C0[1] + lx * U[1] + lz * V[1]];
   const g = group(C0[0], C0[1], RY);
   const quad = (x0, z0, x1, z1, y, col) => flat.quad(W(x0, z0), W(x1, z0), W(x1, z1), W(x0, z1), y, col);
-  const X0 = -16, X1 = 15.5, Z0 = -15, Z1 = 15;           // lote (local)
+  const X0 = -16, X1 = 8.5, Z0 = -15, Z1 = 15;            // lote (local): entre el alambrado y la calle del paso a nivel queda la vereda
   const GATE = [-3, 0];                                  // portón sobre el lado de la ruta (x = X1), entre z −3 y 0
 
   // --- piso: pasto del predio, camino de cemento hasta la puerta del comedor
   quad(X0, Z0, X1, Z1, .052, '#6f9a45');
-  quad(-2.6, -1.9, X1 + 3.2, -1.1, .07, '#bdb8ae');                      // camino de entrada (dibujo: celeste)
+  quad(-2.6, -2.1, 12.4, -.9, .07, '#bdb8ae');                           // camino de entrada (dibujo: celeste) hasta la vereda
+  // vereda de la calle del paso a nivel (borde de la calzada en x ≈ 16,2) y del Bv. Ferrocarril (borde en z ≈ 26,2):
+  // pasto, vereda de cemento, cordón; los faroles y árboles van en el pasto, nunca en la calle (Street View)
+  quad(X1 + .1, -18, 16.15, 22, .054, '#78a24c'); quad(12.4, -18, 13.8, 22, .074, '#c9c4b8');
+  bx(g, 16.12, 0, 2, .2, .16, 40, '#b8b4aa');
+  quad(-26, Z1 + .1, 12.4, 26.1, .054, '#78a24c'); quad(-26, 21.2, 12.4, 22.4, .074, '#c9c4b8');
+  bx(g, -6.8, 0, 26.12, 38.4, .16, .2, '#b8b4aa');
   quad(-3.4, -1.9, -2.2, .6, .072, '#bdb8ae');                           // remate frente a la puerta
 
   // --- alambrado de alrededor sobre zócalo bajo de ladrillo, con postes de cemento (dibujo: azul)
@@ -80,14 +86,14 @@ export function buildComedorFerroviario(ctx) {
   // --- faroles naranjas (como en Street View), banco de cemento y cesto verde junto al camino
   const farol = (lx, lz) => { bx(g, lx, 0, lz, .12, 3.6, .12, '#e0602a'); bx(g, lx, 3.55, lz + .25, .1, .08, .55, '#e0602a'); bx(g, lx, 3.35, lz + .5, .3, .2, .3, '#2b2b2b');
     const [x, z] = W(lx, lz); ctx.addCol(x - .12, z - .12, x + .12, z + .12); };
-  for (const [lx, lz] of [[X1 + 2.6, -2.6], [X1 + 2.6, 1.6], [7, -2.6], [-1, -2.6], [X1 + 2.4, 9], [X1 + 2.4, -10], [0, Z1 + 2.5], [-10, Z1 + 2.5]]) farol(lx, lz);
-  bx(g, 9.5, 0, .6, 1.8, .42, .45, '#b9b4aa'); for (const x of [8.8, 10.2]) bx(g, x, 0, .6, .25, .4, .4, '#a9a49a');   // banco
-  cylIn(g, X1 + 1.6, .55, .4, .28, .7, '#4e8a3a'); bx(g, X1 + 1.6, 0, .4, .06, .25, .06, '#4e8a3a');   // cesto verde
+  for (const [lx, lz] of [[15.2, -14], [15.2, -4.5], [15.2, 6], [15.2, 16], [4, -2.6], [-1, -2.6], [-14, 25], [-4, 25], [6, 25]]) farol(lx, lz);
+  bx(g, 10.6, 0, 4.5, .45, .42, 1.8, '#b9b4aa'); for (const z of [3.8, 5.2]) bx(g, 10.6, 0, z, .4, .4, .25, '#a9a49a');   // banco en la vereda
+  cylIn(g, 11.6, .55, -3.0, .28, .7, '#4e8a3a'); bx(g, 11.6, 0, -3.0, .06, .25, .06, '#4e8a3a');   // cesto verde
 
   // --- árboles (dibujo: verde) adentro del lote, alrededor y sobre la ruta
   const arbol = (lx, lz, s = 1, cols) => { const [x, z] = W(lx, lz); addTree(x, z, s, false, cols); };
-  for (const [lx, lz, s] of [[-14, -12, 1.2], [-13.5, -4, 1.1], [-14, 12, 1.2], [-6, 12.5, 1.0], [3, 12.8, 1.1], [12.5, 11, 1.2], [13, -12.5, 1.3], [5, -12.5, 1.1], [-5, -12.8, 1.0], [12.5, 4, .9], [9, -6, .8]]) arbol(lx, lz, s);
-  for (const [lx, lz, s] of [[-22, -14, 1.2], [-20.5, 7.5, 1.4], [-19, 16, 1.2], [-9, 18.5, 1.3], [2, 19, 1.2], [11, 19.5, 1.4], [18, 13, 1.1], [18, 5, 1.0], [-2, -19, 1.2], [9, -18, 1.1]]) arbol(lx, lz, s, ['#5e8a3a', '#4b7a30', '#6b8f3d', '#3f6b2a']);
+  for (const [lx, lz, s] of [[-14, -12, 1.2], [-13.5, -4, 1.1], [-14, 12, 1.2], [-6, 12.5, 1.0], [3, 12.8, 1.1], [6.5, 11, 1.2], [6.5, -12.5, 1.3], [1, -12.5, 1.1], [-5, -12.8, 1.0], [6, 4, .9], [5, -7, .8]]) arbol(lx, lz, s);
+  for (const [lx, lz, s] of [[-30.3, -8.9, 1.2], [-20.5, 7.5, 1.4], [-19, 16, 1.2], [-9, 18.5, 1.3], [2, 19, 1.2], [11, 19.5, 1.4], [10.6, -11, 1.1], [14.9, -8, 1.0], [10.6, 9, 1.2], [14.9, 11, 1.1], [14.9, 1, .9], [-2, -19, 1.2], [6, -18, 1.1]]) arbol(lx, lz, s, ['#5e8a3a', '#4b7a30', '#6b8f3d', '#3f6b2a']);
   for (const [lx, lz] of [[-12, -1], [-1.5, -5], [8, 8.5], [-11, 8]]){ const [x, z] = W(lx, lz); addBush(x, z, 1.1); }
   // ligustro contra el alambrado del lado de la vía y del paso a nivel (se ve desde el paso a nivel)
   for (let lx = X0 + 1.2; lx < X1 - .8; lx += 1.5){ if (lx > 3.5 && lx < 6.5) continue; const [x, z] = W(lx, Z0 + .8); addBush(x, z, 1.15); }
@@ -110,39 +116,39 @@ export function buildComedorFerroviario(ctx) {
   galponChico(-126.6, 188.4, 3.6, 2.9, 2.6, '#a3aaaf');
   galponChico(-125.4, 184.9, 3.2, 3.0, 2.4, '#959ca1');
 
-  // grande: ladrillo viejo con techo de chapa oxidada; portón corredizo a medio abrir hacia el comedor
+  // grande: todo de chapa, una caja larga de techo plano con dos portones de chapa del lado de la vía (uno a medio abrir)
   {
-    const GL = 7.6, GD = 6.6, GH = 4.6, T = .25;
+    const GD = 6.6, GH = 4.4, T = .12, XW = -7.6, XE = 3.8, GL = XE - XW, XC = (XW + XE) / 2;   // largo 11,4 m
     const gg = group(-125.1, 176.9, RY);
-    const LAD = '#9a5038', LAD2 = '#7f3f2c';
-    const pared = (x, z, sx, sz, h = GH, y0 = 0) => { bx(gg, x, y0, z, sx, h, sz, LAD); colLocal(gg, x - sx / 2, z - sz / 2, x + sx / 2, z + sz / 2, null); };
-    // paredes: la del lado de la vía (−z) tiene el portón de 2,7 m; las otras tres son ciegas
-    pared(-GL / 2 + T / 2, 0, T, GD); pared(GL / 2 - T / 2, 0, T, GD);
-    pared(0, GD / 2 - T / 2, GL, T);
-    const P0 = .5, P1 = 3.2;                                                     // hueco del portón (x local)
-    pared((-GL / 2 + P0) / 2, -GD / 2 + T / 2, P0 + GL / 2, T);
-    pared((P1 + GL / 2) / 2, -GD / 2 + T / 2, GL / 2 - P1, T);
-    bx(gg, (P0 + P1) / 2, 2.9, -GD / 2 + T / 2, P1 - P0, GH - 2.9, T, LAD);       // dintel
-    for (const [x, z, sx, sz] of [[-GL / 2 - .02, 0, .06, GD + .04], [GL / 2 + .02, 0, .06, GD + .04], [0, GD / 2 + .02, GL + .04, .06], [(-GL / 2 + P0) / 2, -GD / 2 - .02, P0 + GL / 2, .06], [(P1 + GL / 2) / 2, -GD / 2 - .02, GL / 2 - P1, .06]]) bx(gg, x, 0, z, sx, .5, sz, LAD2);   // zócalo más oscuro (solo por fuera)
-    bx(gg, 0, GH, 0, GL + .1, .12, GD + .1, '#6e3a2a');                          // cornisa
-    // portón de chapa corrido a medio abrir, colgado afuera
-    bx(gg, P0 - 1.0, 0, -GD / 2 - .12, 2.3, 2.85, .06, '#6a6f73'); bx(gg, 0, 2.85, -GD / 2 - .14, GL, .08, .08, '#3a3d40');
-    // techo de chapa oxidada a dos aguas (se esconde cuando entrás, para ver adentro)
+    const CHAPA = '#9ba2a7', CHAPA2 = '#868d92', LAD = CHAPA;
+    const pared = (x, z, sx, sz, h = GH, y0 = 0) => { bx(gg, x, y0, z, sx, h, sz, CHAPA); colLocal(gg, x - sx / 2, z - sz / 2, x + sx / 2, z + sz / 2, null); };
+    const acanalado = (x0, x1, z, dir) => { for (let x = x0 + .15; x < x1; x += .3) bx(gg, x, .05, z + dir * .03, .06, GH - .1, .03, CHAPA2); };
+    pared(XW + T / 2, 0, T, GD); pared(XE - T / 2, 0, T, GD);
+    pared(XC, GD / 2 - T / 2, GL, T);
+    const P0 = .5, P1 = 3.2, Q0 = -5.2, Q1 = -2.5;                               // portón abierto (P) y portón cerrado (Q), en x local
+    pared((XW + Q0) / 2, -GD / 2 + T / 2, Q0 - XW, T); pared((Q1 + P0) / 2, -GD / 2 + T / 2, P0 - Q1, T); pared((P1 + XE) / 2, -GD / 2 + T / 2, XE - P1, T);
+    pared((Q0 + Q1) / 2, -GD / 2 + T / 2, Q1 - Q0, T, GH);                       // detrás del portón cerrado
+    bx(gg, (P0 + P1) / 2, 3.0, -GD / 2 + T / 2, P1 - P0, GH - 3.0, T, CHAPA);    // dintel del portón abierto
+    // chapa acanalada por fuera (vertical), en los cuatro lados
+    acanalado(XW, XE, GD / 2, 1); acanalado(XW, Q0, -GD / 2, -1); acanalado(Q1, P0, -GD / 2, -1); acanalado(P1, XE, -GD / 2, -1);
+    for (const x of [XW, XE]) for (let z = -GD / 2 + .15; z < GD / 2; z += .3) bx(gg, x + (x < 0 ? -.03 : .03), .05, z, .03, GH - .1, .06, CHAPA2);
+    // portones de chapa: el cerrado (Q) y el corredizo a medio abrir (P), con su riel arriba
+    const porton = (cx, w) => { bx(gg, cx, .04, -GD / 2 - .1, w, 2.95, .05, '#7f868b'); for (let x = cx - w / 2 + .15; x < cx + w / 2; x += .3) bx(gg, x, .06, -GD / 2 - .14, .06, 2.9, .03, '#6f767b'); bx(gg, cx + w * .3, 1.2, -GD / 2 - .17, .08, .3, .04, '#3a3d40'); };
+    porton((Q0 + Q1) / 2, Q1 - Q0 + .1);
+    porton(P0 + .3, 2.8); colLocal(gg, P0 - 1.1, -GD / 2 - .2, P0 + 1.7, -GD / 2 - .05, null);   // medio abierto: queda 1,3 m para pasar
+    bx(gg, XC, 3.0, -GD / 2 - .17, GL, .08, .08, '#3a3d40');
+    // techo plano de chapa con un poco de caída hacia el fondo (se esconde cuando entrás, para ver adentro)
     const roof = new THREE.Group(); gg.add(roof);
     const noMerge = () => roof.traverse(o => { o.userData.noMerge = true; });   // el techo no se fusiona: se esconde al entrar
-    { const hw = GL / 2 + .35, hd = GD / 2 + .4, y0 = GH + .12, y1 = GH + 1.25, m = new THREE.Mesh(new THREE.BufferGeometry(), lam({ color: 0x8a6550, side: THREE.DoubleSide }));
-      m.geometry.setAttribute('position', new THREE.Float32BufferAttribute([-hw, y0, -hd, hw, y0, -hd, hw, y1, 0, -hw, y0, -hd, hw, y1, 0, -hw, y1, 0, -hw, y0, hd, -hw, y1, 0, hw, y1, 0, -hw, y0, hd, hw, y1, 0, hw, y0, hd], 3));
-      m.geometry.computeVertexNormals(); m.castShadow = true; roof.add(m);
-      for (const s of [-1, 1]){ const tg = new THREE.BufferGeometry(), x = s * (GL / 2 - .01); tg.setAttribute('position', new THREE.Float32BufferAttribute([x, GH + .11, -GD / 2 + .02, x, GH + .11, GD / 2 - .02, x, GH + 1.2, 0], 3)); tg.computeVertexNormals(); roof.add(new THREE.Mesh(tg, lam({ color: LAD, side: THREE.DoubleSide }))); }
-      bx(roof, 0, GH + .02, 0, GL - .4, .06, GD - .4, '#3a3634'); noMerge(); }   // cielorraso oscuro
-    // ventanas altas tapiadas con chapa y una rota que deja pasar luz
-    for (const z of [-GD / 2 - .02, GD / 2 + .02]) for (const x of [-2, 1.4]) bx(gg, x, 3.1, z, 1.2, .9, .04, '#5d6266');
-    { const shaft = new THREE.Mesh(new THREE.BoxGeometry(.9, 3.6, .7), new THREE.MeshBasicMaterial({ color: 0xfff2c8, transparent: true, opacity: .12, depthWrite: false }));
-      shaft.position.set(-2.3, 1.9, 1.6); shaft.rotation.x = -.35; gg.add(shaft);
-      bx(gg, -2, 3.1, GD / 2 + .02, .6, .5, .05, '#22262a'); }
+    boxIn(roof, XC, GH + .14, 0, GL + .5, .08, GD + .6, '#8c9398', -.03);
+    for (let x = XW; x <= XE + .01; x += .35) boxIn(roof, x, GH + .2, 0, .05, .04, GD + .6, '#7b8287', -.03);
+    bx(roof, XC, GH - .04, 0, GL - .3, .04, GD - .3, '#3a3634'); noMerge();     // cielorraso oscuro
+    // una chapa transparente rota en el techo deja pasar luz
+    { const shaft = new THREE.Mesh(new THREE.BoxGeometry(.9, 4.2, .9), new THREE.MeshBasicMaterial({ color: 0xfff2c8, transparent: true, opacity: .1, depthWrite: false }));
+      shaft.position.set(-2.3, 2.1, 1.4); gg.add(shaft); }
     // adentro: piso de cemento manchado, una zorra vieja sobre dos rieles cortados, tambores, cajones, mesa con un farol,
     // un tablero con papeles clavados, una escalera a un entrepiso de madera y un candado en una puerta del fondo
-    bx(gg, 0, .01, 0, GL - .5, .03, GD - .5, '#5c5852');
+    bx(gg, XC, .01, 0, GL - .3, .03, GD - .3, '#5c5852');
     for (const [x, z, s] of [[-1.5, -1.2, 1.6], [1.2, 1.5, 1.1], [.3, -2, .8]]) bx(gg, x, .045, z, s, .005, s * .7, '#3f3c38');
     for (const z of [-.45, .45]) bx(gg, 0, .05, z, 5.2, .1, .08, '#6b625a');
     for (let x = -2.4; x <= 2.4; x += .6) bx(gg, x, .02, 0, .2, .05, 1.4, '#4a3a2a');
@@ -151,13 +157,19 @@ export function buildComedorFerroviario(ctx) {
     poleIn(gg, [-.6, .5, 0], [-.6, 1.3, 0], .03, '#3a3a3a'); poleIn(gg, [-.95, 1.3, 0], [-.25, 1.3, 0], .03, '#3a3a3a');
     for (const [x, z, c] of [[3.05, -.35, '#3e5a7a'], [3.05, .3, '#7a3e2e'], [2.55, 0, '#4f5a3a']]) cylIn(gg, x, .45, z, .28, .9, c);   // tambores
     for (const [x, z, y, s] of [[-3.0, 2.4, 0, .9], [-2.1, 2.5, 0, .8], [-2.7, 2.4, .9, .7]]) bx(gg, x, y, z, s, s * .9, s, '#8a6a42');   // cajones
+    // del lado largo nuevo: algo tapado con una lona (¿un auto viejo?) y una estantería con faroles ferroviarios y frascos
+    bx(gg, -5.9, 0, .1, 1.9, 1.1, 4.0, '#4b5a63'); boxIn(gg, -5.9, 1.25, 0, 1.6, .35, 2.2, '#4b5a63'); bx(gg, -5.9, 0, 2.2, 2.1, .25, .3, '#3e4b53');
+    colLocal(gg, -6.9, -1.95, -4.9, 2.35, null);
+    { const sz = GD / 2 - T - .25; bx(gg, -4.4, 0, sz, 2.4, 2.2, .4, '#5a4632'); for (const y of [.6, 1.2, 1.8]) bx(gg, -4.4, y, sz, 2.4, .04, .42, '#6e5838');
+      for (const [x, y, c] of [[-5.2, .64, '#b3261e'], [-4.6, .64, '#2f6f3a'], [-3.9, 1.24, '#c9a227'], [-5.0, 1.84, '#b3261e'], [-3.7, 1.84, '#7a8a8f']]) bx(gg, x, y, sz, .22, .3, .22, c);
+      colLocal(gg, -5.6, sz - .25, -3.2, GD / 2 - T, null); }
     bx(gg, 2.3, 0, 2.3, 1.6, .78, .8, '#6a4a2e'); bx(gg, 2.3, .78, 2.3, 1.7, .05, .9, '#5a3e26');       // mesa
     { const lm = lam({ color: 0xffc46a, emissive: 0xff9a2a, emissiveIntensity: 1.6 }); const lp = new THREE.Mesh(new THREE.CylinderGeometry(.09, .11, .26, 8), lm); lp.position.set(2.6, .96, 2.3); gg.add(lp); (ctx.warmBulbMats = ctx.warmBulbMats || []).push(lm); }   // farol a kerosene
     bx(gg, 1.9, .83, 2.2, .4, .02, .3, '#e8e0c8'); bx(gg, 2.0, .84, 2.45, .3, .02, .22, '#d8d0b8');   // papeles
-    bx(gg, -GL / 2 + T + .03, 1.2, -1.4, .04, 1.1, 1.6, '#6a5a44');             // tablero
-    for (const [z, y] of [[-1.9, 1.9], [-1.3, 1.6], [-.9, 2.0], [-1.6, 1.35]]) bx(gg, -GL / 2 + T + .06, y, z, .02, .26, .2, '#ece4cc');
+    bx(gg, XW + T + .03, 1.2, -1.4, .04, 1.1, 1.6, '#6a5a44');             // tablero
+    for (const [z, y] of [[-1.9, 1.9], [-1.3, 1.6], [-.9, 2.0], [-1.6, 1.35]]) bx(gg, XW + T + .06, y, z, .02, .26, .2, '#ece4cc');
     { const tz = [-1.9, -1.3, -.9, -1.6], ty = [1.9, 1.6, 2.0, 1.35];                  // hilo rojo entre los papeles
-      for (let k = 0; k < 3; k++) poleIn(gg, [-GL / 2 + T + .08, ty[k] + .1, tz[k]], [-GL / 2 + T + .08, ty[k + 1] + .1, tz[k + 1]], .006, '#b3261e'); }
+      for (let k = 0; k < 3; k++) poleIn(gg, [XW + T + .08, ty[k] + .1, tz[k]], [XW + T + .08, ty[k + 1] + .1, tz[k + 1]], .006, '#b3261e'); }
     bx(gg, -1.6, 2.6, -2.2, 3.4, .12, 1.5, '#6e5236');                          // entrepiso
     for (const x of [-3.2, -0]) bx(gg, x, 0, -1.55, .12, 2.6, .12, '#5a4028');
     for (let k = 0; k < 8; k++) bx(gg, -3.0 + k * .02, .3 + k * .3, -.4 - k * .12, .7, .05, .25, '#6e5236');   // escalera al entrepiso
@@ -167,7 +179,7 @@ export function buildComedorFerroviario(ctx) {
     const inv = new THREE.Matrix4();
     (ctx.interiors = ctx.interiors || []).push({
       cam: 3.4,
-      test(x, z){ gg.updateMatrixWorld(); inv.copy(gg.matrixWorld).invert(); const p = new THREE.Vector3(x, 0, z).applyMatrix4(inv); return Math.abs(p.x) < GL / 2 - .1 && Math.abs(p.z) < GD / 2 - .1; },
+      test(x, z){ gg.updateMatrixWorld(); inv.copy(gg.matrixWorld).invert(); const p = new THREE.Vector3(x, 0, z).applyMatrix4(inv); return p.x > XW + .1 && p.x < XE - .1 && Math.abs(p.z) < GD / 2 - .1; },
       setInside(v){ roof.visible = !v; },
     });
     mapLabels.push([-125.1, 176.9, 'Galpón']);
