@@ -45,7 +45,17 @@ export function buildParqueEstacion(ctx) {
   flat.ribbon([P(194, 38.4), P(228, 38.4)], 1.6, .074, '#c9c4b8');
   quad(268.9, 4.7, 271.1, 14.4, .073, '#c9c4b8');
   const TIERRA = '#ad9c7e';
-  flat.ribbon([P(13, 8.5), P(24, 15), P(45, 18.5), P(90, 19.5), P(130, 20.5), P(155, 21.5), P(172, 23.5), P(184, 27)], 3.6, .057, TIERRA);
+  // caminos de tierra (dibujo del usuario): dos huellas trenzadas a lo largo de la vía desde el paso a nivel oeste,
+  // unidas por atajos; la de la vía cruza las vías (t ≈ 150) y sigue por el descampado junto al alambrado del Semillero
+  // hasta la calle del otro lado. RUTAS en (t, w).
+  const RUTAS = [
+    [[4, 17], [12, 21], [24, 21.5], [62, 28], [94, 29], [125, 24], [147, 18], [160, 16], [168, 15]],                       // huella del lado de la calle
+    [[12, 21], [24, 31], [60, 36], [81, 37], [110, 38.6], [130, 40], [144, 42], [150, 50.5], [155, 60], [161, 78], [164.5, 100], [165.5, 120], [164, 141]],   // huella de la vía, cruce y descampado
+    [[150, 50.5], [158, 63], [161, 90], [162, 118], [161.5, 141]],                                                        // segunda huella del descampado
+    [[62, 28], [72, 36.6]], [[94, 29], [110, 38.6]], [[125, 24], [140, 41]], [[160, 16], [172, 23.5], [184, 27]]          // atajos y la playa de los camiones
+  ];
+  for (const r of RUTAS) flat.ribbon(r.map(p => P(...p)), 3.4, .061, TIERRA);
+  const cercaRuta = (t, w, m) => RUTAS.some(r => r.some((p, i) => { if (!i) return false; const [a0, b0] = r[i - 1], [a1, b1] = p, dt = a1 - a0, dw = b1 - b0, k = Math.max(0, Math.min(1, ((t - a0) * dt + (w - b0) * dw) / (dt * dt + dw * dw))); return Math.hypot(t - a0 - k * dt, w - b0 - k * dw) < m; }));
   quad(166.2, 4.7, 169.8, 21, .057, TIERRA);
   const enDiag = (t, w, m) => { const [a0, b0] = DG[0], [a1, b1] = DG[1], dt = a1 - a0, dw = b1 - b0, k = Math.max(0, Math.min(1, ((t - a0) * dt + (w - b0) * dw) / (dt * dt + dw * dw))); return Math.hypot(t - a0 - k * dt, w - b0 - k * dw) < m; };
 
@@ -113,7 +123,7 @@ export function buildParqueEstacion(ctx) {
     // descampado antes del paso a nivel oeste (Street View): viejo tanque de agua ferroviario de ladrillo con arcos y el
     // tanque de chapa negra arriba, un caño que sale de costado sobre postes, y enfrente, cruzando el camino, la casilla oscura
     {
-      const t0 = 117, t1 = 124, w0 = 25.5, w1 = 31.5, tc = (t0 + t1) / 2, wc = (w0 + w1) / 2, LAD = '#9c5a43';
+      const t0 = 97, t1 = 103.5, w0 = 41.2, w1 = 47.2, tc = (t0 + t1) / 2, wc = (w0 + w1) / 2, LAD = '#9c5a43';
       B(tc, 0, wc, t1 - t0, 4.4, w1 - w0, LAD); B(tc, 0, wc, t1 - t0 + .1, .5, w1 - w0 + .1, '#8a5a48');
       for (let y = .7; y < 4.4; y += .55) B(tc, y, w0 - .02, t1 - t0 + .02, .04, .03, '#874a37');
       B(tc, 4.4, wc, t1 - t0 + .4, .25, w1 - w0 + .4, '#b07a62');                                        // cornisa
@@ -122,19 +132,21 @@ export function buildParqueEstacion(ctx) {
       cylIn(g, t1 - 1, 6.4, -(w1 - 1), .14, .3, '#4a4a46');
       // arcos (puertas y ventanas en arco, oscuras) en las cuatro caras
       const arco = (t, w, horiz, wide, h) => { if (horiz){ B(t, 0, w, wide, h, .1, '#2a2522'); Bc(t, h, w, wide * .7, wide * .7, .1, '#2a2522', 0, Math.PI / 4); } else { B(t, 0, w, .1, h, wide, '#2a2522'); } };
-      arco(118.8, w0 - .03, true, .9, 2.2); arco(122.4, w0 - .03, true, .9, 2.2); B(120.6, 1.6, w0 - .03, .6, 1.2, .1, '#2a2522');
-      arco(118.8, w1 + .03, true, .9, 2.2); arco(122.4, w1 + .03, true, .9, 2.2);
-      for (const w of [26.8, 30.2]) B(t0 - .03, 1.4, w, .1, 1.3, .6, '#2a2522');
+      arco(t0 + 1.6, w0 - .03, true, .9, 2.2); arco(t1 - 1.6, w0 - .03, true, .9, 2.2); B(tc, 1.6, w0 - .03, .6, 1.2, .1, '#2a2522');
+      arco(t0 + 1.6, w1 + .03, true, .9, 2.2); arco(t1 - 1.6, w1 + .03, true, .9, 2.2);
+      for (const w of [w0 + 1.3, w1 - 1.3]) B(t0 - .03, 1.4, w, .1, 1.3, .6, '#2a2522');
       col(t0, w0, t1, w1, LAD);
       // caño que sale del costado (hacia el paso a nivel) sobre postes
-      poleIn(g, [t0, 3.7, -27.5], [t0 - 11, 3.7, -27.5], .14, '#8f8f8a');
-      for (const t of [t0 - 4, t0 - 8.5]){ poleIn(g, [t, 0, -27.5], [t, 3.6, -27.5], .08, '#6f6f6a'); }
-      poleIn(g, [t0 - 11, 3.7, -27.5], [t0 - 11, 1, -27.5], .14, '#8f8f8a');
+      poleIn(g, [t0, 3.7, -(w0 + 2)], [t0 - 11, 3.7, -(w0 + 2)], .14, '#8f8f8a');
+      for (const t of [t0 - 4, t0 - 8.5]){ poleIn(g, [t, 0, -(w0 + 2)], [t, 3.6, -(w0 + 2)], .08, '#6f6f6a'); }
+      poleIn(g, [t0 - 11, 3.7, -(w0 + 2)], [t0 - 11, 1, -(w0 + 2)], .14, '#8f8f8a');
       // casilla oscura (alta, de chapa/hormigón viejo) del otro lado del camino
-      B(108, 0, 16.6, 2.8, 3.7, 2.8, '#4b4a46'); B(108, 3.7, 16.6, 3.1, .12, 3.1, '#3a3a37'); B(108, .4, 15.18, .7, .7, .05, '#2a2a28');
-      col(106.6, 15.2, 109.4, 18);
+      B(91, 0, 33.4, 2.8, 3.7, 2.8, '#4b4a46'); B(91, 3.7, 33.4, 3.1, .12, 3.1, '#3a3a37'); B(91, .4, 31.98, .7, .7, .05, '#2a2a28');
+      col(89.6, 32, 92.4, 34.8);
     }
-    B(190.5, 0, 33.5, 2.4, 2.5, 2.4, '#efede6'); B(190.5, 2.5, 33.5, 2.7, .12, 2.7, '#a9a8a2'); B(190.5, 0, 32.28, .8, 1.9, .05, '#3c3a36'); col(189.3, 32.3, 191.7, 34.7);
+    // casita cuadrada de ladrillo pegada a la vía (dibujo: violeta)
+    B(172, 0, 43.2, 3.4, 2.9, 3.4, '#a65a40'); B(172, 2.9, 43.2, 3.7, .18, 3.7, '#8e4f3a'); for (let y = .35; y < 2.9; y += .6) B(172, y, 41.48, 3.42, .04, .03, '#8e4a35');
+    B(172, 0, 41.47, .85, 1.95, .05, '#3c3a36'); B(173.2, 1.3, 41.47, .5, .5, .05, '#2a2a28'); col(170.3, 41.5, 173.7, 44.9, '#a65a40');
     const casilla = (t0, t1, w0, w1, h) => {
       B((t0 + t1) / 2, 0, (w0 + w1) / 2, t1 - t0, h, w1 - w0, '#a65a40'); B((t0 + t1) / 2, h, (w0 + w1) / 2, t1 - t0 + .3, .18, w1 - w0 + .3, '#8d8a84');
       for (let y = .35; y < h; y += .7) B((t0 + t1) / 2, y, w0 - .02, t1 - t0 + .02, .05, .04, '#8e4a35');   // hiladas
@@ -258,13 +270,54 @@ export function buildParqueEstacion(ctx) {
     mapLabels.push([...P((t0 + t1) / 2, wc), 'Canchita']);
   }
 
-  // ---- alambrado de palos de madera con montículos de tierra (punta oeste del parque)
+  // ---- lote con alambrado de palos (dibujo: celeste) en la punta oeste, de la calle casi hasta la vía; abierto donde
+  //      entran y salen las huellas de tierra
   {
-    const w = 14, ta = 41, tb = 128;
-    for (let t = ta; t <= tb; t += 3){ B(t, 0, w, .14, 1.35, .14, '#7a5f42'); if ((t - ta) % 15 === 0 && t < tb) Bc(t + .9, .62, w, .1, 1.7, .1, '#6e5640', 0, -.95); }
-    for (const y of [.45, .8, 1.15]) poleIn(g, [ta, y, -w], [tb, y, -w], .008, '#6b6b6b');
-    col(ta, w - .08, tb, w + .08);
-    for (const [t, ww, r] of [[58, 28, 2.2], [92, 27.5, 1.8], [104, 29, 1.4]]){ const m = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), ctx.lam({ color: 0x6e5236 })); m.scale.y = .45; m.position.set(t, 0, -ww); g.add(m); }
+    const LT0 = 8, LT1 = 88, LW0 = 13.6, LW1 = 44.5, PALO = '#7a5f42';
+    const lado = (a0, b0, a1, b1, gaps = []) => {                 // tramo recto de (t,w) a (t,w) con huecos [desde, hasta] (en metros)
+      const L = Math.hypot(a1 - a0, b1 - b0), at = s => [a0 + (a1 - a0) * s / L, b0 + (b1 - b0) * s / L];
+      let s0 = 0; const cortes = [...gaps.map(([p, q]) => [p, q]), [L, L]].sort((p, q) => p[0] - q[0]);
+      for (const [g0, g1] of cortes){
+        if (g0 - s0 > .5){
+          const [ta, wa] = at(s0), [tb, wb] = at(g0);
+          for (let s = s0; s <= g0 + .01; s += 3){ const [t, w] = at(Math.min(s, g0)); B(t, 0, w, .14, 1.35, .14, PALO); }
+          B(tb, 0, wb, .16, 1.45, .16, PALO);
+          for (const y of [.45, .8, 1.15]) poleIn(g, [ta, y, -wa], [tb, y, -wb], .008, '#6b6b6b');
+          col(Math.min(ta, tb) - .08, Math.min(wa, wb) - .08, Math.max(ta, tb) + .08, Math.max(wa, wb) + .08);
+          if (s0 > 0) B(ta, 0, wa, .16, 1.45, .16, PALO);
+        }
+        s0 = g1;
+      }
+    };
+    lado(LT0, LW0, LT1, LW0);                                    // sobre el sendero (sin huecos)
+    lado(LT0, LW1, LT1, LW1);                                    // del lado de la vía
+    lado(LT0, LW0, LT0, LW1, [[4, 20]]);                         // punta del paso a nivel: entran las dos huellas
+    lado(LT1, LW0, LT1, LW1, [[12, 26.5]]);                      // punta de la Estación: salen las huellas
+  }
+
+  // ---- DESCAMPADO del otro lado de las vías (dibujo: verde punteado): pasto, árboles y maleza en manchones, y la
+  //      montaña de piedras junto al camino (es una rampa: ver RAMPS en game.js, la loma con piedras encima)
+  {
+    const manchas = [[18, 86, 3], [50, 89, 3], [79, 70, 4], [87, 87, 3], [99, 83, 3], [107, 95, 4], [126, 99, 3], [140, 121, 4], [118, 108, 2], [62, 104, 2], [30, 118, 2]];
+    for (const [t0, w0, n] of manchas){
+      for (let k = 0; k < n; k++){ const t = t0 + R(-5, 5), w = w0 + R(-5, 5); if (cercaRuta(t, w, 3)) continue; const [x, z] = P(t, w); addTree(x, z, R(1, 1.6), false, ['#4a6a2e', '#5a7a36', '#6b7f3e', '#7d8746']); }
+      for (let k = 0; k < n * 3; k++){ const t = t0 + R(-8, 8), w = w0 + R(-8, 8); if (cercaRuta(t, w, 2.5)) continue; const [x, z] = P(t, w); addBush(x, z, R(.9, 1.8)); }
+    }
+    // maleza pegada a la vía de este lado (punta oeste) y del lado de las casillas
+    for (let k = 0; k < 22; k++){ const t = R(66, 92), w = R(46, 49.5); const [x, z] = P(t, w); addBush(x, z, R(.9, 1.6)); }
+    for (let k = 0; k < 7; k++){ const t = R(70, 88), w = R(47, 49); const [x, z] = P(t, w); addTree(x, z, R(.9, 1.3), false, ARB); }
+    for (let k = 0; k < 16; k++){ const t = R(133, 168), w = R(45.5, 49); if (cercaRuta(t, w, 2.5) || (t > 169 && t < 175)) continue; const [x, z] = P(t, w); addBush(x, z, R(.9, 1.6)); }
+    for (const [t, w] of [[136, 46.5], [142, 47], [155, 46.8], [163, 47.2]]){ const [x, z] = P(t, w); addTree(x, z, R(1.1, 1.5), false, ARB); }
+    // piedras sueltas arriba y alrededor de la loma (la loma en sí, con su física, está en game.js)
+    const PIE = ['#8d8a83', '#9b978e', '#7d7a73', '#a8a399', '#6f6b64'];
+    for (let k = 0; k < 70; k++){
+      const u = R(-1, 19.5), v = R(-8.5, 8.5), sz = R(.25, .75);
+      const fu = u < 9 ? u / 9 : u < 11.5 ? 1 : 1 - (u - 11.5) / 8, fv = Math.abs(v) < 3.5 ? 1 : 1 - (Math.abs(v) - 3.5) / 6;
+      const h = 3.2 * Math.max(0, Math.min(fu, fv)); if (h <= 0 && R(0, 1) < .6) continue;
+      const t = 142 + v * .0 + 0, w = 66 + u;                          // la loma sube hacia la calle del descampado (eje = w)
+      Bc(t + v, Math.max(0, h - sz * .35) + sz / 2, w, sz * R(1, 1.6), sz, sz * R(1, 1.5), PIE[k % PIE.length], R(-.3, .3), R(-.3, .3));
+    }
+    mapLabels.push([...P(150, 100), 'Descampado']);
   }
 
   // ---- carteles amarillos (niños jugando y lomo de burro a 50 m) sobre la vereda de pasto
@@ -278,15 +331,16 @@ export function buildParqueEstacion(ctx) {
   // ---- árboles: grupos grandes del lado de la vía (dibujo verde), al lado de la Estación y alrededor de los juegos
   const ocupado = (t, w) =>
     (t > 145 && t < 192 && w > 14 && w < 38.5) ||                    // playa de tierra, casillas y casillita blanca
-    (t > 10 && t < 186 && w > 14.5 && w < 24.5) ||                   // camino de tierra
-    (t > 104 && t < 126 && w > 14 && w < 32) ||                      // tanque de ladrillo, caño y casilla oscura
+    cercaRuta(t, w, 3) ||                                            // caminos de tierra
+    (t > 84 && t < 105 && w > 30 && w < 48) || (t > 168 && t < 176 && w > 40) ||   // tanque, caño, casilla oscura y casita de ladrillo
+    (Math.abs(t - 8) < 1.5 || Math.abs(t - 88) < 1.5 || ((t > 7 && t < 89) && (Math.abs(w - 44.5) < 1.5))) ||   // alambrado del lote
     (t > 180 && t < 236 && w > 33) ||                                // Estación, radio y antena
     (t > 238 && t < 266 && w < 32.5) || (t > 194 && t < 222 && w > 32) ||                              // juegos
     enDiag(t, w, 3) ||                                               // camino en diagonal a la Estación
     (t > 264 && t < 296.5 && w < 30) ||                              // playón
     (t > 296.5 && t < 315) ||                                        // ta-te-ti, mesas y parrillas
     (t > 313 && t < 354 && w < 31) ||                                // canchita
-    (w < 13.5) || (t > 39 && t < 130 && Math.abs(w - 14) < 1.5);     // sendero y alambrado
+    (w < 14.8);                                                      // sendero y alambrado del lote
   const puestos = [];
   const grupo = (ta, tb, wa, n, s0, s1, sep = 4.2) => {
     for (let k = 0, tries = 0; k < n && tries < n * 12; tries++){
@@ -295,9 +349,9 @@ export function buildParqueEstacion(ctx) {
       puestos.push([t, w]); const [x, z] = P(t, w); addTree(x, z, R(s0, s1), false, ARB); k++;
     }
   };
-  grupo(112, 150, 24, 12, 1.1, 1.6);          // montecito al NO de la Estación, pegado a la vía
+  grupo(105, 150, 16, 12, 1.1, 1.6);          // montecito al NO de la Estación, entre las huellas
   grupo(224, 264, 14, 9, 1, 1.5, 6);          // sueltos entre la diagonal y el playón
   grupo(224, 357, 29.5, 40, 1.1, 1.7, 3.6);   // el monte grande entre el playón/canchita y la vía
-  grupo(20, 112, 24, 10, 1, 1.5, 7);          // algunos sueltos en la punta oeste, del otro lado del camino de tierra
+  grupo(10, 88, 16, 9, 1, 1.5, 8);            // algunos sueltos adentro del lote alambrado
   for (let k = 0; k < 18; k++){ const t = R(112, 350), w = R(29.5, wT(t)); if (!ocupado(t, w) && w < wT(t) - 1){ const [x, z] = P(t, w); addBush(x, z, R(.9, 1.5)); } }
 }

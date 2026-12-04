@@ -378,7 +378,8 @@ world.addContactMaterial(new CANNON.ContactMaterial(matRamp, matChassis, { frict
 // Perfil a lo largo del +z local: sube en L metros hasta H, sigue plano T metros y baja en B; a los costados, desde el ancho W, baja en S.
 const RAMPS = [
   { x: 112, z: -702, ry: Math.PI, L: 8, T: .6, B: 5, W: 5, S: 4.5, H: 2.2 },        // rampa grande
-  { x: 128, z: -702, ry: Math.PI, L: 6, T: .4, B: 3.5, W: 4, S: 3, H: 1.1 }         // rampa chica (se cae en el campo, sin loma enfrente)
+  { x: 128, z: -702, ry: Math.PI, L: 6, T: .4, B: 3.5, W: 4, S: 3, H: 1.1 },        // rampa chica (se cae en el campo, sin loma enfrente)
+  { x: -332.67, z: 79.39, ry: 2.8175, L: 9, T: 2.5, B: 8, W: 7, S: 6, H: 3.2, piedra: true }   // montaña de piedras del descampado (frente al Semillero, parque_estacion.js)
 ];
 // Lomos de burro suaves (físicos + visuales sobre asfalto)
 const SPEED_BUMPS = [
@@ -406,11 +407,11 @@ for (const r of RAMPS){
   // malla visible con la misma forma
   const pos = [], cols = [];
   F.forEach((f, fi) => { if (fi === 0) return; const k = fi === 1 ? 1 : fi < 4 ? .85 : .72;
-    for (const t of [[f[0], f[1], f[2]], [f[0], f[2], f[3]]]) for (const i of t){ pos.push(...V[i]); cols.push(.3 * k, .19 * k, .1 * k); } });
+    for (const t of [[f[0], f[1], f[2]], [f[0], f[2], f[3]]]) for (const i of t){ pos.push(...V[i]); if (r.piedra) cols.push(.36 * k, .345 * k, .32 * k); else cols.push(.3 * k, .19 * k, .1 * k); } });
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.computeVertexNormals();
   const m = new THREE.Mesh(geo, lam({ vertexColors: true, flatShading: true, side: THREE.DoubleSide })); m.castShadow = m.receiveShadow = true;
   const g = group(r.x, r.z, r.ry); g.add(m);
-  for (let k = 0; k < 10; k++) bx(g, -w + (k + .5) * r.W / 10, r.H, r.L + .05, r.W / 10, .05, .3, k % 2 ? '#f2c21b' : '#1e1e1e');   // borde de salto pintado
+  if (!r.piedra) for (let k = 0; k < 10; k++) bx(g, -w + (k + .5) * r.W / 10, r.H, r.L + .05, r.W / 10, .05, .3, k % 2 ? '#f2c21b' : '#1e1e1e');   // borde de salto pintado
   const ex = Math.max(U, 2 * Bw) / 2 + 1; mapRects.push([r.x - ex, r.z - ex, r.x + ex, r.z + ex, '#8a6a48']);
 }
 for (const r of SPEED_BUMPS){
