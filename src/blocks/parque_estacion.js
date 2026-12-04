@@ -345,6 +345,99 @@ export function buildParqueEstacion(ctx) {
       for (const w of [27, 40, 68, 92, 116]) farol(9.6, w, 1, -1);
       farol(24, 134.6, -1);
     }
+
+    // ---- esquina de 25 de Mayo y Bv. Ferrocarril (Street View, del lado de atrás de la vía): todo lo que se ve en las fotos
+    //      la calle del paso a nivel corre por t ≈ 0..4,5; acá van la zanja con borde de ladrillo, la boca de tierra con su
+    //      alcantarilla, carteles, el farol alto de la esquina, los rieles viejos que cruzan la calle con la cruz de San
+    //      Andrés, los montículos de tierra del lote y la línea eléctrica a lo largo de la calle
+    {
+    const LAD = '#9c5a43', ZAN = '#56623a', HOR = '#a19d93', BL = '#f2f2ee';
+    // zanja a lo largo de la calle (lado del parque, con borde de ladrillo) y del lado del descampado
+    for (const [w0, w1, lad] of [[12.6, 13.6, true], [20.4, 34.6, true], [37.6, 45, true], [61.5, 126, false]]){
+      quad(5, w0, 6.4, w1, .057, ZAN); quad(5.25, w0 + .3, 6.15, w1 - .3, .059, '#46512f');
+      if (lad){ B(6.55, 0, (w0 + w1) / 2, .3, .3, w1 - w0, LAD); for (let w = w0 + .5; w < w1; w += .6) B(6.55, .13, w, .31, .025, .02, '#7d4535'); }
+    }
+    // zanja de Chacabuco en la esquina, con el caño de la alcantarilla donde la cruza la vereda
+    quad(4.3, 5.6, 10.8, 7.4, .057, ZAN); quad(4.6, 5.9, 10.5, 7.1, .059, '#46512f');
+    B(10.9, 0, 6.5, .3, .55, 1.9, HOR); B(10.74, .08, 6.5, .03, .38, .38, '#2a2a26');
+    // boca de tierra de la entrada (la huella sale derecho de la calle hacia el tanque) y su alcantarilla con cabezales
+    quad(3.5, 13.6, 7, 20.4, .062, '#ad9c7e');
+    for (const w of [13.4, 20.6]){ B(5.7, 0, w, 1.8, .45, .3, HOR); }
+    // cartel redondo de velocidad máxima 20 (a la izquierda de la entrada, mirando a la calle)
+    {
+      const t = 4.45, w = 22.2;
+      B(t, 0, w, .07, 2.3, .07, '#9a9a9a');
+      cylIn(g, t - .05, 2.3, -w, .4, .03, '#c8202a', Math.PI / 2); cylIn(g, t - .07, 2.3, -w, .32, .03, BL, Math.PI / 2);
+      signIn(g, '20', t - .09, 2.3, -w, .44, .3, BL, '#111111', -Math.PI / 2);
+      signIn(g, '20', t + .01, 2.3, -w, .44, .3, '#cfcfcf', '#cfcfcf', Math.PI / 2);
+    }
+    // carteles de flechas (chevrones blancos con flechas negras) sobre dos patas, mirando a la calle
+    const chevron = (t, w, ancho, alto, conFlecha) => {
+      for (const d of [-ancho * .32, ancho * .32]) B(t + .06, 0, w + d, .08, 1.5, .08, BL);
+      B(t + .06, 1.5, w, .05, alto + .08, ancho + .08, '#1c1c1c');
+      signIn(g, '<<  >>', t, 1.5 + alto / 2 + .04, -w, ancho, alto, BL, '#111111', -Math.PI / 2);
+      if (conFlecha) signIn(g, '<———>', t, 1.5 + alto + .25, -w, ancho * .9, .3, BL, '#111111', -Math.PI / 2), B(t + .06, 1.5 + alto + .1, w, .05, .34, ancho * .92, '#1c1c1c');
+    };
+    chevron(4.4, 24.2, .55, .4, false);
+    chevron(4.4, 27.6, 1.15, .6, true);
+    // cartel verde de dirección (dos patas, letras blancas y flecha)
+    for (const d of [-.45, .45]) B(4.5, 0, 26 + d, .07, 1.6, .07, '#8f9396');
+    B(4.56, 1.6, 26, .04, .62, 1.24, '#e8e8e8');
+    signIn(g, 'PREDIO FFCC  →', 4.52, 1.91, -26, 1.2, .58, '#1f6b3a', '#ffffff', -Math.PI / 2);
+    // cartel de la esquina con los nombres de las calles (chapas azules)
+    {
+      const t = 4.7, w = 5.1;
+      B(t, 0, w, .07, 2.9, .07, '#2c3a6e');
+      signIn(g, 'BV. FERROCARRIL', t + .45, 2.75, -(w - .04), 1, .2, '#24346f', '#ffffff', 0);
+      signIn(g, 'BV. FERROCARRIL', t + .45, 2.75, -(w + .04), 1, .2, '#24346f', '#ffffff', Math.PI);
+      signIn(g, '25 DE MAYO', t - .04, 2.5, -(w + .45), 1, .2, '#24346f', '#ffffff', -Math.PI / 2);
+      signIn(g, '25 DE MAYO', t + .04, 2.5, -(w + .45), 1, .2, '#24346f', '#ffffff', Math.PI / 2);
+    }
+    // cartel de paso a nivel (triángulo con la locomotora) sobre Chacabuco, del otro lado de la calle, para los que vienen
+    {
+      const t = 26, w = -5.6, y = 2.25, L = 1;
+      B(t, 0, w, .07, y - .45, .07, '#9a9a9a');
+      B(t - .04, y - .27, w, .02, .05, .7, BL); B(t - .04, y - .1, w, .02, .25, .5, BL); B(t - .04, y + .1, w, .02, .2, .3, BL);
+      for (const [a, dy, dw] of [[0, -.43, 0], [Math.PI / 3, .03, -.27], [-Math.PI / 3, .03, .27]]) Bc(t - .06, y + dy, w + dw, .04, .09, L, '#c8202a', a);
+      B(t - .08, y - .2, w, .02, .16, .3, '#1c1c1c'); B(t - .08, y - .05, w + .08, .02, .14, .1, '#1c1c1c');   // locomotora
+    }
+    // farol alto de la esquina (columna naranja con el brazo largo curvo sobre la calle)
+    const farolAlto = (t, w, colr) => {
+      poleIn(g, [t, 0, -w], [t, 8.2, -w], .09, colr);
+      poleIn(g, [t, 8.2, -w], [t - .7, 9.1, -w], .06, colr); poleIn(g, [t - .7, 9.1, -w], [t - 3.2, 9.6, -w], .05, colr);
+      B(t - 3.4, 9.42, w, .7, .2, .32, '#3a3a3a'); B(t - 3.4, 9.4, w, .55, .03, .24, '#fff2d8');
+      B(t - .13, 3.4, w, .14, .32, .22, '#e8e8e8');
+      const [lx, lz] = P(t - 3.4, w); lampSpots.push([lx, lz, 0, -U[0], -U[1]]); col(t - .12, w - .12, t + .12, w + .12);
+    };
+    farolAlto(6.95, 14.3, '#d0552a');
+    farolAlto(6.95, 29.4, '#8e9094');                               // el gris de la foto de los rieles
+    // rieles viejos de un desvío que cruzan la calle en diagonal y se pierden en el pasto, con bloques de hormigón
+    {
+      const a = [-6, 31.8], b = [10, 37.6], dt = b[0] - a[0], dw = b[1] - a[1], L = Math.hypot(dt, dw), nt = -dw / L, nw = dt / L;
+      for (const s of [-.84, .84]) poleIn(g, [a[0] + nt * s, .15, -(a[1] + nw * s)], [b[0] + nt * s, .15, -(b[1] + nw * s)], .045, '#5b4a3c');
+      for (let k = 0; k <= 1; k += .09){ const t = a[0] + dt * k, w = a[1] + dw * k; if (t > 5 && t < 6.7) continue; quad(t - .35, w - 1.3, t + .35, w + 1.3, .135, '#6e6458'); }
+      for (const [t, w] of [[6.9, 34.2], [8.6, 35.6], [11.2, 36.4], [7.6, 37.9]]) B(t, 0, w, .7, .32, .45, HOR);
+      // cruz de San Andrés
+      const ct = 6.95, cw = 32.6;
+      B(ct, 0, cw, .08, 2.6, .08, '#8e9094');
+      for (const a2 of [Math.PI / 5, -Math.PI / 5]) Bc(ct - .06, 2.85, cw, .03, .2, 1.25, BL, a2);
+    }
+    // montículos de tierra dentro del lote (los que se ven detrás del alambrado)
+    {
+      const geo = new THREE.SphereGeometry(1, 10, 6), mat = new THREE.MeshLambertMaterial({ color: '#7a6448' });
+      for (const [t, w, st, h, sw] of [[21, 38.4, 2.6, .95, 1.7], [26.5, 39.8, 2.2, 1.1, 1.6], [32.5, 40.6, 2.8, .9, 1.5], [39.5, 40.2, 2.3, 1.05, 1.6], [46, 41, 2.6, .85, 1.4]]){
+        if (cercaRuta(t, w, 3)) continue;
+        const m = new THREE.Mesh(geo, mat); m.position.set(t, 0, -w); m.scale.set(st, h, sw); m.castShadow = m.receiveShadow = true; g.add(m);
+        col(t - st * .7, w - sw * .7, t + st * .7, w + sw * .7);
+      }
+    }
+    // línea eléctrica a lo largo de la calle del paso a nivel (postes de madera, del lado de afuera de la vereda)
+    {
+      const PW = [10, 40.5, 70, 100, 126], H = 8;
+      for (const w of PW){ B(6.95, 0, w, .26, H, .26, '#6b5a45'); B(6.95, H - .4, w, .2, .14, 1.6, '#6b5a45'); col(6.82, w - .13, 7.08, w + .13); }
+      for (let i = 1; i < PW.length; i++) for (const d of [-.7, .7]) poleIn(g, [6.95, H - .3, -(PW[i - 1] + d)], [6.95, H - .3, -(PW[i] + d)], .016, '#2a2a2a');
+    }
+    }
     mapLabels.push([...P(150, 100), 'Descampado']);
   }
 
