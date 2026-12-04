@@ -117,8 +117,19 @@ const RP26_F = (d, t) => { const [x, z, ux, uz] = RP26_AT(d); return [x + uz * t
   // --- galpón de ladrillo al arrancar la ruta (huella real de Overture) con su entrada sobre la alcantarilla
   { const [x0, z0, x1, z1] = bboxOf(GALP26_POLY), g = group((x0 + x1) / 2, (z0 + z1) / 2), w = x1 - x0 - 3.5, dd = z1 - z0 - 4;
     boxIn(g, 0, 2.5, 0, w, 5, dd, '#9a5f45');
-    gableIn(g, 0, 5, 0, w + .7, 1.2, dd + .7, '#b9bdc0');
-    boxIn(g, 0, 2, -dd / 2 - .03, 5, 4, .08, '#6f7377');
+    // techo curvo de chapa a rayas blancas y amarillas (Street View), con los tímpanos de ladrillo en las puntas
+    { const half = w / 2 + .35, rise = 2.2, Rr = (half * half + rise * rise) / (2 * rise), yc = 5 + rise - Rr, a0 = Math.asin(half / Rr), N = 12;
+      for (let i = 0; i < N; i++){
+        const th = -a0 + (i + .5) * 2 * a0 / N;
+        boxIn(g, Rr * Math.sin(th), yc + Rr * Math.cos(th), 0, Rr * 2 * a0 / N + .06, .12, dd + .7, i % 2 ? '#c9a64a' : '#e9e2c8', 0, -th);
+      }
+      for (const s of [-1, 1]) for (let y = 5.1; y < 5 + rise; y += .3){
+        const hw = Math.sqrt(Math.max(0, Rr * Rr - (y + .15 - yc) ** 2)) - .05;
+        if (hw > .2) boxIn(g, 0, y + .15, s * dd / 2, 2 * hw, .3, .2, '#9a5f45');
+      } }
+    // portón corredizo blanco de dos hojas sobre el frente
+    boxIn(g, 0, 2, -dd / 2 - .03, 5, 4, .08, '#e6e4dc');
+    boxIn(g, 0, 2, -dd / 2 - .08, .06, 4, .04, '#9c9a92'); boxIn(g, 0, 4.08, -dd / 2 - .08, 5.4, .1, .06, '#7c7a74');
     colLocal(g, -w / 2, -dd / 2, w / 2, dd / 2, '#9a5f45'); }
   { const dL = 26;
     flat.ribbon([xz(RP26_F(dL, 4)), xz(RP26_F(dL, 22))], 5, .085, '#a98a5f');

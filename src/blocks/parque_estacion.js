@@ -6,7 +6,7 @@
 // lado de la vía, alambrado de palos con montículos de tierra y carteles amarillos. Ninguna cosa va sobre la calle ni la vía.
 export function buildParqueEstacion(ctx) {
   const { THREE, group, bx, boxIn, cylIn, poleIn, colLocal, flat, addTree, addBush, addBench, addCol, mapLabels, mapRects,
-    railDist, AB, OSM, distToPolyline, R, poles, trims, ledHeads, lampSpots, signIn } = ctx;
+    railDist, AB, OSM, distToPolyline, R, poles, trims, ledHeads, lampSpots, signIn, gableIn, ruralExcl } = ctx;
 
   // marco: t = a lo largo de Chacabuco (0 = paso a nivel oeste, crece hacia el comedor), w = desde el eje de la calle hacia las vías
   const S0 = [-488.3, 96.8], U = [0.9482, 0.3181], N = [0.3181, -0.9482];
@@ -434,6 +434,150 @@ export function buildParqueEstacion(ctx) {
     }
     }
     mapLabels.push([...P(150, 100), 'Descampado']);
+  }
+
+  // ---- chacra de la esquina de 25 de Mayo y la RP 26-S (Street View: a la izquierda del camino de tierra al cementerio).
+  //      Coordenadas de MUNDO (las construcciones van derechas con la grilla, como las huellas de Overture). El galpón
+  //      grande de ladrillo es GALP26 (oeste_ferrocarril_rural.js); acá: casilla de ladrillo, galpón de bloques con su
+  //      tinglado, galpón de chapa, tanque de agua con antena, silo con chimango, ruedas de carro, zanja con alcantarilla,
+  //      alambrado con tranqueras y la hilera de plátanos sobre la RP 26-S desde la esquina
+  {
+    const OX = -510, OZ = 105, gw = group(OX, OZ);
+    const Wb = (x, y, z, sx, sy, sz, c, rx = 0, rz = 0) => bx(gw, x - OX, y, z - OZ, sx, sy, sz, c, rx, rz);       // base en y
+    const Wc = (x, y, z, sx, sy, sz, c, rx = 0, rz = 0) => boxIn(gw, x - OX, y, z - OZ, sx, sy, sz, c, rx, rz);   // centrada
+    const colW = (x0, z0, x1, z1) => colLocal(gw, x0 - OX, z0 - OZ, x1 - OX, z1 - OZ);
+    const caño = (a, b, r, c) => poleIn(gw, [a[0] - OX, a[1], a[2] - OZ], [b[0] - OX, b[1], b[2] - OZ], r, c);
+    const cil = (x, y, z, r, h, c) => cylIn(gw, x - OX, y, z - OZ, r, h, c);
+    const fq = (x0, z0, x1, z1, y, c) => flat.quad([x0, z0], [x1, z0], [x1, z1], [x0, z1], y, c);
+    const LADR = '#9c5a43', JUNTA = '#7d4535', BLOQ = '#b3ada0', CHAPA = '#a3a7a8', POSTE = '#7a6448', ALAM = '#8f8f8a';
+    // borde oeste del asfalto: 25 de Mayo (x = −487,5, 9 m) y, al norte de la esquina, la calle del paso a nivel en diagonal
+    const xe = z => z >= 96.8 ? -492.1 : -488.3 + (96.8 - z) * 0.3144 - 4.7;
+    ruralExcl.push([-531, 70, -489, 131]);
+
+    // zanja a lo largo de la calle con la alcantarilla de la entrada (cabezales de hormigón) y el camino de cemento
+    for (let z = 72; z < 126; z += 1){
+      if (z + 1 > 100.2 && z < 103.8) continue;
+      flat.quad([xe(z) - .4, z], [xe(z + 1) - .4, z + 1], [xe(z + 1) - 2.4, z + 1], [xe(z) - 2.4, z], .057, '#56623a');
+      flat.quad([xe(z) - .8, z], [xe(z + 1) - .8, z + 1], [xe(z + 1) - 2, z + 1], [xe(z) - 2, z], .059, '#46512f');
+    }
+    for (const z of [100, 103.9]){ Wb(xe(z) - 1.4, 0, z, 2.4, .5, .3, '#a19d93'); colW(xe(z) - 2.6, z - .15, xe(z) - .2, z + .15); }
+    fq(-504, 100.4, xe(102), 103.6, .072, '#bdb8ac');
+    fq(-507, 99.2, -500.5, 108.2, .066, '#a89676');                                     // patio de tierra
+    fq(-506.7, 86, -503.5, 99.2, .066, '#a89676');                                      // frente del galpón grande
+
+    // alambrado sobre la calle (postes de madera, tres hilos) con la tranquera de caño abierta y la de tablas blancas
+    const XF = z => xe(z) - 3;
+    const tramo = (z0, z1) => {
+      let prev = null;
+      for (let z = z0; z <= z1 + .01; z += 3){
+        const zz = Math.min(z, z1), x = XF(zz);
+        Wb(x, 0, zz, .14, 1.4, .14, POSTE); colW(x - .1, zz - .1, x + .1, zz + .1);
+        if (prev) for (const y of [.5, .85, 1.2]) caño([prev[0], y, prev[1]], [x, y, zz], .012, ALAM);
+        prev = [x, zz];
+        if (zz === z1) break;
+      }
+    };
+    tramo(79, 99.8); tramo(104.2, 126);
+    { const x = XF(99.8);                                                               // tranquera de caño, abierta hacia adentro
+      for (const y of [.35, .75, 1.15]) caño([x, y, 99.8], [x - 3.2, y, 100.4], .035, '#c9c9c4');
+      caño([x, .35, 99.8], [x - 3.2, 1.15, 100.4], .03, '#c9c9c4'); caño([x - 3.2, .3, 100.4], [x - 3.2, 1.2, 100.4], .035, '#c9c9c4'); }
+    { const x = XF(104.2) - .35;                                                         // tranquera de tablas blancas apoyada
+      for (let k = 0; k < 5; k++) Wc(x, .3 + k * .25, 105.3, .05, .12, 1.9, '#ecebe6', 0, -.08);
+      for (const dz of [-.9, 0, .9]) Wc(x, .85, 105.3 + dz, .06, 1.3, .1, '#ecebe6', 0, -.08); }
+
+    // casilla de ladrillo con la puerta blanca hacia la calle
+    { const x0 = -502.8, x1 = -498, z0 = 95, z1 = 98.8, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+      Wb(cx, 0, cz, x1 - x0, 2.7, z1 - z0, LADR); Wb(cx, 2.7, cz, x1 - x0 + .25, .14, z1 - z0 + .25, '#86817a');
+      for (let y = .3; y < 2.7; y += .45) Wb(x1 + .01, y, cz, .02, .03, z1 - z0, JUNTA);
+      Wb(x1 + .02, 0, cz + .7, .05, 2, .85, '#eeeeea'); Wb(x1 + .04, 1, cz + .38, .03, .08, .04, '#555555');
+      colW(x0, z0, x1, z1); }
+
+    // galpón de bloques de cemento (techo a dos aguas): ventana de vidrios y portón hacia la calle, extractor en el techo
+    { const x0 = -511, x1 = -503, z0 = 108.5, z1 = 116.5, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, H = 3.4;
+      Wb(cx, 0, cz, x1 - x0, H, z1 - z0, BLOQ); Wb(cx, 0, cz, x1 - x0 + .06, .35, z1 - z0 + .06, '#9a958a');
+      gableIn(gw, cx - OX, H, cz - OZ, x1 - x0 + .6, 1.5, z1 - z0 + .6, '#a9adb0');
+      Wb(x1 + .02, 1.5, z0 + 2.2, .05, 1.05, 2.4, '#2f3a40');                            // ventana
+      for (let k = -1; k <= 1; k++) Wb(x1 + .05, 1.5, z0 + 2.2 + k * .6, .03, 1.05, .05, '#8a8f8c');
+      Wb(x1 + .05, 2.02, z0 + 2.2, .03, .05, 2.4, '#8a8f8c');
+      Wb(x1 + .02, 0, z1 - 2.4, .05, 2.6, 2.7, '#dcd6c8');                                // portón (persiana) con manchas rojas
+      for (let y = .2; y < 2.6; y += .22) Wb(x1 + .05, y, z1 - 2.4, .02, .03, 2.7, '#b9b2a2');
+      Wb(x1 + .06, .2, z1 - 2.9, .02, .8, .9, '#b5503a');
+      cil(cx, H + 1.7, cz, .32, .6, '#c9ccce'); cil(cx, H + 2.05, cz, .4, .1, '#b9bcbe');  // extractor
+      caño([x1 + .15, 0, z0 + .2], [x1 + .15, H, z0 + .2], .06, '#c8c6c0');                // caño de bajada
+      Wb(x1 + 1.6, 0, z0 + .6, 1.4, .45, .6, '#a19d93');                                  // bloque de hormigón suelto
+      colW(x0, z0, x1, z1); }
+
+    // tinglado de chapa sobre postes (al fondo del galpón de bloques) con tanque blanco y tarimas
+    { const x0 = -524, x1 = -511.5, z0 = 108, z1 = 121, H = 4.3;
+      for (const x of [x0, (x0 + x1) / 2, x1]) for (const z of [z0, (z0 + z1) / 2, z1]){ caño([x, 0, z], [x, H, z], .09, '#6e7073'); colW(x - .1, z - .1, x + .1, z + .1); }
+      for (const z of [z0, z1]) Wb((x0 + x1) / 2, H - .25, z, x1 - x0, .25, .15, '#6e7073');
+      Wb((x0 + x1) / 2, H, (z0 + z1) / 2, x1 - x0 + .8, .1, z1 - z0 + .8, '#8d9296', 0, 0);
+      cil(-514, 1, 111, .9, 2, '#e9e9e4');
+      for (const [x, z] of [[-518, 110], [-520, 110], [-518, 118.5]]) Wb(x, 0, z, 1.2, .15, 1, '#a07a4e'); }
+
+    // galpón de chapa con el frente de ladrillo
+    { const x0 = -527, x1 = -512.5, z0 = 100.5, z1 = 107.4, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, H = 4.1;
+      Wb(cx, 0, cz, x1 - x0, H, z1 - z0, CHAPA);
+      for (let x = x0 + .4; x < x1; x += .45) Wb(x, 0, z1 + .01, .05, H, .02, '#8f9394');
+      Wb(x1 + .1, 0, cz, .2, H, z1 - z0, LADR);
+      gableIn(gw, cx - OX, H, cz - OZ, x1 - x0 + .6, 1.2, z1 - z0 + .6, '#b2a58a');
+      Wb(x0 + 4, 0, z1 + .03, 3.5, 3.2, .05, '#5f6366');
+      colW(x0, z0, x1 + .2, z1); }
+
+    // tanque de agua sobre torre de hierro reticulada, con antena arriba
+    { const x = -509.5, z = 104, H = 9;
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]){ caño([x + sx * 1.1, 0, z + sz * 1.1], [x + sx * .6, H, z + sz * .6], .06, '#8a8c8e'); colW(x + sx * 1.1 - .1, z + sz * 1.1 - .1, x + sx * 1.1 + .1, z + sz * 1.1 + .1); }
+      for (let y = 1.5; y < H; y += 2.5){ const a = 1.1 - .5 * y / H, b = 1.1 - .5 * Math.min(H, y + 2.5) / H;
+        for (const [p, q] of [[[-1, -1], [1, -1]], [[1, -1], [1, 1]], [[1, 1], [-1, 1]], [[-1, 1], [-1, -1]]]){
+          caño([x + p[0] * a, y, z + p[1] * a], [x + q[0] * a, y, z + q[1] * a], .03, '#8a8c8e');
+          caño([x + p[0] * a, y, z + p[1] * a], [x + q[0] * b, Math.min(H, y + 2.5), z + q[1] * b], .02, '#8a8c8e'); } }
+      Wb(x, H, z, 1.6, .12, 1.6, '#8a8c8e');
+      cil(x, H + 1, z, 1.05, 1.9, '#b9b3a3'); cil(x, H + 2, z, .7, .2, '#a39d8e');
+      caño([x, H + 2, z], [x, H + 5, z], .04, '#9a9a9a');
+      for (const y of [H + 3.6, H + 4.3]) caño([x - .7, y, z], [x + .7, y, z], .02, '#9a9a9a');
+      caño([x + .6, H, z], [x + .6, .5, z - 1.4], .05, '#7c7e80'); }
+
+    // silo con fondo cónico rojo sobre patas y el chimango (sinfín naranja) apoyado
+    { const x = -505.5, z = 121.5, r = 1.7;
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]){ caño([x + sx * 1.2, 0, z + sz * 1.2], [x + sx * 1.2, 2.4, z + sz * 1.2], .07, '#7d7f81'); colW(x + sx * 1.2 - .1, z + sz * 1.2 - .1, x + sx * 1.2 + .1, z + sz * 1.2 + .1); }
+      const cono = (y, rr, h, c, abajo) => { const m = new THREE.Mesh(new THREE.ConeGeometry(rr, h, 16), new THREE.MeshLambertMaterial({ color: c })); m.position.set(x - OX, y, z - OZ); if (abajo) m.rotation.x = Math.PI; m.castShadow = true; gw.add(m); };
+      cono(2.4 + .8, r, 1.6, '#c8382c', true);
+      cil(x, 4 + 1.8, z, r, 3.6, '#b8bcbf');
+      for (let y = 4.3; y < 7.6; y += .6) cil(x, y, z, r + .02, .05, '#9ea3a6');
+      cono(7.6 + .55, r + .1, 1.1, '#aeb2b5', false);
+      caño([x + 6.5, .6, z + 3.5], [x + .3, 8.3, z + .2], .18, '#c0632a');              // chimango
+      caño([x + 4.2, 0, z + 2.3], [x + 4.2, 3.4, z + 2.3], .06, '#c0632a');
+      cil(x + 6.5, .35, z + 3.2, .35, .15, '#2a2a2a'); cil(x + 6.5, .35, z + 3.9, .35, .15, '#2a2a2a'); }
+
+    // ruedas de carro viejas apoyadas al lado del patio
+    { const geoR = new THREE.TorusGeometry(.75, .045, 6, 20), matR = new THREE.MeshLambertMaterial({ color: '#4a4038' });
+      for (const [x, z, inc] of [[-504.8, 99.3, .1], [-503.3, 99.4, -.12]]){
+        const m = new THREE.Mesh(geoR, matR); m.position.set(x - OX, .78, z - OZ); m.rotation.z = inc; gw.add(m);
+        for (let k = 0; k < 6; k++) Wc(x, .78, z, 1.45, .04, .04, '#5a4e44', 0, inc + k * Math.PI / 6);
+        cil(x, .78, z, .12, .12, '#3a332d'); } }
+
+    // galpón grande: alero de chapa del lado oeste con la tolva roja y un acoplado
+    { const x0 = -525.6, x1 = -521.75, z0 = 85, z1 = 96;
+      for (const z of [z0, (z0 + z1) / 2, z1]){ caño([x0, 0, z], [x0, 3.3, z], .08, '#6e7073'); colW(x0 - .1, z - .1, x0 + .1, z + .1); }
+      Wc((x0 + x1) / 2, 3.7, (z0 + z1) / 2, x1 - x0 + .6, .1, z1 - z0 + .4, '#9aa0a3', 0, -.2);
+      cil(-523.6, 1.6, 89, .85, 1.4, '#c8382c');
+      for (const sx of [-1, 1]) caño([-523.6 + sx * .6, 0, 89], [-523.6 + sx * .6, 1, 89], .05, '#555555');
+      Wb(-523.6, .5, 93, 1.8, .9, 2.6, '#c8382c'); cil(-523.6, .35, 92, .35, .2, '#222222'); }
+
+    // hilera de plátanos sobre la RP 26-S desde la esquina (la de más adelante está en oeste_ferrocarril_rural.js)
+    // y el alambrado de ese lado hasta donde arranca el otro, con el hueco de la entrada sobre la alcantarilla
+    { const S26 = [-478.9, 66.9], u = [-0.9505, -0.3109], n = [-0.3109, 0.9505];
+      const q = (d, t) => [S26[0] + u[0] * d + n[0] * t, S26[1] + u[1] * d + n[1] * t];
+      const PLAT = ['#b08a3e', '#a5773a', '#93a04a', '#8aa552', '#b5733e'];
+      for (const d of [9.5, 15, 20.5]){ const [x, z] = q(d, 10); addTree(x, z, R(1.3, 1.55), false, PLAT); }
+      let prev = null;
+      for (let d = 7; d <= 40.01; d += 3.2){
+        if (d > 23 && d < 29){ prev = null; continue; }
+        const [x, z] = q(d, 14.8);
+        Wb(x, 0, z, .14, 1.35, .14, POSTE); colW(x - .1, z - .1, x + .1, z + .1);
+        if (prev) for (const y of [.5, .85, 1.2]) caño([prev[0], y, prev[1]], [x, y, z], .012, ALAM);
+        prev = [x, z];
+      } }
   }
 
   // ---- carteles amarillos (niños jugando y lomo de burro a 50 m) sobre la vereda de pasto
