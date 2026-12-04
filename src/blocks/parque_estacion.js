@@ -61,8 +61,8 @@ export function buildParqueEstacion(ctx) {
   const enDiag = (t, w, m) => { const [a0, b0] = DG[0], [a1, b1] = DG[1], dt = a1 - a0, dw = b1 - b0, k = Math.max(0, Math.min(1, ((t - a0) * dt + (w - b0) * dw) / (dt * dt + dw * dw))); return Math.hypot(t - a0 - k * dt, w - b0 - k * dw) < m; };
 
   // ---- faroles naranjas del parque (columna fina con el brazo curvo y la luz para la noche)
-  const farol = (t, w, dir = 1) => {
-    const [x, z] = P(t, w), dx = -N[0] * dir, dz = -N[1] * dir, ry = Math.atan2(dx, dz);
+  const farol = (t, w, dir = 1, haciaT = 0) => {                 // haciaT: brazo a lo largo de t (±1) en vez de w
+    const [x, z] = P(t, w), dx = haciaT ? U[0] * haciaT : -N[0] * dir, dz = haciaT ? U[1] * haciaT : -N[1] * dir, ry = Math.atan2(dx, dz);
     poles.add(x, 0, z, .13, 6.2, .13, 0, '#d8622c');
     trims.add(x + dx * .45, 6.15, z + dz * .45, .1, .1, .9, ry, '#d8622c');
     const lx = x + dx * .9, lz = z + dz * .9;
@@ -332,9 +332,18 @@ export function buildParqueEstacion(ctx) {
         poleIn(g, [postes[i - 1], HT + .2, -(LW + d)], [postes[i], HT + .2, -(LW + d)], .018, '#2a2a2a');
       // árboles contra la calle
       for (let t = 14; t < 168; t += R(7.5, 10.5)){
-        const w = 134.2 + R(-.8, .6); if (cercaRuta(t, w, 4) || postes.some(p => Math.abs(p - t) < 3)) continue;
+        const w = (t < 38 ? 132.8 : 134.2) + R(-.6, .5); if (cercaRuta(t, w, 4) || postes.some(p => Math.abs(p - t) < 3)) continue;
         const [x, z] = P(t, w); addTree(x, z, R(1.1, 1.6), false, ARB);
       }
+    }
+    // vereda de cemento (Street View): sale de la esquina del parque sobre Chacabuco, pasa el paso a nivel al costado de la
+    // calle, sigue por todo el costado del descampado y por Maipú hasta enfrente de la Plaza de los Inmigrantes, donde baja
+    // a la calle y se termina; con faroles naranjas del lado de adentro y el brazo hacia la calle
+    {
+      const VER = [[12, 11.35], [9.5, 12.5], [8.1, 15], [8.1, 126.5], [9.3, 131], [12.5, 134.4], [16, 136.2], [31, 136.5], [33.5, 138.2], [34.5, 139.8]];
+      flat.ribbon(VER.map(p => P(...p)), 1.8, .074, '#c9c4b8');
+      for (const w of [27, 40, 68, 92, 116]) farol(9.6, w, 1, -1);
+      farol(24, 134.6, -1);
     }
     mapLabels.push([...P(150, 100), 'Descampado']);
   }
