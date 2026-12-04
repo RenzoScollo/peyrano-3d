@@ -306,14 +306,14 @@ export function buildParqueEstacion(ctx) {
     // cementerio, otro arco de fútbol con los palos que siguen para arriba como uno de rugby; árboles contra la calle
     // (Maipú) y la torre de electricidad de hormigón (dos postes con crucetas y aisladores) con su línea
     {
-      const AW = 103, BL = '#f4f4f2';
+      const AW = 108, BL = '#f4f4f2';
       const arcoD = (e, s, rugby) => {                                  // s: hacia dónde queda la cancha
         for (const d of [-3.66, 3.66]){ B(e, 0, AW + d, .14, rugby ? 9.5 : 2.44, .14, BL); col(e - .12, AW + d - .12, e + .12, AW + d + .12); }
         B(e, 2.38, AW, .14, .14, 7.46, BL);
         for (const d of [-3.66, 3.66]) poleIn(g, [e, 2.4, -(AW + d)], [e - s * 1.6, 0, -(AW + d)], .04, '#e6e6e4');
         quad(Math.min(e, e + s * 7), AW - 4.5, Math.max(e, e + s * 7), AW + 4.5, .058, '#a8966a');   // pasto gastado en el arco
       };
-      arcoD(150, -1, false);                                            // lado del Semillero
+      arcoD(96, -1, false);                                             // hacia el Semillero, a unos 70 m del otro (satélite)
       arcoD(28, 1, true);                                               // lado del cementerio (con palos de rugby)
       // línea eléctrica a lo largo de la calle: postes simples y la torre doble
       const HORM = '#b9b3a6', LW = 131, TT = 42, HT = 9.6;
