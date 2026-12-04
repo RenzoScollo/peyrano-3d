@@ -197,9 +197,18 @@ export function buildComedorFerroviario(ctx) {
     const D = [0.304, -0.953], N = [-0.953, -0.304];                              // calle hacia el norte y su lado oeste
     const Pd = (t, w) => [PX + t * D[0] + w * N[0], PZ + t * D[1] + w * N[1]];
     const quadW = (p0, p1, p2, p3, y, col) => flat.quad(p0, p1, p2, p3, y, col);
-    // vereda de pasto, zanja y alambrado sobre la calle (del cruce hacia el norte)
-    quadW(Pd(7, 4.6), Pd(36, 4.6), Pd(36, 12), Pd(7, 12), .054, '#78a24c');
-    quadW(Pd(7, 6.3), Pd(36, 6.3), Pd(36, 7.7), Pd(7, 7.7), .06, '#4f6b33');
+    // Referencias (marco de la calle: t = metros hacia el norte desde el cruce, w = metros hacia el oeste):
+    //  - el desvío viejo sale de la calle en t ≈ 10 y va derecho al oeste hasta w ≈ 24; ahí dobla hacia la mesa giratoria
+    //  - mesa giratoria en (t 43,7, w 44,6), radio 9; la quinta/vivero arranca en la esquina (t 47,7, w 11,7)
+    //  Nada (alambrado, torre, árboles) se pone arriba de las vías ni de sus terraplenes.
+    const PD = (t, w) => Pd(t, w);
+    const quadD = (t0, w0, t1, w1, y, col) => flat.quad(PD(t0, w0), PD(t1, w0), PD(t1, w1), PD(t0, w1), y, col);
+    // vereda de pasto y zanja sobre la calle, del desvío hasta la quinta
+    quadD(13.5, 4.6, 46, 12, .054, '#78a24c');
+    quadD(13.5, 6.3, 46, 7.7, .06, '#4f6b33');
+    // terreno del predio entre el desvío, la calle, la mesa giratoria y el vivero: pasto alto, más verde y desparejo
+    const AREA = [[15, 12.5], [14.5, 21], [19, 40], [28, 33], [38, 29], [44, 15], [44, 12.5]];
+    { const pts = AREA.map(([t, w]) => PD(t, w)); for (let i = 1; i < pts.length - 1; i++) flat.tri(pts[0], pts[i], pts[i + 1], .052, '#6f9a45'); }
     const wg = group(0, 0);
     const alambrado = pts => {
       for (let i = 0; i < pts.length - 1; i++){
@@ -208,35 +217,43 @@ export function buildComedorFerroviario(ctx) {
         for (const y of [.45, .85, 1.2]) poleIn(wg, [ax, y, az], [bx2, y, bz], .01, '#8f918e');
       }
     };
-    alambrado([Pd(36, 9.4), Pd(8, 9.4), Pc(14, 16), Pc(38, 16)]);
-    // faroles naranjas y árboles grandes en la vereda; palmeras y árboles del predio
-    for (const t of [10, 28]){ const [x, z] = Pd(t, 5.3); const fg = group(x, z, Math.atan2(-N[0], -N[1])); bx(fg, 0, 0, 0, .12, 3.6, .12, '#e0602a'); bx(fg, 0, 3.55, .25, .1, .08, .55, '#e0602a'); bx(fg, 0, 3.35, .5, .3, .2, .3, '#2b2b2b'); ctx.addCol(x - .12, z - .12, x + .12, z + .12); }
-    for (const [t, w, s] of [[13, 11, 1.4], [22, 10.8, 1.5], [33, 11.2, 1.3]]) addTree(...Pd(t, w), s, false, ['#6b7a3a', '#7d8a4a', '#5e7a35', '#8a7a4a']);
-    for (const [a, b, s] of [[18, 21, 1.3], [27, 24, 1.2], [36, 20, 1.4], [44, 23, 1.2], [22, 30, 1.1]]) addTree(...Pc(a, b), s, false, ['#5e8a3a', '#4b7a30', '#6b8f3d']);
-    for (const [t, w] of [[18, 14], [31, 15]]){ const [x, z] = Pd(t, w); addPalm(x, z, 1.1); }
-    for (const [a, b] of [[16, 18.5], [24, 18.6], [32, 18.4], [40, 18.7]]) addBush(...Pc(a, b), 1.2);
+    // alambrado: sobre la calle hasta el cerco del vivero, y del lado de las vías siguiendo el desvío (sin cruzarlo);
+    // queda abierto donde el ramal entra a la mesa giratoria
+    alambrado([PD(46.3, 9.4), PD(13.9, 9.4), PD(13.9, 23.2), PD(20, 44.1), PD(29, 35)]);
+    // faroles naranjas sobre la vereda
+    for (const t of [17, 33]){ const [x, z] = PD(t, 5.3); const fg = group(x, z, Math.atan2(-N[0], -N[1])); bx(fg, 0, 0, 0, .12, 3.6, .12, '#e0602a'); bx(fg, 0, 3.55, .25, .1, .08, .55, '#e0602a'); bx(fg, 0, 3.35, .5, .3, .2, .3, '#2b2b2b'); ctx.addCol(x - .12, z - .12, x + .12, z + .12); }
+    // árboles grandes de la vereda y el relleno del predio (fijo: igual para todos los jugadores)
+    for (const [t, w, s] of [[16, 11, 1.3], [24, 10.8, 1.5], [31, 11.2, 1.3], [39, 11, 1.4]]) addTree(...PD(t, w), s, false, ['#6b7a3a', '#7d8a4a', '#5e7a35', '#8a7a4a']);
+    {
+      let seed = 9173; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+      const inArea = (t, w) => { let c = false; for (let i = 0, j = AREA.length - 1; i < AREA.length; j = i++){ const [ti, wi] = AREA[i], [tj, wj] = AREA[j]; if ((wi > w) !== (wj > w) && t < (tj - ti) * (w - wi) / (wj - wi) + ti) c = !c; } return c && Math.hypot(t - 43.7, w - 44.6) > 12.5; };
+      const spot = margin => { for (let k = 0; k < 40; k++){ const t = 15 + rnd() * 29, w = 12.5 + rnd() * 28; if (inArea(t, w) && inArea(t + margin, w) && inArea(t - margin, w) && inArea(t, w + margin) && inArea(t, w - margin)) return PD(t, w); } return null; };
+      for (let k = 0; k < 14; k++){ const p = spot(2.2); if (p) addTree(p[0], p[1], .9 + rnd() * .6, false, ['#5e8a3a', '#4b7a30', '#6b8f3d', '#3f6b2a', '#7a8a4a']); }
+      for (let k = 0; k < 3; k++){ const p = spot(2); if (p) addPalm(p[0], p[1], 1 + rnd() * .2); }
+      for (let k = 0; k < 26; k++){ const p = spot(1); if (p) addBush(p[0], p[1], .8 + rnd() * .8); }
+      for (let k = 0; k < 50; k++){ const p = spot(.5); if (p) ctx.addGrassTuft(p[0], p[1]); }
+    }
     // cartel verde con flechas: S.A.M.Co · Polideportivo · Guardia Urbana (mira a la calle)
-    { const [x, z] = Pd(19, 6.1), sg = group(x, z, Math.atan2(-N[0], -N[1]));
+    { const [x, z] = PD(21, 6.1), sg = group(x, z, Math.atan2(-N[0], -N[1]));
       for (const s of [-.5, .5]) bx(sg, s, 0, 0, .07, 2.3, .07, '#d8dcdf');
       const cv = document.createElement('canvas'); cv.width = 256; cv.height = 224; const c = cv.getContext('2d');
       c.fillStyle = '#1e5a4c'; c.fillRect(0, 0, 256, 224); c.strokeStyle = '#ffffff'; c.lineWidth = 4; c.strokeRect(4, 4, 248, 216);
       c.fillStyle = '#ffffff'; c.textBaseline = 'middle';
       [['S.A.M.Co.', 40], ['POLIDEPORTIVO', 112], ['GUARDIA URBANA', 184]].forEach(([tx, y]) => { c.font = 'bold 24px Arial'; c.fillText(tx, 14, y); c.beginPath(); c.moveTo(214, y); c.lineTo(240, y - 12); c.lineTo(240, y + 12); c.fill(); });
       for (const y of [76, 148]){ c.fillRect(8, y, 240, 2); }
-      const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
-      const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.1), new THREE.MeshLambertMaterial({ map: t })); pl.position.set(0, 1.75, .05); sg.add(pl);
+      const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
+      const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.1), new THREE.MeshLambertMaterial({ map: tx })); pl.position.set(0, 1.75, .05); sg.add(pl);
       bx(sg, 0, 1.2, -.01, 1.28, 1.13, .04, '#2a2e30'); colLocal(sg, -.6, -.1, .6, .1, null); }
-    // torre de señales con forma de "4": dos mástiles reticulados oxidados, plataforma con baranda y tensores
-    { const [x, z] = Pc(30, 12.5), tg = group(x, z, Math.atan2(-V[0], -V[1]));   // local −z = hacia la vía
+    // torre de señales con forma de "4", junto a las vías pero afuera de los terraplenes (7 m al norte del desvío)
+    { const [x, z] = PD(17.6, 15.5), tg = group(x, z, Math.atan2(D[0], D[1]));   // local −z = hacia las vías
       const OX = '#5d4a3c';
       const mastil = (mz, h) => {
         for (const [dx, dz] of [[-.22, -.22], [.22, -.22], [-.22, .22], [.22, .22]]) bx(tg, dx, 0, mz + dz, .06, h, .06, OX);
         for (let y = .4; y < h; y += .8){ poleIn(tg, [-.22, y, mz - .22], [.22, y + .8, mz - .22], .02, OX); poleIn(tg, [-.22, y, mz + .22], [.22, y + .8, mz + .22], .02, OX);
           poleIn(tg, [-.22, y, mz - .22], [-.22, y + .8, mz + .22], .02, OX); poleIn(tg, [.22, y, mz - .22], [.22, y + .8, mz + .22], .02, OX); }
         bx(tg, 0, h, mz, .55, .08, .55, OX);
-        const [wx, wz] = Pc(30, 12.5); ctx.addCol(wx - .5, wz - .5, wx + .5, wz + .5);
       };
-      mastil(-1.4, 10.2); mastil(1.4, 9.2);
+      mastil(-1.4, 10.2); mastil(1.4, 9.2); colLocal(tg, -.4, -1.8, .4, 1.8, null);
       // plataforma horizontal hacia la vía (−z local) a 5 m, con baranda, y la diagonal que forma el "4"
       bx(tg, 0, 5.0, -1.6, .9, .1, 4.4, OX); for (const s of [-.42, .42]) bx(tg, s, 5.1, -1.6, .04, .9, 4.4, OX);
       for (let zz = -3.6; zz <= .4; zz += .8) for (const s of [-.42, .42]) bx(tg, s, 5.1, zz, .05, .9, .05, OX);
@@ -244,7 +261,7 @@ export function buildComedorFerroviario(ctx) {
       poleIn(tg, [0, 10.1, -1.4], [0, 5.9, -3.6], .015, '#3a3a3a'); poleIn(tg, [0, 9.1, 1.4], [0, 5.9, -3.6], .015, '#3a3a3a');   // tensores
       poleIn(tg, [0, 10.1, -1.4], [0, 9.1, 1.4], .02, '#3a3a3a');
       bx(tg, .3, 8.3, -1.4, .08, .5, .9, '#c9b26a'); bx(tg, -.3, 7.6, 1.4, .08, .4, .8, '#b3261e');   // restos de los brazos del semáforo
+      mapLabels.push([x, z, 'Torre de señales']);
     }
-    mapLabels.push([...Pc(30, 14), 'Torre de señales']);
   }
 }
