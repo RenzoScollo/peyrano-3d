@@ -52,7 +52,9 @@ export function buildParqueEstacion(ctx) {
     [[4, 17], [12, 21], [24, 21.5], [62, 28], [94, 29], [125, 24], [147, 18], [162, 14], [171, 9.5], [176, 4.7]],          // huella del lado de la calle (sale a Chacabuco antes de la Estación)
     [[12, 21], [24, 31], [60, 36], [81, 37], [110, 38.6], [130, 40], [144, 42], [150, 50.5], [155, 60], [161, 78], [164.5, 100], [165.5, 120], [164, 141]],   // huella de la vía, cruce y descampado
     [[150, 50.5], [158, 63], [161, 90], [162, 118], [161.5, 141]],                                                        // segunda huella del descampado
-    [[62, 28], [72, 36.6]], [[94, 29], [110, 38.6]], [[125, 24], [140, 41]]          // atajos
+    [[62, 28], [72, 36.6]], [[94, 29], [110, 38.6]], [[125, 24], [140, 41]],
+    [[173, 4.7], [166, 14], [152, 28], [138, 40.8]], [[163, 11.4], [146, 24], [126, 33], [118, 39]],   // huellas en diagonal desde la vereda (corrección del usuario)
+    [[165, 11.4], [165, 47.5]], [[192, 36.5], [192, 45.5]]                     // derecho hasta la vía (al lado de la casita) y del andén al desnivel          // atajos
   ];
   for (const r of RUTAS) flat.ribbon(r.map(p => P(...p)), 3.4, .061, TIERRA);
   const cercaRuta = (t, w, m) => RUTAS.some(r => r.some((p, i) => { if (!i) return false; const [a0, b0] = r[i - 1], [a1, b1] = p, dt = a1 - a0, dw = b1 - b0, k = Math.max(0, Math.min(1, ((t - a0) * dt + (w - b0) * dw) / (dt * dt + dw * dw))); return Math.hypot(t - a0 - k * dt, w - b0 - k * dw) < m; }));
@@ -142,6 +144,15 @@ export function buildParqueEstacion(ctx) {
     // casita cuadrada de ladrillo pegada a la vía (dibujo: violeta)
     B(172, 0, 43.2, 3.4, 2.9, 3.4, '#a65a40'); B(172, 2.9, 43.2, 3.7, .18, 3.7, '#8e4f3a'); for (let y = .35; y < 2.9; y += .6) B(172, y, 41.48, 3.42, .04, .03, '#8e4a35');
     B(172, 0, 41.47, .85, 1.95, .05, '#3c3a36'); B(173.2, 1.3, 41.47, .5, .5, .05, '#2a2a28'); col(170.3, 41.5, 173.7, 44.9, '#a65a40');
+    // desnivel de ladrillos rojos al oeste de la Estación (corrección del usuario): bordito bajo de la vereda hasta
+    // el frente de la Estación, con dos árboles grandes del lado de las huellas
+    for (let k = 0; k < 8; k++){
+      const a = k / 8, b = (k + 1) / 8, ta = 188.5 + 3 * a, tb = 188.5 + 3 * b, wa = 12.6 + 23.9 * a, wb = 12.6 + 23.9 * b;
+      const L = wb - wa, tm = (ta + tb) / 2, wm = (wa + wb) / 2;
+      Bc(tm, 0, wm, .42, .42, L + .05, '#9c4a36'); Bc(tm, .2, wm, .44, .025, L + .06, '#7d3a2a');
+      Bc(tm, .42, wm, .5, .06, L + .05, '#b5654c');
+    }
+    for (const [t, w, s] of [[185.5, 31, 1.6], [183, 21, 1.7]]){ const [x, z] = P(t, w); addTree(x, z, s, false, ARB); }
   }
 
   // ---- juegos sobre el pasto (satélite + foto): el ROBOT gigante con dos toboganes de tubo, hamacas verde-amarillas,
