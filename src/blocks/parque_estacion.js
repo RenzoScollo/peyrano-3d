@@ -302,6 +302,40 @@ export function buildParqueEstacion(ctx) {
       const t = 142 + v * .0 + 0, w = 66 + u;                          // la loma sube hacia la calle del descampado (eje = w)
       Bc(t + v, Math.max(0, h - sz * .35) + sz / 2, w, sz * R(1, 1.6), sz, sz * R(1, 1.5), PIE[k % PIE.length], R(-.3, .3), R(-.3, .3));
     }
+    // vista desde la Plaza del Inmigrante (Street View): arco de fútbol del lado del Semillero y, del lado del
+    // cementerio, otro arco de fútbol con los palos que siguen para arriba como uno de rugby; árboles contra la calle
+    // (Maipú) y la torre de electricidad de hormigón (dos postes con crucetas y aisladores) con su línea
+    {
+      const AW = 103, BL = '#f4f4f2';
+      const arcoD = (e, s, rugby) => {                                  // s: hacia dónde queda la cancha
+        for (const d of [-3.66, 3.66]){ B(e, 0, AW + d, .14, rugby ? 9.5 : 2.44, .14, BL); col(e - .12, AW + d - .12, e + .12, AW + d + .12); }
+        B(e, 2.38, AW, .14, .14, 7.46, BL);
+        for (const d of [-3.66, 3.66]) poleIn(g, [e, 2.4, -(AW + d)], [e - s * 1.6, 0, -(AW + d)], .04, '#e6e6e4');
+        quad(Math.min(e, e + s * 7), AW - 4.5, Math.max(e, e + s * 7), AW + 4.5, .058, '#a8966a');   // pasto gastado en el arco
+      };
+      arcoD(150, -1, false);                                            // lado del Semillero
+      arcoD(28, 1, true);                                               // lado del cementerio (con palos de rugby)
+      // línea eléctrica a lo largo de la calle: postes simples y la torre doble
+      const HORM = '#b9b3a6', LW = 131, TT = 42, HT = 9.6;
+      const cruceta = (t, w) => {
+        B(t, HT - .3, w, .3, .22, 3.4, HORM);
+        for (const d of [-1.3, 0, 1.3]) for (let k = 0; k < 3; k++) B(t, HT - .08 + k * .1, w + d, .2, .07, .2, '#5a3a2e');
+      };
+      for (const t of [12, 76, 110, 142, 170]){ B(t, 0, LW, .3, HT, .3, HORM); cruceta(t, LW); col(t - .2, LW - .2, t + .2, LW + .2); }
+      for (const d of [-.85, .85]){ B(TT, 0, LW + d, .4, HT + .3, .4, HORM); col(TT - .25, LW + d - .25, TT + .25, LW + d + .25); }
+      B(TT, 6, LW, .32, .3, 2.1, HORM); B(TT, 3.1, LW, .34, .34, 2.1, HORM);                       // travesaños
+      B(TT - .7, 3.1, LW, 1.4, .3, .5, HORM); B(TT, .5, LW, .6, .5, 2.6, HORM);                  // ménsula y base
+      cruceta(TT, LW);
+      for (const t of [TT - .55, TT + .55]) for (const d of [-1.4, 1.4]) for (let k = 0; k < 4; k++) B(t, HT - 1.1 + k * .1, LW + d, .22, .07, .22, '#5a3a2e');
+      const postes = [12, TT, 76, 110, 142, 170];
+      for (let i = 1; i < postes.length; i++) for (const d of [-1.3, 0, 1.3])
+        poleIn(g, [postes[i - 1], HT + .2, -(LW + d)], [postes[i], HT + .2, -(LW + d)], .018, '#2a2a2a');
+      // árboles contra la calle
+      for (let t = 14; t < 168; t += R(7.5, 10.5)){
+        const w = 134.2 + R(-.8, .6); if (cercaRuta(t, w, 4) || postes.some(p => Math.abs(p - t) < 3)) continue;
+        const [x, z] = P(t, w); addTree(x, z, R(1.1, 1.6), false, ARB);
+      }
+    }
     mapLabels.push([...P(150, 100), 'Descampado']);
   }
 
