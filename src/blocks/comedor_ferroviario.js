@@ -39,15 +39,16 @@ export function buildComedorFerroviario(ctx) {
     for (const y of [.15, 1.75]) bx(pg, 0, y, 1.5, .05, .05, 2.9, '#2e5a3a'); for (const z of [.05, 2.95]) bx(pg, 0, .15, z, .05, 1.65, .05, '#2e5a3a');
     for (let z = .3; z < 2.9; z += .25) bx(pg, 0, .15, z, .02, 1.6, .02, '#2e5a3a'); }
 
-  // --- el comedor: casa larga rosada, techo de chapa gris a dos aguas, zócalo oscuro, aberturas verdes
+  // --- el comedor: casa larga de techo de tejas a dos aguas; del lado de la vía y del paso a nivel es blanca con aberturas azules,
+  //     del lado del parque (Bv. Ferrocarril) es rosada con aberturas verdes (es la misma casa vista desde los dos lados)
   const CC = [-6.5, 4.4], CL = 15, CD = 7, CH = 3.3;
-  const PINK = '#e3968b', PINK2 = '#c7786d', VERDE = '#2f4a3a';
+  const PINK = '#e3968b', PINK2 = '#c7786d', VERDE = '#2f4a3a', BLANCO = '#eeebe4', AZUL = '#2f5f8a';
   {
     const c = group(...W(CC[0], CC[1]), RY);
     bx(c, 0, 0, 0, CL, CH, CD, PINK);
     bx(c, 0, 0, 0, CL + .06, .6, CD + .06, PINK2);                              // zócalo
     bx(c, 0, CH, 0, CL + .1, .14, CD + .1, '#d9d3c7');                          // cornisa
-    const roof = new THREE.Mesh(new THREE.BufferGeometry(), lam({ color: 0x8e959b, side: THREE.DoubleSide }));
+    const roof = new THREE.Mesh(new THREE.BufferGeometry(), lam({ color: 0xb5532f, side: THREE.DoubleSide }));   // tejas
     { const hw = CL / 2 + .45, hd = CD / 2 + .5, y0 = CH + .15, y1 = CH + 1.45;
       const v = [-hw, y0, -hd, hw, y0, -hd, hw, y1, 0, -hw, y0, -hd, hw, y1, 0, -hw, y1, 0,  -hw, y0, hd, -hw, y1, 0, hw, y1, 0, -hw, y0, hd, hw, y1, 0, hw, y0, hd];
       roof.geometry.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); roof.geometry.computeVertexNormals(); }
@@ -55,18 +56,20 @@ export function buildComedorFerroviario(ctx) {
     for (const s of [-1, 1]){                                                    // tímpanos rosados
       const tg = new THREE.BufferGeometry(); const hw = s * (CL / 2 + .01), y0 = CH + .14, y1 = CH + 1.38, hd = CD / 2 - .02;
       tg.setAttribute('position', new THREE.Float32BufferAttribute([hw, y0, -hd, hw, y0, hd, hw, y1, 0], 3)); tg.computeVertexNormals();
-      c.add(new THREE.Mesh(tg, lam({ color: PINK, side: THREE.DoubleSide })));
+      c.add(new THREE.Mesh(tg, lam({ color: s > 0 ? BLANCO : PINK, side: THREE.DoubleSide })));
     }
     const ventana = (x, zf, sgn) => {
-      bx(c, x, .95, zf + sgn * .03, 1.3, 1.45, .05, VERDE);                    // marco
+      bx(c, x, .95, zf + sgn * .03, 1.3, 1.45, .05, sgn < 0 ? AZUL : VERDE);   // marco
       bx(c, x, 1.05, zf + sgn * .06, 1.05, 1.25, .03, '#22303a');               // vidrio
       bx(c, x, .9, zf + sgn * .1, 1.45, .08, .16, '#d9d3c7');                   // alféizar
       for (let k = -2; k <= 2; k++) bx(c, x + k * .2, 1.0, zf + sgn * .13, .03, 1.35, .03, '#1d1e20');   // reja
     };
     for (const sgn of [-1, 1]){ const zf = sgn * CD / 2; for (const x of [-5.3, -2.6, 2.6, 5.3]) ventana(x, zf, sgn); }
-    bx(c, 0, 0, -CD / 2 - .03, 1.15, 2.25, .06, VERDE); bx(c, 0, 0, -CD / 2 - .06, .95, 2.1, .03, '#3a5a46');   // puerta (lado del camino)
+    bx(c, 0, 0, -CD / 2 - .03, 1.15, 2.25, .06, AZUL); bx(c, 0, 0, -CD / 2 - .06, .95, 2.1, .03, '#3b6f9c');   // puerta azul (lado del camino)
+    bx(c, 0, .6, -CD / 2 - .01, CL, CH - .6, .02, BLANCO);                     // revoque blanco del lado de la vía
+    bx(c, CL / 2 + .01, .6, 0, .02, CH - .6, CD, BLANCO);                      // y del lado del paso a nivel
     bx(c, 0, 0, -CD / 2 - .5, 1.9, .15, .9, '#bdb8ae');                          // escalón
-    bx(c, 0, 2.45, -CD / 2 - .9, 2.2, .06, 1.8, '#8e959b');                     // alerito sobre la puerta
+    bx(c, 0, 2.45, -CD / 2 - .9, 2.2, .06, 1.8, '#b5532f');                     // alerito de tejas sobre la puerta
     for (const x of [-.95, .95]) bx(c, x, 0, -CD / 2 - 1.7, .08, 2.45, .08, '#5a5d60');
     { const sg = new THREE.Mesh(new THREE.PlaneGeometry(2.6, .5), new THREE.MeshLambertMaterial({ map: (() => { const cv = document.createElement('canvas'); cv.width = 512; cv.height = 96; const x = cv.getContext('2d'); x.fillStyle = '#f4f1ea'; x.fillRect(0, 0, 512, 96); x.fillStyle = '#2f4a3a'; x.font = 'bold 40px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('COMEDOR COMUNITARIO', 256, 50); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; })() }));
       sg.position.set(0, 2.85, -CD / 2 - .04); sg.rotation.y = Math.PI; c.add(sg); }
@@ -86,6 +89,9 @@ export function buildComedorFerroviario(ctx) {
   for (const [lx, lz, s] of [[-14, -12, 1.2], [-13.5, -4, 1.1], [-14, 12, 1.2], [-6, 12.5, 1.0], [3, 12.8, 1.1], [12.5, 11, 1.2], [13, -12.5, 1.3], [5, -12.5, 1.1], [-5, -12.8, 1.0], [12.5, 4, .9], [9, -6, .8]]) arbol(lx, lz, s);
   for (const [lx, lz, s] of [[-22, -14, 1.2], [-20.5, 7.5, 1.4], [-19, 16, 1.2], [-9, 18.5, 1.3], [2, 19, 1.2], [11, 19.5, 1.4], [18, 13, 1.1], [18, 5, 1.0], [-2, -19, 1.2], [9, -18, 1.1]]) arbol(lx, lz, s, ['#5e8a3a', '#4b7a30', '#6b8f3d', '#3f6b2a']);
   for (const [lx, lz] of [[-12, -1], [-1.5, -5], [8, 8.5], [-11, 8]]){ const [x, z] = W(lx, lz); addBush(x, z, 1.1); }
+  // ligustro contra el alambrado del lado de la vía y del paso a nivel (se ve desde el paso a nivel)
+  for (let lx = X0 + 1.2; lx < X1 - .8; lx += 1.5){ if (lx > 3.5 && lx < 6.5) continue; const [x, z] = W(lx, Z0 + .8); addBush(x, z, 1.15); }
+  for (let lz = Z0 + 2; lz < GATE[0] - .6; lz += 1.5){ const [x, z] = W(X1 - .8, lz); addBush(x, z, 1.1); }
   plazaRects.push([Math.min(...[W(X0 - 6, Z0 - 6), W(X1 + 4, Z0 - 6), W(X0 - 6, Z1 + 6), W(X1 + 4, Z1 + 6)].map(p => p[0])), Math.min(...[W(X0 - 6, Z0 - 6), W(X1 + 4, Z0 - 6), W(X0 - 6, Z1 + 6), W(X1 + 4, Z1 + 6)].map(p => p[1])),
     Math.max(...[W(X0 - 6, Z0 - 6), W(X1 + 4, Z0 - 6), W(X0 - 6, Z1 + 6), W(X1 + 4, Z1 + 6)].map(p => p[0])), Math.max(...[W(X0 - 6, Z0 - 6), W(X1 + 4, Z0 - 6), W(X0 - 6, Z1 + 6), W(X1 + 4, Z1 + 6)].map(p => p[1]))]);
   mapLabels.push([...W(CC[0], CC[1]), 'Comedor Comunitario']);
