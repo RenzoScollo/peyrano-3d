@@ -40,8 +40,15 @@ Juego web de exploración 3D de **Peyrano, Santa Fe, Argentina**, hecho con [Thr
 - Desde el menú principal (o pausa) entrá a **MULTIJUGADOR**, elegí tu nombre, color de remera y un **código de sala** (o compartí el link `?sala=...` con **COPIAR LINK**).
 - Funciona directo en GitHub Pages sin servidor propio (Trystero/MQTT + WebRTC): sincroniza jugadores a pie, los 4 autos y el helicóptero con colisiones cinemáticas, etiquetas con nombre, marcadores en el minimapa/mapa grande, hora del día y **chat rápido con `T`**.
 
+### Penales (con o sin conexión)
+- En el área de la **cancha del Club Rivadavia** y de la **cancha del Polideportivo** hay un **círculo verde ⚽ PENALES**. Parado adentro, `E` empieza: si estás solo jugás contra la compu; si hay más gente en el círculo se arman dos equipos (1 contra 1, 2 contra 2…).
+- Se patea alternado, 5 por equipo y después muerte súbita. **Pateador**: `A`/`D` y `W`/`S` mueven la mira, mantené `Espacio` para cargar la fuerza y soltá para patear (si te pasás de fuerza se va por arriba). **Arquero**: `A`/`D` para moverte en la línea, `Espacio` + `A`/`D` para tirarte, `Espacio` solo para saltar. `Q` abandona.
+
+### Rampas
+- Además de las rampas de la Kangoo, hay **Lomas de la cava** (montones de tierra en el campo al este de la Av. 9 de Julio, en fila para encadenar saltos) y **Lomadas** al norte, al costado del último camino de tierra.
+
 ### Carreras (solo en modo online)
-- Hay 3 carreras de punta a punta (no terminan donde empiezan), marcadas con un **círculo brillante** en el piso (y una 🏁 en el minimapa): **Del Poli al Acceso** (Supra: sale del Polideportivo, cruza las vías, zigzaguea por el centro y termina en el portal del Acceso), **De la Estación a la Shell** (Renault 12: Bv. Ferrocarril, Bv. Independencia, Córdoba por la Plaza, Bolívar e Iriondo) y **Rally del Este** (Ranger: tierra y ripio por la 9 de Julio, Lavalle y Constitución hasta el Club Rivadavia).
+- Hay 5 carreras de punta a punta (no terminan donde empiezan), marcadas con un **círculo brillante** en el piso (y una 🏁 en el minimapa): **Del Poli al Acceso** (Supra: sale del Polideportivo, cruza las vías, zigzaguea por el centro y termina en el portal del Acceso), **De la Estación a la Shell** (Renault 12: Bv. Ferrocarril, Bv. Independencia, Córdoba por la Plaza, Bolívar e Iriondo), **Rally del Este** (Ranger: tierra y ripio por la 9 de Julio, Lavalle y Constitución hasta el Club Rivadavia), **La Vuelta de la Kangoo** (Kangoo de la Comuna: zigzag por el centro cruzando tres veces la avenida) y **Picada del Poli** (Supra: asfalto, el bulevar del Polideportivo y después tierra y ripio por el norte).
 - Al entrar al círculo aparece el HUD de la carrera con el recorrido en un mapa, los que están en el círculo y la **tabla de tiempos de la sala**. **LISTO** (o `L`) → elegís el **color del auto** (click o `1`–`8`) → **CONFIRMAR** (`L`). Cuando todos están listos larga la carrera; se puede correr solo.
 - La grilla pone dos autos por fila y las filas para atrás; los de adelante largan con menos turbo.
 - Cada aro devuelve **25 % de vida** al auto. En las esquinas hay carteles con flechas del otro lado del cruce que marcan hacia dónde doblar. Los jugadores que no están en la carrera (o ya llegaron) se atraviesan y los corredores los ven medio transparentes.

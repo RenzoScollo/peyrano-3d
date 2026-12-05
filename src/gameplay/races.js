@@ -42,6 +42,12 @@ const RACE_DEFS = [
   { id: 'ranger', car: 'ranger', name: 'Rally del Este', laps: 1, color: '#d9902b',
     sub: 'Tierra y ripio: baja por la Av. 9 de Julio, zigzaguea por Monguillot, San Juan, Bv. Lavalle, Bv. Constitución y Jujuy, vuelve a la 9 de Julio y termina en Catamarca frente al Club Rivadavia',
     route: [[487.5, -590], n(10, 2), n(9, 2), n(9, 3), n(8, 3), n(8, 5), n(10, 5), n(10, 7), n(9, 7), n(9, 8), [146, 147.5]] },
+  { id: 'kangoo', car: 'kangoo', name: 'La Vuelta de la Kangoo', laps: 1, color: '#f2c40f',
+    sub: 'Con la Kangoo de la Comuna por el centro: esquinas seguidas, cruza tres veces la avenida; frená bien antes de doblar',
+    route: [n(3, 1), n(6, 1), n(6, 5), n(3, 5), n(3, 2), n(7, 2), n(7, 6)] },
+  { id: 'norte', car: 'supra', name: 'Picada del Poli', laps: 1, color: '#9b5de5',
+    sub: 'Con la Supra por el norte: asfalto al principio, el bulevar al lado del Polideportivo y después tierra y ripio por las afueras (ojo que la cola se va)',
+    route: [n(1, 9), n(4, 9), n(4, 11), n(8, 11), n(8, 13), n(3, 13), n(3, 10)] },
 ];
 
 export function createRaces(env) {

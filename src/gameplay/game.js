@@ -4,6 +4,7 @@ import { createHelicopter } from './helicopter.js';
 import { createAudioEngine } from './audio.js';
 import { createMultiplayer } from './multiplayer.js';
 import { createRaces } from './races.js';
+import { createPenales } from './penales.js';
 export function startGame(ctx) {
   const {
     AB, AGUA_POLY, CELL, COMISARIA_POLY, G, MX, MZ, PLAZA_INM, PUMPS, REAL_BUILDINGS, ROAD_Y, S, SPAWN, THREE, TX0, TX1, TZ0, TZ1, W, abToLatLon, addCol, anims, balls, bikeWheels, boxIn, bx, camera, canvas, carHash, crowns, cylIn, darks, flat, group, hash, hk, inPlaza, inRailZone, inTownBox, lam, ledHeads, makeCar, mapFields, mapLabels, mapRects, mapRoads, mapStreetNames, palmCrowns, palmTrunks, pointOnRoad, poleIn, poles, renderer, roadLayer, roofs, scene, segs, signIn, sleepers, streetAt, sun, trims, trunks, updateSun, walkHash, walls
@@ -263,6 +264,7 @@ function setCurrent(c){
 }
 let driving = false, flying = false, riding = null;
 let races = null, raceLock = false;   // carreras online (races.js): durante la cuenta regresiva el auto queda frenado
+let pen = null;   // penales en las canchas (penales.js)
 let paintOpen = false, openPaintMenu = () => {}, closePaintMenu = () => {};
 const PAINT_SAVED = (() => { try { return JSON.parse(localStorage.getItem('peyrano-paints') || '{}'); } catch (e) { return {}; } })();
 function savePaints(){ try { localStorage.setItem('peyrano-paints', JSON.stringify(PAINT_SAVED)); } catch (e) {} }
@@ -381,7 +383,16 @@ world.addContactMaterial(new CANNON.ContactMaterial(matRamp, matChassis, { frict
 const RAMPS = [
   { x: 112, z: -702, ry: Math.PI, L: 8, T: .6, B: 5, W: 5, S: 4.5, H: 2.2 },        // rampa grande
   { x: 128, z: -702, ry: Math.PI, L: 6, T: .4, B: 3.5, W: 4, S: 3, H: 1.1 },        // rampa chica (se cae en el campo, sin loma enfrente)
-  { x: -332.67, z: 79.39, ry: 2.8175, L: 9, T: 2.5, B: 8, W: 7, S: 6, H: 3.2, piedra: true }   // montaña de piedras del descampado (frente al Semillero, parque_estacion.js)
+  { x: -332.67, z: 79.39, ry: 2.8175, L: 9, T: 2.5, B: 8, W: 7, S: 6, H: 3.2, piedra: true },   // montaña de piedras del descampado (frente al Semillero, parque_estacion.js)
+  // Lomas de la cava: montones de tierra de una excavación en el campo al este del camino de tierra (Av. 9 de Julio),
+  // en fila para encadenar saltos de sur a norte (o al revés); sin borde pintado, con pasto ralo arriba
+  { x: 516, z: -238, ry: 0, L: 7, T: 1.5, B: 6, W: 6, S: 4, H: 1.7, tierra: true },
+  { x: 516, z: -178, ry: 0, L: 10, T: 1.2, B: 8, W: 7, S: 5, H: 2.8, tierra: true },
+  { x: 516, z: -112, ry: 0, L: 6, T: 2, B: 6, W: 6, S: 4, H: 1.3, tierra: true },
+  // Lomadas del norte: tres lomas bajas seguidas al costado del último camino de tierra (para ir dando saltitos hacia el este)
+  { x: -160, z: 668, ry: Math.PI / 2, L: 6, T: .8, B: 5, W: 6, S: 4, H: 1.2, tierra: true },
+  { x: -118, z: 668, ry: Math.PI / 2, L: 8, T: .8, B: 6, W: 6, S: 4, H: 2.0, tierra: true },
+  { x: -70, z: 668, ry: Math.PI / 2, L: 9, T: 1, B: 9, W: 6, S: 4, H: 2.6, tierra: true },
 ];
 // Lomos de burro suaves (físicos + visuales sobre asfalto)
 const SPEED_BUMPS = [
@@ -409,11 +420,11 @@ for (const r of RAMPS){
   // malla visible con la misma forma
   const pos = [], cols = [];
   F.forEach((f, fi) => { if (fi === 0) return; const k = fi === 1 ? 1 : fi < 4 ? .85 : .72;
-    for (const t of [[f[0], f[1], f[2]], [f[0], f[2], f[3]]]) for (const i of t){ pos.push(...V[i]); if (r.piedra) cols.push(.36 * k, .345 * k, .32 * k); else cols.push(.3 * k, .19 * k, .1 * k); } });
+    for (const t of [[f[0], f[1], f[2]], [f[0], f[2], f[3]]]) for (const i of t){ pos.push(...V[i]); if (r.piedra) cols.push(.36 * k, .345 * k, .32 * k); else if (r.tierra) cols.push(...(fi === 1 ? [.4 * k, .44 * k, .22 * k] : [.45 * k, .33 * k, .2 * k])); else cols.push(.3 * k, .19 * k, .1 * k); } });
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.computeVertexNormals();
   const m = new THREE.Mesh(geo, lam({ vertexColors: true, flatShading: true, side: THREE.DoubleSide })); m.castShadow = m.receiveShadow = true;
   const g = group(r.x, r.z, r.ry); g.add(m);
-  if (!r.piedra) for (let k = 0; k < 10; k++) bx(g, -w + (k + .5) * r.W / 10, r.H, r.L + .05, r.W / 10, .05, .3, k % 2 ? '#f2c21b' : '#1e1e1e');   // borde de salto pintado
+  if (!r.piedra && !r.tierra) for (let k = 0; k < 10; k++) bx(g, -w + (k + .5) * r.W / 10, r.H, r.L + .05, r.W / 10, .05, .3, k % 2 ? '#f2c21b' : '#1e1e1e');   // borde de salto pintado
   const ex = Math.max(U, 2 * Bw) / 2 + 1; mapRects.push([r.x - ex, r.z - ex, r.x + ex, r.z + ex, '#8a6a48']);
 }
 for (const r of SPEED_BUMPS){
@@ -436,6 +447,7 @@ for (const r of SPEED_BUMPS){
   }
 }
 mapLabels.push([118, -718, 'Rampas']);
+mapLabels.push([516, -175, 'Lomas de la cava'], [-115, 668, 'Lomadas']);
 
 // Objetos sólidos del pueblo: se cargan al motor de física solo los que están cerca del auto (paredes, árboles, postes,
 // bolas de la avenida, veredas, cordones, canteros y escalones), y se sacan cuando el auto se aleja
@@ -1180,6 +1192,7 @@ const mp = createMultiplayer({
   },
   onRemoteExplode: (x, y, z) => explodeAt(x, y, z, false),
   onRace: (e, id) => races?.onNet(e, id),
+  onPen: (e, id) => pen?.onNet(e, id),
   isGhost: id => !!races?.isGhost(id),
   ghostLook: id => !!races?.ghostLook(id),
   // autos estacionados (los que nadie maneja): los ven todos los de la sala; durante una carrera son fantasmas
@@ -1420,7 +1433,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape' && document.pointerLockElement !== canvas){ openPause(); return; }
   if (e.code === 'KeyT' && !e.repeat && mp.connected){ e.preventDefault(); mp.openChat(); return; }
   if (e.code === 'KeyC' && !e.repeat && (driving || flying) && !races?.racing){ e.preventDefault(); openPaintMenu(); return; }
-  keys[e.code] = true; if (e.code === 'KeyM') toggleBig(); if (e.code === 'KeyE' && !e.repeat){ if (!toggleComuna()) toggleVehicle(); } if (e.code === 'Space') e.preventDefault(); });
+  keys[e.code] = true; if (e.code === 'KeyM') toggleBig(); if (e.code === 'KeyQ' && !e.repeat && pen?.playing) pen.quit(); if (e.code === 'KeyE' && !e.repeat){ if (pen?.playing || pen?.tryStart()) {} else if (!toggleComuna()) toggleVehicle(); } if (e.code === 'Space') e.preventDefault(); });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 let dragging = false;
@@ -1541,6 +1554,7 @@ function update(dt){
   // Actualizar red e interpolación ANTES de leer ridePeer para eliminar el desfase de 1 cuadro al ir de acompañante
   mp.update(dt, clock.elapsedTime);
   races?.update(dt);
+  pen?.update(dt);
   let ridePeer = null;
   if (riding){
     ridePeer = mp.getPeer(riding.peerId);
@@ -1558,9 +1572,12 @@ function update(dt){
   rag.cd = Math.max(0, rag.cd - dt);
   if (rag.active) updateRagdoll(dt);
   else if (driving || flying || riding) bhopHud.style.display = 'none';
+  else if (pen?.controls()) pen.foot(dt, keys);
   else updateFoot(dt);
   updateFx(dt);
   const footPrompt = () => {
+    if (pen?.playing) return '';
+    { const pp = pen?.prompt(); if (pp) return pp; }
     if (nearComunaOut()) return 'E: entrar a la Comuna de Peyrano';
     if (nearComunaIn()) return 'E: salir de la Comuna (volver a la plaza)';
     const nc = nearCar(), nh = nearHeli(pos), rv = mp.nearRemoteVehicle(pos);
@@ -2707,6 +2724,11 @@ document.getElementById('byeBack').onclick = () => { byeEl.style.display = 'none
     P.shirtMat.color.set(selColor);
     const res = await mp.join(code, nameIn.value, selColor);
     if (res.ok) {
+      // todos arrancan en el mismo punto: cada uno aparece un poco corrido para no quedar uno adentro del otro
+      if (!driving && !flying && !riding && Math.hypot(pos.x - SPAWN[0], pos.z - SPAWN[1]) < 3){
+        const a = Math.random() * Math.PI * 2, r = 1.5 + Math.random() * 2.5;
+        pos.x += Math.cos(a) * r; pos.z += Math.sin(a) * r; collide();
+      }
       try { const u = new URL(location.href); u.searchParams.set('sala', code); history.replaceState(null, '', u); } catch (e) {}
       startPlay();
     } else syncMpUi({ error: res.error });
@@ -2810,6 +2832,38 @@ races = createRaces({
   },
 });
 
+pen = createPenales({
+  THREE, scene, lam, mp,
+  api: {
+    groundY: (x, z) => groundY(x, z, 0),
+    state: () => ({ pos, onFoot: !driving && !flying && !riding && !rag.active }),
+    canAct: () => GS === 'play' && !mp.chatOpen && !paintOpen && !vehMenuOpen,
+    player: () => P,
+    // se baja de lo que esté usando (auto, helicóptero, de acompañante)
+    toFoot: () => {
+      closePaintMenu(false);
+      if (rag.active) endRagdoll();
+      if (riding) exitPassenger(true);
+      if (flying) exitHeli(true);
+      if (driving && cur){ cur.chassis.velocity.setZero(); cur.chassis.angularVelocity.setZero(); car.vx = car.vz = car.speed = 0; exitCar(); }
+      P.g.visible = true;
+    },
+    place: (x, z, f, y) => { pos.set(x, y ?? groundY(x, z, 0), z); facing = f; vel.set(0, 0); vy = 0; onGround = true; },
+    view: (p, d, y) => { pitch = p; dist = d; yaw = y; lastMouse = -10; },
+    sfx: k => {
+      if (k === 'kick') audio.playBump(.6, false);
+      else if (k === 'save') audio.playBump(.45, false);
+      else if (k === 'dive') audio.playJump();
+      else if (k === 'post') audio.playBeep([[0, 1900], [.03, 1500]], .25, .12);
+      else if (k === 'goal') audio.playBeep([[0, 660], [.1, 880], [.2, 1320]], .3, .15);
+      else if (k === 'miss') audio.playBeep([[0, 330], [.15, 247]], .3, .12);
+      else if (k === 'fin') audio.playBeep([[0, 784], [.12, 988], [.24, 1175], [.36, 1568]], .22, .14);
+      else if (k === 'spawn') audio.playSpawn();
+    },
+  },
+});
+for (const f of pen.FIELDS) mapLabels.push([f.cx, f.cz, 'Penales']);
+
 /* =========================================================
    Sombras a demanda: el pase de sombras (redibujar el pueblo desde el sol) era lo más caro de cada cuadro.
    Ahora se rehace solo si se movió el sol / la cámara de sombras o algo que da sombra (vos, autos, helicóptero,
@@ -2865,5 +2919,5 @@ function loop(){
 }
 showMenu('menu');
 loop();
-window.__game = { pos, get car(){ return car; }, get chassis(){ return chassis; }, get vehicle(){ return vehicle; }, cars, SHELL_BAYS, getOrSpawnCar, clearAllVehicles, setCurrent, placeCar, CAR_DEFS, heli, placeHeli, despawnHeli, heliBody, repairHeli, openVehMenu, audio, mp, races, insideCol, groundY, mapRoads, mapLabels, streetAt, pointOnRoad, TUNE, segs, houses: walls.list.length, trees: trunks.list.length, view: (p, d, y) => { pitch = p; dist = d; yaw = y; } };
+window.__game = { pos, get car(){ return car; }, get chassis(){ return chassis; }, get vehicle(){ return vehicle; }, cars, SHELL_BAYS, getOrSpawnCar, clearAllVehicles, setCurrent, placeCar, CAR_DEFS, heli, placeHeli, despawnHeli, heliBody, repairHeli, openVehMenu, audio, mp, races, get pen(){ return pen; }, insideCol, groundY, mapRoads, mapLabels, streetAt, pointOnRoad, TUNE, segs, houses: walls.list.length, trees: trunks.list.length, view: (p, d, y) => { pitch = p; dist = d; yaw = y; } };
 }

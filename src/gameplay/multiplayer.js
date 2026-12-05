@@ -25,7 +25,7 @@ export function createMultiplayer(env) {
   const {
     THREE, CANNON, lam, scene, world, matChassis, logoTex, CAR_DEFS,
     getLocalState, onRemoteTime, getLocalTime, onStatusChange, onChatLock,
-    onRemoteHit, onRemoteExplode, onRace, isGhost, ghostLook, audio,
+    onRemoteHit, onRemoteExplode, onRace, onPen, isGhost, ghostLook, audio,
     getParked, parkedGhost,
   } = env;
 
@@ -40,6 +40,10 @@ export function createMultiplayer(env) {
   let sendAcc = 0, chatOpen = false;
   let pkSig = '', pkT = 0;   // último envío de la lista de autos estacionados
   const SEND_HZ = 30;
+  // con la pestaña en segundo plano el navegador frena el loop del juego: igual se sigue mandando el estado (5 por segundo)
+  // para que los demás no te vean congelado ni te saquen de la carrera por falta de datos
+  let lastUpd = 0;
+  setInterval(() => { if (connected && (document.hidden || performance.now() - lastUpd > 400)) { try { sendStateNow(); } catch (e) {} } }, 200);
 
   // ---- Helpers 3D para avatares y nametags remotos ----
   function makeRemoteAvatar(hexCol) {
@@ -480,6 +484,8 @@ export function createMultiplayer(env) {
           });
         } else if (e.t === 'race') {
           onRace?.(e, id);
+        } else if (e.t === 'pen') {
+          onPen?.(e, id);
         } else if (e.t === 'time' && typeof e.h === 'number') {
           onRemoteTime?.(e.h, !!e.p);
         } else if (e.t === 'sfx') {
@@ -618,6 +624,7 @@ export function createMultiplayer(env) {
 
   function update(dt, elapsed) {
     if (!connected) return;
+    lastUpd = performance.now();
 
     // 1) Enviar estado local a 30 Hz
     sendAcc += dt;
@@ -686,6 +693,8 @@ export function createMultiplayer(env) {
         p.avatar.armR.rotation.x = p.onGround ? sw * .8 : -2.4;
         p.avatar.g.position.set(p.pos.x, p.pos.y + (p.onGround ? Math.abs(Math.cos(p.phase)) * amp * .08 : 0), p.pos.z);
         p.avatar.g.rotation.y = p.facing;
+        p.avatar.g.rotation.z = p.lean || 0;   // penales: el arquero tirándose
+        if (p.armsUp) p.avatar.armL.rotation.x = p.avatar.armR.rotation.x = -2.9;
         p.tag.sp.position.set(p.pos.x, p.pos.y + 2.35, p.pos.z);
       } else if (p.veh) {
         p.veh.g.position.copy(p.pos);
@@ -733,7 +742,7 @@ export function createMultiplayer(env) {
     const out = [];
     for (const p of peers.values()) {
       if (!p.hasState) continue;
-      out.push({ x: p.pos.x, z: p.pos.z, name: p.name, color: p.color, mode: p.mode });
+      out.push({ id: p.id, x: p.pos.x, z: p.pos.z, name: p.name, color: p.color, mode: p.mode });
     }
     return out;
   }
@@ -760,6 +769,7 @@ export function createMultiplayer(env) {
     get chatOpen() { return chatOpen; },
     get peerCount() { return peers.size; },
     getPeer: id => peers.get(id) || null,
+    setPeerPose: (id, lean, arms) => { const p = peers.get(id); if (p) { p.lean = lean || 0; p.armsUp = !!arms; } },
     countSeats,
     nearRemoteVehicle,
     getRemoteVehicles,
