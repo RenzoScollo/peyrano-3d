@@ -437,46 +437,49 @@ export function buildParqueEstacion(ctx) {
     mapLabels.push([...P(150, 100), 'Descampado']);
   }
 
-  // ---- letras gigantes PEYRANO a la izquierda de la Estación / Casa de la Cultura (video de la Comuna, nov. 2025):
-  //      sobre una base blanca larga con el cantero de tierra roja; cada letra de un color del arcoíris, pintada con
-  //      soles, corazones, flores y firuletes claros (diseño de Emilio Ferrero, pintado por Adriana Luporini)
+  // ---- letras PEYRANO junto a la Estación / Casa de la Cultura (video de la Comuna, nov. 2025): del lado de la vía, a la
+  //      altura del edificio, un poco giradas mirando en diagonal hacia la derecha. Base blanca con cantero de tierra roja;
+  //      cada letra de un color del arcoíris, pintada con soles, corazones, flores y firuletes (diseño de Emilio Ferrero,
+  //      pintado por Adriana Luporini). Se arman en su propio grupo girado.
   {
-    const WL = 24.6, T0L = 170.6, PASO = 1.62, s = .3, DEP = .34, Y0 = .62, HL = 1.95, AL = 1.3;
-    quad(T0L - 1.2, WL - 1.7, T0L + 7 * PASO + .9, WL + 1.7, .062, '#9b4a36');               // cantero de tierra roja
-    B(T0L + 3.5 * PASO - .15, 0, WL, 7 * PASO + .9, Y0, 1.25, '#f2f2ee');                    // base blanca
-    B(T0L + 3.5 * PASO - .15, Y0, WL, 7 * PASO + 1, .05, 1.32, '#e2e2dc');
-    col(T0L - .6, WL - .65, T0L + 7 * PASO + .3, WL + .65);
-    const L = (t0, c) => {                                                                     // u, v: dentro de la letra
-      const r = (u0, v0, u1, v1) => B(t0 + (u0 + u1) / 2, Y0 + v0, WL, u1 - u0, v1 - v0, DEP, c);
-      const d = (u0, v0, u1, v1) => { const lu = Math.hypot(u1 - u0, v1 - v0); Bc(t0 + (u0 + u1) / 2, Y0 + (v0 + v1) / 2, WL, lu + s * .6, s, DEP, c, 0, Math.atan2(v1 - v0, u1 - u0)); };
-      return { r, d };
-    };
-    const COL = ['#e2262b', '#ef5a2a', '#f2cf1d', '#2fa84f', '#2f7fd6', '#8f8fe0', '#8e3fae'];
-    const t = k => T0L + k * PASO;
-    { const { r } = L(t(0), COL[0]); r(0, 0, s, HL); r(0, HL - s, AL, HL); r(0, .95, AL, .95 + s); r(AL - s, .95, AL, HL); }                       // P
-    { const { r } = L(t(1), COL[1]); r(0, 0, s, HL); r(0, HL - s, AL, HL); r(0, .82, AL - .2, .82 + s); r(0, 0, AL, s); }                         // E
-    { const { r, d } = L(t(2), COL[2]); r(AL / 2 - s / 2, 0, AL / 2 + s / 2, 1.05); d(AL / 2, 1.05, .12, HL - .1); d(AL / 2, 1.05, AL - .12, HL - .1); }   // Y
-    { const { r, d } = L(t(3), COL[3]); r(0, 0, s, HL); r(0, HL - s, AL, HL); r(0, .95, AL, .95 + s); r(AL - s, .95, AL, HL); d(.55, .95, AL - .12, .1); } // R
-    { const { r, d } = L(t(4), COL[4]); d(.12, .08, AL / 2, HL - .1); d(AL - .12, .08, AL / 2, HL - .1); r(.32, .62, AL - .32, .62 + s * .9); }      // A
-    { const { r, d } = L(t(5), COL[5]); r(0, 0, s, HL); r(AL - s, 0, AL, HL); d(s / 2 + .05, HL - .12, AL - s / 2 - .05, .12); }                     // N
-    { const { r } = L(t(6), COL[6]); r(0, .25, s, HL - .25); r(AL - s, .25, AL, HL - .25); r(.2, 0, AL - .2, s); r(.2, HL - s, AL - .2, HL);
-      for (const [u, v] of [[.12, .16], [AL - .12, .16], [.12, HL - .16], [AL - .12, HL - .16]]) Bc(t(6) + u, Y0 + v, WL, .32, .32, DEP, COL[6], 0, Math.PI / 4); }   // O
+    const K = .74, TC = 185.2, WC = 41.6, GIRO = .3;
+    const [cx, cz] = P(TC, WC), th = RY + GIRO, gl = group(cx, cz, th);
+    const Lw = (x, z) => [cx + x * Math.cos(th) + z * Math.sin(th), cz - x * Math.sin(th) + z * Math.cos(th)];
+    const PASO = 1.62 * K, s = .3 * K, DEP = .34 * K, Y0 = .5, HL = 1.95 * K, AL = 1.3 * K, LARGO = 7 * PASO - (PASO - AL);
+    const x0 = -LARGO / 2;
+    { const a = Lw(x0 - .9, -1.4), b = Lw(-x0 + .9, -1.4), c = Lw(-x0 + .9, 1.4), d = Lw(x0 - .9, 1.4); flat.quad(a, b, c, d, .062, '#9b4a36'); }   // cantero
+    bx(gl, 0, 0, 0, LARGO + .7, Y0, 1, '#f2f2ee'); bx(gl, 0, Y0, 0, LARGO + .78, .05, 1.06, '#e2e2dc');                      // base blanca
+    colLocal(gl, -LARGO / 2 - .35, -.5, LARGO / 2 + .35, .5);
+    const xk = k => x0 + k * PASO;
+    const L = (k, c) => ({
+      r: (u0, v0, u1, v1) => bx(gl, xk(k) + (u0 + u1) * K / 2, Y0 + v0 * K, 0, (u1 - u0) * K, (v1 - v0) * K, DEP, c),
+      d: (u0, v0, u1, v1) => boxIn(gl, xk(k) + (u0 + u1) * K / 2, Y0 + (v0 + v1) * K / 2, 0, Math.hypot(u1 - u0, v1 - v0) * K + s * .6, s, DEP, c, 0, Math.atan2(v1 - v0, u1 - u0)),
+    });
+    const COL = ['#e2262b', '#ef5a2a', '#f2cf1d', '#2fa84f', '#2f7fd6', '#8f8fe0', '#8e3fae'], S = .3, H = 1.95, A = 1.3;
+    { const { r } = L(0, COL[0]); r(0, 0, S, H); r(0, H - S, A, H); r(0, .95, A, .95 + S); r(A - S, .95, A, H); }                        // P
+    { const { r } = L(1, COL[1]); r(0, 0, S, H); r(0, H - S, A, H); r(0, .82, A - .2, .82 + S); r(0, 0, A, S); }                          // E
+    { const { r, d } = L(2, COL[2]); r(A / 2 - S / 2, 0, A / 2 + S / 2, 1.05); d(A / 2, 1.05, .12, H - .1); d(A / 2, 1.05, A - .12, H - .1); }   // Y
+    { const { r, d } = L(3, COL[3]); r(0, 0, S, H); r(0, H - S, A, H); r(0, .95, A, .95 + S); r(A - S, .95, A, H); d(.55, .95, A - .12, .1); }   // R
+    { const { r, d } = L(4, COL[4]); d(.12, .08, A / 2, H - .1); d(A - .12, .08, A / 2, H - .1); r(.32, .62, A - .32, .62 + S * .9); }         // A
+    { const { r, d } = L(5, COL[5]); r(0, 0, S, H); r(A - S, 0, A, H); d(S / 2 + .05, H - .12, A - S / 2 - .05, .12); }                        // N
+    { const { r } = L(6, COL[6]); r(0, .25, S, H - .25); r(A - S, .25, A, H - .25); r(.2, 0, A - .2, S); r(.2, H - S, A - .2, H);
+      for (const [u, v] of [[.12, .16], [A - .12, .16], [.12, H - .16], [A - .12, H - .16]]) boxIn(gl, xk(6) + u * K, Y0 + v * K, 0, .32 * K, .32 * K, DEP, COL[6], 0, Math.PI / 4); }   // O
     // pintura: dibujos claros en el frente de cada letra (mirando a la calle)
-    const fw2 = WL - DEP / 2 - .012, CREMA = '#f4e9cf';
-    const dib = (k, u, v, sz, c, rot = 0) => Bc(t(k) + u, Y0 + v, fw2, sz, sz, .02, c, 0, rot);
-    dib(0, .15, 1.55, .26, '#f6d02a', Math.PI / 4); dib(0, .15, 1.55, .12, '#2a2a2a');                // P: sol con carita
-    for (const k of [0, 1, 2, 3, 4, 5, 6]){
-      for (let i = 0; i < 5; i++){ const v = .2 + i * .36; dib(k, k === 2 || k === 4 ? AL / 2 : .15, v, .07, CREMA); }   // firulete del palo
-      const flores = [[0, .15, .55], [1, .15, 1.2], [1, .9, .97], [2, AL / 2, .45], [3, .15, .5], [3, 1.0, 1.4], [4, AL / 2, .75], [5, .15, 1.3], [5, AL - .15, .6], [6, .15, 1.0], [6, AL - .15, 1.25]];
+    const zf = DEP / 2 + .012, CREMA = '#f4e9cf';
+    const dib = (k, u, v, sz, c, rot = 0) => boxIn(gl, xk(k) + u * K, Y0 + v * K, zf, sz * K, sz * K, .02, c, 0, rot);
+    dib(0, .15, 1.55, .26, '#f6d02a', Math.PI / 4); dib(0, .15, 1.55, .12, '#2a2a2a');                    // P: sol con carita
+    const flores = [[0, .15, .55], [1, .15, 1.2], [1, .9, .97], [2, A / 2, .45], [3, .15, .5], [3, 1.0, 1.4], [4, A / 2, .75], [5, .15, 1.3], [5, A - .15, .6], [6, .15, 1.0], [6, A - .15, 1.25]];
+    for (let k = 0; k < 7; k++){
+      for (let i = 0; i < 5; i++) dib(k, k === 2 || k === 4 ? A / 2 : .15, .2 + i * .36, .07, CREMA);    // firulete del palo
       for (const [kk, u, v] of flores) if (kk === k){
         for (let a = 0; a < 5; a++) dib(k, u + Math.cos(a * 1.257) * .07, v + Math.sin(a * 1.257) * .07, .06, ['#f6d02a', '#ffffff', '#f19ac2', '#7fd0f0'][(k + a) % 4]);
         dib(k, u, v, .05, '#e2262b');
       }
     }
-    for (const [k, u, v] of [[2, AL / 2, 1.25], [4, AL / 2, 1.3], [6, .15, .55]]){                     // corazones
+    for (const [k, u, v] of [[2, A / 2, 1.25], [4, A / 2, 1.3], [6, .15, .55]]){                         // corazones
       dib(k, u - .05, v + .04, .09, '#e8463c', Math.PI / 4); dib(k, u + .05, v + .04, .09, '#e8463c', Math.PI / 4); dib(k, u, v - .02, .11, '#e8463c', Math.PI / 4);
     }
-    mapLabels.push([...P(T0L + 3.5 * PASO, WL), 'Letras PEYRANO']);
+    mapLabels.push([cx, cz, 'Letras PEYRANO']);
   }
 
   // ---- chacra de la esquina de 25 de Mayo y la RP 26-S (Street View: a la izquierda del camino de tierra al cementerio).
@@ -644,7 +647,7 @@ export function buildParqueEstacion(ctx) {
     (t > 84 && t < 105 && w > 31 && w < 48) || (t > 168 && t < 176 && w > 40) ||   // tanque, caño, casilla oscura y casita de ladrillo
     (Math.abs(t - 18) < 1.5 || Math.abs(t - 88) < 1.5 || ((t > 17 && t < 89) && (Math.abs(w - 44.5) < 1.5))) ||   // alambrado del lote
     (t > 180 && t < 236 && w > 33) ||                                // Estación, radio y antena
-    (t > 168.5 && t < 184 && w > 21.5 && w < 28) ||                    // letras PEYRANO
+    (t > 179 && t < 191.5 && w > 37.5 && w < 46) ||                    // letras PEYRANO
     (t > 238 && t < 266 && w < 32.5) || (t > 194 && t < 222 && w > 32) ||                              // juegos
     enDiag(t, w, 3) ||                                               // camino en diagonal a la Estación
     (t > 264 && t < 296.5 && w < 30) ||                              // playón
