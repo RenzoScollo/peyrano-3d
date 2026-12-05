@@ -9,7 +9,7 @@ const RP20S_PTS = [[-466.6,26.6],[-489.1,16.4],[-579.5,-24.6],[-613.2,-42.6],[-6
 const RP26S_PTS = [[-478.9,66.9],[-737.8,-17.8],[-1180.2,-157.4],[-1330.5,-206.7],[-2166.3,-480.7],[-2755.2,-670.8],[-3129,-796.2]];
 const CINCO_ESQ = [[-439.6,-35.8],[-440.2,-43.5]];   // une la curva de Maipú con Dr. Brunet (cruce de 5 esquinas)
 const COOP_POLY = [[-492,-82.5],[-492,-12],[-535,-12],[-583,-60],[-583,-98],[-526,-98],[-526,-82.5]];   // predio de la Cooperativa Agríc. Ganad.
-const CASA1070_POLY = [[-480, -430], [-434, -430], [-434, -383], [-480, -383]];   // Av. 25 de Mayo 1070 (casa, galería y pileta) + baldío de la esquina de Monguillot + canchita de al lado (armados a mano)
+const CASA1070_POLY = [[-480, -430], [-398, -430], [-398, -405.5], [-434, -405.5], [-434, -383], [-480, -383]];   // Av. 25 de Mayo 1070 (casa, galería y pileta) + baldío de la esquina de Monguillot + canchita de al lado + Monguillot lado sur hasta Buenos Aires (armados a mano)
 const LAV25_POLY = [[-480, -386], [-449, -386], [-449, -350.4], [-480, -350.4]];   // esquina Av. 25 de Mayo y Bv. Lavalle (lado norte): casa de ladrillo con cipreses y pileta (armada a mano)
 const LAV25_E_POLY = [[-449, -386], [-437, -386], [-437, -350.4], [-449, -350.4]];   // Bv. Lavalle lado norte, al lado de la esquina de 25 de Mayo: casa del cartel VENDO (armada a mano)
 const ACOPIO_POLY = [[-437.5, -405.5], [-398.5, -405.5], [-398.5, -350.4], [-437.5, -350.4]];   // planta de acopio de Bv. Lavalle y Buenos Aires: galpón, silos y maquinaria (armada a mano)
@@ -105,6 +105,8 @@ const CAR_OPEN = [[8.8, -624.5, 13.7, -586],
   // Monguillot lado sur: garaje metido, galpón grande y portones oxidados
   [-39.5, -434.5, -36, -428.5], [-66.6, -434.5, -48.5, -428.5],
   [-94.5, -419.4, -88.5, -416.6],   // garaje de la casa de tejas sobre Córdoba
+  // Monguillot lado sur entre 25 de Mayo y Buenos Aires: huellas al fondo del pasto y garajes (casa blanca de 2 plantas, garaje blanco, casa de la esquina)
+  [-442.5, -434.5, -440, -428.5], [-431.8, -434.5, -428.6, -428.5], [-423.2, -434.5, -420.1, -428.5], [-405.4, -434.5, -402.2, -428.5],
   [-462.2, -350.5, -459.2, -347.5],
   [-432, -350.5, -428, -347.5],   // tranquera de la planta de acopio sobre Bv. Lavalle
   [-398.6, -392, -394.5, -386],

@@ -1,7 +1,7 @@
 // Predio ferroviario (Estación, silos, mesa giratoria), RP 26-S, 25 de Mayo 1070, Acopio, Hogar, Iriondo/RP 10-S y Plazoleta del Inmigrante
 export function buildOesteFerrocarrilRural(ctx) {
   const {
-    AB, CA, G, GALP26_POLY, HOGAR_POLY, OSM, PLAZA_INM, PLAZA_SAGRADA_POLY, R, REAL_BUILDINGS, RP26S_PTS, S, THREE, W, addBush, addCol, addFlowers, addTree, anims, bboxOf, box, boxIn, bx, canvas, colLocal, crowns, cylIn, darks, fillPoly, flat, gableIn, group, inPoly, lam, lampSpots, latLonToXZ, ledHeads, mapLabels, mapRects, osmPts, pick, plazaRects, poleIn, poles, railAngAt, railDist, railFrame, rnd, roofs, ruralExcl, scene, signIn, trims, trunks, walls
+    AB, CA, G, GALP26_POLY, HOGAR_POLY, OSM, PLAZA_INM, PLAZA_SAGRADA_POLY, R, REAL_BUILDINGS, RP26S_PTS, S, THREE, W, addBush, addCol, addFlowers, addPalm, addTree, anims, bboxOf, box, boxIn, bx, canvas, colLocal, crowns, cylIn, darks, fillPoly, flat, gableIn, group, inPoly, lam, lampSpots, latLonToXZ, ledHeads, mapLabels, mapRects, osmPts, pick, plazaRects, poleIn, poles, railAngAt, railDist, railFrame, rnd, roofs, ruralExcl, scene, signIn, trims, trunks, walls
   } = ctx;
 
 // Estación Peyrano y andén (lado SO, a ≈ 84)
@@ -726,6 +726,277 @@ const RP26_F = (d, t) => { const [x, z, ux, uz] = RP26_AT(d); return [x + uz * t
   for (const z of [-356, -363, -398]) addTree(-400.6, z, .8, false, ['#8a7a5a', '#9a8a68', '#7d8f4c']);
   mapLabels.push([-415, -385, 'Acopio']);
   plazaRects.push([XA, ZN, XB, ZL]);
+}
+
+// =========================================================================
+// MONGUILLOT LADO SUR, de la esquina de Av. 25 de Mayo a Buenos Aires — 6 fotos de Street View del usuario (de oeste a este)
+// · baldío de la 1070: alambrado de postes de madera sobre Monguillot, cortaderas y una casita de ladrillo hueco sin terminar
+//   (sin techo, con los huecos de las ventanas y una parte de bloque gris)
+// · casita al fondo de un pasto: parte de ladrillo rojo (ventana, puerta blanca, banco y macetas) y parte blanca con la ventana
+//   tapada, techo de chapa gris con el tanque negro, tinglado de chapa roja al costado; pilar de cemento del medidor, leña y huellas
+// · casa vieja de ladrillo larga (antena satelital, galería de chapa con postes blancos) con el gallinero de tierra adelante
+// · casa blanca de 2 plantas: portón gris con paneles esmerilados, puerta, ventanas con rejas, palmera y la Ranger estacionada
+// · garaje blanco con portón de tableros · casa de revoque gris salpicado con caño de estufa · casa de ladrillo naranja con la Kangoo
+// · esquina Buenos Aires: casa blanca enchapada con galería cerrada de vidrio, portón gris, cardón grande y canasto en un poste
+// Postes de luz de madera con los cables a lo largo de la vereda.
+// =========================================================================
+{
+  const g = group(0, 0);
+  const ZL = -429.5, ZV = -433.2, XO = -450.5, XE = -398.8, ZB = -405.5;
+  const MAD = '#8a7458', CHAPA = '#868b90', ROJO = '#b4553f';
+  const alambre = (x0, z0, x1, z1, h = 1.35, malla = false) => {
+    const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / 2.4));
+    for (let k = 0; k <= n; k++){ const t = k / n; poles.add(x0 + (x1 - x0) * t, 0, z0 + (z1 - z0) * t, .11, h + R(-.15, .2), .11, 0, MAD); }
+    const along = Math.abs(x1 - x0) > Math.abs(z1 - z0);
+    for (const y of [.35, .8, 1.25]) bx(g, (x0 + x1) / 2, y, (z0 + z1) / 2, along ? len : .02, .02, along ? .02 : len, '#8f918e');
+    if (malla){ const p = new THREE.Mesh(new THREE.PlaneGeometry(len, h - .1), new THREE.MeshLambertMaterial({ color: 0x8d8f8c, transparent: true, opacity: .3, side: THREE.DoubleSide })); p.position.set((x0 + x1) / 2, h / 2, (z0 + z1) / 2); p.rotation.y = along ? 0 : Math.PI / 2; g.add(p); }
+    addCol(Math.min(x0, x1) - .08, Math.min(z0, z1) - .08, Math.max(x0, x1) + .08, Math.max(z0, z1) + .08);
+  };
+  // cuerpo de una casa con el frente mirando a Monguillot (-z)
+  const casa = (x0, x1, zf, zb, h, col, mapa = true) => { bx(g, (x0 + x1) / 2, 0, (zf + zb) / 2, x1 - x0, h, zb - zf, col); addCol(x0, zf, x1, zb); if (mapa) mapRects.push([x0, zf, x1, zb, col]); };
+  const ventana = (x, y, w, h, zf, marco = '#efeee8', rejas = false, vidrio = '#33404a') => {
+    bx(g, x, y - .06, zf - .025, w + .12, h + .12, .05, marco);
+    bx(g, x, y, zf - .055, w, h, .03, vidrio);
+    bx(g, x, y - .1, zf - .08, w + .2, .06, .12, marco);                                   // alféizar
+    if (rejas) for (let k = x - w / 2 + .08; k < x + w / 2; k += .13) bx(g, k, y, zf - .1, .025, h, .025, '#2a2a2a');
+  };
+  const puerta = (x, w, h, zf, col) => { bx(g, x, 0, zf - .03, w + .1, h + .06, .05, '#d9d6cf'); bx(g, x, 0, zf - .05, w, h, .05, col); bx(g, x + w * .36, h * .48, zf - .1, .05, .05, .08, '#c8c8c8'); };
+  const ladrillos = (x0, x1, zf, h, col, paso = .25) => { for (let y = paso; y < h; y += paso) bx(g, (x0 + x1) / 2, y, zf - .012, x1 - x0, .018, .02, col); };
+  const poste = (x, z, h = 8.2, farol = false) => {
+    poles.add(x, 0, z, .17, h, .17, 0, '#8a7a66'); trims.add(x, h - .4, z, 1.3, .08, .08, 0, '#8a7a66'); addCol(x - .15, z - .15, x + .15, z + .15);
+    if (farol){ poleIn(g, [x, h - 1.2, z], [x + .2, h - .3, z - 1.6], .05, '#7a7d80'); bx(g, x + .2, h - .55, z - 1.75, .35, .14, .6, '#cfd2d4'); }
+    return [x, h - .45, z];
+  };
+
+  // --- piso: vereda de pasto y los lotes hasta el fondo (el gallinero de tierra, huellas, losas de los garajes)
+  flat.rect(-479.5, ZV, XE, ZL, .052, '#7d9a4a');
+  flat.rect(XO, ZL, XE, ZB, .05, '#6f9a45');
+  for (let k = 0; k < 12; k++){ const x = R(XO + 1, -434), z = R(ZL + 1, ZB - 2); flat.rect(x, z, x + R(1, 3), z + R(.8, 2.2), .052, pick(['#8f8a50', '#7d9a4a', '#a39a6a'])); }
+
+  // ---- 1) baldío de la 1070: alambrado sobre Monguillot, cortaderas y la casita sin terminar ----
+  alambre(-479.2, ZL + .2, XO, ZL + .2, 1.3);
+  for (const [x, z] of [[-476.5, -427.8], [-474.8, -428.4], [-455, -428.2]]){ for (let k = 0; k < 10; k++) trims.add(x + R(-.35, .35), 0, z + R(-.35, .35), .05, R(1.8, 2.8), .05, R(-.4, .4), '#cfc4a0'); crowns.add(x, 2.5, z, .55, .8, .55, 0, '#e8e0c4'); crowns.add(x, .75, z, 1.0, .75, 1.0, 0, '#7a8a4a'); }
+  addBush(-452.2, -428.6, 1.2); addBush(-470, -428.8, .9);
+  { // casita de ladrillo hueco sin terminar: cuatro paredes sin techo, huecos de ventanas, la parte de la derecha de bloque gris
+    const x0 = -459, x1 = -451.5, zf = -417, zb = -411.5, h = 2.7, t = .2, LH = '#d8c6b4', BLQ = '#615c57';
+    const tramo = (a, b, col) => bx(g, (a + b) / 2, 0, zf + t / 2, b - a, h, t, col);
+    const hueco = (a, b, col) => { bx(g, (a + b) / 2, 0, zf + t / 2, b - a, .95, t, col); bx(g, (a + b) / 2, 2.15, zf + t / 2, b - a, h - 2.15, t, col); };
+    tramo(x0, -458.2, LH); hueco(-458.2, -456.8, LH); tramo(-456.8, -456.2, LH); hueco(-456.2, -454.8, LH); tramo(-454.8, -454.2, LH);
+    tramo(-454.2, -453.6, BLQ); hueco(-453.6, -452.6, BLQ); tramo(-452.6, x1, BLQ);
+    bx(g, x0 + t / 2, 0, (zf + zb) / 2, t, h, zb - zf, LH); bx(g, x1 - t / 2, 0, (zf + zb) / 2, t, h, zb - zf, BLQ); bx(g, (x0 + x1) / 2, 0, zb - t / 2, x1 - x0, h, t, LH);
+    bx(g, x0 + t / 2 - .01, .95, -414.2, .03, 1.2, 1.4, '#3a3532');                               // hueco del costado (oscuro)
+    ladrillos(x0, -454.2, zf, h, '#c4b09c', .2);
+    for (const [a, b] of [[-458.2, -456.8], [-456.2, -454.8]]) bx(g, (a + b) / 2, 2.15, zf - .02, b - a + .1, .12, .06, '#9a958e');   // dinteles de hormigón
+    flat.rect(x0 + t, zf + t, x1 - t, zb - t, .06, '#8f8a6a');
+    addCol(x0, zf, x1, zf + t); addCol(x0, zb - t, x1, zb); addCol(x0, zf, x0 + t, zb); addCol(x1 - t, zf, x1, zb);
+    mapRects.push([x0, zf, x1, zb, LH]);
+  }
+
+  // ---- 2) casita al fondo del pasto (ladrillo rojo + parte blanca), tinglado rojo, huellas al costado ----
+  alambre(XO + .1, ZL + .2, -442.6, ZL + .2, 1.3);
+  bx(g, -443.1, 0, ZL + .25, .5, 1.6, .4, '#9a9890'); bx(g, -443.1, .9, ZL + .03, .34, .45, .05, '#c9c6be');   // pilar del medidor
+  addCol(-443.35, ZL + .05, -442.85, ZL + .45);
+  for (let k = 0; k < 14; k++){ const l = cylIn(g, -446.6 + R(-.6, .6), .15 + Math.floor(k / 5) * .2, ZL + 1.0 + R(-.2, .2), R(.06, .1), R(.8, 1.2), pick(['#7a5a3a', '#8a6a48', '#6b4e33']), Math.PI / 2); l.rotation.y = R(-.3, .3); }   // pila de leña
+  addCol(-447.3, ZL + .6, -445.9, ZL + 1.4);
+  addBush(-449.2, ZL + .6, .9); addBush(-448.3, ZL + .5, .7);                               // enredadera sobre el alambrado
+  flat.rect(-442.2, ZL, -441.6, -417.5, .062, '#a08a63'); flat.rect(-440.9, ZL, -440.3, -417.5, .062, '#a08a63');   // huellas
+  flat.rect(-445.2, -418.6, -442.3, -417, .066, '#b8b2a6');                                  // contrapiso adelante de la puerta
+  for (let k = 0; k < 4; k++) flat.rect(-443.2 + k * .35, -420.8 + k * .55, -442.8 + k * .35, -420.3 + k * .55, .068, '#c9c4b8');   // lajas al caminito
+  { const zf = -417, zb = -411;
+    casa(-447.6, -445, zf, zb, 2.7, '#dcd6ca');                                               // parte blanca (ladrillo pintado)
+    casa(-445, -442.3, zf, zb, 2.6, '#b5543f');                                               // parte de ladrillo rojo
+    ladrillos(-445, -442.3, zf, 2.6, '#c98a72', .22);
+    bx(g, -446.3, .9, zf - .03, 1.7, 1.15, .05, '#cfcdc6'); bx(g, -446.3, .85, zf - .06, 1.85, .06, .08, '#9a968e');   // ventana tapada
+    ventana(-444.1, 1.0, 1.05, .9, zf);
+    puerta(-442.95, .82, 2.05, zf, '#f2f2ee'); for (let y = .3; y < 1.9; y += .3) bx(g, -442.95, y, zf - .09, .6, .05, .02, '#d6d6d0');
+    boxIn(g, -445, 2.8, -414, 5.7, .08, 6.9, CHAPA, -.06);                                    // techo de chapa gris (cae hacia el fondo)
+    for (let x = -447.6; x <= -442.3; x += .35) bx(g, x, 2.84 - .18, -414, .03, .04, 6.9, '#7a7f84');
+    // tanque negro arriba sobre su base y caño de la estufa
+    bx(g, -446.4, 2.85, -412.6, 1.0, .5, 1.0, '#9a968e'); cylIn(g, -446.4, 3.75, -412.6, .5, 1.0, '#1e1f21');
+    poleIn(g, [-447.2, 2.6, -415.5], [-447.2, 3.6, -415.5], .05, '#3a3a3a');
+    // banco de madera, mesita con macetas, macetas en el piso
+    bx(g, -444.1, .42, -417.7, 1.5, .07, .4, '#8a6a48'); for (const x of [-444.75, -443.45]) bx(g, x, 0, -417.7, .07, .42, .35, '#6b4e33'); bx(g, -444.1, .5, -417.5, 1.5, .4, .05, '#8a6a48');
+    bx(g, -445.6, .55, -417.7, .8, .05, .45, '#7a5a3a'); for (const x of [-445.9, -445.3]) bx(g, x, 0, -417.7, .05, .55, .4, '#6b4e33');
+    for (const [x, y, z, c] of [[-445.85, .6, -417.7, '#c0603a'], [-445.35, .6, -417.65, '#dcdcd6'], [-442.5, 0, -417.6, '#c0603a'], [-447.2, 0, -417.4, '#b04a30']]){ bx(g, x, y, z, .24, .22, .24, c); crowns.add(x, y + .35, z, .22, .2, .22, 0, '#4c7a30'); }
+    addCol(-444.9, -417.95, -443.3, -417.4);
+  }
+  { // tinglado de chapa roja al costado (oeste): postes de madera, pared de ladrillo al fondo, cosas guardadas
+    const x0 = -450.3, x1 = -447.6, zf = -419.2, zb = -411;
+    bx(g, (x0 + x1) / 2, 0, zb - .1, x1 - x0, 2.4, .2, '#a46a50');
+    for (const [x, z] of [[x0 + .1, zf + .1], [x0 + .1, (zf + zb) / 2]]) { bx(g, x, 0, z, .14, 2.4, .14, '#7a5f48'); addCol(x - .1, z - .1, x + .1, z + .1); }
+    boxIn(g, (x0 + x1) / 2, 2.5, (zf + zb) / 2, x1 - x0 + .4, .07, zb - zf + .4, ROJO, .05);
+    for (let x = x0 - .1; x <= x1 + .1; x += .3) bx(g, x, 2.48, (zf + zb) / 2, .03, .05, zb - zf + .4, '#9a4535');
+    bx(g, -448.9, 0, -412.6, 1.3, 1.2, .9, '#e8e6e0'); cylIn(g, -448.9, 1.2, -412.6, .45, .9, '#e8e6e0', Math.PI / 2);   // horno de barro blanqueado
+    bx(g, -449.6, 0, -416, .8, .6, .6, '#5a4a3a'); bx(g, -448.3, 0, -417.6, .5, .9, .5, '#3a5a8a');
+    addCol(x0, zb - .2, x1, zb); addCol(-449.6, -413.1, -448.2, -412.1); mapRects.push([x0, zf, x1, zb, ROJO]);
+  }
+  addTree(-446.5, -407.5, 1.35, false, ['#8a7a5a', '#9a8a68', '#7d6f55']);                    // árboles pelados atrás
+  addTree(-452.5, -408.5, 1.15, false, ['#8a7a5a', '#9a8a68', '#7d6f55']);
+
+  // ---- 3) casa vieja de ladrillo, larga, con galería de chapa y postes blancos; gallinero de tierra adelante ----
+  { const x0 = -440, x1 = -436.6, zf = -428, zb = -411;
+    casa(x0, x1, zf, zb, 2.6, '#8e5c48');
+    for (const [y, z0, z1] of [[.6, -425, -420], [1.4, -418, -414], [.3, -423, -416]]) bx(g, x0 - .015, y, (z0 + z1) / 2, .02, .5, z1 - z0, '#7a4c3a');   // ladrillo gastado (costado del pasillo)
+    for (let y = .26; y < 2.6; y += .26) bx(g, x0 - .012, y, (zf + zb) / 2, .02, .018, zb - zf, '#a77a66');
+    boxIn(g, (x0 + x1) / 2, 2.68, (zf + zb) / 2, x1 - x0 + .4, .07, zb - zf + .3, '#7f7a72', 0, .04);
+    bx(g, -439.2, .5, zf - .02, .9, .9, .03, '#e8e4dc');                                      // parche blanco de revoque
+    puerta(-439.2, .8, 2.0, zf, '#7a3a2c');
+    ventana(-437.6, 1.0, .9, .85, zf, '#efeee8', true);
+    // antena satelital sobre la pared del lado del pasillo
+    { const d = new THREE.Mesh(new THREE.CylinderGeometry(.42, .2, .14, 18), lam({ color: 0xd6d6d2 })); d.rotation.z = Math.PI / 2 - .5; d.rotation.y = .6; d.position.set(-440.25, 2.55, -425.5); g.add(d); poleIn(g, [-440.05, 2.2, -425.5], [-440.3, 2.55, -425.5], .03, '#9a9a96'); }
+    bx(g, -440.15, 0, -429.15, .5, 1.7, .5, '#a4624a'); bx(g, -440.15, 1.0, -429.42, .3, .4, .05, '#9a9890'); addCol(-440.4, -429.4, -439.9, -428.9);   // pilar de ladrillo con la caja
+    // galería del lado del gallinero: chapa, postes blancos, mesa y bolsas blancas
+    const gx0 = x1, gx1 = -434.4, gz0 = -424, gz1 = -414;
+    boxIn(g, (gx0 + gx1) / 2, 2.25, (gz0 + gz1) / 2, gx1 - gx0 + .3, .06, gz1 - gz0 + .3, CHAPA, 0, -.08);
+    for (const z of [gz0, (gz0 + gz1) / 2, gz1]) { bx(g, gx1 - .1, 0, z, .14, 2.15, .14, '#eeeeea'); addCol(gx1 - .2, z - .1, gx1, z + .1); }
+    flat.rect(gx0, gz0, gx1, gz1, .066, '#a8a294');
+    bx(g, -435.4, .7, -421, .9, .05, 1.4, '#e8e8e4'); for (const [x, z] of [[-435.8, -421.6], [-435, -421.6], [-435.8, -420.4], [-435, -420.4]]) bx(g, x, 0, z, .04, .7, .04, '#bbbbbb');
+    for (const [x, z, s] of [[-435, -424.8, .7], [-434.9, -425.7, .55], [-435.6, -425.4, .6]]) boxIn(g, x, s / 2, z, s, s, s * .8, '#f2f2ee', R(-.1, .1), R(-.1, .1));   // bolsas blancas
+    mapRects.push([gx0, gz0, gx1, gz1, CHAPA]);
+  }
+  { // gallinero: tierra, tejido romboidal con portoncito de marco naranja, gallinas blancas y coloradas, árbol pelado
+    const x0 = -436.6, x1 = -432.2, zf = ZL + .3, zb = -419;
+    flat.rect(x0, zf, x1, zb, .064, '#9c8a66');
+    for (let k = 0; k < 5; k++){ const x = R(x0 + .3, x1 - 1), z = R(zf + .5, zb - 1); flat.rect(x, z, x + R(.4, 1.2), z + R(.3, .9), .066, '#8a7a58'); }
+    alambre(x0, zf, -433.7, zf, 1.4, true); alambre(x1, zf, x1, zb, 1.4, true); alambre(x0, zb, x1, zb, 1.4, true);
+    { const gp = group(-433.65, zf, -.5); for (const x of [0, 1.35]) bx(gp, x, 0, 0, .05, 1.35, .05, '#d0702a'); for (const y of [0, 1.33]) bx(gp, .675, y, 0, 1.4, .05, .05, '#d0702a');
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), new THREE.MeshLambertMaterial({ color: 0x8d8f8c, transparent: true, opacity: .35, side: THREE.DoubleSide })); p.position.set(.675, .68, 0); gp.add(p); }
+    for (const [x, z, c, ry] of [[-435.6, -427.2, '#f2f0ea', .4], [-434.8, -426.4, '#b0602c', 2.1], [-433.4, -427.6, '#f2f0ea', -1], [-435.9, -424.6, '#f2f0ea', 1.2], [-433.9, -424.2, '#b0602c', -.4], [-434.6, -428.3, '#f2f0ea', 2.8], [-433.1, -425.5, '#8a4a28', .9]]){
+      const h = group(x, z, ry); bx(h, 0, .14, 0, .2, .2, .32, c); bx(h, 0, .3, .16, .1, .14, .1, c); bx(h, 0, .4, .2, .04, .06, .04, '#c02020'); bx(h, 0, .3, .22, .03, .03, .05, '#e0a020'); bx(h, 0, .2, -.17, .14, .12, .06, c);
+      for (const s of [-.05, .05]) bx(h, s, 0, 0, .02, .14, .02, '#d09a30');
+    }
+    bx(g, -432.8, 0, -420.2, 1.0, .9, .8, '#7a6048'); bx(g, -432.8, .9, -420.2, 1.1, .05, .9, '#6a6e72');   // casilla de las gallinas
+    addCol(-433.3, -420.6, -432.3, -419.8);
+    addTree(-434.2, -421.5, .95, false, ['#8a7a5a', '#9a8a68', '#7d6f55']);
+    flat.rect(-438.9, ZV + .5, -437.2, ZL - .2, .068, '#b5b0a5');                              // losita de cemento en el pasto
+  }
+
+  // ---- 4) casa blanca de 2 plantas con garaje, palmera y la Ranger ----
+  { const x0 = -432, x1 = -423.5, zf = -428.5, zb = -417.5, h = 6.0, BL = '#ecebe6';
+    casa(x0, x1, zf, zb, h, BL);
+    bx(g, (x0 + x1) / 2, h, zf + .1, x1 - x0 + .05, .4, .2, '#b8b2a6'); for (let x = x0 + .1; x < x1; x += .2) bx(g, x, h + .02, zf - .01, .04, .36, .04, '#a8a296');   // remate de chapa acanalada
+    bx(g, (x0 + x1) / 2, h, (zf + zb) / 2, x1 - x0, .12, zb - zf, '#d8d6d0');
+    // portón gris con paneles esmerilados
+    bx(g, -430.2, 0, zf - .04, 2.75, 2.3, .06, '#3b4044');
+    for (let r = 0; r < 6; r++) for (const c of [-.85, 0, .85]) bx(g, -430.2 + c, .22 + r * .34, zf - .08, .7, .2, .02, '#c3c8ca');
+    bx(g, -430.2, 0, zf - .085, .04, 2.3, .02, '#2a2e31');
+    puerta(-427.4, .92, 2.1, zf, '#4a5054'); for (let y = .25; y < 2; y += .32) bx(g, -427.4, y, zf - .09, .4, .14, .02, '#c3c8ca');
+    ventana(-425.2, .95, 1.45, 1.15, zf, '#e4e3de', true);
+    ventana(-428.4, 3.5, 2.0, 1.25, zf, '#e4e3de', true);                                      // ventanal de arriba con rejas
+    ventana(-425.2, 4.3, 1.4, .5, zf, '#e4e3de');
+    bx(g, -428.85, 1.6, zf - .06, .25, .3, .05, '#9a9890');                                    // medidor
+    flat.rect(x0, ZV, -425.8, zf, .07, '#cfcac0');                                             // losa del garaje y la puerta
+    cylIn(g, -426.5, .25, zf - .45, .3, .5, '#f2f2ee'); crowns.add(-426.5, .75, zf - .45, .35, .35, .35, 0, '#4c7a30');   // maceta blanca
+    // costado sobre el gallinero: ventanita alta
+    bx(g, x0 - .03, 3.8, -421, .05, .6, .9, '#33404a');
+    addPalm(-424.1, -429.9, .95);
+  }
+  // Ranger gris estacionada en el pasto, casi paralela a la calle
+  { const p = group(-425.9, -431.4, Math.PI / 2 - .12), GR = '#b9bcbe';
+    bx(p, 0, .45, 0, 1.85, .55, 5.3, GR); bx(p, 0, 1.0, 1.0, 1.75, .6, 1.9, GR); bx(p, 0, 1.05, 1.0, 1.7, .45, 1.95, '#2b3238');
+    for (const s of [-1, 1]) bx(p, s * .9, 1.0, -1.35, .08, .35, 2.5, GR); bx(p, 0, 1.0, -2.6, 1.8, .35, .08, GR);   // caja de carga
+    bx(p, 0, .95, -1.35, 1.7, .04, 2.5, '#2f3336');
+    bx(p, 0, .3, -2.7, 1.9, .25, .2, '#d0302a'); bx(p, 0, .3, 2.68, 1.9, .3, .15, '#8a8e90');   // paragolpes
+    for (const s of [-.7, .7]) bx(p, s, .85, -2.66, .25, .35, .05, '#c02020');
+    bx(p, .55, .55, -2.67, .4, .2, .03, '#f2f2ee');                                           // patente / número
+    for (const [x, z] of [[.88, 1.7], [-.88, 1.7], [.88, -1.6], [-.88, -1.6]]) { const w = cylIn(p, x, .38, z, .38, .26, '#1c1c1c', Math.PI / 2); w.castShadow = true; }
+    addCol(-428.6, -432.4, -423.3, -430.4);
+  }
+
+  // ---- 5) garaje blanco con portón gris de tableros ----
+  { const x0 = -423.5, x1 = -419.8, zf = -428.5, zb = -417.5;
+    casa(x0, x1, zf, zb, 3.3, '#f2f1ec');
+    bx(g, (x0 + x1) / 2, 3.3, zf + .08, x1 - x0, .15, .16, '#dcdad4');
+    bx(g, -421.65, 0, zf - .04, 2.65, 2.35, .06, '#3e4448');
+    for (let r = 0; r < 4; r++) for (const c of [-.95, -.32, .32, .95]) bx(g, -421.65 + c, .2 + r * .55, zf - .08, .5, .42, .03, '#4c5358');
+    bx(g, -421.65, 0, zf - .085, .04, 2.35, .02, '#2a2e31');
+    flat.rect(-423.2, ZV, -420.1, zf, .07, '#c9c4b8');
+  }
+  // canasto de la basura en un poste (entre el garaje y la casa gris)
+  { const x = -419.6, z = -432.4; poles.add(x, 0, z, .07, 1.1, .07, 0, '#3a3a3a'); bx(g, x, 1.1, z, .6, .35, .45, '#2f2f2f'); addCol(x - .1, z - .1, x + .1, z + .1); }
+
+  // ---- 6) casa de revoque gris salpicado con caño de estufa ----
+  { const x0 = -419.8, x1 = -415.2, zf = -428.5, zb = -417.5, h = 3.4;
+    casa(x0, x1, zf, zb, h, '#a9a6a0');
+    for (let k = 0; k < 40; k++) bx(g, R(x0 + .1, x1 - .1), R(.1, h - .1), zf - .012, .08, .08, .02, pick(['#bdbab4', '#96938d']));   // salpicado
+    bx(g, (x0 + x1) / 2, h, zf + .08, x1 - x0, .18, .18, '#bab7b0');
+    ventana(-418.4, 1.05, 1.05, 1.0, zf, '#e8e6e0', false, '#d8d4ca');                         // ventana con cortina
+    bx(g, -418.4, 1.05, zf - .07, .02, 1.0, .02, '#cfcbc0');
+    puerta(-416.5, .9, 2.05, zf, '#5a5f63'); for (const y of [.5, 1.1, 1.6]) bx(g, -416.5, y, zf - .09, .5, .08, .02, '#3e4246');
+    bx(g, -417.45, 2.2, zf - .12, .16, .28, .16, '#2a2a2a'); bx(g, -417.45, 2.48, zf - .12, .22, .04, .22, '#2a2a2a');   // farolito
+    bx(g, -418.4, 1.6, zf - .06, .3, .25, .05, '#9a9890');
+    poleIn(g, [-416.1, h, -425.6], [-416.1, h + 1.3, -425.6], .1, '#5a5d60'); cylIn(g, -416.1, h + 1.4, -425.6, .18, .12, '#3a3c3e');   // caño de la estufa
+    flat.rect(-417.1, ZV, -415.9, zf, .066, '#c9c4b8');
+  }
+
+  // ---- 7) casa de ladrillo naranja (dos ventanas y puerta blanca) con la Kangoo blanca adelante ----
+  { const x0 = -415.2, x1 = -407.6, zf = -428.5, zb = -417.5, h = 3.0;
+    casa(x0, x1, zf, zb, h, '#c8683f');
+    ladrillos(x0, x1, zf, h, '#dc9c7c', .2);
+    for (let r = 0; r < 14; r++) for (let x = x0 + (r % 2 ? .2 : .4); x < x1; x += .4) bx(g, x, r * .2 + .02, zf - .013, .02, .16, .02, '#dc9c7c');
+    bx(g, (x0 + x1) / 2, h, (zf + zb) / 2, x1 - x0 + .1, .1, zb - zf + .1, '#8a8e90');
+    ventana(-413.7, 1.0, 1.3, 1.05, zf, '#f2f2ee');
+    puerta(-411.5, .9, 2.05, zf, '#f4f4f0');
+    ventana(-409.3, 1.0, 1.3, 1.05, zf, '#f2f2ee');
+    flat.rect(-412.1, ZV, -410.9, zf, .066, '#c9c4b8');
+  }
+  // Kangoo blanca (furgón) estacionada en el pasto
+  { const k = group(-412.6, -431.5, Math.PI / 2 + .15), BL = '#f0f0ec';
+    bx(k, 0, .35, 0, 1.7, .75, 4.1, BL); bx(k, 0, 1.1, -.45, 1.66, .85, 3.0, BL); bx(k, 0, 1.0, 1.35, 1.64, .5, .55, '#2b3238');
+    for (const s of [-1, 1]) bx(k, s * .84, 1.2, .7, .03, .45, .8, '#2b3238');
+    bx(k, 0, 1.2, -1.96, 1.4, .5, .03, '#2b3238'); bx(k, 0, .2, 2.05, 1.72, .3, .1, '#3a3c3e'); bx(k, 0, .2, -2.05, 1.72, .3, .1, '#3a3c3e');
+    for (const s of [-.65, .65]) bx(k, s, .7, -2.06, .2, .3, .03, '#c02020');
+    for (const [x, z] of [[.8, 1.35], [-.8, 1.35], [.8, -1.35], [-.8, -1.35]]) cylIn(k, x, .32, z, .32, .22, '#1c1c1c', Math.PI / 2);
+    addCol(-414.6, -432.5, -410.6, -430.5);
+  }
+
+  // ---- 8) esquina Buenos Aires: casa blanca enchapada, galería cerrada de vidrio, portón gris, cardón y canasto ----
+  { const x0 = -407.6, xg = -402, x1 = XE, zf = -428.5, zb = -414, h = 3.2, EN = '#e6e4de';
+    casa(x0, xg, zf, zb, h, EN); casa(xg, x1, -421.2, zb, h, EN);
+    for (let y = .3; y < h; y += .3) { bx(g, (x0 + xg) / 2, y, zf - .012, xg - x0, .02, .02, '#c9c6c0'); bx(g, x1 + .012, y, (zb - 421.2) / 2, .02, .02, zb + 421.2, '#c9c6c0'); }
+    for (let r = 0; r < 10; r++) for (let x = x0 + (r % 2 ? .3 : .6); x < xg; x += .6) bx(g, x, r * .3 + .02, zf - .013, .02, .26, .02, '#c9c6c0');
+    bx(g, (x0 + x1) / 2, h, (zf + zb) / 2, x1 - x0 + .2, .22, zb - zf + .2, '#f2f1ec');       // losa con borde blanco
+    bx(g, -403.8, 0, zf - .04, 2.6, 2.3, .06, '#4a4f52'); bx(g, -403.8, 0, zf - .08, .04, 2.3, .02, '#2a2e31');
+    for (const s of [-.65, .65]) for (let r = 0; r < 3; r++) bx(g, -403.8 + s, .25 + r * .7, zf - .08, 1.0, .55, .02, '#555b5e');
+    puerta(-406.3, .9, 2.1, zf, '#4a4f52'); for (let y = .3; y < 1.9; y += .35) bx(g, -406.3, y, zf - .09, .5, .12, .02, '#7a8084');
+    bx(g, -405.25, 2.15, zf - .12, .18, .3, .18, '#2a2a2a'); bx(g, -405.25, 2.45, zf - .12, .24, .04, .24, '#2a2a2a');   // farol
+    bx(g, -402.6, 1.6, zf - .06, .28, .3, .05, '#9a9890');
+    // galería cerrada con vidrios en la esquina (marcos oscuros), con su losita y techo
+    { const gz0 = zf, gz1 = -421.2, gh = 2.85, vid = new THREE.MeshLambertMaterial({ color: 0x6f8794, transparent: true, opacity: .45, side: THREE.DoubleSide });
+      bx(g, (xg + x1) / 2, 0, (gz0 + gz1) / 2, x1 - xg, .45, gz1 - gz0, EN);
+      bx(g, (xg + x1) / 2, gh, (gz0 + gz1) / 2, x1 - xg + .15, .3, gz1 - gz0 + .15, '#f2f1ec');
+      const pane = (x, z, w, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, gh - .5), vid); m.position.set(x, .45 + (gh - .45) / 2, z); m.rotation.y = ry; g.add(m); };
+      pane((xg + x1) / 2, gz0, x1 - xg, 0); pane(x1, (gz0 + gz1) / 2, gz1 - gz0, Math.PI / 2);
+      for (let x = xg; x <= x1 + .01; x += (x1 - xg) / 4) bx(g, x, .45, gz0, .06, gh - .45, .06, '#2a2c2e');
+      for (let z = gz0; z <= gz1 + .01; z += (gz1 - gz0) / 4) bx(g, x1, .45, z, .06, gh - .45, .06, '#2a2c2e');
+      for (const y of [.45, 1.5, gh - .05]) { bx(g, (xg + x1) / 2, y, gz0, x1 - xg, .05, .06, '#2a2c2e'); bx(g, x1, y, (gz0 + gz1) / 2, .06, .05, gz1 - gz0, '#2a2c2e'); }
+      bx(g, -400.4, 0, -425, .9, .8, .5, '#7a5a3a'); bx(g, -401.2, 0, -423.6, .5, .9, .5, '#8a6a48');   // sillas adentro
+      addCol(xg, gz0, x1, gz1); mapRects.push([xg, gz0, x1, gz1, '#9fb0b8']);
+    }
+    // ventana con rejas sobre Buenos Aires
+    bx(g, x1 + .025, .94, -417.5, .05, 1.22, 1.42, '#efeee8'); bx(g, x1 + .055, 1.0, -417.5, .03, 1.1, 1.3, '#33404a');
+    for (let z = -418.1; z < -416.9; z += .13) bx(g, x1 + .1, 1.0, z, .025, 1.1, .025, '#2a2a2a');
+    flat.rect(-407.2, ZV, x1, zf, .07, '#c8c3b8');                                              // losa grande del frente
+    // cardón grande en la losa, delante de la galería
+    { const cx = -401.2, cz = -430.4, C = '#6f8f55';
+      cylIn(g, cx, 1.7, cz, .2, 3.4, C); cylIn(g, cx, 3.45, cz, .2, .1, '#7f9f65');
+      for (const [dx, dz, y0, hh] of [[.45, .05, 1.0, 1.9], [-.42, -.08, 1.3, 1.6], [.2, .4, 1.7, 1.3], [-.15, -.42, .7, 1.4]]){
+        poleIn(g, [cx, y0, cz], [cx + dx, y0, cz + dz], .14, C); cylIn(g, cx + dx, y0 + hh / 2, cz + dz, .15, hh, C);
+      }
+      for (let k = 0; k < 8; k++){ const a = k / 8 * Math.PI * 2; bx(g, cx + Math.cos(a) * .19, .1, cz + Math.sin(a) * .19, .03, 3.3, .03, '#5d7a46'); }
+      addCol(cx - .65, cz - .55, cx + .65, cz + .55);
+    }
+    // canasto en un poste junto a la esquina
+    { const x = -399.7, z = -432.2; poles.add(x, 0, z, .07, 1.0, .07, 0, '#3a3a3a'); bx(g, x, 1.0, z, .7, .35, .5, '#3a3a3a'); for (let k = -.3; k <= .3; k += .1) bx(g, x + k, 1.0, z - .26, .015, .35, .015, '#555555'); addCol(x - .1, z - .1, x + .1, z + .1); }
+  }
+
+  // ---- postes de luz de madera con los cables a lo largo de la vereda ----
+  const tops = [poste(-478.4, -432.6, 8.4, true), poste(-458.6, -432.6), poste(-439.4, -432.6), poste(-423.9, -432.9), poste(-400.3, -432.7, 8.0)];
+  bx(g, -400.3 + .25, 4.6, -432.7, .4, .6, .35, '#1e1f21');                                  // caja negra en el poste de la esquina
+  { const lg = group(0, 0); for (let i = 0; i < tops.length - 1; i++) for (const dy of [0, -.35]) poleIn(lg, [tops[i][0], tops[i][1] + dy, tops[i][2]], [tops[i + 1][0], tops[i + 1][1] + dy, tops[i + 1][2]], .012, '#202020');
+    for (const [x, y, z] of [tops[2], tops[3]]) poleIn(lg, [x, y - .5, z], [x + R(-1, 1), 3.1, -428.6], .01, '#202020'); }   // bajadas a las casas
+
+  plazaRects.push([XO, ZL, XE, ZB]);   // sin árboles ni casas al azar
 }
 
 // =========================================================================
