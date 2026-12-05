@@ -167,7 +167,15 @@ export function createSocial(env) {
     x.fillStyle = '#fff'; x.font = 'bold 40px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('🃏 TRUCO', 256, 66);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); sp.scale.set(3, .75, 1); sp.position.set(TRUCO[0], 2.5, TRUCO[1]); scene.add(sp);
   }
-  const SUITS = ['espada', 'basto', 'oro', 'copa'], SUIT_IC = { espada: '⚔️', basto: '🪵', oro: '🪙', copa: '🍷' };
+  const SUITS = ['espada', 'basto', 'oro', 'copa'];
+  // palos dibujados a mano (los emojis no existen en todas las compus: en Windows 10 el basto salía como un cuadradito)
+  const SUIT_SVG = {
+    espada: '<svg viewBox="0 0 24 40"><path d="M12 1 L15 6 L15 27 L9 27 L9 6 Z" fill="#cfd8e3" stroke="#1f4e8c" stroke-width="1.4"/><line x1="12" y1="5" x2="12" y2="26" stroke="#1f4e8c" stroke-width="1"/><rect x="4" y="27" width="16" height="3.2" rx="1.2" fill="#2b6cb0" stroke="#173c6b" stroke-width="1"/><rect x="10" y="30" width="4" height="7" fill="#c9a227" stroke="#7a5f10" stroke-width="1"/><circle cx="12" cy="38" r="1.8" fill="#2b6cb0"/></svg>',
+    basto: '<svg viewBox="0 0 24 40"><path d="M9 38 L7.5 14 Q6 4 12 2 Q18 4 16.5 14 L15 38 Z" fill="#6aa84f" stroke="#2f5d1e" stroke-width="1.4"/><path d="M9.5 10 Q12 12 14.5 10 M9 20 Q12 22 15 20 M9 29 Q12 31 15 29" fill="none" stroke="#2f5d1e" stroke-width="1.2"/><circle cx="7.5" cy="16" r="1.6" fill="#8b5a2b"/><circle cx="16.5" cy="25" r="1.6" fill="#8b5a2b"/></svg>',
+    oro: '<svg viewBox="0 0 24 40"><circle cx="12" cy="20" r="10.5" fill="#f2c21b" stroke="#9a6b00" stroke-width="1.6"/><circle cx="12" cy="20" r="6.5" fill="none" stroke="#9a6b00" stroke-width="1.2"/><circle cx="12" cy="20" r="2.2" fill="#c98a00"/></svg>',
+    copa: '<svg viewBox="0 0 24 40"><path d="M3.5 8 L20.5 8 Q20.5 21 12 22.5 Q3.5 21 3.5 8 Z" fill="#d23c3c" stroke="#7d1515" stroke-width="1.4"/><rect x="10.3" y="22" width="3.4" height="9" fill="#e0a800" stroke="#7a5f10" stroke-width="1"/><path d="M5.5 35 Q12 29 18.5 35 Z" fill="#e0a800" stroke="#7a5f10" stroke-width="1"/><path d="M5.5 11 L18.5 11" stroke="#f6c7c7" stroke-width="1.2"/></svg>',
+  };
+  const SUIT_COL = { espada: '#1f4e8c', basto: '#2f6b1e', oro: '#9a6b00', copa: '#a11f1f' };
   const NUMS = [1, 2, 3, 4, 5, 6, 7, 10, 11, 12];
   const DECK = []; for (const s of SUITS) for (const n of NUMS) DECK.push([n, s]);
   function rank([n, s]){
@@ -223,13 +231,25 @@ export function createSocial(env) {
       } else h.turn = other;
       return;
     }
-    if (a === 'mazo'){ if (h.pend && h.pend.to !== p) return; let pts = h.pend && h.pend.type === 't' ? h.truco : h.truco; if (!h.env.done && h.rounds.length === 0 && h.played[p].length === 0) pts += 0; closeHand(other, 'se fue al mazo'); return; }
-    // cantos de envido: solo en la primera ronda, antes de que el que canta tire su carta
+    if (a === 'mazo'){
+      // solo en tu turno o cuando te toca responder un canto
+      if (h.pend ? h.pend.to !== p : h.turn !== p) return;
+      // si te vas en primera sin que se haya jugado el envido, el rival se lleva además 1 punto (el del envido que no se cantó)
+      const extra = !h.env.done && h.rounds.length === 0 && h.pend?.type !== 'e' ? 1 : 0;
+      if (extra){ addPts(other, 1, 'mazo en primera'); if (T.over){ h.over = true; T.nextAt = performance.now() + 2600; return; } }
+      if (h.pend?.type === 'e'){ act(p, 'n'); if (T.over || h.over) return; }   // irse al mazo con un envido cantado es no quererlo
+      closeHand(other, 'se fue al mazo'); h.log = `${T.names[p]} se fue al mazo: ${T.names[other]} suma ${h.truco + extra}${extra ? ' (1 de la mano + 1 del envido que no se jugó)' : ''}`; return;
+    }
+    // cantos de envido: solo en la primera ronda, antes de que el que canta tire su carta.
+    // "El envido está primero": al que le cantan truco en primera (y todavía no tiró) puede contestar con envido; después sigue el truco.
     if (a === 'e' || a === 'r' || a === 'f'){
-      const canStart = !h.pend && h.turn === p && !h.env.done && h.rounds.length === 0 && h.played[p].length === 0 && h.trucoBy < 0;
-      const canRaise = h.pend && h.pend.type === 'e' && h.pend.to === p && !h.env.chain.includes('f') && !(a === 'e' && h.env.chain.filter(x => x === 'e').length >= 2) && !(a !== 'f' && h.env.chain.includes('r') && a === 'e');
-      if (!canStart && !canRaise) return;
-      h.env.chain.push(a); h.pend = { type: 'e', to: other, from: p, back: h.turn };
+      const firstOk = !h.env.done && h.rounds.length === 0 && h.played[p].length === 0;
+      const canStart = !h.pend && h.turn === p && firstOk && h.trucoBy < 0;
+      const envPrimero = h.pend && h.pend.type === 't' && h.pend.to === p && h.pend.lvl === 2 && firstOk;
+      const canRaise = h.pend && h.pend.type === 'e' && h.pend.to === p && !h.env.chain.includes('f') && !(a === 'e' && h.env.chain.filter(x => x === 'e').length >= 2) && !(a === 'e' && h.env.chain.includes('r')) && !(a === 'r' && h.env.chain.includes('r'));
+      if (!canStart && !canRaise && !envPrimero) return;
+      if (envPrimero){ h.env.susp = h.pend; h.pend = null; }
+      h.env.chain.push(a); h.pend = { type: 'e', to: other, from: p, back: h.pend ? h.pend.back : h.turn };
       h.log = `${T.names[p]}: ¡${a === 'e' ? 'Envido' : a === 'r' ? 'Real envido' : 'Falta envido'}!`;
       return;
     }
@@ -260,6 +280,7 @@ export function createSocial(env) {
           h.log = `Envido: ${T.names[0]} tiene ${e0}, ${T.names[1]} tiene ${e1} → ${T.names[w]} +${pts}`;
         } else { addPts(P2.from, prev, 'no quiso el envido'); }
         if (T.over) T.nextAt = performance.now() + 2600;
+        else if (h.env.susp){ h.pend = h.env.susp; h.env.susp = null; h.log += ` · sigue el truco: ${T.names[h.pend.to]} tiene que responder`; }
       } else {
         if (a === 'q'){ h.truco = P2.lvl; h.trucoOwner = p; h.pend = null; h.turn = P2.back; h.log = `${T.names[p]}: ¡Quiero!`; }
         else { h.truco = P2.lvl - 1; h.pend = null; closeHand(P2.from, 'no quiso'); }
@@ -310,6 +331,7 @@ export function createSocial(env) {
     const say = (a, c) => { const o = { k: 'tact', m: T.m, p, a, c }; send(o); act(p, a, c); renderUi(); };
     if (h.pend && h.pend.to === p){
       if (h.pend.type === 'e'){ if (env >= 31 && !h.env.chain.includes('r') && !h.env.chain.includes('f')) say('r'); else say(env >= 26 ? 'q' : 'n'); }
+      else if (h.pend.lvl === 2 && !h.env.done && h.rounds.length === 0 && h.played[p].length === 0 && env >= 27){ say(env >= 31 ? 'r' : 'e'); }   // el envido está primero
       else { const won = h.rounds.filter(w => w === 1).length, best = Math.max(...hand.map(([c]) => rank(c)), 0); if (strength >= 30 && h.pend.lvl < 4 && Math.random() < .5) say('t'); else say(strength >= 22 || won && best >= 9 || best >= 12 ? 'q' : 'n'); }
       return;
     }
@@ -329,8 +351,12 @@ export function createSocial(env) {
   #truco{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);display:none;z-index:40;background:rgba(14,40,24,.95);color:#fff;border:2px solid #d9b44a;border-radius:14px;padding:12px 16px;width:min(640px,94vw);font-size:14px;box-shadow:0 10px 40px rgba(0,0,0,.55)}
   #truco .tr-top{display:flex;justify-content:space-between;align-items:center;font-weight:800}
   #truco .tr-row{display:flex;gap:8px;justify-content:center;margin:8px 0;min-height:86px;align-items:center}
-  #truco .card{width:58px;height:84px;border-radius:7px;background:#f7f3e8;color:#222;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900;font-size:22px;border:2px solid #b8a77a;cursor:default;user-select:none}
-  #truco .card small{font-size:18px}
+  #truco .card{width:62px;height:92px;border-radius:7px;background:#f7f3e8;color:#222;position:relative;font-weight:900;border:2px solid #b8a77a;cursor:default;user-select:none;box-sizing:border-box;transition:transform .12s}
+  #truco .card .n{position:absolute;left:5px;top:2px;font-size:17px;line-height:1}#truco .card .n2{position:absolute;right:5px;bottom:2px;font-size:17px;line-height:1;transform:rotate(180deg)}
+  #truco .card svg{position:absolute;left:50%;top:50%;width:26px;height:44px;transform:translate(-50%,-50%)}
+  #truco .card .s{position:absolute;left:0;right:0;bottom:-15px;text-align:center;font-size:10px;font-weight:700;color:#cfe8d6}
+  #truco .tr-mid .card .s{display:none}#truco .tr-row.mine{margin-bottom:18px}
+
   #truco .card.back{background:repeating-linear-gradient(45deg,#8c1d1d,#8c1d1d 6px,#a83232 6px,#a83232 12px);border-color:#5a1010}
   #truco .card.play{cursor:pointer}#truco .card.play:hover{transform:translateY(-6px);border-color:#f2c21b}
   #truco .tr-mid{display:flex;gap:18px;justify-content:center}
@@ -341,7 +367,7 @@ export function createSocial(env) {
   #truco .tr-log{text-align:center;color:#ffe14a;font-weight:700;min-height:18px;margin-top:4px}`;
   document.head.appendChild(css);
   const ui = document.createElement('div'); ui.id = 'truco'; document.body.appendChild(ui);
-  const cardHtml = (c, cls = '', i = -1) => c ? `<div class="card ${cls}" ${i >= 0 ? `data-i="${i}"` : ''}>${c[0]}<small>${SUIT_IC[c[1]]}</small></div>` : '';
+  const cardHtml = (c, cls = "", i = -1) => c ? `<div class="card ${cls}" ${i >= 0 ? `data-i="${i}"` : ""} title="${c[0]} de ${c[1]}" style="color:${SUIT_COL[c[1]]}"><span class="n">${c[0]}</span>${SUIT_SVG[c[1]]}<span class="n2">${c[0]}</span><span class="s">${c[0]} de ${c[1]}</span></div>` : "";
   function openUi(){ ui.style.display = 'block'; renderUi(); }
   function renderUi(){
     if (!T) return;
@@ -351,18 +377,18 @@ export function createSocial(env) {
     if (pendMe){
       btn += `<button data-a="q">QUIERO</button><button class="n" data-a="n">NO QUIERO</button>`;
       if (h.pend.type === 'e'){ if (!h.env.chain.includes('f')){ if (h.env.chain.filter(x => x === 'e').length < 2 && !h.env.chain.includes('r')) btn += `<button data-a="e">ENVIDO</button>`; if (!h.env.chain.includes('r')) btn += `<button data-a="r">REAL ENVIDO</button>`; btn += `<button data-a="f">FALTA ENVIDO</button>`; } }
-      else if (h.pend.lvl < 4) btn += `<button data-a="t">${h.pend.lvl === 2 ? 'RETRUCO' : 'VALE CUATRO'}</button>`;
+      else { if (h.pend.lvl < 4) btn += `<button data-a="t">${h.pend.lvl === 2 ? 'RETRUCO' : 'VALE CUATRO'}</button>`; if (h.pend.lvl === 2 && !h.env.done && h.rounds.length === 0 && h.played[me].length === 0) btn += `<button data-a="e" title="El envido está primero">ENVIDO</button><button data-a="r">REAL ENVIDO</button><button data-a="f">FALTA ENVIDO</button>`; }
     } else if (myTurn){
       if (!h.env.done && h.rounds.length === 0 && h.played[me].length === 0 && h.trucoBy < 0) btn += `<button data-a="e">ENVIDO</button><button data-a="r">REAL ENVIDO</button><button data-a="f">FALTA ENVIDO</button>`;
       if (h.truco === 1 && h.trucoBy < 0) btn += `<button data-a="t">TRUCO</button>`;
       else if (h.trucoOwner === me && h.truco >= 2 && h.truco < 4) btn += `<button data-a="t">${h.truco === 2 ? 'RETRUCO' : 'VALE CUATRO'}</button>`;
     }
-    if (!h.over && !T.over) btn += `<button class="g" data-a="mazo">ME VOY AL MAZO</button>`;
+    if (!h.over && !T.over && (myTurn || pendMe)) btn += `<button class="g" data-a="mazo">ME VOY AL MAZO</button>`;
     const status = T.over ? (T.winner === me ? '🏆 ¡Ganaste la partida!' : `Ganó ${esc(T.names[T.winner])}`) : h.over ? 'Mano terminada…' : pendMe ? 'Te cantaron: respondé' : h.pend ? `Esperando la respuesta de ${esc(T.names[op])}…` : myTurn ? 'Te toca: tirá una carta o cantá' : `Juega ${esc(T.names[op])}…`;
     ui.innerHTML = `<div class="tr-top"><span>🃏 TRUCO a ${META} · ${esc(T.names[me])} <span style="color:#ffe14a">${T.sc[me]}</span> - <span style="color:#ffe14a">${T.sc[op]}</span> ${esc(T.names[op])}</span><span style="font-size:11px;opacity:.7">${h.mano === me ? 'Sos mano' : 'Es mano el otro'} · Q: dejar</span></div>
       <div class="tr-row">${h.hands[op].map(c => c ? '<div class="card back"></div>' : '').join('')}</div>
       <div class="tr-mid">${[0, 1, 2].map(r => `<div class="col">${cardHtml(h.played[op][r]) || '<div class="card" style="opacity:.15"></div>'}${cardHtml(h.played[me][r]) || '<div class="card" style="opacity:.15"></div>'}<span>${h.rounds[r] == null ? '' : h.rounds[r] === -1 ? 'parda' : h.rounds[r] === me ? 'tuya' : 'de él'}</span></div>`).join('')}</div>
-      <div class="tr-row">${my.map((c, i) => cardHtml(c, myTurn ? 'play' : '', i)).join('')}</div>
+      <div class="tr-row mine">${my.map((c, i) => cardHtml(c, myTurn ? 'play' : '', i)).join('')}</div>
       <div class="tr-log">${esc(h.log || '')}</div><div style="text-align:center;font-size:12px;opacity:.8">${status}${h.truco > 1 ? ` · la mano vale ${h.truco}` : ''} · tu envido: ${envido(T.h.orig[me])}</div>
       <div class="tr-btns">${btn}</div>`;
   }
@@ -415,5 +441,5 @@ export function createSocial(env) {
     updateMate(dt); updateTruco(dt);
     if ((boardT += dt) > 2){ boardT = 0; const p = api.state().pos; if (Math.hypot(p.x - BOARD[0], p.z - BOARD[1]) < 120) drawBoard(); }
   }
-  return { update, onNet, prompt, keyE, keyQ, emote, applyLocal, get busy(){ return !!T || mySeat >= 0; } };
+  return { update, onNet, prompt, keyE, keyQ, emote, applyLocal, get busy(){ return !!T || mySeat >= 0; }, _dbg: { get T(){ return T; }, act, renderUi } };
 }
