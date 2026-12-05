@@ -42,7 +42,7 @@ Juego web de exploración 3D de **Peyrano, Santa Fe, Argentina**, hecho con [Thr
 
 ### Penales (con o sin conexión)
 - En el área de la **cancha del Club Rivadavia** y de la **cancha del Polideportivo** hay un **círculo verde ⚽ PENALES**. Parado adentro, `E` empieza: si estás solo jugás contra la compu; si hay más gente en el círculo se arman dos equipos (1 contra 1, 2 contra 2…).
-- Se patea alternado, 5 por equipo y después muerte súbita. **Pateador**: `A`/`D` y `W`/`S` mueven la mira, mantené `Espacio` para cargar la fuerza y soltá para patear (si te pasás de fuerza se va por arriba). **Arquero**: `A`/`D` para moverte en la línea, `Espacio` + `A`/`D` para tirarte, `Espacio` solo para saltar. `Q` abandona.
+- Se patea alternado, 5 por equipo y después muerte súbita. El arco está dividido en **6 zonas** (arriba y abajo × izquierda, medio y derecha) y cada uno elige la suya en secreto con `A`/`D` y `W`/`S`: el **pateador** mantiene `Espacio` para cargar la fuerza y suelta para confirmar; el **arquero** confirma con `Espacio` a dónde se tira. Cuando eligieron los dos se patea: **si el arquero adivina la zona, ataja; si no, es gol**. Si el pateador se pasa de la marca blanca de fuerza, la pelota se va afuera. `Q` abandona.
 
 ### Rampas
 - Además de las rampas de la Kangoo, hay **Lomas de la cava** (montones de tierra en el campo al este de la Av. 9 de Julio, en fila para encadenar saltos) y **Lomadas** al norte, al costado del último camino de tierra.
