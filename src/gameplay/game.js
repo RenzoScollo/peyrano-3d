@@ -267,9 +267,11 @@ let paintOpen = false, openPaintMenu = () => {}, closePaintMenu = () => {};
 const PAINT_SAVED = (() => { try { return JSON.parse(localStorage.getItem('peyrano-paints') || '{}'); } catch (e) { return {}; } })();
 function savePaints(){ try { localStorage.setItem('peyrano-paints', JSON.stringify(PAINT_SAVED)); } catch (e) {} }
 // círculos de choque del personaje contra todos los autos
-const carCircles = () => cars.flatMap(c => { const s = c.state, o = c.def.len * .33; return [-o, 0, o].map(k => ({ x: s.x + Math.sin(s.h) * k, z: s.z + Math.cos(s.h) * k, y: s.y + .05 })); });
+// (los autos fantasma de una carrera se atraviesan; también cuentan los autos estacionados de los otros jugadores)
+let remoteParkedCircles = () => [];
+const carCircles = () => cars.filter(c => !c.raceGhost).flatMap(c => { const s = c.state, o = c.def.len * .33; return [-o, 0, o].map(k => ({ x: s.x + Math.sin(s.h) * k, z: s.z + Math.cos(s.h) * k, y: s.y + .05 })); }).concat(remoteParkedCircles());
 // el auto más cercano al personaje (a menos de ~6 m), o null
-const nearCar = () => { let best = null, bd = 6; for (const c of cars){ const d = Math.hypot(pos.x - c.state.x, pos.z - c.state.z); if (d < bd + c.def.len * .25){ bd = d; best = c; } } return best; };
+const nearCar = () => { let best = null, bd = 6; for (const c of cars){ if (c.raceGhost) continue; const d = Math.hypot(pos.x - c.state.x, pos.z - c.state.z); if (d < bd + c.def.len * .25){ bd = d; best = c; } } return best; };
 function exitCar(){
   closePaintMenu(false);
   driving = false; P.g.visible = true; car.turbo = false;
@@ -927,10 +929,12 @@ function controlCar(c, dt, me){
   s.turbo = turbo;
   if (d.turbo) s.nitro = turbo ? Math.max(0, s.nitro - dt / 4.2) : Math.min(1, s.nitro + dt / 8);
   // ---- motor y frenos arcade (respuesta inmediata y frenada firme) ----
-  const vmax = noFuel ? 5 : turbo ? d.turbo.vmax : d.vmax;
+  // carreras: rebufo y ayuda al último (races.js) suben la velocidad máxima y la fuerza del motor
+  const rb = me && c.raceBoost && !noFuel ? c.raceBoost : null;
+  const vmax = (noFuel ? 5 : turbo ? d.turbo.vmax : d.vmax) * (rb ? rb.v : 1);
   const brkPow = 195 * (d.brakeK || 1) * d.mass / 1150;
   let force = 0, brake = 0, braking = false;
-  if (thr > 0){ if (speed < -.4){ brake = brkPow * 1.15; braking = true; } else if (speed < vmax) force = (noFuel ? 900 : d.engine * (turbo ? d.turbo.k : 1)) * Math.max(.35, 1 - Math.pow(Math.max(0, speed) / vmax, 3.2)); }   // salida picante y empuje parejo hasta el tope
+  if (thr > 0){ if (speed < -.4){ brake = brkPow * 1.15; braking = true; } else if (speed < vmax) force = (noFuel ? 900 : d.engine * (turbo ? d.turbo.k : 1) * (rb ? rb.f : 1)) * Math.max(.35, 1 - Math.pow(Math.max(0, speed) / vmax, 3.2)); }   // salida picante y empuje parejo hasta el tope
   else if (thr < 0){ if (speed > .4){ brake = brkPow; braking = true; } else if (speed > -15) force = -d.engine * .62; }
   else brake = me ? 5.5 * d.mass / 1150 : 85 * d.mass / 1150;   // sin acelerar: frena suave; estacionado: freno de mano puesto
   if (dead) brake = 65 * d.mass / 1150;
@@ -1034,7 +1038,8 @@ function afterStep(c, dt, me){
   M.g.position.set(p.x + _off.x, p.y + _off.y, p.z + _off.z);
   M.wheels.forEach((w, i) => { w.rotation.x += speed * dt / d.wheelR; w.parent.position.y = d.chY + d.conn - vh.wheelInfos[i].suspensionLength; });
   for (const f of M.fronts) f.rotation.y = s.steer;
-  for (const f of M.flames){ f.visible = s.turbo; if (s.turbo){ const k = .8 + Math.random() * .6; f.scale.set(1, 1, k); } }
+  const fire = s.turbo || !!(c.raceBoost && c.raceBoost.fx);   // llamas también con el rebufo activo
+  for (const f of M.flames){ f.visible = fire; if (fire){ const k = .8 + Math.random() * .6; f.scale.set(1, 1, k); } }
   if (me){
     // marcas de las gomas y chirrido cuando patinan o con el freno de mano
     const slide = vh.wheelInfos[2].skidInfo < .6 || vh.wheelInfos[3].skidInfo < .6;
@@ -1177,12 +1182,22 @@ const mp = createMultiplayer({
   onRace: (e, id) => races?.onNet(e, id),
   isGhost: id => !!races?.isGhost(id),
   ghostLook: id => !!races?.ghostLook(id),
+  // autos estacionados (los que nadie maneja): los ven todos los de la sala; durante una carrera son fantasmas
+  getParked: () => {
+    const out = [], r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
+    const add = (key, g, col) => out.push([key, r2(g.position.x), r2(g.position.y), r2(g.position.z), r3(g.quaternion.x), r3(g.quaternion.y), r3(g.quaternion.z), r3(g.quaternion.w), col]);
+    for (const c of cars){ if (driving && c === cur) continue; add(c.key, c.model.g, '#' + c.model.bodyMat.color.getHexString()); }
+    if (heli.spawned && !flying) add('heli', HELI.g, '#' + HELI.bodyMat.color.getHexString());
+    return out;
+  },
+  parkedGhost: () => !!races?.racing,
   onRemoteHit: h => {
     if (raceLock || races?.isGhost(h.fromId)) return;   // en largada o fantasma: no empujan ni dañan
     let body = flying ? heliBody : (driving && cur ? chassis : null);
     let hitCar = (!flying && driving && cur) ? cur : null;
     if (!body){
       for (const c of cars){
+        if (c.raceGhost) continue;
         if (Math.hypot(c.chassis.position.x - h.px, c.chassis.position.z - h.pz) < 5.5){
           body = c.chassis; hitCar = c; break;
         }
@@ -2707,9 +2722,39 @@ document.getElementById('byeBack').onclick = () => { byeEl.style.display = 'none
 /* =========================================================
    Carreras online (races.js): círculos de inscripción, grilla, aros de control y tabla de tiempos
    ========================================================= */
+remoteParkedCircles = () => mp.getParkedCircles();   // a pie no se atraviesan los autos estacionados de los demás
+// medio transparente (on) o normal: guarda los valores originales de cada material la primera vez
+function ghostMats(root, on){
+  root.traverse(o => {
+    const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+    for (const m of mats){
+      if (m.userData.g0 === undefined) m.userData.g0 = [m.transparent, m.opacity, m.depthWrite];
+      if (on){ m.transparent = true; m.opacity = m.userData.g0[1] * .35; m.depthWrite = false; }
+      else { [m.transparent, m.opacity, m.depthWrite] = m.userData.g0; }
+      m.needsUpdate = true;
+    }
+  });
+}
+// carreras: los autos locales que no son el de la carrera (por ejemplo, el tuyo con el que llegaste al círculo) quedan quietos,
+// medio transparentes y fuera del motor de física, así nadie choca con ellos; al terminar vuelven a la normalidad
+function setLocalRaceGhost(c, on){
+  if (!!c.raceGhost === on) return;
+  c.raceGhost = on;
+  const ch = c.chassis;
+  if (on) c.vehicle.removeFromWorld(world);
+  else {
+    ch.velocity.setZero(); ch.angularVelocity.setZero(); ch.force.setZero(); ch.torque.setZero();
+    c.vehicle.addToWorld(world); ch.wakeUp();
+  }
+  ghostMats(c.model.g, on);
+}
 races = createRaces({
   THREE, scene, mp, segs, CAR_DEFS, off, OFF, OSC, MAPROT,
   api: {
+    // raceCar = el auto de la carrera (o null al terminar): todos los demás autos locales pasan a ser fantasmas
+    setRaceGhosts: raceCar => { for (const c of cars) setLocalRaceGhost(c, !!raceCar && c !== raceCar); },
+    // impulso de la carrera: v = multiplica la velocidad máxima, f = la fuerza del motor, fx = llamas del escape
+    setBoost: (c, v, f, fx) => { c.raceBoost = (v > 1 || f > 1) ? { v, f, fx: !!fx } : null; },
     state: () => ({ pos, driving, cur }),
     keys: () => keys,
     canAct: () => GS === 'play' && !mp.chatOpen && !paintOpen && !vehMenuOpen,
@@ -2721,11 +2766,15 @@ races = createRaces({
       if (rag.active) endRagdoll();
       if (riding) exitPassenger(true);
       if (flying) exitHeli(true);
-      let old = null;
-      if (driving && cur && cur.key !== key){ old = cur; exitCar(); }
+      // el auto con el que llegaste al círculo queda estacionado donde estaba (durante la carrera es un fantasma:
+      // medio transparente y se atraviesa); se frena antes de bajarte para que no salgas volando
+      if (driving && cur && cur.key !== key){
+        cur.chassis.velocity.setZero(); cur.chassis.angularVelocity.setZero();
+        car.vx = car.vz = car.speed = 0;
+        exitCar();
+      }
       const c = getOrSpawnCar(key, x, z, h);
-      // el auto con el que llegaste al círculo y cualquier otro auto local parado cerca de la grilla vuelven a la Shell
-      if (old){ const b = SHELL_BAYS.find(q => q.key === old.key); if (b){ placeCar(b.x, ROAD_Y, b.z, b.h, old); old.state.flip = 0; } }
+      // cualquier otro auto local parado arriba de la grilla vuelve a la Shell
       for (const other of cars){
         if (other === c) continue;
         if (Math.hypot(other.state.x - x, other.state.z - z) < 18){
@@ -2755,6 +2804,8 @@ races = createRaces({
       else if (k === 'cp') audio.playBeep([[0, 880], [.07, 1320]], .12, .1);
       else if (k === 'fin') audio.playBeep([[0, 784], [.12, 988], [.24, 1175], [.36, 1568]], .22, .14);
       else if (k === 'spawn') audio.playSpawn();
+      else if (k === 'draft') audio.playBeep([[0, 660], [.07, 990], [.14, 1320]], .16, .13);
+      else if (k === 'out') audio.playBeep([[0, 440]], .12, .1);
     },
   },
 });

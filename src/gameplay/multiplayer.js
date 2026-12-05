@@ -26,6 +26,7 @@ export function createMultiplayer(env) {
     THREE, CANNON, lam, scene, world, matChassis, logoTex, CAR_DEFS,
     getLocalState, onRemoteTime, getLocalTime, onStatusChange, onChatLock,
     onRemoteHit, onRemoteExplode, onRace, isGhost, ghostLook, audio,
+    getParked, parkedGhost,
   } = env;
 
   let trysteroMod = null;
@@ -37,6 +38,7 @@ export function createMultiplayer(env) {
   const peers = new Map();
   const hitCdByPeer = new Map();
   let sendAcc = 0, chatOpen = false;
+  let pkSig = '', pkT = 0;   // último envío de la lista de autos estacionados
   const SEND_HZ = 30;
 
   // ---- Helpers 3D para avatares y nametags remotos ----
@@ -247,6 +249,77 @@ export function createMultiplayer(env) {
     p.justSpawned = true;
   }
 
+  // ---- Autos estacionados de cada jugador (los que nadie maneja): todos ven todos los autos siempre ----
+  // Llegan en el paquete de estado como pk: [[clave, x, y, z, qx, qy, qz, qw, color], ...] (clave 'heli' = helicóptero).
+  // Son cuerpos cinemáticos quietos: se chocan como una pared (sin daño de ida y vuelta) y durante una carrera se atraviesan.
+  function makeParked(key) {
+    const isHeli = key === 'heli', def = CAR_DEFS[key];
+    if (!isHeli && !def) return null;
+    const veh = isHeli ? buildHeliMesh({ THREE, lam, scene, logoTex, withLight: false }) : def.make();
+    const b = new CANNON.Body({ mass: 0, type: CANNON.Body.KINEMATIC, material: matChassis });
+    if (isHeli) b.addShape(new CANNON.Box(new CANNON.Vec3(.98, .75, 1.9)), new CANNON.Vec3(0, 1.15, .15));
+    else for (const [hx, hy, hz, ox, oy, oz] of def.shapes) b.addShape(new CANNON.Box(new CANNON.Vec3(hx, hy, hz)), new CANNON.Vec3(ox, def.chY + oy, oz));
+    b.kind = 'estacionado';
+    world.addBody(b);
+    return { key, veh, body: b, pos: new THREE.Vector3(), q: new THREE.Quaternion(), tgtPos: new THREE.Vector3(), tgtQ: new THREE.Quaternion(), ghostOn: false, fresh: true };
+  }
+  function destroyParked(o) {
+    scene.remove(o.veh.g);
+    if (world.bodies.includes(o.body)) world.removeBody(o.body);
+  }
+  function clearParked(p) {
+    if (!p.parked) return;
+    for (const o of p.parked.values()) destroyParked(o);
+    p.parked.clear();
+  }
+  function syncParked(p, list) {
+    if (!p.parked) p.parked = new Map();
+    const seen = new Set();
+    for (const e of list) {
+      if (!Array.isArray(e) || e.length < 8) continue;
+      const key = String(e[0]);
+      let o = p.parked.get(key);
+      if (!o) { o = makeParked(key); if (!o) continue; p.parked.set(key, o); }
+      seen.add(key);
+      o.tgtPos.set(+e[1] || 0, +e[2] || 0, +e[3] || 0);
+      o.tgtQ.set(+e[4] || 0, +e[5] || 0, +e[6] || 0, e[7] == null ? 1 : +e[7]);
+      if (e[8] && o.veh.bodyMat) o.veh.bodyMat.color.set(e[8]);
+    }
+    for (const [k, o] of p.parked) if (!seen.has(k)) { destroyParked(o); p.parked.delete(k); }
+  }
+  function updateParked(p, dt) {
+    if (!p.parked || !p.parked.size) return;
+    const ghost = !!parkedGhost?.(), k = 1 - Math.exp(-10 * dt);
+    for (const o of p.parked.values()) {
+      // si el jugador ya se subió a ese auto, se ve el que maneja (no los dos juntos)
+      const inUse = (p.mode === 'car' && p.carKey === o.key) || (p.mode === 'heli' && o.key === 'heli');
+      o.veh.g.visible = !inUse;
+      if (o.fresh || o.pos.distanceToSquared(o.tgtPos) > 100) { o.pos.copy(o.tgtPos); o.q.copy(o.tgtQ); o.fresh = false; }
+      else { o.pos.lerp(o.tgtPos, k); o.q.slerp(o.tgtQ, k); }
+      o.veh.g.position.copy(o.pos); o.veh.g.quaternion.copy(o.q);
+      o.body.position.set(o.pos.x, o.pos.y, o.pos.z);
+      o.body.quaternion.set(o.q.x, o.q.y, o.q.z, o.q.w);
+      o.body.velocity.set(0, 0, 0);
+      const solid = !inUse && !ghost;
+      o.body.collisionFilterGroup = solid ? 1 : 0; o.body.collisionFilterMask = solid ? -1 : 0;
+      if (o.ghostOn !== ghost) { o.ghostOn = ghost; ghostMats(o.veh.g, ghost); }
+    }
+  }
+  // círculos para que el personaje a pie no atraviese los autos estacionados de los demás (salvo durante una carrera)
+  function getParkedCircles() {
+    const out = [];
+    if (parkedGhost?.()) return out;
+    for (const p of peers.values()) {
+      if (!p.parked) continue;
+      for (const o of p.parked.values()) {
+        if (!o.veh.g.visible) continue;
+        const def = CAR_DEFS[o.key], len = def ? def.len : 4.2, h = Math.atan2(2 * (o.q.w * o.q.y + o.q.x * o.q.z), 1 - 2 * (o.q.y * o.q.y + o.q.x * o.q.x));
+        for (const kk of [-len * .33, 0, len * .33]) out.push({ x: o.pos.x + Math.sin(h) * kk, z: o.pos.z + Math.cos(h) * kk, y: o.pos.y + .05 });
+      }
+    }
+    return out;
+  }
+
   function ensurePeer(id) {
     let p = peers.get(id);
     if (p) return p;
@@ -274,6 +347,7 @@ export function createMultiplayer(env) {
     if (!p) return;
     pushChat('', `${p.name} salió de la sala`);
     destroyPeerVehicle(p);
+    clearParked(p);
     scene.remove(p.avatar.g);
     scene.remove(p.tag.sp);
     p.tag.tex.dispose();
@@ -380,6 +454,7 @@ export function createMultiplayer(env) {
           p.hasState = true;
         }
         setPeerVehicle(p, p.mode, p.carKey);
+        if (Array.isArray(d.pk)) syncParked(p, d.pk);
         if (p.veh && p.veh.bodyMat && p.vehColor) p.veh.bodyMat.color.set(p.vehColor);
       });
 
@@ -497,7 +572,12 @@ export function createMultiplayer(env) {
   function setGhostLook(p, on) {
     if (p.ghostOn === on && p.ghostVeh === p.veh) return;
     p.ghostOn = on; p.ghostVeh = p.veh;
-    const apply = root => root && root.traverse(o => {
+    ghostMats(p.avatar.g, on); ghostMats(p.veh?.g, on); ghostMats(p.tag.sp, on);
+  }
+  // medio transparente (on) o normal: guarda los valores originales de cada material la primera vez
+  function ghostMats(root, on) {
+    if (!root) return;
+    root.traverse(o => {
       const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
       for (const m of mats) {
         if (m.userData.g0 === undefined) m.userData.g0 = [m.transparent, m.opacity, m.depthWrite];
@@ -506,14 +586,20 @@ export function createMultiplayer(env) {
         m.needsUpdate = true;
       }
     });
-    apply(p.avatar.g); apply(p.veh?.g); apply(p.tag.sp);
   }
 
   function sendStateNow() {
     if (!connected || !sendState || peers.size === 0) return;
     sendAcc = 0;
     const s = getLocalState();
+    // autos estacionados: van cuando cambian y, igual, una vez por segundo (para los que recién entran a la sala)
+    let pk;
+    if (getParked) {
+      const list = getParked(), sig = JSON.stringify(list), now = performance.now();
+      if (sig !== pkSig || now - pkT > 1000) { pk = list; pkSig = sig; pkT = now; }
+    }
     sendState({
+      ...(pk ? { pk } : {}),
       n: playerName, c: playerColor,
       m: s.mode, k: s.carKey || '',
       h: s.hostId || '', se: s.seat || 0,
@@ -542,6 +628,7 @@ export function createMultiplayer(env) {
     const kRot = 1 - Math.exp(-14 * dt);
     const loc = getLocalState();
     for (const p of peers.values()) {
+      updateParked(p, dt);
       if (!p.hasState) continue;
       // carreras: los que no están en la carrera (o durante la largada/círculo) se atraviesan sin choque
       const ghost = !!isGhost?.(p.id);
@@ -690,5 +777,6 @@ export function createMultiplayer(env) {
     sendStateNow,
     sendVehicleHit,
     getRemoteMarkers,
+    getParkedCircles,
   };
 }

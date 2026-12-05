@@ -2,6 +2,22 @@
 // → largada en grilla → aros de control por las calles con flecha al próximo, meta a cuadros, R 3 s para volver al último aro.
 // Se sincroniza por los eventos del multijugador (mp.sendRace / onRace): cada uno corre su auto y avisa aros, llegada y abandono.
 
+// ---------- ajustes de las carreras (tocar acá para cambiar cómo se sienten) ----------
+const CUENTA_S = 3;               // segundos de la cuenta regresiva de la largada
+const LARGADA_MARGEN_MS = 450;    // margen para que el aviso de largada les llegue a todos antes de que arranque la cuenta
+const FUERA_DEL_AUTO_S = 5;       // segundos para volver a subir al auto antes de quedar descalificado
+// rebufo (como en las carreras del GTA Online): ir pegado atrás de otro auto, en su estela, carga un impulso
+const REBUFO_DIST = 16;           // metros detrás del otro auto en los que hay estela
+const REBUFO_ANCHO = 2.4;         // metros a cada lado del eje del otro auto
+const REBUFO_VEL_MIN = 11;        // velocidad mínima para cargarlo (m/s; 11 ≈ 40 km/h)
+const REBUFO_CARGA_S = 1.6;       // segundos en la estela para que se active
+const REBUFO_DURACION_S = 3;      // cuánto dura el impulso una vez activo
+const REBUFO_VMAX = 1.14;         // velocidad máxima ×1,14 mientras dura
+const REBUFO_EMPUJE = 1.45;       // fuerza del motor ×1,45 mientras dura
+// ayuda al último: el que va último (de los que siguen corriendo) va un poquito más rápido
+const ULTIMO_VMAX = 1.05;         // velocidad máxima ×1,05
+const ULTIMO_EMPUJE = 1.12;       // fuerza del motor ×1,12
+
 const G = 39, S = 2.5;
 const node = (i, j) => [(i * G - 195) * S, (j * G - 253) * S];
 const ROAD_W = { dirt: 9, gravel: 9, paved: 9, dAve: 17, gAve: 17, pAve: 17, main: 18 };
@@ -131,14 +147,22 @@ export function createRaces(env) {
   #raceWarn i{display:block;height:6px;margin-top:6px;background:rgba(255,255,255,.25);border-radius:3px;overflow:hidden}#raceWarn i u{display:block;height:100%;width:0;background:#fff}
   #raceRes{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:none;background:rgba(12,18,26,.9);color:#fff;border-radius:12px;padding:16px 22px;z-index:32;min-width:300px;pointer-events:none;border:1px solid rgba(255,255,255,.2)}
   #raceRes h3{margin:0 0 8px;font-size:19px}#raceRes table{width:100%;font-variant-numeric:tabular-nums;font-size:15px}#raceRes td:last-child{text-align:right}
-  body.nohud #raceHud,body.nohud #raceLobby{display:none !important}
+  #raceDraft{position:fixed;left:50%;top:112px;transform:translateX(-50%);display:none;z-index:20;pointer-events:none;background:rgba(12,18,26,.78);color:#fff;border-radius:9px;padding:5px 14px;text-align:center;font-weight:800;letter-spacing:.6px;min-width:160px;font-size:13px}
+  #raceDraft i{display:block;height:5px;margin-top:4px;background:rgba(255,255,255,.2);border-radius:3px;overflow:hidden}#raceDraft i u{display:block;height:100%;background:#5ec8ff}
+  #raceDraft.on{background:rgba(255,128,20,.93);font-size:21px;animation:rdPulse .3s infinite alternate}#raceDraft.on i u{background:#fff}
+  #raceDraft small{display:block;font-size:11px;font-weight:700;opacity:.85;margin-top:2px}
+  @keyframes rdPulse{from{transform:translateX(-50%) scale(1)}to{transform:translateX(-50%) scale(1.07)}}
+  #raceOut{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);display:none;z-index:31;pointer-events:none;text-align:center;color:#fff;background:rgba(150,20,20,.88);border-radius:14px;padding:12px 26px;box-shadow:0 8px 30px rgba(0,0,0,.45)}
+  #raceOut b{display:block;font-size:64px;line-height:1.05;font-variant-numeric:tabular-nums}#raceOut span{font-size:15px;font-weight:700}
+  body.nohud #raceHud,body.nohud #raceLobby,body.nohud #raceDraft{display:none !important}
   body.racing #hud{display:none !important}`;
   document.head.appendChild(css);
   const el = (id, html = '') => { const d = document.createElement('div'); d.id = id; d.innerHTML = html; document.body.appendChild(d); return d; };
   const lobbyEl = el('raceLobby', `<canvas width="500" height="500"></canvas><div class="rl-col"></div>`);
   const lobCv = lobbyEl.querySelector('canvas'), lobCol = lobbyEl.querySelector('.rl-col');
   const hudEl = el('raceHud', `<div><small>TIEMPO</small><b id="rhT">0:00.00</b></div><div><small>VUELTA</small><b id="rhL">1/2</b></div><div><small>CONTROL</small><b id="rhC">0/0</b></div><div><small>POSICIÓN</small><b id="rhP">1/1</b></div>`);
-  const bigEl = el('raceBig'), warnEl = el('raceWarn'), resEl = el('raceRes');
+  const bigEl = el('raceBig'), warnEl = el('raceWarn'), resEl = el('raceRes'), draftEl = el('raceDraft'), outEl = el('raceOut');
+  let draftKey = '';
   const $ = id => document.getElementById(id);
 
   // ---------- 3D: círculos de inscripción ----------
@@ -244,17 +268,33 @@ export function createRaces(env) {
 
   // ---------- red ----------
   function send(o, to){ if (mp.connected) mp.sendRace({ t: 'race', ...o }, to); }
+  // reloj compartido para largar todos juntos: mientras están en el círculo, cada aviso 'lob' lleva la hora del que lo manda
+  // y los demás le contestan 'png' con la suya; con la ida y vuelta se estima la diferencia de relojes (su reloj − el mío, en ms)
+  const clockOff = new Map();   // peerId -> { off, rtt } (se queda con la medición de menor ida y vuelta, la más precisa)
+  function goAtFromPacket(e, id){
+    const o = clockOff.get(id), now = Date.now();
+    let at = o ? e.at - o.off : NaN;
+    // sin medición (o con una que da cualquier cosa): lo que faltaba cuando lo mandó, menos una latencia estimada
+    if (!isFinite(at) || at - now > CUENTA_S * 1000 + LARGADA_MARGEN_MS + 1500 || at - now < -2000) at = now + (e.at - e.sent) - 60;
+    return at;
+  }
   function onNet(e, id){
     const r = RACES.find(q => q.id === e.r); if (!r) return;
+    if (e.k === 'png'){
+      const rtt = Date.now() - e.ts0;
+      if (rtt >= 0 && rtt < 3000 && isFinite(e.ts1)){ const o = clockOff.get(id); if (!o || rtt <= o.rtt) clockOff.set(id, { off: e.ts1 - (e.ts0 + rtt / 2), rtt }); }
+      return;
+    }
     if (e.k === 'lob'){
       if (e.in) lobbies[r.id].set(id, { ready: !!e.rd, color: e.c || null, name: e.n || nameOf(id), best: e.b || null, t: performance.now() });
       else lobbies[r.id].delete(id);
       if (e.b) noteTime(r.id, e.n || nameOf(id), e.b);
+      if (e.in && e.ts && inCircle === r) send({ k: 'png', r: r.id, ts0: e.ts, ts1: Date.now() }, id);
       lobbyDirty = true;
     } else if (e.k === 'go'){
       lobbies[r.id].clear();
       if (Array.isArray(e.ids) && e.ids.includes(selfId()) && (!race || race.sid !== e.sid)){
-        if (!race) startRace(r, e.sid, e.ids, e.cols || {});
+        if (!race) startRace(r, e.sid, e.ids, e.cols || {}, isFinite(e.at) && isFinite(e.sent) ? goAtFromPacket(e, id) : Date.now() + CUENTA_S * 1000);
       }
     } else if (race && e.sid === race.sid){
       const rc = race.racers.get(id); if (!rc) return;
@@ -338,7 +378,8 @@ export function createRaces(env) {
   });
 
   // ---------- largada ----------
-  function startRace(r, sid, ids, cols){
+  // goAt = hora (Date.now() de esta compu) del "¡YA!"; es la misma para todos los competidores
+  function startRace(r, sid, ids, cols, goAt){
     const uIds = [...new Set(ids)];
     const idx = uIds.indexOf(selfId());
     if (idx < 0) return;
@@ -350,8 +391,11 @@ export function createRaces(env) {
     c.state.nitroLock = false;
     const racers = new Map(uIds.map(id => [id, { id, name: nameOf(id), color: cols[id] || '#fff', cp: 0, ms: null, done: false, out: false }]));
     for (const q of uIds) activeRacers.set(q, sid);
-    race = { r, sid, ids: uIds, racers, car: c, phase: 'count', t: 0, run: 0, t0: 0, cp: 0, last: -1, ms: null, respawnGhostT: 0, ghostSet: new Set(uIds) };
+    race = { r, sid, ids: uIds, racers, car: c, phase: 'count', goAt: isFinite(goAt) ? goAt : Date.now() + CUENTA_S * 1000, run: 0, t0: 0, cp: 0, last: -1, ms: null, respawnGhostT: 0, ghostSet: new Set(uIds),
+      outT: 0, draft: 0, draftT: 0, catchUp: false };
     api.setLock(true);
+    api.setRaceGhosts?.(c);
+    outEl.style.display = 'none'; warnEl.style.display = 'none'; warnT = 0;
     r.chevG.visible = true;
     inCircle = null; lobbyStage = 'idle'; leaveT = 0; refreshLobby();
     document.body.classList.add('racing');
@@ -366,12 +410,14 @@ export function createRaces(env) {
     if (goT < .65) return;
     goT = 0;
     const sid = selfId() + ':' + Date.now().toString(36), ids = mem.map(m => m.id), cols = Object.fromEntries(mem.map(m => [m.id, m.color]));
-    const pkt = { k: 'go', r: r.id, sid, ids, cols };
-    send(pkt);
+    // largada sincronizada: el "¡YA!" es a una hora fija (en mi reloj); cada uno la pasa al suyo con la diferencia de relojes medida
+    const at = Date.now() + CUENTA_S * 1000 + LARGADA_MARGEN_MS;
+    const pkt = () => ({ k: 'go', r: r.id, sid, ids, cols, at, sent: Date.now() });
+    send(pkt());
     // reenvío breve por si algún peer (3+ jugadores en malla WebRTC) perdió el primer paquete
-    setTimeout(() => { if (race && race.sid === sid) send(pkt); }, 250);
-    setTimeout(() => { if (race && race.sid === sid) send(pkt); }, 600);
-    startRace(r, sid, ids, cols);
+    setTimeout(() => { if (race && race.sid === sid) send(pkt()); }, 250);
+    setTimeout(() => { if (race && race.sid === sid) send(pkt()); }, 600);
+    startRace(r, sid, ids, cols, at);
   }
 
   function endRace(reason){
@@ -381,8 +427,11 @@ export function createRaces(env) {
     api.setLock(false);
     const c = race.car; race.r.lastCar = c; race.r.chevG.visible = false;
     race = null;
+    api.setBoost?.(c, 1, 1, false);
+    api.setRaceGhosts?.(null);
     document.body.classList.remove('racing');
     hudEl.style.display = 'none'; bigEl.style.display = 'none'; warnEl.style.display = 'none'; arrow.visible = false;
+    draftEl.style.display = 'none'; outEl.style.display = 'none'; draftKey = ''; warnT = 0;
     for (let i = 0; i < ringPool.length; i++) showRing(i, null);
     api.setTempPaint(c, null);
   }
@@ -433,7 +482,7 @@ export function createRaces(env) {
       if (inCircle){
         // se suelta el mouse para poder tocar los botones, pero recién cuando estás quieto (si pasás de largo con el auto, no)
         if (!released && (!st.driving || Math.abs(st.cur?.state.speed || 0) < 1.5)){ released = true; api.releaseMouse(); }
-        if ((lobT -= dt) <= 0){ lobT = .35; send({ k: 'lob', r: inCircle.id, in: 1, rd: lobbyStage === 'ready' ? 1 : 0, c: myColor, n: mp.playerName, b: BEST[inCircle.id] || 0 }); lobbyDirty = true; }
+        if ((lobT -= dt) <= 0){ lobT = .35; send({ k: 'lob', r: inCircle.id, in: 1, rd: lobbyStage === 'ready' ? 1 : 0, c: myColor, n: mp.playerName, b: BEST[inCircle.id] || 0, ts: Date.now() }); lobbyDirty = true; }
         if (lobbyStage === 'ready' && lobbyMembers(inCircle).some(m => !m.me && m.color === myColor)) lobbyStage = 'color';   // otro eligió el mismo color antes
         maybeStart(inCircle, dt);
         if (lobbyDirty){ lobbyDirty = false; refreshLobby(); }
@@ -444,8 +493,20 @@ export function createRaces(env) {
 
     // ---- carrera ----
     const r = race.r, c = race.car, s = c.state, st2 = api.state();
-    if (!st2.driving || st2.cur !== c){ endRace('abandon'); showWarn('Abandonaste la carrera', 2.5); return; }
-    race.t += dt;
+    api.setRaceGhosts?.(c);   // todo lo local que no es de la carrera (incluido el auto con el que llegaste): fantasma
+    // bajarse del auto: FUERA_DEL_AUTO_S segundos para volver a subir; si no, descalificado
+    const inCar = st2.driving && st2.cur === c;
+    if (inCar){
+      if (race.outT > 0){ race.outT = 0; outEl.style.display = 'none'; }
+    } else {
+      const prevLeft = Math.ceil(FUERA_DEL_AUTO_S - race.outT);
+      race.outT += dt;
+      const left = FUERA_DEL_AUTO_S - race.outT;
+      if (left <= 0){ endRace('abandon'); showWarn('Descalificado: no volviste al auto a tiempo', 3); return; }
+      if (Math.ceil(left) !== prevLeft || outEl.style.display !== 'block') api.sfx?.('out');
+      outEl.style.display = 'block';
+      outEl.innerHTML = `<b>${left.toFixed(1).replace('.', ',')}</b><span>¡Volvé a subir al auto o quedás descalificado!</span>`;
+    }
     if (race.respawnGhostT > 0) race.respawnGhostT = Math.max(0, race.respawnGhostT - dt);
     if (race.phase === 'run' && race.run >= 3.5 && race.respawnGhostT <= 0 && race.ghostSet.size){
       for (const pid of [...race.ghostSet]){
@@ -455,9 +516,10 @@ export function createRaces(env) {
       }
     }
     if (race.phase === 'count'){
-      const left = 3 - race.t;
+      // cuenta regresiva compartida: todos miran la misma hora de largada (race.goAt), no cuándo les llegó el aviso
+      const left = (race.goAt - Date.now()) / 1000;
       bigEl.style.display = 'block';
-      const txt = left > 0 ? String(Math.ceil(left)) : '¡YA!';
+      const txt = left > 0 ? String(Math.min(CUENTA_S, Math.ceil(left))) : '¡YA!';
       if (bigEl.textContent !== txt){ bigEl.textContent = txt; api.sfx?.(left > 0 ? 'count' : 'go'); }
       if (left <= 0){ race.phase = 'run'; race.run = 0; api.setLock(false); setTimeout(() => { if (!race || race.phase === 'run') bigEl.style.display = 'none'; }, 800); }
     }
@@ -492,10 +554,11 @@ export function createRaces(env) {
         else if (s.broken) warnTxt = 'Auto roto: mantené R para volver al último aro';
         else if (warnTxt && off < 18) warnTxt = '';
       }
-      // R sostenida 3 s: volver al último aro tomado
-      if (api.keys().KeyR) holdR += dt; else holdR = 0;
+      // R sostenida 3 s: volver al último aro tomado (solo arriba del auto)
+      if (inCar && api.keys().KeyR) holdR += dt; else holdR = 0;
       if (holdR >= 3) respawn();
     }
+    updateBoost(inCar, dt);
     if (warnTxt || holdR > 0){
       warnEl.style.display = 'block';
       warnEl.innerHTML = `${warnTxt || 'Volviendo al último punto de control…'}<i><u style="width:${Math.min(100, holdR / 3 * 100)}%"></u></i>`;
@@ -509,8 +572,59 @@ export function createRaces(env) {
     $('rhC').textContent = `${race.cp - (lap - 1) * perLap}/${perLap}`;
     $('rhP').textContent = `${position()}/${race.racers.size}`;
   }
-  let warnT = 0;
-  function showWarn(t, secs){ warnEl.style.display = 'block'; warnEl.textContent = t; warnT = secs; setTimeout(() => { if (!race && warnT <= 0) warnEl.style.display = 'none'; }, secs * 1000); }
+  let warnT = 0, warnTok = 0;
+  // cartel temporal (abandono, descalificación): se va solo a los secs segundos aunque ya no estés corriendo
+  // (antes el contador solo bajaba durante la carrera y el cartel quedaba para siempre)
+  function showWarn(t, secs){
+    warnEl.style.display = 'block'; warnEl.textContent = t; warnT = secs;
+    const tok = ++warnTok;
+    setTimeout(() => { if (tok !== warnTok) return; warnT = 0; if (!race) warnEl.style.display = 'none'; }, secs * 1000);
+  }
+  // ---- rebufo y ayuda al último: calcula el impulso de mi auto y lo muestra en pantalla ----
+  function updateBoost(inCar, dt){
+    const c = race.car, s = c.state;
+    let v = 1, f = 1, fx = false;
+    race.catchUp = false;
+    if (race.phase === 'run' && inCar && !s.broken){
+      // ¿voy en la estela de algún rival? (atrás suyo, alineado y mirando para el mismo lado)
+      const sp = Math.hypot(s.vx, s.vz), mfx = Math.sin(s.h), mfz = Math.cos(s.h);
+      let inWake = false;
+      if (sp > REBUFO_VEL_MIN) for (const rc of race.racers.values()){
+        if (rc.id === selfId() || rc.done || rc.out) continue;
+        const p = mp.getPeer(rc.id); if (!p || p.mode !== 'car') continue;
+        const ofx = Math.sin(p.facing), ofz = Math.cos(p.facing);
+        if (ofx * mfx + ofz * mfz < .85) continue;
+        const dx = s.x - p.pos.x, dz = s.z - p.pos.z;
+        const along = dx * ofx + dz * ofz, lat = Math.abs(dx * ofz - dz * ofx);
+        if (along > -3 || along < -REBUFO_DIST || lat > REBUFO_ANCHO) continue;
+        inWake = true; break;
+      }
+      if (race.draftT > 0) race.draftT = Math.max(0, race.draftT - dt);
+      else if (inWake){
+        race.draft += dt / REBUFO_CARGA_S;
+        if (race.draft >= 1){ race.draft = 0; race.draftT = REBUFO_DURACION_S; api.sfx?.('draft'); }
+      } else race.draft = Math.max(0, race.draft - dt / (REBUFO_CARGA_S * 1.5));   // fuera de la estela se descarga despacio
+      if (race.draftT > 0){ v *= REBUFO_VMAX; f *= REBUFO_EMPUJE; fx = true; }
+      // ayuda al último: si de los que siguen corriendo soy el que va más atrás
+      const me = race.racers.get(selfId()), active = [...race.racers.values()].filter(q => !q.done && !q.out);
+      if (me && active.length > 1){
+        const mine = progressOf(me);
+        if (active.every(q => q === me || progressOf(q) > mine)){ race.catchUp = true; v *= ULTIMO_VMAX; f *= ULTIMO_EMPUJE; }
+      }
+    } else { race.draft = 0; race.draftT = 0; }
+    api.setBoost?.(c, v, f, fx);
+    // cartel: barra de carga del rebufo, "¡REBUFO!" cuando está activo y aviso de la ayuda al último
+    let html = '', on = false;
+    if (race.draftT > 0){ on = true; html = `🔥 ¡REBUFO!<i><u style="width:${Math.round(race.draftT / REBUFO_DURACION_S * 100)}%"></u></i>`; }
+    else if (race.draft > .02) html = `REBUFO<i><u style="width:${Math.round(race.draft * 100)}%"></u></i>`;
+    if (race.catchUp) html += `<small>⬆ Ayuda al último</small>`;
+    const key = (on ? '1' : '0') + html;
+    if (key !== draftKey){
+      draftKey = key;
+      draftEl.innerHTML = html; draftEl.classList.toggle('on', on);
+      draftEl.style.display = html ? 'block' : 'none';
+    }
+  }
   const segDist = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, d2 = dx * dx + dz * dz, t = d2 < 1e-9 ? 0 : Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / d2)); return Math.hypot(x - ax - dx * t, z - az - dz * t); };
   function progressOf(rc){
     const r = race.r;
