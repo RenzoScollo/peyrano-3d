@@ -107,7 +107,7 @@ export function createPenales(env) {
   const nameOf = id => id === 'bot' ? 'La compu' : (M?.pl.find(p => p[0] === id)?.[1] || 'Jugador');
 
   function inCircle(f){ const st = api.state(); return st.onFoot && Math.hypot(st.pos.x - f.cx, st.pos.z - f.cz) < CIRC_R; }
-  function circleField(){ for (const f of FIELDS) if (!f.busy && inCircle(f)) return f; return null; }
+  function circleField(){ for (const f of FIELDS) if (!f.busy && !api.blocked?.(f) && inCircle(f)) return f; return null; }
 
   // jugadores (a pie) parados en el círculo de esa cancha
   function others(f){
@@ -125,7 +125,7 @@ export function createPenales(env) {
   // ---------- empezar ----------
   function tryStart(){
     if (M || !api.canAct()) return false;
-    const f = circleField(); if (!f) return false;
+    const f = circleField(); if (!f || api.blocked?.(f)) return false;
     const list = [[selfId(), mp.playerName || 'Vos'], ...others(f).sort((a, b) => a[0] < b[0] ? -1 : 1)].slice(0, 8);
     const pl = list.map((p, i) => [p[0], String(p[1]).slice(0, 18), i % 2]);
     const bots = pl.length === 1;
@@ -418,7 +418,7 @@ export function createPenales(env) {
   function update(dt){
     if (bigT > 0){ bigT -= dt; if (bigT <= 0) bigEl.style.display = 'none'; }
     const now = performance.now();
-    for (const f of FIELDS){ if (f.busy && (!M || M.f !== f) && now - (f.busyT || 0) > 40000) f.busy = ''; f.circleG.visible = !f.busy; }
+    for (const f of FIELDS){ if (f.busy && (!M || M.f !== f) && now - (f.busyT || 0) > 40000) f.busy = ''; f.circleG.visible = !f.busy && !api.blocked?.(f); }
     if (!M) return;
     M.t = (M.t || 0) + dt; M.kickT += dt;
     // si se fue alguien del partido (o el anfitrión), se cancela

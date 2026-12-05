@@ -53,6 +53,22 @@ Juego web de exploración 3D de **Peyrano, Santa Fe, Argentina**, hecho con [Thr
 - La grilla pone dos autos por fila y las filas para atrás; los de adelante largan con menos turbo.
 - Cada aro devuelve **25 % de vida** al auto. En las esquinas hay carteles con flechas del otro lado del cruce que marcan hacia dónde doblar. Los jugadores que no están en la carrera (o ya llegaron) se atraviesan y los corredores los ven medio transparentes.
 - Seguí los **aros celestes** (la flecha amarilla arriba del auto apunta al próximo; el recorrido se ve en el minimapa). La **meta** es el aro a cuadros. Si te desviás o salteás un aro, el juego avisa: mantené **`R` 3 segundos** para volver al último aro tomado. Bajarte del auto es abandonar.
+- **Vueltas a la Plaza** (Renault 12): circuito cerrado de **3 vueltas** alrededor de las plazas del centro.
+- **Armá tu carrera**: en el mapa grande (`M`) apretá `K`, hacé click en las esquinas para marcar el recorrido (`Retroceso` borra el último punto, `1`–`4` elige el auto) y `Enter` la publica para toda la sala (mínimo 300 m; si termina donde empezó es un circuito de 2 vueltas).
+
+### Minijuegos (círculos de colores en el piso, `E` adentro para empezar con todos los del círculo · `Q` abandona)
+- **🏃 Mancha** (plazas del centro, 2 o más): el que es mancha toca a otro para pasársela (no hay "tocar de vuelta" por 3 s). En 3 minutos gana el que menos tiempo fue mancha. La mancha se ve en rojo en el mapa.
+- **🙈 Escondidas** (las cuatro plazas del centro, 2 o más): el que busca cuenta 35 s con la pantalla negra y después tiene 3 minutos y **corre más rápido**. Durante el juego **no se ven los nombres ni los puntos de los demás en el mapa**. A los que encuentra (de cerca) pasan a buscar con él.
+- **💥 Derby de demolición** (descampado, 2 o más): todos con un Renault 12 dentro de un círculo de cubiertas; los choques rompen más. Gana el último con el auto andando.
+- **⚽ Fútbol con autos** (cancha del Club Rivadavia): Kangoos rojas contra azules, pelota gigante y arcos grandes, 4 minutos. Se puede probar solo.
+- **🐇 Carrera a pie** (plaza de la Iglesia): 3 vueltas pasando por los aros; conviene el bunnyhop. Guarda tu récord.
+- **🚁 Rescate en helicóptero** (campo de las rampas, solo): 6 tramos contra reloj cargando y entregando paquetes en canchas y campos. Puntos por el tiempo que sobra.
+
+### La plaza (para estar con amigos)
+- **Gestos a pie**: `1` saludar · `2` festejar · `3` señalar · `4` aplaudir · `5` reírse (los ven todos). La **bocina** (`H`) la escuchan los demás.
+- **🧉 Ronda de mate**: mesa con 6 banquitos; `E` para sentarte y para devolver el mate, `Q` para levantarte. El cebador lo va pasando en ronda.
+- **🃏 Truco** a 15: `E` en la mesa; si hay otro jugador al lado juegan 1 contra 1, si no contra la compu. Envido, real envido, falta envido, truco, retruco, vale cuatro y al mazo.
+- **🏆 Cartel de récords**: mejores tiempos de cada carrera de la sala y los últimos resultados de los juegos.
 
 ## Arquitectura del proyecto
 
@@ -65,6 +81,8 @@ Juego web de exploración 3D de **Peyrano, Santa Fe, Argentina**, hecho con [Thr
   - `norte_iriondo_shell.js` · `centro_oeste_brunet.js` · `festival_monguillot.js` · `sur_clubes_diablito.js`
   - `oeste_ferrocarril_rural.js` · `plaza_se_agua.js` · `manzana_amfac_malvinas.js` · `sur_terminal_quinta.js`
 - [`src/gameplay/game.js`](./src/gameplay/game.js) — Jugador, auto (vehículo con física real de [cannon-es](https://github.com/pmndrs/cannon-es): cuerpo rígido con ruedas y suspensión, choques con chispas, daño, humo y vuelcos), bunnyhop, interior de la Comuna, opciones, minimapa, mapa grande, modo admin y loop principal.
+- [`src/gameplay/juegos.js`](./src/gameplay/juegos.js) — Minijuegos (mancha, escondidas, derby, fútbol con autos, carrera a pie, rescate).
+- [`src/gameplay/social.js`](./src/gameplay/social.js) — Plaza social: gestos, ronda de mate, truco y cartel de récords.
 
 ## Ejecutar localmente
 

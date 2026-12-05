@@ -1,0 +1,556 @@
+// Minijuegos del pueblo: Mancha, Escondidas, Derby de demolición, Fútbol con autos, Carrera a pie y Rescate en helicóptero.
+// Todos arrancan igual: un círculo de color en el piso → parado adentro (a pie) apretás E y juegan todos los que estén en el círculo.
+// Red: el que empieza es el anfitrión (decide el final y, si se va, lo reemplaza el primero de la lista); los demás avisan lo suyo
+// (tocar, encontrar, quedar afuera, pasar un control). Los que no juegan igual reciben el inicio y el final (para el cartel de la plaza).
+
+const fmtT = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const fmtMs = ms => { const t = Math.max(0, ms) / 1000, m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s < 10 ? '0' : ''}${s.toFixed(2)}`; };
+function rng(seed){ let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+export function createJuegos(env) {
+  const { THREE, CANNON, scene, lam, world, matChassis, matGround, mp, api } = env;
+  const selfId = () => (mp.connected && mp.selfId) || 'yo';
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+
+  // ---------- DOM ----------
+  const css = document.createElement('style');
+  css.textContent = `
+  #jgHud{position:fixed;left:50%;top:14px;transform:translateX(-50%);display:none;z-index:25;pointer-events:none;background:rgba(12,18,26,.86);color:#fff;border-radius:12px;padding:8px 16px;text-align:center;border:1px solid rgba(255,255,255,.18);min-width:300px;max-width:560px;font-size:13px}
+  #jgHud .jt{font-size:11px;letter-spacing:.8px;opacity:.75;margin-bottom:3px}
+  #jgHud .jb{font-size:22px;font-weight:900;font-variant-numeric:tabular-nums}
+  #jgHud .jr{color:#ffe14a;font-weight:700;margin-top:4px}
+  #jgHud table{margin:4px auto 0;border-collapse:collapse;font-variant-numeric:tabular-nums}#jgHud td{padding:1px 6px;text-align:left}
+  #jgBig{position:fixed;left:50%;top:26%;transform:translate(-50%,-50%);font-size:54px;font-weight:900;color:#fff;text-shadow:0 4px 18px rgba(0,0,0,.7),0 0 3px #000;z-index:31;pointer-events:none;display:none;text-align:center;max-width:90vw}
+  #jgBig small{display:block;font-size:20px;font-weight:700}
+  #jgWarn{position:fixed;left:50%;top:150px;transform:translateX(-50%);background:rgba(190,30,30,.9);color:#fff;font-weight:700;padding:8px 18px;border-radius:9px;z-index:31;pointer-events:none;display:none;font-size:15px}
+  #jgBlack{position:fixed;inset:0;background:#05070a;z-index:45;display:none;align-items:center;justify-content:center;flex-direction:column;color:#fff;font-weight:900;font-size:40px;text-align:center}
+  #jgBlack small{font-size:18px;font-weight:600;opacity:.8;margin-top:10px}
+  #jgArrow{position:fixed;left:50%;top:96px;transform:translateX(-50%);z-index:24;pointer-events:none;display:none;font-size:34px;color:#ffe14a;text-shadow:0 2px 6px #000}
+  body.nohud #jgHud,body.nohud #jgArrow{display:none !important}`;
+  document.head.appendChild(css);
+  const mk = id => { const d = document.createElement('div'); d.id = id; document.body.appendChild(d); return d; };
+  const hudEl = mk('jgHud'), bigEl = mk('jgBig'), warnEl = mk('jgWarn'), blackEl = mk('jgBlack'), arrowEl = mk('jgArrow');
+  arrowEl.textContent = '⬆';
+  let bigT = 0;
+  function big(txt, sub = '', t = 2){ bigEl.innerHTML = esc(txt) + (sub ? `<small>${esc(sub)}</small>` : ''); bigEl.style.display = 'block'; bigT = t; }
+  function black(txt, sub){ if (txt == null){ blackEl.style.display = 'none'; return; } blackEl.innerHTML = esc(txt) + (sub ? `<small>${esc(sub)}</small>` : ''); blackEl.style.display = 'flex'; }
+
+  // ---------- 3D: círculos ----------
+  const glowTex = (() => { const c = document.createElement('canvas'); c.width = 4; c.height = 64; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 64);
+    g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(255,255,255,1)'); x.fillStyle = g; x.fillRect(0, 0, 4, 64); return new THREE.CanvasTexture(c); })();
+  function labelSprite(txt, col, w = 4.6){
+    const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d');
+    x.fillStyle = 'rgba(12,18,26,.82)'; x.beginPath(); x.roundRect(8, 14, 496, 100, 30); x.fill();
+    x.strokeStyle = col; x.lineWidth = 6; x.stroke();
+    x.fillStyle = '#fff'; x.font = 'bold 40px system-ui, Segoe UI, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, 256, 66);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); sp.scale.set(w, w / 4, 1); return sp;
+  }
+  const CIRC_R = 3.2;
+  function makeCircle(x, z, color, txt){
+    const g = new THREE.Group(); g.position.set(x, (api.groundY(x, z) || 0) + .07, z);
+    const col = new THREE.Color(color);
+    const ringM = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+    g.add(new THREE.Mesh(new THREE.RingGeometry(CIRC_R - .3, CIRC_R, 40).rotateX(-Math.PI / 2), ringM));
+    g.add(new THREE.Mesh(new THREE.CircleGeometry(CIRC_R - .3, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .2, depthWrite: false })));
+    const cm = new THREE.Mesh(new THREE.CylinderGeometry(CIRC_R, CIRC_R, 2.4, 32, 1, true), new THREE.MeshBasicMaterial({ color: col, map: glowTex, transparent: true, opacity: .4, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+    cm.position.y = 1.2; g.add(cm);
+    const lab = labelSprite(txt, color); lab.position.y = 3.6; g.add(lab);
+    scene.add(g); return { g, ringM };
+  }
+
+  // ---------- estado general ----------
+  const DEFS = [];
+  let M = null;                 // el minijuego en el que estoy jugando
+  const busy = {};              // juego -> { m, t } (alguien lo está jugando)
+  const watch = new Map();      // partidas que miro de afuera (para esconder nombres en las escondidas, etc.)
+  const results = [];           // últimos resultados (para el cartel de la plaza)
+  const nameOfPl = (pl, id) => (pl.find(q => q[0] === id) || [])[1] || mp.getPeer?.(id)?.name || 'Jugador';
+  function peerPos(id){ if (id === selfId()) return api.state().pos; const p = mp.getPeer?.(id); return p && p.hasState ? p.pos : null; }
+  function peerMode(id){ if (id === selfId()){ const s = api.state(); return s.onFoot ? 'foot' : s.driving ? 'car' : s.flying ? 'heli' : 'other'; } return mp.getPeer?.(id)?.mode || ''; }
+  const def = id => DEFS.find(d => d.id === id);
+
+  function send(o){ o.t = 'jg'; mp.sendRace?.(o); }
+  function emit(o){ send(o); handle(o, selfId()); }
+  function mkM(e, d){
+    const m = {
+      m: e.m, def: d, pl: e.pl.map(p => [p[0], String(p[1]).slice(0, 18)]), host: e.h, me: selfId(), t: 0, seed: e.seed >>> 0, d: {}, out: new Set(),
+      get isHost(){ return this.host === selfId(); },
+      name(id){ return nameOfPl(this.pl, id); },
+      emit(o){ emit({ ...o, k: 'ev', m: this.m, ek: o.k }); },
+      send(o){ send({ ...o, k: 'ev', m: this.m, ek: o.k }); },
+      finish(txt){ if (this.isHost && !this.ending){ this.ending = true; emit({ k: 'end', m: this.m, g: d.id, txt }); } },
+    };
+    return m;
+  }
+
+  // ---------- empezar ----------
+  function inCircleOf(){ const s = api.state(); if (!s.onFoot || M) return null; for (const d of DEFS){ if (!d.circle.g.visible) continue; if (Math.hypot(s.pos.x - d.spot[0], s.pos.z - d.spot[1]) < CIRC_R) return d; } return null; }
+  function others(d){ const out = []; for (const r of (mp.getRemoteMarkers?.() || [])) if (r.id && r.mode === 'foot' && Math.hypot(r.x - d.spot[0], r.z - d.spot[1]) < CIRC_R + .6) out.push([r.id, r.name]); return out; }
+  function tryStart(){
+    const d = inCircleOf(); if (!d || !api.canAct()) return false;
+    const pl = [[selfId(), mp.playerName || 'Vos'], ...others(d).sort((a, b) => a[0] < b[0] ? -1 : 1)].slice(0, d.max || 12);
+    if (pl.length < d.min){ big(`Faltan jugadores`, `${d.name} necesita ${d.min} en el círculo`, 2); return true; }
+    emit({ k: 'start', g: d.id, m: Math.random().toString(36).slice(2, 9), pl, h: selfId(), seed: Math.floor(Math.random() * 2 ** 31) });
+    return true;
+  }
+
+  // ---------- red ----------
+  function handle(e, from){
+    const d = def(e.g) || (M && e.m === M.m ? M.def : null) || watch.get(e.m)?.def;
+    if (e.k === 'start'){
+      if (!d) return;
+      busy[d.id] = { m: e.m, t: performance.now() };
+      const mine = e.pl.some(p => p[0] === selfId());
+      if (mine && !M && !api.otherGame()){
+        M = mkM(e, d);
+        api.prepare(d);
+        d.start(M);
+        big(`${d.icon} ${d.name.toUpperCase()}`, d.desc.split('.')[0], 3);
+        api.sfx('spawn');
+      } else if (d.watch){ const w = mkM(e, d); watch.set(e.m, w); d.watch(w, true); }
+      return;
+    }
+    for (const k in busy) if (busy[k].m === e.m) busy[k].t = performance.now();
+    if (e.k === 'hb'){ const dd = def(e.g); if (dd && !busy[dd.id]) busy[dd.id] = { m: e.m, t: performance.now() }; return; }
+    if (e.k === 'ev'){
+      const o = { ...e, k: e.ek };
+      if (M && e.m === M.m) M.def.onEv?.(M, o, from);
+      else { const w = watch.get(e.m); if (w) w.def.onWatch?.(w, o, from); }
+      return;
+    }
+    if (e.k === 'quit'){
+      const G = M && e.m === M.m ? M : watch.get(e.m); if (!G) return;
+      if (e.id === selfId() && G === M){ endLocal('Abandonaste'); return; }
+      G.out.add(e.id); G.pl = G.pl.filter(p => p[0] !== e.id);
+      if (G.host === e.id) G.host = [...G.pl.map(p => p[0])].sort()[0] || '';
+      if (G === M){ M.def.onQuit?.(M, e.id); if (M && M.pl.length < M.def.min) { if (M.isHost) M.finish('Se cortó: quedaron pocos jugadores'); } }
+      return;
+    }
+    if (e.k === 'end'){
+      for (const k in busy) if (busy[k].m === e.m) delete busy[k];
+      const dd = def(e.g);
+      if (dd && e.txt){ results.unshift({ icon: dd.icon, name: dd.name, txt: String(e.txt).slice(0, 90), at: Date.now() }); results.length = Math.min(results.length, 8); }
+      if (M && e.m === M.m) endLocal(e.txt);
+      const w = watch.get(e.m); if (w){ w.def.watch?.(w, false); watch.delete(e.m); }
+    }
+  }
+  function onNet(e, from){ if (e && e.t === 'jg') handle(e, from); }
+
+  function endLocal(txt){
+    if (!M) return;
+    const G = M; M = null;
+    try { G.def.cleanup?.(G); } catch (err) { console.warn('[juegos]', err); }
+    api.setFoot(1, false); api.setDmg(1); api.setLock(false); mp.unhideAll?.();
+    hudEl.style.display = 'none'; warnEl.style.display = 'none'; arrowEl.style.display = 'none'; black(null);
+    if (txt) big(`${G.def.icon} ${G.def.name}`, txt, 4);
+  }
+  function quit(){ if (!M) return false; emit({ k: 'quit', m: M.m, id: selfId() }); return true; }
+
+  // zona de juego: si salís, a los 4 s te traen de vuelta
+  function zone(G, dt, inside, back){
+    const p = api.state().pos;
+    if (inside(p.x, p.z)){ G.zoneT = 0; warnEl.style.display = 'none'; return; }
+    G.zoneT = (G.zoneT || 0) + dt;
+    warnEl.style.display = 'block'; warnEl.textContent = `¡Volvé a la zona del juego! ${Math.max(0, 4 - G.zoneT).toFixed(1)} s`;
+    if (G.zoneT > 4){ G.zoneT = 0; api.place(back[0], back[1], 0); warnEl.style.display = 'none'; }
+  }
+  // gente que se fue de la sala: el anfitrión la saca (y si se fue el anfitrión, el siguiente)
+  let dropT = 0;
+  function checkDrops(dt){
+    if (!M || !mp.connected) return;
+    dropT += dt; if (dropT < 1) return; dropT = 0;
+    for (const [id] of M.pl){
+      if (id === selfId() || mp.getPeer?.(id)) continue;
+      const newHost = M.host === id ? M.pl.map(p => p[0]).filter(q => q !== id).sort()[0] : M.host;
+      if (newHost === selfId()) emit({ k: 'quit', m: M.m, id });
+    }
+  }
+
+  // ================================================================
+  // MANCHA: uno es la mancha; tocando a otro (a menos de 1,5 m) le pasa la mancha. 3 minutos; gana el que menos tiempo fue mancha.
+  // ================================================================
+  const CENTRO = [0, -340];
+  const inCentro = (x, z) => x > -112 && x < 112 && z > -452 && z < -228;
+  const manchaSp = labelSprite('🔴 MANCHA', '#e0453a', 2.6); manchaSp.material.depthTest = false; manchaSp.renderOrder = 12; manchaSp.visible = false; scene.add(manchaSp);
+  DEFS.push({
+    id: 'mancha', name: 'Mancha', icon: '🏃', color: '#e0453a', spot: [-24, -306], min: 2, max: 12, blockE: true,
+    desc: 'El que es mancha tiene que tocar a otro. En 3 minutos gana el que menos tiempo fue mancha. Zona: las cuatro plazas y las calles de alrededor',
+    start(G){
+      const r = rng(G.seed); G.d = { it: G.pl[Math.floor(r() * G.pl.length)][0], times: {}, noBack: '', noBackT: 0, freeze: 4, dur: 180, cd: 0 };
+      const i = G.pl.findIndex(p => p[0] === selfId()), a = i / G.pl.length * Math.PI * 2;
+      const rad = G.d.it === selfId() ? 0 : 14;
+      api.place(CENTRO[0] + 6 + Math.cos(a) * rad, CENTRO[1] + 6 + Math.sin(a) * rad, a);
+    },
+    update(G, dt){
+      const D = G.d; D.times[D.it] = (D.times[D.it] || 0) + dt;
+      const iAm = D.it === selfId();
+      api.setFoot(iAm ? 1.08 : 1, iAm && G.t < D.freeze);
+      zone(G, dt, inCentro, [CENTRO[0] + 6, CENTRO[1] + 6]);
+      D.cd -= dt;
+      if (iAm && G.t > D.freeze && D.cd <= 0){
+        const me = api.state().pos;
+        for (const [id] of G.pl){
+          if (id === selfId() || (id === D.noBack && G.t < D.noBackT)) continue;
+          const p = peerPos(id); if (!p || peerMode(id) !== 'foot') continue;
+          if (Math.hypot(p.x - me.x, p.z - me.z) < 1.5 && Math.abs(p.y - me.y) < 1.8){ D.cd = .6; G.emit({ k: 'tag', to: id }); break; }
+        }
+      }
+      const p = peerPos(D.it); manchaSp.visible = !!p; if (p) manchaSp.position.set(p.x, p.y + 2.75, p.z);
+      if (G.isHost && G.t > D.dur){
+        const rank = G.pl.map(([id, n]) => [n, D.times[id] || 0]).sort((a, b) => a[1] - b[1]);
+        G.finish(`Ganó ${rank[0][0]} (fue mancha ${Math.round(rank[0][1])} s) · el que más: ${rank[rank.length - 1][0]} (${Math.round(rank[rank.length - 1][1])} s)`);
+      }
+    },
+    onEv(G, e, from){
+      if (e.k === 'tag' && from === G.d.it){ G.d.noBack = from; G.d.noBackT = G.t + 3; G.d.it = e.to; big(e.to === selfId() ? '¡SOS LA MANCHA!' : `¡${G.name(e.to)} es la mancha!`, e.to === selfId() ? `A ${G.name(from)} no lo podés tocar por 3 s` : '', 1.6); api.sfx('tag'); }
+    },
+    onQuit(G, id){ if (G.d.it === id) G.d.it = G.pl[0]?.[0] || ''; },
+    hud(G){ const D = G.d; return `<div class="jb">${fmtT(D.dur - G.t)}</div>Mancha: <b style="color:#ff6b5e">${esc(G.name(D.it))}</b>${D.it === selfId() && G.t < D.freeze ? ` · arrancás en ${Math.ceil(D.freeze - G.t)}` : ''}<div class="jr">Vos fuiste mancha: ${Math.round(D.times[selfId()] || 0)} s</div>`; },
+    cleanup(){ manchaSp.visible = false; },
+    mapDots(G){ const p = peerPos(G.d.it); return p ? [[p.x, p.z, '#e0453a']] : []; },
+  });
+
+  // ================================================================
+  // ESCONDIDAS en las cuatro plazas del centro: el que busca cuenta 35 s con la pantalla negra, después tiene 3 minutos y corre más rápido.
+  // Nadie ve nombres ni puntos de los otros en el mapa. Al que encuentran (a menos de 2,6 m) pasa a buscar también.
+  // ================================================================
+  const inPlazas = (x, z) => x > -95 && x < 95 && z > -436 && z < -244;
+  const ESC_SPAWN = [8, -332];
+  DEFS.push({
+    id: 'escondidas', name: 'Escondidas', icon: '🙈', color: '#8e5cf7', spot: [-56, -310], min: 2, max: 12, blockE: true,
+    desc: 'Escondidas en las cuatro plazas del centro. El que busca cuenta 35 segundos y después tiene 3 minutos; los que encuentra buscan con él',
+    start(G){
+      const r = rng(G.seed), ids = G.pl.map(p => p[0]), nS = ids.length >= 5 ? 2 : 1, S = [];
+      while (S.length < nS){ const id = ids[Math.floor(r() * ids.length)]; if (!S.includes(id)) S.push(id); }
+      G.d = { seekers: S, found: [], hide: 35, dur: 180, cd: 0 };
+      for (const id of ids) if (id !== selfId()) mp.setPeerHidden?.(id, true);
+      api.place(ESC_SPAWN[0] + (Math.random() - .5) * 4, ESC_SPAWN[1] + (Math.random() - .5) * 4, Math.PI);
+    },
+    watch(G, on){ for (const [id] of G.pl) mp.setPeerHidden?.(id, on); },
+    update(G, dt){
+      const D = G.d, seeker = D.seekers.includes(selfId()), hiding = G.t < D.hide;
+      if (seeker && hiding){ api.setFoot(1, true); black(`Contando... ${Math.ceil(D.hide - G.t)}`, 'Los demás se están escondiendo en las plazas'); }
+      else { black(null); api.setFoot(seeker ? 1.35 : 1, false); }
+      zone(G, dt, inPlazas, ESC_SPAWN);
+      if (!hiding && seeker && (D.cd -= dt) <= 0){
+        const me = api.state().pos;
+        for (const [id] of G.pl){
+          if (D.seekers.includes(id)) continue;
+          const p = peerPos(id); if (!p) continue;
+          if (Math.hypot(p.x - me.x, p.z - me.z) < 2.6 && Math.abs(p.y - me.y) < 2.2){ D.cd = .5; G.emit({ k: 'found', id }); break; }
+        }
+      }
+      if (G.isHost){
+        const left = G.pl.filter(p => !D.seekers.includes(p[0]));
+        if (!left.length) G.finish(`Ganaron los que buscaban: los encontraron a todos en ${fmtT(G.t - D.hide)}`);
+        else if (G.t > D.hide + D.dur) G.finish(`Ganaron los escondidos: ${left.map(p => p[1]).join(', ')}`);
+      }
+    },
+    onEv(G, e, from){
+      if (e.k === 'found' && G.d.seekers.includes(from) && !G.d.seekers.includes(e.id)){
+        G.d.seekers.push(e.id); G.d.found.push(e.id);
+        big(e.id === selfId() ? '¡TE ENCONTRARON!' : `¡Encontraron a ${G.name(e.id)}!`, e.id === selfId() ? 'Ahora buscás vos también' : '', 1.8); api.sfx('tag');
+      }
+    },
+    onQuit(G, id){ G.d.seekers = G.d.seekers.filter(q => q !== id); if (!G.d.seekers.length && G.pl.length) G.d.seekers.push(G.pl[0][0]); },
+    hud(G){
+      const D = G.d, seeker = D.seekers.includes(selfId()), hiding = G.t < D.hide, left = G.pl.filter(p => !D.seekers.includes(p[0])).length;
+      return `<div class="jb">${hiding ? fmtT(D.hide - G.t) : fmtT(D.hide + D.dur - G.t)}</div>${hiding ? (seeker ? 'Estás contando…' : '¡Escondete!') : (seeker ? 'Buscá (corrés más rápido)' : 'Que no te encuentren')} · quedan ${left} escondidos<div class="jr">${seeker ? '🔎 Buscás' : '🙈 Te escondés'}</div>`;
+    },
+    cleanup(G){ black(null); },
+    hideMap: true,
+  });
+
+  // ================================================================
+  // DERBY DE DEMOLICIÓN en el descampado: todos con un Renault 12, los choques rompen 1,5 veces más. Queda el último con el auto andando.
+  // ================================================================
+  const DERBY_C = [-347.45, 38.56], DERBY_R = 30;
+  let tires = null;
+  function showTires(on){
+    if (on && !tires){
+      const n = Math.round(DERBY_R * 2 * Math.PI / 2.2), geo = new THREE.TorusGeometry(.42, .2, 6, 12).rotateX(Math.PI / 2), m = new THREE.InstancedMesh(geo, lam({ color: '#1c1c1c' }), n * 2), o = new THREE.Object3D();
+      for (let i = 0; i < n; i++) for (let k = 0; k < 2; k++){ const a = i / n * Math.PI * 2; o.position.set(DERBY_C[0] + Math.cos(a) * (DERBY_R + 2), .2 + k * .4, DERBY_C[1] + Math.sin(a) * (DERBY_R + 2)); o.updateMatrix(); m.setMatrixAt(i * 2 + k, o.matrix); }
+      m.castShadow = true; scene.add(m); tires = m;
+    } else if (!on && tires){ scene.remove(tires); tires = null; }
+  }
+  const TEAMC = ['#d62828', '#1d63dc', '#f2c40f', '#2e9a55', '#f76b1c', '#7c3aed', '#f2f4f7', '#181a1e', '#ec4899', '#14b8a6', '#a16207', '#64748b'];
+  DEFS.push({
+    id: 'derby', name: 'Derby de demolición', icon: '💥', color: '#f76b1c', spot: [-358.9, 72.7], min: 2, max: 12, blockE: true,
+    desc: 'Todos con un Renault 12 en el descampado: los choques rompen más y gana el último que quede con el auto andando. Salir del círculo de cubiertas te deja afuera',
+    start(G){
+      const i = G.pl.findIndex(p => p[0] === selfId()), a = i / G.pl.length * Math.PI * 2;
+      const x = DERBY_C[0] + Math.cos(a) * 22, z = DERBY_C[1] + Math.sin(a) * 22;
+      const c = api.takeCar('r12', x, z, Math.atan2(DERBY_C[0] - x, DERBY_C[1] - z));
+      api.repairCar(c); api.setTempPaint(c, TEAMC[i % TEAMC.length]);
+      G.d = { car: c, alive: new Set(G.pl.map(p => p[0])), hp: {}, outT: 0, hpT: 0, dur: 240, dead: false };
+      api.setLock(true); api.setDmg(1.5); showTires(true);
+    },
+    watch(G, on){ showTires(on); },
+    update(G, dt){
+      const D = G.d, c = D.car, st = api.state();
+      if (G.t < 3){ api.setLock(true); if (Math.ceil(3 - G.t) !== D.cnt){ D.cnt = Math.ceil(3 - G.t); big(String(D.cnt), '', .8); api.sfx('count'); } return; }
+      if (!D.go){ D.go = true; api.setLock(false); big('¡A ROMPER!', '', 1); api.sfx('go'); }
+      if (!D.dead){
+        const far = Math.hypot(c.state.x - DERBY_C[0], c.state.z - DERBY_C[1]) > DERBY_R + 4;
+        D.outT = far ? D.outT + dt : 0;
+        if (far){ warnEl.style.display = 'block'; warnEl.textContent = `¡Volvé adentro de las cubiertas! ${Math.max(0, 4 - D.outT).toFixed(1)} s`; } else warnEl.style.display = 'none';
+        if (c.state.broken || c.state.hp <= 0 || D.outT > 4 || !st.driving){ D.dead = true; warnEl.style.display = 'none'; G.emit({ k: 'out' }); }
+        if ((D.hpT += dt) > 1){ D.hpT = 0; G.send({ k: 'hp', hp: Math.round(c.state.hp) }); D.hp[selfId()] = c.state.hp; }
+      }
+      if (G.isHost){
+        if (D.alive.size <= 1 && G.pl.length > 1){ const w = [...D.alive][0]; G.finish(w ? `Ganó ${G.name(w)}, el último con el auto andando` : 'Empate: se rompieron todos'); }
+        else if (G.t > D.dur){ const best = [...D.alive].sort((a, b) => (D.hp[b] || 0) - (D.hp[a] || 0))[0]; G.finish(`Se acabó el tiempo: ganó ${G.name(best)} (le quedaba más auto)`); }
+      }
+    },
+    onEv(G, e, from){
+      if (e.k === 'out' && G.d.alive.has(from)){ G.d.alive.delete(from); big(from === selfId() ? '¡QUEDASTE AFUERA!' : `${G.name(from)} quedó afuera`, `Quedan ${G.d.alive.size}`, 1.8); api.sfx('miss'); }
+      else if (e.k === 'hp') G.d.hp[from] = e.hp;
+    },
+    onQuit(G, id){ G.d.alive.delete(id); },
+    hud(G){ const D = G.d; return `<div class="jb">${fmtT(D.dur - G.t)}</div>Quedan <b>${D.alive.size}</b> de ${G.pl.length}${D.dead ? ' · <b>estás afuera</b>' : ''}<div class="jr">Tu auto: ${Math.round(D.car.state.hp)} %</div>`; },
+    cleanup(G){ showTires(false); api.setTempPaint(G.d.car, null); api.repairCar(G.d.car); warnEl.style.display = 'none'; },
+  });
+
+  // ================================================================
+  // FÚTBOL CON AUTOS en la cancha del Club Rivadavia: pelota gigante, arcos grandes, Kangoos rojas contra azules, 4 minutos.
+  // La pelota la simula el anfitrión y la manda 15 veces por segundo; en las otras compus es un cuerpo que se mueve solo (los autos chocan con ella).
+  // ================================================================
+  const FX0 = 111, FX1 = 181.5, FZ0 = 84, FZ1 = 133, FZC = 108.5, GW = 7, GH = 4.6, GD = 4.5, BR = 1.5;
+  const ballMat = new CANNON.Material('pelota');
+  world.addContactMaterial(new CANNON.ContactMaterial(ballMat, matChassis, { friction: .2, restitution: .7 }));
+  if (matGround) world.addContactMaterial(new CANNON.ContactMaterial(ballMat, matGround, { friction: .4, restitution: .62 }));
+  const ballTex = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d');
+    x.fillStyle = '#f4f4f4'; x.fillRect(0, 0, 256, 128); x.fillStyle = '#e0453a';
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++){ const px = i * 44 + (j % 2) * 22 + 8, py = j * 44 + 18; x.beginPath(); for (let k = 0; k < 5; k++){ const a = k / 5 * Math.PI * 2; x.lineTo(px + Math.cos(a) * 11, py + Math.sin(a) * 11); } x.fill(); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  let fut = null;   // { ball, mesh, walls, goals }
+  function futBuild(host){
+    const ball = new CANNON.Body({ mass: host ? 55 : 0, type: host ? CANNON.Body.DYNAMIC : CANNON.Body.KINEMATIC, material: ballMat, linearDamping: .14, angularDamping: .3 });
+    ball.addShape(new CANNON.Sphere(BR)); ball.position.set((FX0 + FX1) / 2, 4, FZC); ball.collisionFilterGroup = 8; ball.kind = 'pelota'; world.addBody(ball);
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(BR, 24, 16), lam({ map: ballTex })); mesh.castShadow = true; scene.add(mesh);
+    const walls = [], wall = (x0, x1, y0, y1, z0, z1) => { const b = new CANNON.Body({ mass: 0 }); b.addShape(new CANNON.Box(new CANNON.Vec3((x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2))); b.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); b.collisionFilterGroup = 4; b.collisionFilterMask = 8; world.addBody(b); walls.push(b); };
+    const H = 9;
+    wall(FX0 - GD, FX1 + GD, 0, H, FZ0 - 1, FZ0); wall(FX0 - GD, FX1 + GD, 0, H, FZ1, FZ1 + 1);
+    for (const [x, s] of [[FX0, -1], [FX1, 1]]){
+      wall(x - .5, x + .5, 0, H, FZ0, FZC - GW); wall(x - .5, x + .5, 0, H, FZC + GW, FZ1); wall(x - .5, x + .5, GH, H, FZC - GW, FZC + GW);
+      const xb = x + s * GD; wall(Math.min(x, xb), Math.max(x, xb), GH, GH + .4, FZC - GW, FZC + GW);
+      wall(xb - .5, xb + .5, 0, GH, FZC - GW, FZC + GW);
+      wall(Math.min(x, xb), Math.max(x, xb), 0, GH, FZC - GW - .5, FZC - GW); wall(Math.min(x, xb), Math.max(x, xb), 0, GH, FZC + GW, FZC + GW + .5);
+    }
+    // arcos grandes: palos, travesaño y red
+    const goals = new THREE.Group(), white = lam({ color: '#ffffff' }), net = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .22, side: THREE.DoubleSide, depthWrite: false });
+    for (const [x, s, col] of [[FX0, -1, '#e0453a'], [FX1, 1, '#3d8bfd']]){
+      for (const z of [FZC - GW, FZC + GW]){ const p = new THREE.Mesh(new THREE.CylinderGeometry(.18, .18, GH, 10), white); p.position.set(x, GH / 2, z); goals.add(p); }
+      const cb = new THREE.Mesh(new THREE.CylinderGeometry(.18, .18, GW * 2, 10).rotateX(Math.PI / 2), white); cb.position.set(x, GH, FZC); goals.add(cb);
+      const back = new THREE.Mesh(new THREE.PlaneGeometry(GW * 2, GH).rotateY(Math.PI / 2), net); back.position.set(x + s * GD, GH / 2, FZC); goals.add(back);
+      const top = new THREE.Mesh(new THREE.PlaneGeometry(GD, GW * 2).rotateX(Math.PI / 2), net); top.position.set(x + s * GD / 2, GH, FZC); goals.add(top);
+      for (const z of [FZC - GW, FZC + GW]){ const sd = new THREE.Mesh(new THREE.PlaneGeometry(GD, GH), net); sd.position.set(x + s * GD / 2, GH / 2, z); goals.add(sd); }
+      const band = new THREE.Mesh(new THREE.BoxGeometry(.3, .3, GW * 2), lam({ color: col })); band.position.set(x, GH + .3, FZC); goals.add(band);
+    }
+    scene.add(goals);
+    fut = { ball, mesh, walls, goals, host, tgt: null, sendT: 0 };
+  }
+  function futClear(){ if (!fut) return; world.removeBody(fut.ball); for (const w of fut.walls) world.removeBody(w); scene.remove(fut.mesh); scene.remove(fut.goals); fut = null; }
+  function futSlot(G){
+    const i = G.pl.findIndex(p => p[0] === selfId()), team = i % 2, k = Math.floor(i / 2), n = Math.ceil((G.pl.length - team) / 2);
+    const x = team ? FX1 - 14 - (k % 2) * 6 : FX0 + 14 + (k % 2) * 6, z = FZC + (k - (n - 1) / 2) * 9;
+    return { x, z, h: team ? -Math.PI / 2 : Math.PI / 2, team };
+  }
+  function futKickoff(G){
+    const s = futSlot(G); api.placeCar(G.d.car, s.x, s.z, s.h); G.d.lockT = G.t + 2.5; api.setLock(true);
+    if (fut && fut.host){ fut.ball.position.set((FX0 + FX1) / 2, 3, FZC); fut.ball.velocity.setZero(); fut.ball.angularVelocity.setZero(); }
+  }
+  DEFS.push({
+    id: 'futbol', name: 'Fútbol con autos', icon: '⚽', color: '#3d8bfd', spot: [146.25, 90], min: 1, max: 8, blockE: true,
+    desc: 'Kangoos rojas contra azules en la cancha del Club Rivadavia, con una pelota gigante y arcos grandes. 4 minutos; con turbo se pega más fuerte',
+    start(G){
+      const s = futSlot(G), c = api.takeCar('kangoo', s.x, s.z, s.h);
+      api.repairCar(c); api.setTempPaint(c, s.team ? '#1d63dc' : '#d62828'); c.state.nitro = 1;
+      G.d = { car: c, sc: [0, 0], dur: 240, lockT: 3, team: s.team, goalT: -1 };
+      api.setLock(true); futBuild(G.isHost);
+    },
+    update(G, dt){
+      const D = G.d;
+      if (G.t < D.lockT){ api.setLock(true); const n = Math.ceil(D.lockT - G.t); if (n !== D.cnt){ D.cnt = n; big(String(n), '', .7); api.sfx('count'); } }
+      else if (D.cnt){ D.cnt = 0; api.setLock(false); big('¡YA!', '', .7); api.sfx('go'); }
+      if (D.car.state.broken) api.repairCar(D.car);
+      if (!fut) return;
+      const b = fut.ball;
+      if (fut.host){
+        // el anfitrión manda la pelota y cuenta los goles
+        if ((fut.sendT += dt) > 1 / 15){ fut.sendT = 0; G.send({ k: 'b', p: [b.position.x, b.position.y, b.position.z].map(v => +v.toFixed(2)), v: [b.velocity.x, b.velocity.y, b.velocity.z].map(v => +v.toFixed(2)) }); }
+        if (D.goalT < 0){
+          const inMouth = Math.abs(b.position.z - FZC) < GW && b.position.y < GH;
+          if (inMouth && b.position.x < FX0 - BR) G.emit({ k: 'goal', team: 1 });
+          else if (inMouth && b.position.x > FX1 + BR) G.emit({ k: 'goal', team: 0 });
+        }
+        if (b.position.y < -5 || b.position.x < FX0 - 20 || b.position.x > FX1 + 20 || b.position.z < FZ0 - 20 || b.position.z > FZ1 + 20){ b.position.set((FX0 + FX1) / 2, 4, FZC); b.velocity.setZero(); }
+        if (G.t > D.dur && D.goalT < 0){ const [a, c] = D.sc; G.finish(a === c ? `Empate ${a} a ${c}` : `Ganaron los ${a > c ? 'rojos' : 'azules'} ${Math.max(a, c)} a ${Math.min(a, c)}`); }
+      } else if (fut.tgt){
+        // en las demás compus la pelota sigue lo que manda el anfitrión (con un poquito de predicción)
+        const T = fut.tgt, age = Math.min(.25, (performance.now() - T.at) / 1000), k = 1 - Math.exp(-14 * dt);
+        b.position.x += (T.p[0] + T.v[0] * age - b.position.x) * k; b.position.y += (Math.max(BR, T.p[1] + T.v[1] * age) - b.position.y) * k; b.position.z += (T.p[2] + T.v[2] * age - b.position.z) * k;
+        b.velocity.set(T.v[0], T.v[1], T.v[2]);
+      }
+      fut.mesh.position.copy(b.position);
+      const sp = Math.hypot(b.velocity.x, b.velocity.z); if (sp > .1){ fut.mesh.rotation.z -= b.velocity.x * dt / BR; fut.mesh.rotation.x += b.velocity.z * dt / BR; }
+      if (D.goalT >= 0 && G.t > D.goalT){ D.goalT = -1; futKickoff(G); }
+    },
+    onEv(G, e, from){
+      const D = G.d;
+      if (e.k === 'b' && fut && !fut.host) fut.tgt = { p: e.p, v: e.v, at: performance.now() };
+      else if (e.k === 'goal' && D.goalT < 0 && from === G.host){
+        D.sc[e.team]++; D.goalT = G.t + 3;
+        big(e.team === D.team ? '¡GOOOL!' : 'Gol de ellos', `🔴 ${D.sc[0]} - ${D.sc[1]} 🔵`, 2.6); api.sfx(e.team === D.team ? 'goal' : 'miss');
+      }
+    },
+    onQuit(G){ if (fut && G.isHost && !fut.host){ futClear(); futBuild(true); } },
+    hud(G){ const D = G.d; return `<div class="jb"><span style="color:#ff6b5e">${D.sc[0]}</span> - <span style="color:#6aa8ff">${D.sc[1]}</span></div>${fmtT(D.dur - G.t)} · jugás para los <b style="color:${D.team ? '#6aa8ff' : '#ff6b5e'}">${D.team ? 'azules' : 'rojos'}</b> (atacás el arco ${D.team ? 'rojo' : 'azul'})`; },
+    cleanup(G){ futClear(); api.setTempPaint(G.d.car, null); },
+  });
+
+  // ================================================================
+  // CARRERA A PIE (con bunnyhop) alrededor de la plaza de la Iglesia: 3 vueltas, aros en las esquinas y a mitad de cuadra.
+  // ================================================================
+  const PIE_CPS = [[-30, -332], [-11, -332], [-11, -290], [-11, -248], [-51, -248], [-92, -248], [-92, -290], [-92, -332], [-60, -332]];
+  const PIE_LAPS = 3;
+  const PIE_BEST = () => +(localStorage.getItem('peyrano-pie-best') || 0);
+  const pieRings = [0, 1].map(i => { const m = new THREE.Mesh(new THREE.TorusGeometry(3.2, .16, 8, 40, Math.PI), new THREE.MeshBasicMaterial({ color: i ? 0xbfe8ff : 0x5ec8ff, transparent: true, opacity: i ? .3 : .75, depthWrite: false })); m.visible = false; scene.add(m); return m; });
+  function placeRing(m, k){
+    if (k == null){ m.visible = false; return; }
+    const a = PIE_CPS[k % PIE_CPS.length], b = PIE_CPS[(k + PIE_CPS.length - 1) % PIE_CPS.length];
+    m.visible = true; m.position.set(a[0], .1, a[1]); m.rotation.y = Math.atan2(a[0] - b[0], a[1] - b[1]);
+    m.material.color.set(k === PIE_CPS.length * PIE_LAPS - 1 ? 0xffffff : (m === pieRings[0] ? 0x5ec8ff : 0xbfe8ff));
+  }
+  DEFS.push({
+    id: 'pie', name: 'Carrera a pie', icon: '🐇', color: '#5ec8ff', spot: [-52, -370], min: 1, max: 12, blockE: true,
+    desc: '3 vueltas corriendo alrededor de la plaza de la Iglesia, pasando por todos los aros. Usá el bunnyhop (saltá apenas tocás el piso) para ir más rápido',
+    start(G){
+      const i = G.pl.findIndex(p => p[0] === selfId());
+      api.place(-66 - Math.floor(i / 3) * 2.5, -332 + (i % 3 - 1) * 2.2, Math.PI / 2);
+      G.d = { cp: 0, done: {}, prog: {}, fin: null, t0: 3, firstT: 0 };
+    },
+    update(G, dt){
+      const D = G.d, total = PIE_CPS.length * PIE_LAPS;
+      if (G.t < D.t0){ api.setFoot(1, true); const n = Math.ceil(D.t0 - G.t); if (n !== D.cnt){ D.cnt = n; big(String(n), '', .7); api.sfx('count'); } }
+      else if (D.cnt){ D.cnt = 0; api.setFoot(1, false); big('¡YA!', '', .7); api.sfx('go'); }
+      if (D.fin == null && G.t >= D.t0){
+        const p = api.state().pos, c = PIE_CPS[D.cp % PIE_CPS.length];
+        if (Math.hypot(p.x - c[0], p.z - c[1]) < 4.5){
+          D.cp++; api.sfx('cp'); G.send({ k: 'cp', n: D.cp }); D.prog[selfId()] = D.cp;
+          if (D.cp >= total){ D.fin = (G.t - D.t0) * 1000; G.emit({ k: 'fin', ms: Math.round(D.fin) }); if (!PIE_BEST() || D.fin < PIE_BEST()) localStorage.setItem('peyrano-pie-best', String(Math.round(D.fin))); }
+        }
+      }
+      placeRing(pieRings[0], D.fin == null ? D.cp : null); placeRing(pieRings[1], D.fin == null && D.cp + 1 < total ? D.cp + 1 : null);
+      if (G.isHost){
+        const n = Object.keys(D.done).length;
+        if (n && (n >= G.pl.length || G.t - D.firstT > 45)) G.finish('Llegaron: ' + Object.entries(D.done).sort((a, b) => a[1] - b[1]).map(([id, ms], i) => `${i + 1}. ${G.name(id)} ${fmtMs(ms)}`).join(' · '));
+        else if (G.t > 420) G.finish('Se acabó el tiempo');
+      }
+    },
+    onEv(G, e, from){
+      if (e.k === 'cp') G.d.prog[from] = e.n;
+      else if (e.k === 'fin' && !(from in G.d.done)){ if (!Object.keys(G.d.done).length) G.d.firstT = G.t; G.d.done[from] = e.ms; G.d.prog[from] = PIE_CPS.length * PIE_LAPS; big(from === selfId() ? `¡LLEGASTE! ${fmtMs(e.ms)}` : `${G.name(from)} llegó`, from === selfId() ? `Puesto ${Object.keys(G.d.done).length}` : fmtMs(e.ms), 2.2); api.sfx('fin'); }
+    },
+    hud(G){
+      const D = G.d, total = PIE_CPS.length * PIE_LAPS, lap = Math.min(PIE_LAPS, Math.floor(D.cp / PIE_CPS.length) + 1);
+      const order = G.pl.map(([id, n]) => [n, id in D.done ? 1e9 - D.done[id] : (D.prog[id] || 0)]).sort((a, b) => b[1] - a[1]);
+      const pos = order.findIndex(o => o[0] === G.name(selfId())) + 1;
+      return `<div class="jb">${D.fin != null ? fmtMs(D.fin) : fmtMs(Math.max(0, G.t - D.t0) * 1000)}</div>Vuelta ${lap}/${PIE_LAPS} · control ${D.cp % PIE_CPS.length}/${PIE_CPS.length} · puesto ${pos}/${G.pl.length}${PIE_BEST() ? `<div class="jr">Tu récord: ${fmtMs(PIE_BEST())}</div>` : ''}`;
+    },
+    cleanup(){ for (const r of pieRings) r.visible = false; },
+  });
+
+  // ================================================================
+  // RESCATE EN HELICÓPTERO: 6 tramos contra reloj (cargar y entregar) aterrizando en canchas y campos. Puntos por el tiempo que sobra.
+  // ================================================================
+  const SPOTS = [['la cancha del Polideportivo', -290, 455], ['la cancha del Club Rivadavia', 146, 108.5], ['el descampado', -347, 39], ['el campo de la cava', 540, -175], ['las lomadas del norte', -110, 700], ['el campo de las rampas', 112, -740], ['el campo de la chacra', -520, 160]];
+  const beam = (() => { const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: 0xffe14a, map: glowTex, transparent: true, opacity: .5, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 90, 32, 1, true), m); c.position.y = 45; c.rotation.x = Math.PI; g.add(c);
+    const r = new THREE.Mesh(new THREE.RingGeometry(12, 14, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffe14a, transparent: true, opacity: .8, depthWrite: false, side: THREE.DoubleSide })); r.position.y = .15; g.add(r);
+    g.visible = false; scene.add(g); return { g, m, r }; })();
+  const RESC_BEST = () => +(localStorage.getItem('peyrano-rescate-best') || 0);
+  DEFS.push({
+    id: 'rescate', name: 'Rescate en helicóptero', icon: '🚁', color: '#ffe14a', spot: [80, -690], min: 1, max: 1, solo: true, blockE: true,
+    desc: 'Agarrás el helicóptero y tenés que cargar y entregar paquetes aterrizando en canchas y campos del pueblo, contra reloj. Si se rompe el helicóptero, perdés',
+    start(G){
+      api.startHeli(92, -702, Math.PI);
+      const r = rng(G.seed), legs = []; let prev = -1;
+      for (let i = 0; i < 6; i++){ let k; do { k = Math.floor(r() * SPOTS.length); } while (k === prev); legs.push(k); prev = k; }
+      G.d = { legs, i: 0, hold: 0, score: 0, from: [92, -702] };
+      G.d.left = this.legTime(G.d.from, SPOTS[legs[0]]);
+    },
+    legTime(a, s){ return Math.round(Math.hypot(s[1] - a[0], s[2] - a[1]) / 20 + 35); },
+    update(G, dt){
+      const D = G.d; if (D.done) return;
+      const s = SPOTS[D.legs[D.i]], st = api.state(), h = st.heli, pick = D.i % 2 === 0;
+      beam.g.visible = true; beam.g.position.set(s[1], 0, s[2]); beam.m.color.set(pick ? 0xffe14a : 0x3fd16a); beam.r.material.color.set(pick ? 0xffe14a : 0x3fd16a);
+      D.left -= dt;
+      const d = Math.hypot(h.x - s[1], h.z - s[2]);
+      if (st.flying && h.grounded && d < 14){ D.hold += dt; if (D.hold > 1.5){
+        D.hold = 0; D.score += Math.max(0, Math.ceil(D.left)) * 10 + 50; api.sfx('cp');
+        big(pick ? '📦 ¡Paquete cargado!' : '✅ ¡Entregado!', `+${Math.max(0, Math.ceil(D.left)) * 10 + 50} puntos`, 1.8);
+        D.from = [s[1], s[2]]; D.i++;
+        if (D.i >= D.legs.length){ D.done = true; beam.g.visible = false; if (D.score > RESC_BEST()) localStorage.setItem('peyrano-rescate-best', String(D.score)); G.emit({ k: 'res', ok: 1, score: D.score }); G.finish(`${G.name(selfId())} completó el rescate con ${D.score} puntos`); return; }
+        D.left = this.legTime(D.from, SPOTS[D.legs[D.i]]);
+      } } else D.hold = 0;
+      if (D.left <= 0 || h.broken || (!st.flying && G.t > 2 && (D.offT = (D.offT || 0) + dt) > 10)){
+        D.done = true; beam.g.visible = false; if (D.score > RESC_BEST()) localStorage.setItem('peyrano-rescate-best', String(D.score));
+        G.finish(`${G.name(selfId())} hizo ${D.score} puntos (${h.broken ? 'se rompió el helicóptero' : D.left <= 0 ? 'se le acabó el tiempo' : 'se bajó'})`); return;
+      }
+      if (st.flying) D.offT = 0;
+      // flecha hacia el objetivo, relativa a la cámara
+      const ang = Math.atan2(s[1] - h.x, s[2] - h.z) - (api.camYaw() + Math.PI);
+      arrowEl.style.display = 'block'; arrowEl.style.transform = `translateX(-50%) rotate(${-ang}rad)`;
+    },
+    hud(G){
+      const D = G.d; if (D.done) return 'Terminado';
+      const s = SPOTS[D.legs[D.i]], h = api.state().heli, d = Math.round(Math.hypot(h.x - s[1], h.z - s[2]));
+      return `<div class="jb">${fmtT(D.left)}</div>${D.i % 2 === 0 ? '📦 Cargá el paquete en' : '🏁 Entregalo en'} <b>${s[0]}</b> · ${d} m<div class="jr">Tramo ${D.i + 1}/6 · ${D.score} puntos${RESC_BEST() ? ` · récord ${RESC_BEST()}` : ''}${D.hold > 0 ? ' · aterrizando…' : ''}</div>`;
+    },
+    cleanup(){ beam.g.visible = false; arrowEl.style.display = 'none'; },
+  });
+
+  // ---------- círculos de cada juego ----------
+  for (const d of DEFS) d.circle = makeCircle(d.spot[0], d.spot[1], d.color, `${d.icon} ${d.name.toUpperCase()}`);
+
+  // ---------- loop ----------
+  let anim = 0, hudT = 0;
+  function update(dt){
+    anim += dt;
+    if (bigT > 0){ bigT -= dt; if (bigT <= 0) bigEl.style.display = 'none'; }
+    const online = mp.connected, now = performance.now();
+    for (const k in busy) if (now - busy[k].t > 60000 && !(M && M.def.id === k)) delete busy[k];
+    for (const d of DEFS){
+      d.circle.g.visible = !M && !busy[d.id] && (online || d.min <= 1);
+      if (d.circle.g.visible) d.circle.ringM.opacity = .6 + .35 * Math.sin(anim * 3);
+    }
+    for (const [m, w] of watch) w.t += dt;
+    if (!M) return;
+    M.t += dt;
+    if (M.isHost && (M.hbT = (M.hbT || 0) + dt) > 15){ M.hbT = 0; send({ k: 'hb', m: M.m, g: M.def.id }); }
+    checkDrops(dt);
+    if (!M) return;
+    M.def.update(M, dt);
+    if (!M) return;
+    if ((hudT += dt) > .15){ hudT = 0; hudEl.style.display = 'block'; hudEl.innerHTML = `<div class="jt">${M.def.icon} ${esc(M.def.name.toUpperCase())} · Q: abandonar</div>${M.def.hud(M)}`; }
+  }
+  function prompt(){
+    if (M) return '';
+    const d = inCircleOf(); if (!d) return '';
+    const n = 1 + (d.max === 1 ? 0 : others(d).length);
+    if (n < d.min) return `${d.icon} ${d.name}: hacen falta ${d.min} jugadores en el círculo (hay ${n})`;
+    return `E: jugar ${d.name}${d.max === 1 || n === 1 ? '' : ` con los ${n} del círculo`} · ${d.desc}`;
+  }
+  // puntos extra en el mapa (la mancha en rojo) y si hay que esconder a los demás del mapa
+  function mapDots(){ return M && M.def.mapDots ? M.def.mapDots(M) : []; }
+
+  return {
+    update, onNet, tryStart, quit, prompt, mapDots, results, DEFS,
+    get playing(){ return !!M; },
+    get blocksE(){ return !!(M && M.def.blockE); },
+    get current(){ return M ? M.def.id : ''; },
+    isBusy: id => !!busy[id] || (M && M.def.id === id),
+  };
+}

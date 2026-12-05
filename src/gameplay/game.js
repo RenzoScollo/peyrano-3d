@@ -5,6 +5,8 @@ import { createAudioEngine } from './audio.js';
 import { createMultiplayer } from './multiplayer.js';
 import { createRaces } from './races.js';
 import { createPenales } from './penales.js';
+import { createJuegos } from './juegos.js';
+import { createSocial } from './social.js';
 export function startGame(ctx) {
   const {
     AB, AGUA_POLY, CELL, COMISARIA_POLY, G, MX, MZ, PLAZA_INM, PUMPS, REAL_BUILDINGS, ROAD_Y, S, SPAWN, THREE, TX0, TX1, TZ0, TZ1, W, abToLatLon, addCol, anims, balls, bikeWheels, boxIn, bx, camera, canvas, carHash, crowns, cylIn, darks, flat, group, hash, hk, inPlaza, inRailZone, inTownBox, lam, ledHeads, makeCar, mapFields, mapLabels, mapRects, mapRoads, mapStreetNames, palmCrowns, palmTrunks, pointOnRoad, poleIn, poles, renderer, roadLayer, roofs, scene, segs, signIn, sleepers, streetAt, sun, trims, trunks, updateSun, walkHash, walls
@@ -264,6 +266,8 @@ function setCurrent(c){
 }
 let driving = false, flying = false, riding = null;
 let races = null, raceLock = false;   // carreras online (races.js): durante la cuenta regresiva el auto queda frenado
+let juegos = null, social = null;   // minijuegos (juegos.js) y plaza: gestos, mate, truco y cartel (social.js)
+let footMult = 1, footLock = false, dmgMult = 1, sitting = false;   // los minijuegos cambian la velocidad a pie, congelan al que cuenta y hacen los choques más dañinos
 let pen = null;   // penales en las canchas (penales.js)
 let paintOpen = false, openPaintMenu = () => {}, closePaintMenu = () => {};
 const PAINT_SAVED = (() => { try { return JSON.parse(localStorage.getItem('peyrano-paints') || '{}'); } catch (e) { return {}; } })();
@@ -906,7 +910,7 @@ function setCarColor(target, hex){
 }
 function damageCar(d, target = cur){
   if (!target || d <= 0 || (ADMIN.on && ADMIN.inf)) return;
-  target.state.hp = Math.max(0, target.state.hp - d * target.def.dmg);
+  target.state.hp = Math.max(0, target.state.hp - d * target.def.dmg * dmgMult);
   refreshCarPaint(target);
   if (target.state.hp <= 0) target.state.broken = true;
 }
@@ -1193,6 +1197,7 @@ const mp = createMultiplayer({
   onRemoteExplode: (x, y, z) => explodeAt(x, y, z, false),
   onRace: (e, id) => races?.onNet(e, id),
   onPen: (e, id) => pen?.onNet(e, id),
+  onJuego: (e, id) => { juegos?.onNet(e, id); social?.onNet(e, id); },
   isGhost: id => !!races?.isGhost(id),
   ghostLook: id => !!races?.ghostLook(id),
   // autos estacionados (los que nadie maneja): los ven todos los de la sala; durante una carrera son fantasmas
@@ -1433,7 +1438,18 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape' && document.pointerLockElement !== canvas){ openPause(); return; }
   if (e.code === 'KeyT' && !e.repeat && mp.connected){ e.preventDefault(); mp.openChat(); return; }
   if (e.code === 'KeyC' && !e.repeat && (driving || flying) && !races?.racing){ e.preventDefault(); openPaintMenu(); return; }
-  keys[e.code] = true; if (e.code === 'KeyM') toggleBig(); if (e.code === 'KeyQ' && !e.repeat && pen?.playing) pen.quit(); if (e.code === 'KeyE' && !e.repeat){ if (pen?.playing || pen?.tryStart()) {} else if (!toggleComuna()) toggleVehicle(); } if (e.code === 'Space') e.preventDefault(); });
+  keys[e.code] = true; if (e.code === 'KeyM') toggleBig();
+  if (e.code === 'KeyQ' && !e.repeat){ if (juegos?.playing) juegos.quit(); else if (social?.keyQ()) {} else if (pen?.playing) pen.quit(); }
+  if (e.code === 'KeyE' && !e.repeat){
+    if (juegos?.playing) {}   // durante un minijuego no te subís ni te bajás de nada
+    else if (juegos?.tryStart() || social?.keyE()) {}
+    else if (pen?.playing || pen?.tryStart()) {}
+    else if (!toggleComuna()) toggleVehicle();
+  }
+  // gestos a pie (1 saludar · 2 festejar · 3 señalar · 4 aplaudir · 5 reírse) y bocina que escuchan todos
+  if (/^Digit[1-5]$/.test(e.code) && !e.repeat && !bigOpen && !driving && !flying && !riding && !rag.active && !races?.inCircle) social?.emote(+e.code[5]);
+  if (e.code === 'KeyH' && !e.repeat && driving && cur && !car.broken) mp.broadcastSfx?.('horn', pos.x, pos.z);
+  if (e.code === 'Space') e.preventDefault(); });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 let dragging = false;
@@ -1455,11 +1471,11 @@ const lerpAngle = (a, b, t) => { let d = ((b - a + Math.PI) % (Math.PI*2) + Math
 
 function updateFoot(dt){
   const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
-  const mz = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
-  const mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+  const mz = footLock ? 0 : (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
+  const mx = footLock ? 0 : (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
   let dx = fx * mz + rx * mx, dz = fz * mz + rz * mx; const l = Math.hypot(dx, dz);
   const run = keys.ShiftLeft || keys.ShiftRight, fly = ADMIN.on && ADMIN.fly;
-  const sp = ADMIN.on ? ADMIN.speed * (run ? 3 : 1) : (run ? 11 : 4.5);
+  const sp = ADMIN.on ? ADMIN.speed * (run ? 3 : 1) : (run ? 11 : 4.5) * footMult;
   let tx = 0, tz = 0;
   if (l > 0){ dx /= l; dz /= l; tx = dx * sp; tz = dz * sp; facing = lerpAngle(facing, Math.atan2(dx, dz), 1 - Math.exp(-12 * dt)); }
   // BUNNYHOP: en el aire se conserva la velocidad (las teclas solo doblan la dirección); si saltás apenas tocás el piso
@@ -1484,7 +1500,7 @@ function updateFoot(dt){
     vy = ((keys.Space ? 1 : 0) - (keys.KeyC || keys.ControlLeft ? 1 : 0)) * sp * .6;
     pos.y = Math.max(gy, pos.y + vy * dt); onGround = pos.y <= gy + .02;
   } else {
-    if (keys.Space && onGround){
+    if (keys.Space && onGround && !footLock){
       vy = 6.5; onGround = false;
       audio.playJump();
       const hv = Math.hypot(vel.x, vel.y);
@@ -1519,6 +1535,7 @@ function updateFoot(dt){
   P.armL.rotation.x = onGround ? -sw * .8 : -2.4; P.armR.rotation.x = onGround ? sw * .8 : -2.4;
   P.g.position.set(pos.x, pos.y + (onGround ? Math.abs(Math.cos(phase)) * amp * .08 : 0), pos.z);
   P.g.rotation.y = facing;
+  if (sitting && speed < .5){ P.legL.rotation.x = P.legR.rotation.x = -1.45; P.armL.rotation.x = P.armR.rotation.x = -.5; P.g.position.y = pos.y - .36; }   // ronda de mate / truco
 
   // Atropello → ragdoll al ser chocado a pie por un vehículo en movimiento (propio o de otro jugador)
   if (rag.cd <= 0 && !(ADMIN.on && ADMIN.noclip)){
@@ -1555,6 +1572,8 @@ function update(dt){
   mp.update(dt, clock.elapsedTime);
   races?.update(dt);
   pen?.update(dt);
+  juegos?.update(dt);
+  social?.update(dt);
   let ridePeer = null;
   if (riding){
     ridePeer = mp.getPeer(riding.peerId);
@@ -1574,9 +1593,11 @@ function update(dt){
   else if (driving || flying || riding) bhopHud.style.display = 'none';
   else if (pen?.controls()) pen.foot(dt, keys);
   else updateFoot(dt);
+  social?.applyLocal(P, dt, !driving && !flying && !riding && !rag.active);
   updateFx(dt);
   const footPrompt = () => {
-    if (pen?.playing) return '';
+    if (pen?.playing || juegos?.playing) return '';
+    { const jp = juegos?.prompt() || social?.prompt(); if (jp) return jp; }
     { const pp = pen?.prompt(); if (pp) return pp; }
     if (nearComunaOut()) return 'E: entrar a la Comuna de Peyrano';
     if (nearComunaIn()) return 'E: salir de la Comuna (volver a la plaza)';
@@ -1953,7 +1974,7 @@ function drawMini(){
     mc.fillStyle = '#38bdf8'; mc.strokeStyle = '#fff'; mc.lineWidth = 2;
     mc.beginPath(); mc.arc(hx, hz, 5.5, 0, Math.PI * 2); mc.fill(); mc.stroke();
   }
-  for (const rm of mp.getRemoteMarkers()){
+  for (const rm of mp.getRemoteMarkers(true)){
     let rx = (rm.x - pos.x) / OSC, rz = (rm.z - pos.z) / OSC; const l = Math.hypot(rx, rz);
     if (l > 88){ rx *= 88 / l; rz *= 88 / l; }
     mc.fillStyle = rm.color; mc.strokeStyle = '#fff'; mc.lineWidth = 2;
@@ -1961,6 +1982,7 @@ function drawMini(){
   }
   races?.drawMini(mc, (x, z) => [(x - pos.x) / OSC, (z - pos.z) / OSC], 1);      // recorrido de la carrera y aros
   races?.drawMarkers(mc, (x, z) => [(x - pos.x) / OSC, (z - pos.z) / OSC], 1);   // círculos de las carreras (solo online)
+  for (const [x, z, col] of juegos?.mapDots() || []){ let rx = (x - pos.x) / OSC, rz = (z - pos.z) / OSC; const l = Math.hypot(rx, rz); if (l > 88){ rx *= 88 / l; rz *= 88 / l; } mc.fillStyle = col; mc.strokeStyle = "#000"; mc.lineWidth = 2; mc.beginPath(); mc.arc(rx, rz, 8, 0, Math.PI * 2); mc.fill(); mc.stroke(); }
   drawArrow(mc, 0, 0, 9);
   mc.restore();
 }
@@ -1985,6 +2007,21 @@ addEventListener('mousemove', e => {
 });
 addEventListener('mouseup', () => { if (bigDrag){ bigDrag = false; big.style.cursor = 'grab'; } });
 big.addEventListener('dblclick', () => { bigZoom = 1; bigPanX = 0; bigPanY = 0; });
+// armar una carrera propia: con el editor prendido (K), cada click marca un punto del recorrido
+big.addEventListener('click', e => {
+  if (!races?.editor.on || bigDragged || !bigM) return;
+  const r = big.getBoundingClientRect(), px = (e.clientX - r.left) * big.width / r.width, py = (e.clientY - r.top) * big.height / r.height;
+  const p = bigM.inverse().transformPoint(new DOMPoint(px, py));
+  races.editor.add(p.x * OSC, p.y * OSC);
+});
+addEventListener('keydown', e => {
+  if (!bigOpen || !races || mp.chatOpen) return;
+  if (e.code === 'KeyK' && !e.repeat){ races.editor.toggle(); return; }
+  if (!races.editor.on) return;
+  if (e.code === 'Backspace'){ e.preventDefault(); races.editor.undo(); }
+  else if (e.code === 'Enter'){ e.preventDefault(); if (races.editor.publish()) toggleBig(); }
+  else { const d = /^Digit([1-4])$/.exec(e.code); if (d) races.editor.setCar(+d[1] - 1); }
+});
 const BIG_MAIN_STREETS = new Set(['Av. Centenario', 'Bv. Lavalle', 'Bv. Independencia', 'Bv. Gálvez', 'Bv. Ferrocarril', 'Chacabuco', 'Acceso a Peyrano']);
 const BIG_MAIN_PLACES = new Set(['Plaza Colón', 'Estación', 'Polideportivo', 'Club Rivadavia', 'Cementerio', 'Shell']);
 function drawBig(){
@@ -1999,12 +2036,14 @@ function drawBig(){
     bc.fillStyle = c === cur ? '#e0302a' : '#f2c21b'; bc.fillRect(c.state.x / OSC - 6 / k, c.state.z / OSC - 6 / k, 12 / k, 12 / k);
   }
   if (!flying && heli.spawned){ bc.fillStyle = '#38bdf8'; bc.beginPath(); bc.arc(heli.x / OSC, heli.z / OSC, 7 / k, 0, Math.PI * 2); bc.fill(); }
-  for (const rm of mp.getRemoteMarkers()){
+  for (const rm of mp.getRemoteMarkers(true)){
     bc.fillStyle = rm.color; bc.strokeStyle = '#fff'; bc.lineWidth = 2 / k;
     bc.beginPath(); bc.arc(rm.x / OSC, rm.z / OSC, 7.5 / k, 0, Math.PI * 2); bc.fill(); bc.stroke();
   }
   races?.drawMini(bc, (x, z) => [x / OSC, z / OSC], 1 / k);
   races?.drawMarkers(bc, (x, z) => [x / OSC, z / OSC], 1 / k);
+  for (const [x, z, col] of juegos?.mapDots() || []){ bc.fillStyle = col; bc.strokeStyle = '#000'; bc.lineWidth = 2 / k; bc.beginPath(); bc.arc(x / OSC, z / OSC, 10 / k, 0, Math.PI * 2); bc.fill(); bc.stroke(); }
+  races?.editor.draw(bc, (x, z) => [x / OSC, z / OSC], 1 / k);
   drawArrow(bc, pos.x / OSC, pos.z / OSC, 10 / k);
   const M = bc.getTransform(); bigM = M;
   bc.restore();
@@ -2034,7 +2073,8 @@ function drawBig(){
     bc.fillStyle = '#222'; bc.fillText(t, p.x, p.y);
   }
   // Barra de ayuda del zoom
-  const hint = `Rueda: zoom (${bigZoom.toFixed(1)}x) · Arrastrar: mover · Doble click: reiniciar`;
+  const hint = races?.editor.on ? races.editor.status() : `Rueda: zoom (${bigZoom.toFixed(1)}x) · Arrastrar: mover · Doble click: reiniciar · K: armar tu carrera`;
+  if (races?.editor.on && races.editor.msg){ bc.font = '600 12px system-ui, sans-serif'; const mw = bc.measureText(races.editor.msg).width + 18; bc.fillStyle = 'rgba(120,20,80,.85)'; bc.fillRect(s/2 - mw/2, s - 40, mw, 26); bc.fillStyle = '#fff'; bc.fillText(races.editor.msg, s/2, s - 27); }
   bc.font = '600 11px system-ui, sans-serif';
   const hw = bc.measureText(hint).width + 18;
   bc.fillStyle = 'rgba(0,0,0,.62)'; bc.fillRect(s/2 - hw/2, 10, hw, 24);
@@ -2287,7 +2327,7 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
   // click en el mapa grande = teletransporte
   big.addEventListener('click', e => {
     if (bigDragged){ bigDragged = false; return; }
-    if (!ADMIN.on || !bigM) return;
+    if (!ADMIN.on || !bigM || races?.editor.on) return;
     const r = big.getBoundingClientRect(), px = (e.clientX - r.left) * big.width / r.width, py = (e.clientY - r.top) * big.height / r.height;
     const p = bigM.inverse().transformPoint(new DOMPoint(px, py));
     teleport(p.x * OSC, p.y * OSC); toggleBig();
@@ -2770,6 +2810,44 @@ function setLocalRaceGhost(c, on){
   }
   ghostMats(c.model.g, on);
 }
+// lleva al jugador a un auto en (x, z) mirando a h (carreras, derby, fútbol): se baja de lo que esté usando
+function takeCarAt(key, x, z, h){
+  closePaintMenu(false);
+  if (rag.active) endRagdoll();
+  if (riding) exitPassenger(true);
+  if (flying) exitHeli(true);
+  // el auto con el que llegaste queda estacionado donde estaba (durante la carrera es un fantasma:
+  // medio transparente y se atraviesa); se frena antes de bajarte para que no salgas volando
+  if (driving && cur && cur.key !== key){
+    cur.chassis.velocity.setZero(); cur.chassis.angularVelocity.setZero();
+    car.vx = car.vz = car.speed = 0;
+    exitCar();
+  }
+  const c = getOrSpawnCar(key, x, z, h);
+  // cualquier otro auto local parado arriba de la grilla vuelve a la Shell
+  for (const other of cars){
+    if (other === c) continue;
+    if (Math.hypot(other.state.x - x, other.state.z - z) < 18){
+      const b = SHELL_BAYS.find(q => q.key === other.key);
+      if (b){ placeCar(b.x, ROAD_Y, b.z, b.h, other); other.state.flip = 0; }
+    }
+  }
+  placeCar(x, Math.max(ROAD_Y, groundY(x, z, 0)), z, h, c);
+  if (!driving) enterCar(c);
+  c.state.fuel = 1;
+  yaw = h + Math.PI; lastMouse = -10;
+  mp.sendStateNow?.();
+  return c;
+}
+// se baja de lo que esté usando (auto, helicóptero, de acompañante) y queda a pie
+function toFootNow(){
+  closePaintMenu(false);
+  if (rag.active) endRagdoll();
+  if (riding) exitPassenger(true);
+  if (flying) exitHeli(true);
+  if (driving && cur){ cur.chassis.velocity.setZero(); cur.chassis.angularVelocity.setZero(); car.vx = car.vz = car.speed = 0; exitCar(); }
+  P.g.visible = true;
+}
 races = createRaces({
   THREE, scene, mp, segs, CAR_DEFS, off, OFF, OSC, MAPROT,
   api: {
@@ -2779,38 +2857,11 @@ races = createRaces({
     setBoost: (c, v, f, fx) => { c.raceBoost = (v > 1 || f > 1) ? { v, f, fx: !!fx } : null; },
     state: () => ({ pos, driving, cur }),
     keys: () => keys,
-    canAct: () => GS === 'play' && !mp.chatOpen && !paintOpen && !vehMenuOpen,
+    canAct: () => GS === 'play' && !mp.chatOpen && !paintOpen && !vehMenuOpen && !juegos?.playing && !social?.busy,
     releaseMouse: () => { if (document.pointerLockElement){ skipPause = true; document.exitPointerLock?.(); } },
     setLock: v => { raceLock = !!v; },
     // lleva al jugador a la grilla con el auto de la carrera (se baja de lo que esté usando)
-    takeCar: (key, x, z, h) => {
-      closePaintMenu(false);
-      if (rag.active) endRagdoll();
-      if (riding) exitPassenger(true);
-      if (flying) exitHeli(true);
-      // el auto con el que llegaste al círculo queda estacionado donde estaba (durante la carrera es un fantasma:
-      // medio transparente y se atraviesa); se frena antes de bajarte para que no salgas volando
-      if (driving && cur && cur.key !== key){
-        cur.chassis.velocity.setZero(); cur.chassis.angularVelocity.setZero();
-        car.vx = car.vz = car.speed = 0;
-        exitCar();
-      }
-      const c = getOrSpawnCar(key, x, z, h);
-      // cualquier otro auto local parado arriba de la grilla vuelve a la Shell
-      for (const other of cars){
-        if (other === c) continue;
-        if (Math.hypot(other.state.x - x, other.state.z - z) < 18){
-          const b = SHELL_BAYS.find(q => q.key === other.key);
-          if (b){ placeCar(b.x, ROAD_Y, b.z, b.h, other); other.state.flip = 0; }
-        }
-      }
-      placeCar(x, ROAD_Y, z, h, c);
-      if (!driving) enterCar(c);
-      c.state.fuel = 1;
-      yaw = h + Math.PI; lastMouse = -10;
-      mp.sendStateNow?.();
-      return c;
-    },
+    takeCar: takeCarAt,
     setTempPaint: (c, hex) => { c.raceColor = hex || null; refreshCarPaint(c); },
     heal: (c, pct) => { c.state.hp = Math.min(100, c.state.hp + pct); if (c.state.hp > 0) c.state.broken = false; refreshCarPaint(c); },
     respawnCar: (c, x, z, h) => {
@@ -2837,8 +2888,9 @@ pen = createPenales({
   api: {
     groundY: (x, z) => groundY(x, z, 0),
     state: () => ({ pos, onFoot: !driving && !flying && !riding && !rag.active }),
-    canAct: () => GS === 'play' && !mp.chatOpen && !paintOpen && !vehMenuOpen,
+    canAct: () => GS === 'play' && !mp.chatOpen && !paintOpen && !vehMenuOpen && !juegos?.playing && !social?.busy,
     player: () => P,
+    blocked: f => f === pen?.FIELDS[0] && !!juegos?.isBusy('futbol'),   // la cancha del Rivadavia está ocupada con el fútbol con autos
     // se baja de lo que esté usando (auto, helicóptero, de acompañante)
     toFoot: () => {
       closePaintMenu(false);
@@ -2863,6 +2915,63 @@ pen = createPenales({
   },
 });
 for (const f of pen.FIELDS) mapLabels.push([f.cx, f.cz, 'Penales']);
+
+// ---------- minijuegos (mancha, escondidas, derby, fútbol con autos, carrera a pie, rescate) y la plaza social ----------
+const placeAt = (x, z, f, y) => { pos.set(x, y ?? groundY(x, z, 0), z); facing = f; vel.set(0, 0); vy = 0; onGround = true; P.g.position.copy(pos); P.g.rotation.y = facing; };
+const gameSfx = k => {
+  if (k === 'count') audio.playBeep([[0, 520]], .18);
+  else if (k === 'go') audio.playBeep([[0, 1040]], .45, .16);
+  else if (k === 'cp') audio.playBeep([[0, 880], [.07, 1320]], .12, .1);
+  else if (k === 'fin') audio.playBeep([[0, 784], [.12, 988], [.24, 1175], [.36, 1568]], .22, .14);
+  else if (k === 'spawn') audio.playSpawn();
+  else if (k === 'tag') audio.playBeep([[0, 990], [.08, 660]], .16, .14);
+  else if (k === 'goal') audio.playBeep([[0, 660], [.1, 880], [.2, 1320], [.3, 1760]], .3, .16);
+  else if (k === 'miss') audio.playBeep([[0, 330], [.15, 247]], .3, .12);
+};
+juegos = createJuegos({
+  THREE, CANNON, scene, lam, world, matChassis, matGround, mp,
+  api: {
+    groundY: (x, z) => groundY(x, z, 0),
+    state: () => ({ pos, onFoot: !driving && !flying && !riding && !rag.active, driving, flying, heli, car: driving ? cur : null }),
+    canAct: () => GS === 'play' && !mp.chatOpen && !paintOpen && !vehMenuOpen && !races?.racing && !pen?.playing && !social?.busy,
+    otherGame: () => !!(races?.racing || pen?.playing || social?.busy),
+    prepare: () => { sitting = false; toFootNow(); },
+    place: placeAt,
+    takeCar: takeCarAt,
+    repairCar: c => repairCar(c),
+    setTempPaint: (c, hex) => { c.raceColor = hex || null; refreshCarPaint(c); },
+    placeCar: (c, x, z, h) => { placeCar(x, Math.max(ROAD_Y, groundY(x, z, 0)), z, h, c); c.state.flip = 0; if (c === cur){ yaw = h + Math.PI; lastMouse = -10; } mp.sendStateNow?.(); },
+    setFoot: (mult, lock) => { footMult = mult; footLock = !!lock; },
+    setDmg: m => { dmgMult = m; },
+    setLock: v => { raceLock = !!v; },
+    startHeli: (x, z, h) => {
+      toFootNow(); repairHeli();
+      placeHeli(x, Math.max(ROAD_Y, groundY(x, z, 0)), z, h, .35);
+      streamStatics(x, z, true, chassis ? chassis.position.x : null, chassis ? chassis.position.z : null);
+      flying = true; P.g.visible = false; dist = Math.max(dist, 13.5); yaw = h + Math.PI; lastMouse = -10;
+      mp.sendStateNow?.();
+    },
+    camYaw: () => yaw,
+    sfx: gameSfx,
+  },
+});
+for (const d of juegos.DEFS) mapLabels.push([d.spot[0], d.spot[1], d.name]);
+const toastEl = Object.assign(document.createElement('div'), { id: 'soToast' }); toastEl.style.cssText = 'position:fixed;left:50%;bottom:120px;transform:translateX(-50%);background:rgba(12,18,26,.88);color:#fff;font-weight:700;padding:8px 16px;border-radius:9px;z-index:41;pointer-events:none;display:none'; document.body.appendChild(toastEl); let toastTo = 0;
+social = createSocial({
+  THREE, scene, lam, mp, juegos, races, penResults: [],
+  api: {
+    state: () => ({ pos, onFoot: !driving && !flying && !riding && !rag.active }),
+    place: placeAt,
+    setFoot: (mult, lock) => { footMult = mult; footLock = !!lock; },
+    setSit: v => { sitting = !!v; },
+    toFoot: () => { sitting = false; toFootNow(); },
+    releaseMouse: () => { if (document.pointerLockElement){ skipPause = true; document.exitPointerLock?.(); } },
+    lockMouse: () => { if (GS === 'play') lockMouse(); },
+    toast: txt => { toastEl.textContent = txt; toastEl.style.display = 'block'; clearTimeout(toastTo); toastTo = setTimeout(() => { toastEl.style.display = 'none'; }, 3000); },
+    sfx: gameSfx,
+  },
+});
+mapLabels.push([56, -303, 'Mate y truco'], [20, -326, 'Récords']);
 
 /* =========================================================
    Sombras a demanda: el pase de sombras (redibujar el pueblo desde el sol) era lo más caro de cada cuadro.
@@ -2919,5 +3028,5 @@ function loop(){
 }
 showMenu('menu');
 loop();
-window.__game = { pos, get car(){ return car; }, get chassis(){ return chassis; }, get vehicle(){ return vehicle; }, cars, SHELL_BAYS, getOrSpawnCar, clearAllVehicles, setCurrent, placeCar, CAR_DEFS, heli, placeHeli, despawnHeli, heliBody, repairHeli, openVehMenu, audio, mp, races, get pen(){ return pen; }, insideCol, groundY, mapRoads, mapLabels, streetAt, pointOnRoad, TUNE, segs, houses: walls.list.length, trees: trunks.list.length, view: (p, d, y) => { pitch = p; dist = d; yaw = y; } };
+window.__game = { pos, get car(){ return car; }, get chassis(){ return chassis; }, get vehicle(){ return vehicle; }, cars, SHELL_BAYS, getOrSpawnCar, clearAllVehicles, setCurrent, placeCar, CAR_DEFS, heli, placeHeli, despawnHeli, heliBody, repairHeli, openVehMenu, audio, mp, races, get pen(){ return pen; }, get juegos(){ return juegos; }, get social(){ return social; }, insideCol, groundY, mapRoads, mapLabels, streetAt, pointOnRoad, TUNE, segs, houses: walls.list.length, trees: trunks.list.length, view: (p, d, y) => { pitch = p; dist = d; yaw = y; } };
 }

@@ -15,6 +15,25 @@ const ICE_SERVERS = [
 ];
 const SHIRT_COLORS = ['#2f6fb5', '#d9483b', '#2e9a55', '#e6a817', '#8b5cf6', '#ec4899'];
 
+// ---- Gestos (teclas 1–5 a pie): animación de los brazos y globito con emoji arriba de la cabeza ----
+export const EMOTES = { 1: ['👋', 'saluda'], 2: ['🎉', 'festeja'], 3: ['👉', 'señala'], 4: ['👏', 'aplaude'], 5: ['😂', 'se ríe'] };
+// pisa la animación de caminar mientras dura el gesto (t = segundos desde que empezó)
+export function applyEmote(av, k, t, g = av.g){
+  const s = Math.sin(t * 9);
+  if (k == 1){ av.armR.rotation.x = -2.7; av.armR.rotation.z = .35 + s * .35; }
+  else if (k == 2){ av.armL.rotation.x = av.armR.rotation.x = -2.9 + s * .15; av.armL.rotation.z = -.3; av.armR.rotation.z = .3; if (g) g.position.y += Math.abs(Math.sin(t * 6)) * .35; }
+  else if (k == 3){ av.armR.rotation.x = -1.55; av.armR.rotation.z = 0; }
+  else if (k == 4){ av.armL.rotation.x = av.armR.rotation.x = -1.3; av.armL.rotation.z = -.45 - s * .25; av.armR.rotation.z = .45 + s * .25; }
+  else if (k == 5){ av.armL.rotation.x = av.armR.rotation.x = -.6; if (g) g.rotation.z = Math.sin(t * 14) * .08; }
+}
+export function resetEmote(av){ av.armL.rotation.z = 0; av.armR.rotation.z = 0; }
+export function makeBubble(THREE, scene){
+  const cv = document.createElement('canvas'); cv.width = cv.height = 96; const c = cv.getContext('2d');
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false })); sp.scale.set(.9, .9, 1); sp.renderOrder = 11; sp.visible = false; scene.add(sp);
+  return { sp, set(e){ c.clearRect(0, 0, 96, 96); c.fillStyle = 'rgba(255,255,255,.92)'; c.beginPath(); c.arc(48, 44, 40, 0, Math.PI * 2); c.fill(); c.beginPath(); c.moveTo(40, 80); c.lineTo(48, 94); c.lineTo(56, 80); c.fill(); c.font = '46px system-ui, Segoe UI Emoji, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(e, 48, 47); tex.needsUpdate = true; } };
+}
+
 export function maxSeatsOf(mode, carKey) {
   if (mode === 'car' && carKey === 'supra') return 2;
   if (mode === 'car' || mode === 'heli') return 4;
@@ -25,7 +44,7 @@ export function createMultiplayer(env) {
   const {
     THREE, CANNON, lam, scene, world, matChassis, logoTex, CAR_DEFS,
     getLocalState, onRemoteTime, getLocalTime, onStatusChange, onChatLock,
-    onRemoteHit, onRemoteExplode, onRace, onPen, isGhost, ghostLook, audio,
+    onRemoteHit, onRemoteExplode, onRace, onPen, onJuego, isGhost, ghostLook, audio,
     getParked, parkedGhost,
   } = env;
 
@@ -355,6 +374,7 @@ export function createMultiplayer(env) {
     scene.remove(p.avatar.g);
     scene.remove(p.tag.sp);
     p.tag.tex.dispose();
+    if (p.bubble) scene.remove(p.bubble.sp);
     peers.delete(id);
     hitCdByPeer.delete(id);
     refreshHud();
@@ -486,6 +506,12 @@ export function createMultiplayer(env) {
           onRace?.(e, id);
         } else if (e.t === 'pen') {
           onPen?.(e, id);
+        } else if (e.t === 'jg' || e.t === 'so') {
+          onJuego?.(e, id);
+        } else if (e.t === 'emo' && EMOTES[e.k]) {
+          p.emo = e.k; p.emoT = 0;
+          if (!p.bubble) p.bubble = makeBubble(THREE, scene);
+          p.bubble.set(EMOTES[e.k][0]);
         } else if (e.t === 'time' && typeof e.h === 'number') {
           onRemoteTime?.(e.h, !!e.p);
         } else if (e.t === 'sfx') {
@@ -498,6 +524,7 @@ export function createMultiplayer(env) {
               const k = Math.max(.1, 1 - dist / 75);
               if (e.k === 'crash') audio.playCrash((e.v || .8) * k, true);
               else if (e.k === 'spawn') audio.playSpawn();
+              else if (e.k === 'horn') audio.playBeep([[0, 392], [.18, 392]], .3, .14 * k);
             }
           }
         }
@@ -637,6 +664,8 @@ export function createMultiplayer(env) {
     for (const p of peers.values()) {
       updateParked(p, dt);
       if (!p.hasState) continue;
+      p.tag.sp.visible = !p.hidden;   // escondidas: sin nombres arriba de la cabeza
+      if (p.bubble){ const on = !!p.emo && !p.hidden && p.mode === 'foot'; p.bubble.sp.visible = on; if (on) p.bubble.sp.position.set(p.pos.x, p.pos.y + 2.95, p.pos.z); }
       // carreras: los que no están en la carrera (o durante la largada/círculo) se atraviesan sin choque
       const ghost = !!isGhost?.(p.id);
       if (p.body){ p.body.collisionFilterGroup = ghost ? 0 : 1; p.body.collisionFilterMask = ghost ? 0 : -1; }
@@ -695,6 +724,8 @@ export function createMultiplayer(env) {
         p.avatar.g.rotation.y = p.facing;
         p.avatar.g.rotation.z = p.lean || 0;   // penales: el arquero tirándose
         if (p.armsUp) p.avatar.armL.rotation.x = p.avatar.armR.rotation.x = -2.9;
+        if (p.sit && Math.abs(p.speed) < .5){ p.avatar.legL.rotation.x = p.avatar.legR.rotation.x = -1.45; p.avatar.armL.rotation.x = p.avatar.armR.rotation.x = -.5; p.avatar.g.position.y = p.pos.y - .36; }   // ronda de mate / truco: sentado
+        if (p.emo){ p.emoT += dt; if (p.emoT < 2.6) applyEmote(p.avatar, p.emo, p.emoT); else { p.emo = 0; resetEmote(p.avatar); } }
         p.tag.sp.position.set(p.pos.x, p.pos.y + 2.35, p.pos.z);
       } else if (p.veh) {
         p.veh.g.position.copy(p.pos);
@@ -738,10 +769,10 @@ export function createMultiplayer(env) {
     }
   }
 
-  function getRemoteMarkers() {
+  function getRemoteMarkers(forMap = false) {
     const out = [];
     for (const p of peers.values()) {
-      if (!p.hasState) continue;
+      if (!p.hasState || (forMap && p.hidden)) continue;
       out.push({ id: p.id, x: p.pos.x, z: p.pos.z, name: p.name, color: p.color, mode: p.mode });
     }
     return out;
@@ -769,6 +800,10 @@ export function createMultiplayer(env) {
     get chatOpen() { return chatOpen; },
     get peerCount() { return peers.size; },
     getPeer: id => peers.get(id) || null,
+    setPeerHidden: (id, on) => { const p = peers.get(id); if (p) p.hidden = !!on; },
+    unhideAll: () => { for (const p of peers.values()) p.hidden = false; },
+    sendEmote: k => { if (connected && sendEvt) sendEvt({ t: 'emo', k }); },
+    setPeerSit: (id, on) => { const p = peers.get(id); if (p) p.sit = !!on; },
     setPeerPose: (id, lean, arms) => { const p = peers.get(id); if (p) { p.lean = lean || 0; p.armsUp = !!arms; } },
     countSeats,
     nearRemoteVehicle,
