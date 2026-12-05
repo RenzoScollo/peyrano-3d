@@ -1,0 +1,200 @@
+// Controles táctiles para jugar desde el celular o la tablet.
+// · Joystick a la izquierda (aparece donde apoyás el pulgar): caminar / doblar / inclinar el helicóptero.
+// · Arrastrar el dedo en el resto de la pantalla mueve la cámara; pellizcar con dos dedos hace zoom.
+// · Botones a la derecha según lo que estés haciendo (a pie, en auto, en helicóptero, en un minijuego) y arriba a la izquierda
+//   pausa, mapa, chat y abandonar. Tocar el cartel de abajo ("E: ...") es lo mismo que apretar E.
+// No hay lógica de juego acá: todo se traduce a las mismas teclas que usa la compu (KeyW, Space, KeyE...).
+
+export function isTouchDevice(){
+  try { return matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && matchMedia('(hover: none)').matches); }
+  catch (e) { return false; }
+}
+
+export function createTouch({ canvas, look, zoom, state }){
+  document.body.classList.add('touch');
+  const css = document.createElement('style');
+  css.textContent = `
+  body.touch{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+  body.touch canvas#game{touch-action:none}
+  body.touch #menu{overflow-y:auto;align-items:flex-start;padding-top:12px;padding-bottom:12px}
+  body.touch #hud{display:none !important}
+  body.touch #mini{top:8px;right:8px;bottom:auto;width:104px;height:104px}
+  body.touch #carhud,body.touch #helihud{top:60px;bottom:auto;left:8px;transform:scale(.78);transform-origin:top left}
+  body.touch #mpHud{top:60px;transform:scale(.85);transform-origin:top left}
+  body.touch #mpChat{bottom:auto;top:110px}
+  body.touch #prompt{pointer-events:auto;cursor:pointer;bottom:18px;font-size:14px;max-width:46vw;text-align:center}
+  #tc{position:fixed;inset:0;pointer-events:none;z-index:30;display:none;font-family:system-ui,Segoe UI,sans-serif}
+  #tc.on{display:block}
+  #tcJoy{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.45);display:none}
+  #tcJoy i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:rgba(255,255,255,.55);box-shadow:0 2px 8px rgba(0,0,0,.4)}
+  #tcHint{position:absolute;left:28px;bottom:28px;width:110px;height:110px;border-radius:50%;border:2px dashed rgba(255,255,255,.35);color:rgba(255,255,255,.6);font-size:12px;display:flex;align-items:center;justify-content:center;text-align:center}
+  #tcBtns{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));display:flex;flex-direction:row-reverse;flex-wrap:wrap-reverse;width:236px;gap:10px;align-items:center;justify-content:flex-start}
+  #tcTop{position:absolute;left:max(8px,env(safe-area-inset-left));top:8px;display:flex;gap:8px}
+  #tc button{pointer-events:auto;border:2px solid rgba(255,255,255,.55);background:rgba(14,20,28,.55);color:#fff;font-weight:800;border-radius:50%;width:62px;height:62px;font-size:13px;line-height:1.05;padding:0;touch-action:none;-webkit-tap-highlight-color:transparent;text-shadow:0 1px 2px #000}
+  #tc button.big{width:82px;height:82px;font-size:15px;background:rgba(40,120,60,.55)}
+  #tc button.red{background:rgba(150,40,35,.6)}
+  #tc button.down{background:rgba(255,225,74,.75);color:#111;text-shadow:none}
+  #tc button.on{background:rgba(63,209,106,.7);color:#111;text-shadow:none}
+  #tcTop button{width:44px;height:44px;border-radius:10px;font-size:18px}
+  #tcTop button.q{width:auto;padding:0 12px;font-size:13px;background:rgba(150,40,35,.7)}
+  #tcEmo{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:190px;display:none;gap:8px}
+  #tcEmo.on{display:flex}
+  #tcEmo button{width:50px;height:50px;font-size:24px}
+  #tcRot{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:none;z-index:70;background:rgba(12,18,26,.92);color:#fff;padding:14px 20px;border-radius:12px;font-size:16px;font-weight:700;text-align:center;pointer-events:none}
+  @media (orientation:portrait){ body.touch.tcplay #tcRot{display:block} }
+  @media (max-height:520px){
+    body.touch #menu .card{padding:14px 18px;margin:auto 0}
+    body.touch #menu h1{font-size:32px;letter-spacing:4px} body.touch #menu h2{font-size:20px;margin-bottom:8px}
+    body.touch #menu .sub{margin-bottom:8px}
+    body.touch #menu button.mb{margin:6px 0;padding:8px 0;font-size:16px}
+    body.touch #opts .row{margin:5px 0}
+  }`;
+  document.head.appendChild(css);
+
+  const root = document.createElement('div'); root.id = 'tc';
+  root.innerHTML = `<div id="tcHint">mové con<br>el pulgar</div><div id="tcJoy"><i></i></div><div id="tcTop"></div><div id="tcEmo"></div><div id="tcBtns"></div>`;
+  document.body.appendChild(root);
+  const rot = document.createElement('div'); rot.id = 'tcRot'; rot.innerHTML = '📱↻ Girá el celular<br><small>se juega mejor acostado</small>'; document.body.appendChild(rot);
+  const joyEl = root.querySelector('#tcJoy'), knob = joyEl.querySelector('i'), hintEl = root.querySelector('#tcHint');
+  const btnsEl = root.querySelector('#tcBtns'), topEl = root.querySelector('#tcTop'), emoEl = root.querySelector('#tcEmo');
+
+  // ---------- teclas simuladas (cada tecla puede estar apretada por varias fuentes: joystick, botón...) ----------
+  const fire = (code, down) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, key: code, bubbles: true, cancelable: true }));
+  const held = new Map();
+  function hold(src, code, on){
+    let s = held.get(code); if (!s){ s = new Set(); held.set(code, s); }
+    const was = s.size > 0; if (on) s.add(src); else s.delete(src);
+    if (was !== s.size > 0) fire(code, s.size > 0);
+  }
+  const tap = code => { fire(code, true); setTimeout(() => fire(code, false), 80); };
+  function releaseAll(){ for (const [code, s] of held) if (s.size){ s.clear(); fire(code, false); } running = false; }
+
+  // ---------- joystick y cámara ----------
+  let joy = null;            // { id, x0, y0, dx, dy }
+  const looks = new Map();   // dedos que mueven la cámara: id -> { x, y }
+  let pinch = 0, running = false, mode = 'foot';
+  const JR = 55;
+  const JOY_CODES = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft'];
+  function applyJoy(){
+    const want = new Set();
+    if (joy){
+      const mx = joy.dx / JR, my = joy.dy / JR, m = Math.hypot(mx, my), T = .32;
+      if (mode === 'heli'){
+        if (my < -T) want.add('ArrowUp'); if (my > T) want.add('ArrowDown'); if (mx < -T) want.add('ArrowLeft'); if (mx > T) want.add('ArrowRight');
+      } else {
+        if (my < -T) want.add('KeyW'); if (my > T) want.add('KeyS'); if (mx < -T) want.add('KeyA'); if (mx > T) want.add('KeyD');
+        if (mode === 'foot' && m > .95) want.add('ShiftLeft');   // joystick a fondo: corre
+      }
+    }
+    for (const c of JOY_CODES) hold('joy', c, want.has(c));
+  }
+  const inJoyZone = (x, y) => x < innerWidth * .42 && y > innerHeight * .3;
+  canvas.addEventListener('touchstart', e => {
+    e.preventDefault();
+    for (const t of e.changedTouches){
+      if (!joy && inJoyZone(t.clientX, t.clientY)){
+        joy = { id: t.identifier, x0: t.clientX, y0: t.clientY, dx: 0, dy: 0 };
+        joyEl.style.display = 'block'; joyEl.style.left = t.clientX + 'px'; joyEl.style.top = t.clientY + 'px'; knob.style.transform = '';
+        hintEl.style.display = 'none';
+      } else looks.set(t.identifier, { x: t.clientX, y: t.clientY });
+    }
+    pinch = 0;
+  }, { passive: false });
+  canvas.addEventListener('touchmove', e => {
+    e.preventDefault();
+    for (const t of e.changedTouches){
+      if (joy && t.identifier === joy.id){
+        let dx = t.clientX - joy.x0, dy = t.clientY - joy.y0; const l = Math.hypot(dx, dy);
+        if (l > JR){ dx *= JR / l; dy *= JR / l; }
+        joy.dx = dx; joy.dy = dy; knob.style.transform = `translate(${dx}px,${dy}px)`; applyJoy();
+      }
+    }
+    if (looks.size >= 2){   // pellizco: zoom
+      const [a, b] = [...looks.keys()].slice(0, 2).map(id => [...e.touches].find(t => t.identifier === id)).filter(Boolean);
+      if (a && b){ const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); if (pinch) zoom(pinch / d); pinch = d; }
+      for (const t of e.touches) if (looks.has(t.identifier)) looks.set(t.identifier, { x: t.clientX, y: t.clientY });
+      return;
+    }
+    for (const t of e.changedTouches){
+      const p = looks.get(t.identifier); if (!p) continue;
+      look(t.clientX - p.x, t.clientY - p.y); p.x = t.clientX; p.y = t.clientY;
+    }
+  }, { passive: false });
+  const end = e => {
+    for (const t of e.changedTouches){
+      if (joy && t.identifier === joy.id){ joy = null; joyEl.style.display = 'none'; applyJoy(); }
+      looks.delete(t.identifier);
+    }
+    pinch = 0;
+  };
+  canvas.addEventListener('touchend', end); canvas.addEventListener('touchcancel', end);
+
+  // el cartel de abajo ("E: subir al auto", "E: empezar"...) se toca
+  const promptEl = document.getElementById('prompt');
+  promptEl?.addEventListener('click', () => tap('KeyE'));
+
+  // ---------- botones ----------
+  // [tecla, texto, tipo: 'hold' (mantener) | 'tap' | 'run' (prende y apaga correr) | 'emo' (abre los gestos), clase]
+  function buttonsFor(s){
+    if (s.flying) return [['KeyW', '⬆<br>Subir', 'hold', 'big'], ['KeyS', '⬇<br>Bajar', 'hold'], ['KeyE', 'Bajarse', 'tap', 'red'], ['KeyA', '⟲<br>Girar', 'hold'], ['KeyD', '⟳<br>Girar', 'hold']];
+    if (s.driving){
+      const b = [['KeyW', '⬆<br>Acelerar', 'hold', 'big'], ['KeyS', '⬇<br>Freno', 'hold'], ['ShiftLeft', '🔥<br>Turbo', 'hold'], ['Space', 'Freno<br>mano', 'hold'], ['KeyH', '📯', 'tap'], ['KeyE', 'Bajar', 'tap', 'red']];
+      if (s.racing) b.push(['KeyR', 'R<br>Volver', 'hold']);
+      return b;
+    }
+    if (s.riding) return [['KeyE', 'Bajar', 'tap', 'red']];
+    if (s.social) return [['KeyE', 'E', 'tap', 'big']];
+    if (s.pen) return [['Space', 'Espacio', 'hold', 'big']];
+    if (s.game) return [['Space', 'Saltar', 'hold', 'big'], ['KeyE', 'E', 'tap']];
+    return [['Space', 'Saltar', 'hold', 'big'], ['KeyE', 'E<br>Acción', 'tap'], ['run', '🏃<br>Correr', 'run'], ['emo', '😀', 'emo']];
+  }
+  function topFor(s){
+    const b = [['Escape', '⏸', 'tap'], ['KeyM', '🗺', 'tap']];
+    if (s.connected) b.push(['KeyT', '💬', 'tap']);
+    if (s.game || s.social) b.push(['KeyQ', '✖ Salir', 'tap', 'q']);
+    return b;
+  }
+  function makeBtn([code, label, kind, cls]){
+    const b = document.createElement('button'); b.innerHTML = label; if (cls) b.className = cls;
+    const down = e => {
+      e.preventDefault(); e.stopPropagation();
+      if (kind === 'hold'){ b.setPointerCapture?.(e.pointerId); b.classList.add('down'); hold('btn', code, true); }
+      else if (kind === 'tap'){ b.classList.add('down'); tap(code); }
+      else if (kind === 'run'){ running = !running; hold('run', 'ShiftLeft', running); b.classList.toggle('on', running); }
+      else if (kind === 'emo'){ emoEl.classList.toggle('on'); }
+    };
+    const up = e => { b.classList.remove('down'); if (kind === 'hold') hold('btn', code, false); };
+    b.addEventListener('pointerdown', down); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up);
+    b.addEventListener('contextmenu', e => e.preventDefault());
+    if (kind === 'run' && running) b.classList.add('on');
+    return b;
+  }
+  for (const [i, em] of ['👋', '🎉', '👉', '👏', '😂'].entries()){
+    const b = makeBtn(['Digit' + (i + 1), em, 'tap']); b.addEventListener('pointerup', () => emoEl.classList.remove('on')); emoEl.appendChild(b);
+  }
+
+  let key = '';
+  function update(){
+    const s = state();
+    const show = s.gs === 'play' && !s.menu;
+    root.classList.toggle('on', show); document.body.classList.toggle('tcplay', s.gs === 'play');
+    if (!show){ if (key){ releaseAll(); key = ''; joy = null; joyEl.style.display = 'none'; looks.clear(); emoEl.classList.remove('on'); } return; }
+    const newMode = s.flying ? 'heli' : s.driving ? 'car' : s.riding ? 'ride' : 'foot';
+    const k = [newMode, s.map, s.racing, s.riding, s.social, s.pen, s.game, s.connected].join('|');
+    if (k === key) return;
+    // cambió lo que estás haciendo: se sueltan las teclas y se arman los botones de nuevo
+    releaseAll(); mode = newMode; key = k; applyJoy();
+    btnsEl.innerHTML = ''; topEl.innerHTML = ''; emoEl.classList.remove('on');
+    if (s.map){ topEl.appendChild(makeBtn(['KeyM', '✖', 'tap', 'q'])); hintEl.style.display = 'none'; return; }
+    for (const b of buttonsFor(s)) btnsEl.appendChild(makeBtn(b));
+    for (const b of topFor(s)) topEl.appendChild(makeBtn(b));
+  }
+
+  // pantalla completa y acostado (Android; en iPhone el navegador no lo permite)
+  function fullscreen(){
+    const el = document.documentElement;
+    try { const p = (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el, { navigationUI: 'hide' }); p?.then?.(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch?.(() => {}); } catch (e) {}
+  }
+
+  return { update, fullscreen, releaseAll };
+}

@@ -7,6 +7,7 @@ import { createRaces } from './races.js';
 import { createPenales } from './penales.js';
 import { createJuegos } from './juegos.js';
 import { createSocial } from './social.js';
+import { createTouch, isTouchDevice } from './touch.js';
 export function startGame(ctx) {
   const {
     AB, AGUA_POLY, CELL, COMISARIA_POLY, G, MX, MZ, PLAZA_INM, PUMPS, REAL_BUILDINGS, ROAD_Y, S, SPAWN, THREE, TX0, TX1, TZ0, TZ1, W, abToLatLon, addCol, anims, balls, bikeWheels, boxIn, bx, camera, canvas, carHash, crowns, cylIn, darks, flat, group, hash, hk, inPlaza, inRailZone, inTownBox, lam, ledHeads, makeCar, mapFields, mapLabels, mapRects, mapRoads, mapStreetNames, palmCrowns, palmTrunks, pointOnRoad, poleIn, poles, renderer, roadLayer, roofs, scene, segs, signIn, sleepers, streetAt, sun, trims, trunks, updateSun, walkHash, walls
@@ -1362,6 +1363,8 @@ let GS = 'menu', pauseDirty = true, skipPause = false;
 // OPCIONES (se guardan en el navegador)
 const OPT_DEF = { sens: 1, invY: false, fov: 60, view: 1700, res: 1.5, shadows: 2048, vol: 70, volVeh: 80, volAmb: 70, mute: false, mini: true, help: true, street: true };
 const OPT = Object.assign({}, OPT_DEF, (() => { try { return JSON.parse(localStorage.getItem('peyrano-opciones') || '{}'); } catch (e) { return {}; } })());
+// en el celular, la primera vez arranca más liviano (se puede cambiar en OPCIONES)
+try { if (isTouchDevice() && !localStorage.getItem('peyrano-opciones')) Object.assign(OPT, { res: 1, shadows: 1024, view: 1100, sens: 1.2 }); } catch (e) {}
 function applyOpts(save = true){
   renderer.setPixelRatio(Math.min(devicePixelRatio, OPT.res)); renderer.setSize(innerWidth, innerHeight);
   scene.fog.far = OPT.view; scene.fog.near = Math.min(250, OPT.view * .15); camera.far = OPT.view + 500; camera.fov = OPT.fov; camera.updateProjectionMatrix();
@@ -2681,6 +2684,7 @@ function startPlay(){
   document.body.classList.remove('nohud');
   camera.fov = OPT.fov; camera.updateProjectionMatrix();
   GS = 'play'; clock.getDelta(); lockMouse();
+  touch?.fullscreen();
 }
 function menuEsc(){
   const mpCardEl = document.getElementById('mpCard');
@@ -2990,6 +2994,19 @@ social = createSocial({
 });
 mapLabels.push([56, -303, 'Mate y truco'], [20, -326, 'Récords']);
 
+// celular / tablet: joystick, cámara con el dedo y botones (simulan las mismas teclas)
+const touch = isTouchDevice() ? createTouch({
+  canvas: renderer.domElement,
+  look: (dx, dy) => {
+    if (GS !== 'play' || vehMenuOpen || paintOpen || mp.chatOpen || bigOpen) return;
+    const k = .0055 * OPT.sens;
+    yaw -= dx * k; lastMouse = performance.now() / 1000;
+    pitch = Math.min(1.35, Math.max(-.45, pitch + dy * k * (OPT.invY ? -1 : 1)));
+  },
+  zoom: f => { if (GS === 'play') dist = Math.min((flying || (riding && riding.mode === 'heli')) ? 26 : 15, Math.max(2.5, dist * f)); },
+  state: () => ({ gs: GS, driving, flying, riding: !!riding, game: !!(juegos?.playing || pen?.playing), pen: !!pen?.playing, social: !!social?.busy, racing: !!races?.racing, connected: !!mp.connected, map: bigOpen, menu: vehMenuOpen || paintOpen || !!mp.chatOpen }),
+}) : null;
+
 /* =========================================================
    Sombras a demanda: el pase de sombras (redibujar el pueblo desde el sol) era lo más caro de cada cuadro.
    Ahora se rehace solo si se movió el sol / la cámara de sombras o algo que da sombra (vos, autos, helicóptero,
@@ -3040,6 +3057,7 @@ function loop(){
   } else if (pauseDirty){   // pausa: el mundo queda quieto; se redibuja solo si cambia algo (opciones, tamaño de ventana)
     renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); pauseDirty = false;
   }
+  touch?.update();
   DBG.frame();
   requestAnimationFrame(loop);
 }

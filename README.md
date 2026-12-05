@@ -16,6 +16,14 @@ Juego web de exploración 3D de **Peyrano, Santa Fe, Argentina**, hecho con [Thr
 - **M:** abrir mapa completo
 - **Esc:** pausa / opciones
 
+### En el celular o la tablet
+- Entrando al link desde el celular aparecen **controles táctiles** solos (conviene jugar con el celular acostado; en Android se pone en pantalla completa).
+- **Joystick** a la izquierda (aparece donde apoyás el pulgar): caminar (a fondo corre), doblar el auto o inclinar el helicóptero.
+- **Arrastrar el dedo** en el resto de la pantalla mueve la cámara; **pellizcar** con dos dedos hace zoom.
+- **Botones a la derecha** según lo que estés haciendo: a pie *Saltar*, *Acción (E)*, *Correr* y gestos 😀; en auto *Acelerar*, *Freno*, *Turbo*, *Freno de mano*, bocina y *Bajar* (y *Volver* en las carreras); en helicóptero *Subir*, *Bajar*, *Girar* y *Bajarse*.
+- Arriba a la izquierda: **pausa**, **mapa**, **chat** (en multijugador) y **Salir** de un minijuego. Tocar el cartel de abajo ("E: ...") es lo mismo que apretar E.
+- La primera vez, en el celular arranca con gráficos más livianos (se cambian en OPCIONES).
+
 ### En auto
 - **Autos en la Shell:** en el playón de atrás de la Shell hay 4 plazas interactivas señalizadas para sacar bajo demanda (**E**) la **Kangoo de la Comuna** (básica, sin turbo), el **Renault 12** (suspensión blanda y cola suelta), la **Toyota Supra MK4** (la más rápida, tracción trasera, turbo grande) y la **Ford Ranger 2018** (4x4, pesada, turbo diésel).
 - **W / S:** acelerar / frenar y reversa
