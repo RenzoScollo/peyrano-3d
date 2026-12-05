@@ -394,10 +394,14 @@ const RP26_F = (d, t) => { const [x, z, ux, uz] = RP26_AT(d); return [x + uz * t
   addTree(...Wd(1.2, -26.8), 1.0, false, ['#5e8a3a', '#6b8f3d', '#4b7a30']);
   for (const [lx, lz] of [[-5.2, -21], [-5.2, -24.5], [-3, -28.3], [4.9, -22], [4.9, -25], [5, -28]]){ const [x, z] = Wd(lx, lz); crowns.add(x, .45, z, .9, .6, .9, R(0, 6), pick(['#4c7a30', '#5e8a3a', '#3f6b2a'])); }
   for (let lz = -20.5; lz > -27; lz -= 1.3){ const [x, z] = Wd(5.1, lz); crowns.add(x, 1.2, z, 1.0, 1.4, .9, R(0, 6), '#3f6b2a'); }   // ligustro contra las cañas
-  // muros ocres (fondo y lado del baldío), cerco de tablas adelante del lado del baldío, cerco de cañas del lado de la canchita
+  // muros ocres (fondo y lado del baldío), cerco de tablas adelante del lado del baldío, palos de madera del lado de la canchita
   muro(-HW, -FD - .1, HW, -FD + .1); muro(-HW - .1, F - 4, -HW + .1, -FD);
   tablas(-HW, -.3, -HW, F - 4, 1.9);
-  tablas(HW, -.3, HW, -FD, 2.2, '#cdbb94');
+  // del lado de la canchita no hay tapial: palos de madera redondos clavados uno al lado del otro
+  { const [ax, az] = Wd(HW, -.3), [bx2, bz] = Wd(HW, -FD), len = Math.hypot(bx2 - ax, bz - az);
+    for (let k = 0; k <= len; k += .15){ const t = k / len; poles.add(ax + (bx2 - ax) * t + R(-.02, .02), 0, az + (bz - az) * t, .14, 2.0 + R(-.15, .15), .14, 0, pick(['#8a6e4e', '#7a6044', '#96785a', '#6e563c'])); }
+    for (const y of [.5, 1.5]) bx(G, HW - .1, y, -FD / 2, .05, .06, FD, '#6e563c');   // travesaños de atrás
+    colLocal(G, HW - .1, -FD, HW + .1, -.3, null); }
 
   // --- canchita de al lado: dos arcos de madera enfrentados, techito para el auto adelante junto al cerco, alambrado con arbolitos y pinos
   const AX = (HW + XC1) / 2 + .8;
@@ -610,7 +614,7 @@ const RP26_F = (d, t) => { const [x, z, ux, uz] = RP26_AT(d); return [x + uz * t
 // =========================================================================
 {
   const g = group(0, 0);
-  const XA = -437, XB = -398.8, ZN = -405, ZF = -351, ZL = -350.4;
+  const XA = -437, XB = -398.8, ZN = -413.4, ZF = -351, ZL = -350.4;   // ZN: el fondo de las casas de Monguillot
   const MAD = '#8a7458', VERDE = '#3f8a3a', BLANCO = '#eeeeea', TIERRA = '#a08a63';
   const alambre = (x0, z0, x1, z1, h = 1.5) => {
     const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / 2.4));
@@ -742,7 +746,7 @@ const RP26_F = (d, t) => { const [x, z, ux, uz] = RP26_AT(d); return [x + uz * t
 // =========================================================================
 {
   const g = group(0, 0);
-  const ZL = -429.5, ZV = -433.2, XO = -450.5, XE = -398.8, ZB = -405.5;
+  const ZL = -429.5, ZV = -433.2, XO = -450.5, XE = -398.8, ZB = -413.4;   // ZB: fondo de los lotes sobre Monguillot (atrás está el acopio)
   const MAD = '#8a7458', CHAPA = '#868b90', ROJO = '#b4553f';
   const alambre = (x0, z0, x1, z1, h = 1.35, malla = false) => {
     const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / 2.4));
@@ -831,10 +835,10 @@ const RP26_F = (d, t) => { const [x, z, ux, uz] = RP26_AT(d); return [x + uz * t
     addCol(x0, zb - .2, x1, zb); addCol(-449.6, -413.1, -448.2, -412.1); mapRects.push([x0, zf, x1, zb, ROJO]);
   }
   addTree(-446.5, -407.5, 1.35, false, ['#8a7a5a', '#9a8a68', '#7d6f55']);                    // árboles pelados atrás
-  addTree(-452.5, -408.5, 1.15, false, ['#8a7a5a', '#9a8a68', '#7d6f55']);
+  addTree(-443.5, -401, 1.15, false, ['#8a7a5a', '#9a8a68', '#7d6f55']);
 
   // ---- 3) casa vieja de ladrillo, larga, con galería de chapa y postes blancos; gallinero de tierra adelante ----
-  { const x0 = -440, x1 = -436.6, zf = -428, zb = -411;
+  { const x0 = -440, x1 = -436.6, zf = -428, zb = -413.6;
     casa(x0, x1, zf, zb, 2.6, '#8e5c48');
     for (const [y, z0, z1] of [[.6, -425, -420], [1.4, -418, -414], [.3, -423, -416]]) bx(g, x0 - .015, y, (z0 + z1) / 2, .02, .5, z1 - z0, '#7a4c3a');   // ladrillo gastado (costado del pasillo)
     for (let y = .26; y < 2.6; y += .26) bx(g, x0 - .012, y, (zf + zb) / 2, .02, .018, zb - zf, '#a77a66');
@@ -995,6 +999,49 @@ const RP26_F = (d, t) => { const [x, z, ux, uz] = RP26_AT(d); return [x + uz * t
   bx(g, -400.3 + .25, 4.6, -432.7, .4, .6, .35, '#1e1f21');                                  // caja negra en el poste de la esquina
   { const lg = group(0, 0); for (let i = 0; i < tops.length - 1; i++) for (const dy of [0, -.35]) poleIn(lg, [tops[i][0], tops[i][1] + dy, tops[i][2]], [tops[i + 1][0], tops[i + 1][1] + dy, tops[i + 1][2]], .012, '#202020');
     for (const [x, y, z] of [tops[2], tops[3]]) poleIn(lg, [x, y - .5, z], [x + R(-1, 1), 3.1, -428.6], .01, '#202020'); }   // bajadas a las casas
+
+  // ---- división de los lotes (satélite del usuario): todo alambrado de postes de madera; los únicos tapiales son los de la 1070 ----
+  alambre(-479.2, ZL + .2, -479.2, -410.8);                                   // baldío de la esquina, sobre 25 de Mayo
+  alambre(XO - .1, ZL + .2, XO - .1, -410.6);                                 // baldío | lote de la casita de ladrillo rojo
+  alambre(XO - .1, -399, XO - .1, -385.7); alambre(XO - .1, -385.5, -449, -385.5);   // fondo de la canchita | lote de la casita
+  alambre(-440, -413.5, -437.1, -413.5);                                      // fondo de la casa vieja (después sigue el alambrado del acopio)
+  alambre(-432.2, -419, -432.2, ZB);                                          // detrás del gallinero
+  for (const x of [-423.5, -419.8, -415.2, -407.6]) alambre(x, -417.4, x, ZB);   // patios de atrás de las casas de Monguillot
+  // el lote de la casita sigue hasta el fondo de la canchita: pasto y árboles
+  flat.rect(XO, ZB, -437.1, -385.5, .05, '#6f9a45');
+  for (let k = 0; k < 6; k++){ const x = R(XO + 1, -440), z = R(ZB + 1, -388); flat.rect(x, z, x + R(1, 3), z + R(.8, 2), .052, pick(['#8f8a50', '#7d9a4a', '#a39a6a'])); }
+  addTree(-444.5, -388, 1.1, false, ['#4b7a30', '#557f35', '#3f6b2a']); addTree(-448.8, -392.5, 1.0, false, ['#8a7a5a', '#9a8a68', '#7d6f55']);
+  addTree(-439.5, -396, .9, false, ['#5e8a3a', '#4b7a30']);
+  plazaRects.push([XO, ZB, -437.1, -385.5]);
+
+  // ---- lote de la casa del cartel VENDO (sobre Lavalle): huella de tierra desde Lavalle por el costado de la casa hasta el gallinero ----
+  { const T = '#a08a63', T2 = '#94805a';
+    flat.rect(-443, -359, -437.3, -350.4, .064, T);                           // adelante, hasta la calle
+    flat.rect(-438.5, -366, -437.3, -359, .064, T);                           // por el costado de la casa
+    flat.rect(-443.5, -379.5, -437.3, -366, .064, T);                         // atrás, hasta el gallinero
+    for (let k = 0; k < 14; k++){ const x = R(-444.5, -438.5), z = R(-379, -352); flat.rect(x, z, x + R(.6, 1.8), z + R(.5, 1.6), .062, pick([T, T2, '#8a9a50'])); }   // bordes desparejos
+  }
+  // gallinero entre los árboles, al fondo de ese lote
+  { const x0 = -448.8, x1 = -443.4, zf = -379.6, zb = -385.2;
+    flat.rect(x0, zb, x1, zf, .066, '#9c8a66');
+    alambre(x0, zf, -444.6, zf, 1.5, true); alambre(x0, zf, x0, zb + .2, 1.5, true); alambre(x1, zf, x1, zb + .2, 1.5, true);
+    bx(g, -444, 0, zf, 1.1, 1.45, .04, '#8a7458'); bx(g, -444, .1, zf, 1.0, 1.25, .02, '#9a9a96');   // puertita de alambre y madera
+    // casilla de madera con techo de chapa y la escalerita
+    bx(g, -447.4, 0, -384.1, 2.2, 1.6, 1.6, '#7a6048'); for (let x = -448.4; x < -446.3; x += .22) bx(g, x, 0, -384.92, .02, 1.6, .02, '#5e4a38');
+    boxIn(g, -447.4, 1.7, -384.1, 2.5, .06, 1.9, CHAPA, -.1);
+    bx(g, -447.4, .35, -383.28, .45, .45, .03, '#2a2420'); boxIn(g, -447.4, .2, -382.95, .4, .03, .8, '#8a6a48', .45);
+    addCol(-448.5, -384.9, -446.3, -383.3);
+    for (const [x, z, c, ry] of [[-445.6, -381.2, '#f2f0ea', .5], [-444.7, -382.6, '#b0602c', 2.4], [-446.3, -380.6, '#8a4a28', -.8], [-445.1, -383.8, '#f2f0ea', 1.6], [-447.9, -381.5, '#b0602c', 2.9]]){
+      const h = group(x, z, ry); bx(h, 0, .14, 0, .2, .2, .32, c); bx(h, 0, .3, .16, .1, .14, .1, c); bx(h, 0, .4, .2, .04, .06, .04, '#c02020'); bx(h, 0, .3, .22, .03, .03, .05, '#e0a020'); bx(h, 0, .2, -.17, .14, .12, .06, c);
+      for (const s of [-.05, .05]) bx(h, s, 0, 0, .02, .14, .02, '#d09a30');
+    }
+    bx(g, -444.2, 0, -384.5, .5, .25, .3, '#3a5a8a'); bx(g, -445.6, 0, -380.4, .35, .15, .35, '#c9c6be');   // bebedero y comedero
+    addTree(-444.6, -383.4, .8, false, ['#4b7a30', '#557f35']);
+    addTree(-450.6, -381, 1.2, false, ['#3f6a2a', '#4b7a30', '#38602a']);
+  }
+  // casilla de chapa gris azulada en el predio del acopio, detrás de las casas de Monguillot
+  bx(g, -430, 0, -407, 2.6, 2.2, 2.4, '#7d8ea0'); boxIn(g, -430, 2.28, -407, 2.9, .08, 2.7, '#6d7d8f', .06); bx(g, -430, 0, -408.23, .9, 1.9, .05, '#5a6878');
+  addCol(-431.3, -408.2, -428.7, -405.8); mapRects.push([-431.3, -408.2, -428.7, -405.8, '#7d8ea0']);
 
   plazaRects.push([XO, ZL, XE, ZB]);   // sin árboles ni casas al azar
 }
