@@ -26,7 +26,10 @@ export function buildSurClubesDiablito(ctx) {
     FL(gx, fcz - 5, gx + dir * 4, fcz - 5); FL(gx, fcz + 5, gx + dir * 4, fcz + 5); FL(gx + dir * 4, fcz - 5, gx + dir * 4, fcz + 5);
     const gg = group(gx - dir * .5, fcz);
     poleIn(gg, [0, 0, -3.6], [0, 2.45, -3.6], .07, '#ffffff'); poleIn(gg, [0, 0, 3.6], [0, 2.45, 3.6], .07, '#ffffff'); poleIn(gg, [0, 2.45, -3.6], [0, 2.45, 3.6], .07, '#ffffff');
-    addCol(gx - dir * .5 - .15, fcz - 3.7, gx - dir * .5 + .15, fcz - 3.5); addCol(gx - dir * .5 - .15, fcz + 3.5, gx - dir * .5 + .15, fcz + 3.7);
+    // el fútbol con autos los saca mientras se juega (tiene sus arcos grandes en el mismo lugar)
+    const rg = scene.userData.rivaGoals || (scene.userData.rivaGoals = { groups: [], cols: [] });
+    rg.groups.push(gg);
+    rg.cols.push(addCol(gx - dir * .5 - .15, fcz - 3.7, gx - dir * .5 + .15, fcz - 3.5), addCol(gx - dir * .5 - .15, fcz + 3.5, gx - dir * .5 + .15, fcz + 3.7));
   }
   // Torres de iluminación y bancos de suplentes del lado de Catamarca
   for (const [tx, tz] of [[fx0 + 10, fz0 - 1.2], [fx1 - 10, fz0 - 1.2], [fx0 + 10, fz1 + 1.2], [fx1 - 10, fz1 + 1.2]]){

@@ -262,12 +262,12 @@ function setCurrent(c){
   c.model.g.add(carHeadlight, carHeadlight.target);
   carHeadlight.position.set(0, c.def.light[0], c.def.light[1]); carHeadlight.target.position.set(0, .2, c.def.light[1] + 14);
   if (carNameEl) carNameEl.textContent = c.def.name;
-  if (nitroRowEl) nitroRowEl.style.display = c.def.turbo ? '' : 'none';   // el turbo es solo de los autos más piola
+  if (nitroRowEl) nitroRowEl.style.display = (c.def.turbo || c.gameTurbo) ? '' : 'none';   // el turbo es solo de los autos más piola
 }
 let driving = false, flying = false, riding = null;
 let races = null, raceLock = false;   // carreras online (races.js): durante la cuenta regresiva el auto queda frenado
 let juegos = null, social = null;   // minijuegos (juegos.js) y plaza: gestos, mate, truco y cartel (social.js)
-let footMult = 1, footLock = false, dmgMult = 1, sitting = false;   // los minijuegos cambian la velocidad a pie, congelan al que cuenta y hacen los choques más dañinos
+let footMult = 1, footLock = false, dmgMult = 1, sitting = false, pushMult = 1;   // los minijuegos cambian la velocidad a pie, congelan al que cuenta y hacen los choques más dañinos
 let pen = null;   // penales en las canchas (penales.js)
 let paintOpen = false, openPaintMenu = () => {}, closePaintMenu = () => {};
 const PAINT_SAVED = (() => { try { return JSON.parse(localStorage.getItem('peyrano-paints') || '{}'); } catch (e) { return {}; } })();
@@ -479,7 +479,7 @@ function streamStatics(x, z, force = false, x2 = null, z2 = null){
         for (const b of l){
           if (seen.has(b)) continue; seen.add(b);
           const [bx0, bz0] = centerOf(b); if (Math.hypot(bx0 - fx, bz0 - fz) - radiusOf(b) > R) continue;
-          if (statics.has(b)) continue;
+          if (statics.has(b) || b.off) continue;
           if (kind === 'vereda'){ if (b.topY <= ROAD_Y + .02 || b.topY > 1.5) continue; statics.set(b, staticBody(b, b.topY, 'vereda')); }
           else statics.set(b, staticBody(b, b.maxY || 7.5, 'pared'));
         }
@@ -941,16 +941,17 @@ function controlCar(c, dt, me){
   const noFuel = s.fuel <= 0;
   // turbo: solo los autos que lo tienen; recarga ágil (8 s) y destraba al 15 %
   if (s.nitro <= 0) s.nitroLock = true; else if (s.nitro >= .15) s.nitroLock = false;
-  const turbo = !!(d.turbo && ctl && (keys.ShiftLeft || keys.ShiftRight) && thr > 0 && s.nitro > 0 && !s.nitroLock && !noFuel);
+  const td = c.gameTurbo || d.turbo;   // los minijuegos pueden darle turbo a un auto que no lo trae (fútbol con autos)
+  const turbo = !!(td && ctl && (keys.ShiftLeft || keys.ShiftRight) && thr > 0 && s.nitro > 0 && !s.nitroLock && !noFuel);
   s.turbo = turbo;
-  if (d.turbo) s.nitro = turbo ? Math.max(0, s.nitro - dt / 4.2) : Math.min(1, s.nitro + dt / 8);
+  if (td) s.nitro = turbo ? Math.max(0, s.nitro - dt / 4.2) : Math.min(1, s.nitro + dt / 8);
   // ---- motor y frenos arcade (respuesta inmediata y frenada firme) ----
   // carreras: rebufo y ayuda al último (races.js) suben la velocidad máxima y la fuerza del motor
   const rb = me && c.raceBoost && !noFuel ? c.raceBoost : null;
-  const vmax = (noFuel ? 5 : turbo ? d.turbo.vmax : d.vmax) * (rb ? rb.v : 1);
+  const vmax = (noFuel ? 5 : turbo ? td.vmax : d.vmax) * (rb ? rb.v : 1);
   const brkPow = 195 * (d.brakeK || 1) * d.mass / 1150;
   let force = 0, brake = 0, braking = false;
-  if (thr > 0){ if (speed < -.4){ brake = brkPow * 1.15; braking = true; } else if (speed < vmax) force = (noFuel ? 900 : d.engine * (turbo ? d.turbo.k : 1) * (rb ? rb.f : 1)) * Math.max(.35, 1 - Math.pow(Math.max(0, speed) / vmax, 3.2)); }   // salida picante y empuje parejo hasta el tope
+  if (thr > 0){ if (speed < -.4){ brake = brkPow * 1.15; braking = true; } else if (speed < vmax) force = (noFuel ? 900 : d.engine * (turbo ? td.k : 1) * (rb ? rb.f : 1)) * Math.max(.35, 1 - Math.pow(Math.max(0, speed) / vmax, 3.2)); }   // salida picante y empuje parejo hasta el tope
   else if (thr < 0){ if (speed > .4){ brake = brkPow; braking = true; } else if (speed > -15) force = -d.engine * .62; }
   else brake = me ? 5.5 * d.mass / 1150 : 85 * d.mass / 1150;   // sin acelerar: frena suave; estacionado: freno de mano puesto
   if (dead) brake = 65 * d.mass / 1150;
@@ -989,6 +990,7 @@ function afterStep(c, dt, me){
   if (me){
     // ---- golpes: chispas, sacudón, sonido y daño (mutuo si chocan dos autos) ----
     let worst = null, worstRemote = null;
+    if (c.keepRemoteHits) for (const h of c.hits) if (h.peerId) c.rHits.push({ peerId: h.peerId, x: h.x, y: h.y, z: h.z, imp: h.imp });   // derby: quién me pegó y dónde
     for (const h of c.hits){
       if (!worst || h.imp > worst.imp) worst = h;
       if (h.peerId && (!worstRemote || h.imp > worstRemote.imp)) worstRemote = h;
@@ -1226,8 +1228,8 @@ const mp = createMultiplayer({
     const dvMag = Math.hypot(dvx, dvz);
     if (dvMag < 1.2 && (h.imp || 0) < 2) return;
     const redM = (body.mass * (h.mass || 1200)) / (body.mass + (h.mass || 1200));
-    let jx = dvx * redM * 1.18, jy = dvy * redM * .45, jz = dvz * redM * 1.18;
-    const jMag = Math.hypot(jx, jy, jz), jMax = body.mass * 16;
+    let jx = dvx * redM * 1.18 * pushMult, jy = dvy * redM * .45, jz = dvz * redM * 1.18 * pushMult;   // pushMult: en el fútbol con autos empujás más fuerte
+    const jMag = Math.hypot(jx, jy, jz), jMax = body.mass * 16 * pushMult;
     if (jMag > jMax){ const sc = jMax / jMag; jx *= sc; jy *= sc; jz *= sc; }
     const rx = Math.max(-2.2, Math.min(2.2, h.px - body.position.x));
     const ry = Math.max(-.35, Math.min(.45, h.py - body.position.y));
@@ -1534,7 +1536,7 @@ function updateFoot(dt){
   P.legL.rotation.x = sw; P.legR.rotation.x = onGround ? -sw : -.3;
   P.armL.rotation.x = onGround ? -sw * .8 : -2.4; P.armR.rotation.x = onGround ? sw * .8 : -2.4;
   P.g.position.set(pos.x, pos.y + (onGround ? Math.abs(Math.cos(phase)) * amp * .08 : 0), pos.z);
-  P.g.rotation.y = facing;
+  P.g.rotation.set(0, facing, 0);   // también endereza al personaje si quedó inclinado (arquero tirándose en los penales)
   if (sitting && speed < .5){ P.legL.rotation.x = P.legR.rotation.x = -1.45; P.armL.rotation.x = P.armR.rotation.x = -.5; P.g.position.y = pos.y - .36; }   // ronda de mate / truco
 
   // Atropello → ragdoll al ser chocado a pie por un vehículo en movimiento (propio o de otro jugador)
@@ -1655,7 +1657,7 @@ function update(dt){
       const st = mp.connected ? mp.countSeats(mp.selfId, 'car', cur.key) : null;
       carNameEl.textContent = st && st.occupied > 1 ? `${cur.def.name} · 👥 ${st.occupied}/${st.max}` : cur.def.name;
     }
-    if (nitroRowEl) nitroRowEl.style.display = cur.def.turbo ? '' : 'none';
+    if (nitroRowEl) nitroRowEl.style.display = (cur.def.turbo || cur.gameTurbo) ? '' : 'none';
     spdEl.textContent = Math.round(Math.abs(car.speed) * 3.6);
     fuelEl.style.width = (car.fuel * 100).toFixed(1) + '%'; fuelEl.style.background = car.fuel < .15 ? '#e0453a' : '#f2c21b';
     nitroEl.style.width = (car.nitro * 100).toFixed(1) + '%'; nitroEl.style.background = car.nitroLock ? '#7d8a94' : '#5ec8ff';   // gris: recargando, todavía no se puede usar
@@ -2927,6 +2929,8 @@ const gameSfx = k => {
   else if (k === 'tag') audio.playBeep([[0, 990], [.08, 660]], .16, .14);
   else if (k === 'goal') audio.playBeep([[0, 660], [.1, 880], [.2, 1320], [.3, 1760]], .3, .16);
   else if (k === 'miss') audio.playBeep([[0, 330], [.15, 247]], .3, .12);
+  else if (k === 'kick') audio.playBump(.5, false);
+  else if (k === 'bump') audio.playBeep([[0, 180], [.05, 120]], .12, .14);
 };
 juegos = createJuegos({
   THREE, CANNON, scene, lam, world, matChassis, matGround, mp,
@@ -2944,6 +2948,19 @@ juegos = createJuegos({
     setFoot: (mult, lock) => { footMult = mult; footLock = !!lock; },
     setDmg: m => { dmgMult = m; },
     setLock: v => { raceLock = !!v; },
+    setTurbo: (c, t) => { c.gameTurbo = t || null; if (t) c.state.nitro = 1; if (c === cur && nitroRowEl) nitroRowEl.style.display = (c.def.turbo || c.gameTurbo) ? '' : 'none'; },
+    setBoost: (c, v, f) => { c.raceBoost = (v > 1 || f > 1) ? { v, f, fx: false } : null; },
+    setPush: m => { pushMult = m; },
+    // daño directo (el del paragolpes del derby): no pasa por el multiplicador de los choques
+    hurtCar: (c, d) => { if (!c || d <= 0) return; c.state.hp = Math.max(0, c.state.hp - d); if (c.state.hp <= 0) c.state.broken = true; refreshCarPaint(c); camShake = Math.min(1.2, camShake + d / 40); audio.playCrash(Math.min(1.3, .4 + d / 40), true); },
+    carDef: k => CAR_DEFS[k],
+    remoteCarGroup: id => mp.getPeer(id)?.veh?.g || null,
+    // arcos chicos de la cancha del Rivadavia: se sacan (dibujo y choque) mientras se juega el fútbol con autos
+    setRivaGoals: on => {
+      const rg = scene.userData.rivaGoals; if (!rg) return;
+      for (const g of rg.groups) g.visible = on;
+      for (const b of rg.cols){ if (!b) continue; b.off = !on; if (!on && statics.has(b)){ world.removeBody(statics.get(b)); statics.delete(b); } }
+    },
     startHeli: (x, z, h) => {
       toFootNow(); repairHeli();
       placeHeli(x, Math.max(ROAD_Y, groundY(x, z, 0)), z, h, .35);

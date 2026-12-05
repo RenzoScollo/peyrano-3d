@@ -74,7 +74,7 @@ export function createJuegos(env) {
   function emit(o){ send(o); handle(o, selfId()); }
   function mkM(e, d){
     const m = {
-      m: e.m, def: d, pl: e.pl.map(p => [p[0], String(p[1]).slice(0, 18)]), host: e.h, me: selfId(), t: 0, seed: e.seed >>> 0, d: {}, out: new Set(),
+      m: e.m, def: d, pl: e.pl.map(p => [p[0], String(p[1]).slice(0, 18)]), host: e.h, me: selfId(), t: 0, t0: performance.now(), seed: e.seed >>> 0, d: {}, out: new Set(),
       get isHost(){ return this.host === selfId(); },
       name(id){ return nameOfPl(this.pl, id); },
       emit(o){ emit({ ...o, k: 'ev', m: this.m, ek: o.k }); },
@@ -141,7 +141,7 @@ export function createJuegos(env) {
     if (!M) return;
     const G = M; M = null;
     try { G.def.cleanup?.(G); } catch (err) { console.warn('[juegos]', err); }
-    api.setFoot(1, false); api.setDmg(1); api.setLock(false); mp.unhideAll?.();
+    api.setFoot(1, false); api.setDmg(1); api.setPush?.(1); api.setLock(false); mp.unhideAll?.();
     hudEl.style.display = 'none'; warnEl.style.display = 'none'; arrowEl.style.display = 'none'; black(null);
     if (txt) big(`${G.def.icon} ${G.def.name}`, txt, 4);
   }
@@ -263,7 +263,7 @@ export function createJuegos(env) {
   });
 
   // ================================================================
-  // DERBY DE DEMOLICIÓN en el descampado: todos con un Renault 12, los choques rompen 1,5 veces más. Queda el último con el auto andando.
+  // DERBY DE DEMOLICIÓN en el descampado: todos con un Renault 12 con paragolpes; solo daña pegar con la trompa. Queda el último con el auto andando.
   // ================================================================
   const DERBY_C = [-347.45, 38.56], DERBY_R = 30;
   let tires = null;
@@ -275,32 +275,82 @@ export function createJuegos(env) {
     } else if (!on && tires){ scene.remove(tires); tires = null; }
   }
   const TEAMC = ['#d62828', '#1d63dc', '#f2c40f', '#2e9a55', '#f76b1c', '#7c3aed', '#f2f4f7', '#181a1e', '#ec4899', '#14b8a6', '#a16207', '#64748b'];
+  // Paragolpes "Mad Max": chapa negra con pinches en la trompa. Es lo ÚNICO que saca vida: si tu trompa le pega a otro auto, se
+  // daña el otro (vos no); si chocan trompa contra trompa, se dañan los dos; los golpes de costado, de atrás o contra las cubiertas no dañan.
+  // Cada compu calcula solo el daño de SU auto: mira dónde le pegaron y si ese punto está en la trompa del que pegó.
+  function makeBumper(def){
+    const g = new THREE.Group(), W = def.wx + .34, z = def.len / 2 + .12;
+    const dark = lam({ color: '#2a2c2f' }), rust = lam({ color: '#7a4a24' }), steel = lam({ color: '#b9c0c7' });
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(W * 2, .42, .16), dark); plate.position.set(0, .55, z); g.add(plate);
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(W * 2 + .2, .12, .2), rust); bar.position.set(0, .8, z + .02); g.add(bar);
+    for (const x of [-W * .62, W * .62]){ const v = new THREE.Mesh(new THREE.BoxGeometry(.12, .62, .14), rust); v.position.set(x, .62, z - .05); g.add(v); }
+    const spike = new THREE.ConeGeometry(.09, .42, 6).rotateX(Math.PI / 2);
+    for (let i = 0; i < 6; i++){ const s = new THREE.Mesh(spike, steel); s.position.set(-W + .2 + i * (W * 2 - .4) / 5, .52 + (i % 2) * .14, z + .26); g.add(s); }
+    g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    return g;
+  }
+  const bumpers = new Map();   // id -> { g, parent }
+  function setBumper(id, parent, def){
+    const o = bumpers.get(id);
+    if (o && o.parent === parent) return;
+    if (o) o.parent?.remove(o.g);
+    if (!parent){ bumpers.delete(id); return; }
+    const g = makeBumper(def); parent.add(g); bumpers.set(id, { g, parent });
+  }
+  function clearBumpers(){ for (const [, o] of bumpers) o.parent?.remove(o.g); bumpers.clear(); }
+  function derbyBumpers(G){
+    const def = api.carDef('r12');
+    for (const [id] of G.pl){
+      if (id === selfId()) continue;
+      const p = mp.getPeer?.(id), on = p && p.mode === 'car' && p.carKey === 'r12' && !G.out.has(id) && !(G.d?.alive && !G.d.alive.has(id));
+      setBumper(id, on ? api.remoteCarGroup(id) : null, def);
+    }
+  }
   DEFS.push({
     id: 'derby', name: 'Derby de demolición', icon: '💥', color: '#f76b1c', spot: [-358.9, 72.7], min: 2, max: 12, blockE: true,
-    desc: 'Todos con un Renault 12 en el descampado: los choques rompen más y gana el último que quede con el auto andando. Salir del círculo de cubiertas te deja afuera',
+    desc: 'Todos con un Renault 12 con paragolpes de Mad Max en el descampado. Solo saca vida pegar con la trompa: si le das con la trompa a otro, se daña él; trompa contra trompa, los dos. Gana el último con el auto andando',
     start(G){
       const i = G.pl.findIndex(p => p[0] === selfId()), a = i / G.pl.length * Math.PI * 2;
       const x = DERBY_C[0] + Math.cos(a) * 22, z = DERBY_C[1] + Math.sin(a) * 22;
       const c = api.takeCar('r12', x, z, Math.atan2(DERBY_C[0] - x, DERBY_C[1] - z));
       api.repairCar(c); api.setTempPaint(c, TEAMC[i % TEAMC.length]);
-      G.d = { car: c, alive: new Set(G.pl.map(p => p[0])), hp: {}, outT: 0, hpT: 0, dur: 240, dead: false };
-      api.setLock(true); api.setDmg(1.5); showTires(true);
+      c.keepRemoteHits = true; c.rHits = [];
+      setBumper(selfId(), c.model.g, api.carDef('r12'));
+      G.d = { car: c, alive: new Set(G.pl.map(p => p[0])), hp: {}, outT: 0, hpT: 0, dur: 240, dead: false, cd: {}, lockT: 4 };
+      api.setLock(true); api.setDmg(0); showTires(true);
     },
-    watch(G, on){ showTires(on); },
+    watch(G, on){ showTires(on); if (!on) clearBumpers(); },
+    watchUpdate(G){ derbyBumpers(G); },
     update(G, dt){
       const D = G.d, c = D.car, st = api.state();
-      if (G.t < 3){ api.setLock(true); if (Math.ceil(3 - G.t) !== D.cnt){ D.cnt = Math.ceil(3 - G.t); big(String(D.cnt), '', .8); api.sfx('count'); } return; }
-      if (!D.go){ D.go = true; api.setLock(false); big('¡A ROMPER!', '', 1); api.sfx('go'); }
+      derbyBumpers(G);
+      // largada: misma cuenta para todos (G.t corre con el reloj, no con los cuadros)
+      if (G.t < D.lockT){ api.setLock(true); c.rHits.length = 0; if (Math.ceil(D.lockT - G.t) !== D.cnt){ D.cnt = Math.ceil(D.lockT - G.t); big(String(D.cnt), '', .8); api.sfx('count'); } return; }
+      if (!D.go){ D.go = true; api.setLock(false); big('¡A ROMPER!', 'Solo daña la trompa', 1.2); api.sfx('go'); }
       if (!D.dead){
+        // ¿quién me pegó con la trompa?
+        const L = api.carDef('r12').len / 2;
+        for (const h of c.rHits){
+          const p = mp.getPeer?.(h.peerId); if (!p || !D.alive.has(h.peerId)) continue;
+          const f = p.facing || 0, lz = (h.x - p.pos.x) * Math.sin(f) + (h.z - p.pos.z) * Math.cos(f);
+          if (lz < L * .45) continue;   // no fue con su trompa
+          const rel = Math.max(h.imp, Math.hypot((p.vx || 0) - c.state.vx, (p.vz || 0) - c.state.vz) * .8), kmh = rel * 3.6;
+          if (kmh < 8 || (D.cd[h.peerId] || 0) > G.t) continue;
+          D.cd[h.peerId] = G.t + .6;
+          const dmg = Math.min(60, (kmh - 6) * .85);
+          api.hurtCar(c, dmg);
+          big(`💥 -${Math.round(dmg)} %`, `Te dio con la trompa ${G.name(h.peerId)}`, 1);
+        }
+        c.rHits.length = 0;
         const far = Math.hypot(c.state.x - DERBY_C[0], c.state.z - DERBY_C[1]) > DERBY_R + 4;
         D.outT = far ? D.outT + dt : 0;
         if (far){ warnEl.style.display = 'block'; warnEl.textContent = `¡Volvé adentro de las cubiertas! ${Math.max(0, 4 - D.outT).toFixed(1)} s`; } else warnEl.style.display = 'none';
         if (c.state.broken || c.state.hp <= 0 || D.outT > 4 || !st.driving){ D.dead = true; warnEl.style.display = 'none'; G.emit({ k: 'out' }); }
-        if ((D.hpT += dt) > 1){ D.hpT = 0; G.send({ k: 'hp', hp: Math.round(c.state.hp) }); D.hp[selfId()] = c.state.hp; }
+        if ((D.hpT += dt) > .5){ D.hpT = 0; G.send({ k: 'hp', hp: Math.round(c.state.hp) }); D.hp[selfId()] = c.state.hp; }
       }
       if (G.isHost){
         if (D.alive.size <= 1 && G.pl.length > 1){ const w = [...D.alive][0]; G.finish(w ? `Ganó ${G.name(w)}, el último con el auto andando` : 'Empate: se rompieron todos'); }
-        else if (G.t > D.dur){ const best = [...D.alive].sort((a, b) => (D.hp[b] || 0) - (D.hp[a] || 0))[0]; G.finish(`Se acabó el tiempo: ganó ${G.name(best)} (le quedaba más auto)`); }
+        else if (G.t > D.dur + D.lockT){ const best = [...D.alive].sort((a, b) => (D.hp[b] || 0) - (D.hp[a] || 0))[0]; G.finish(`Se acabó el tiempo: ganó ${G.name(best)} (le quedaba más auto)`); }
       }
     },
     onEv(G, e, from){
@@ -308,37 +358,29 @@ export function createJuegos(env) {
       else if (e.k === 'hp') G.d.hp[from] = e.hp;
     },
     onQuit(G, id){ G.d.alive.delete(id); },
-    hud(G){ const D = G.d; return `<div class="jb">${fmtT(D.dur - G.t)}</div>Quedan <b>${D.alive.size}</b> de ${G.pl.length}${D.dead ? ' · <b>estás afuera</b>' : ''}<div class="jr">Tu auto: ${Math.round(D.car.state.hp)} %</div>`; },
-    cleanup(G){ showTires(false); api.setTempPaint(G.d.car, null); api.repairCar(G.d.car); warnEl.style.display = 'none'; },
+    hud(G){
+      const D = G.d, rows = G.pl.map(([id, n]) => `<tr><td>${D.alive.has(id) ? '🚗' : '💀'} ${esc(n)}</td><td>${Math.round(id === selfId() ? D.car.state.hp : (D.hp[id] ?? 100))} %</td></tr>`).join('');
+      return `<div class="jb">${G.t < D.lockT ? 'Preparados…' : fmtT(D.dur + D.lockT - G.t)}</div>Quedan <b>${D.alive.size}</b> de ${G.pl.length}${D.dead ? ' · <b>estás afuera</b>' : ''} · solo daña la trompa<table>${rows}</table>`;
+    },
+    cleanup(G){ showTires(false); clearBumpers(); const c = G.d.car; c.keepRemoteHits = false; c.rHits = []; api.setTempPaint(c, null); api.repairCar(c); warnEl.style.display = 'none'; },
   });
 
   // ================================================================
-  // FÚTBOL CON AUTOS en la cancha del Club Rivadavia: pelota gigante, arcos grandes, Kangoos rojas contra azules, 4 minutos.
-  // La pelota la simula el anfitrión y la manda 15 veces por segundo; en las otras compus es un cuerpo que se mueve solo (los autos chocan con ella).
+  // FÚTBOL CON AUTOS en la cancha del Club Rivadavia: pelota de playa gigante, arcos grandes, Kangoos rojas contra azules, 4 minutos.
+  // La pelota no es un cuerpo del motor de física (así no frena ni rompe los autos): la simula cada compu igual, liviana y saltarina.
+  // Cada uno detecta cuando SU auto le pega y avisa a todos el nuevo estado de la pelota; el anfitrión manda la posición 10 veces
+  // por segundo para que nadie se desfase y es el que cuenta los goles. Los autos no se rompen y empujan más fuerte a los otros.
   // ================================================================
-  const FX0 = 111, FX1 = 181.5, FZ0 = 84, FZ1 = 133, FZC = 108.5, GW = 7, GH = 4.6, GD = 4.5, BR = 1.5;
-  const ballMat = new CANNON.Material('pelota');
-  world.addContactMaterial(new CANNON.ContactMaterial(ballMat, matChassis, { friction: .2, restitution: .7 }));
-  if (matGround) world.addContactMaterial(new CANNON.ContactMaterial(ballMat, matGround, { friction: .4, restitution: .62 }));
+  const FX0 = 111, FX1 = 181.5, FZ0 = 84, FZ1 = 133, FZC = 108.5, GW = 7, GH = 4.6, GD = 4.5, BR = 1.6, BGY = .06;
+  const FUT_TURBO = { vmax: 44, k: 1.55 };   // turbo prestado (la Kangoo no trae) y además 25 % más de velocidad de base
   const ballTex = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d');
-    x.fillStyle = '#f4f4f4'; x.fillRect(0, 0, 256, 128); x.fillStyle = '#e0453a';
-    for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++){ const px = i * 44 + (j % 2) * 22 + 8, py = j * 44 + 18; x.beginPath(); for (let k = 0; k < 5; k++){ const a = k / 5 * Math.PI * 2; x.lineTo(px + Math.cos(a) * 11, py + Math.sin(a) * 11); } x.fill(); }
+    const cols = ['#ffffff', '#e0453a', '#f2c21b', '#3d8bfd', '#ffffff', '#2e9a55'];   // gajos de pelota de playa
+    cols.forEach((col, i) => { x.fillStyle = col; x.fillRect(i * 256 / 6, 0, 256 / 6 + 1, 128); });
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
-  let fut = null;   // { ball, mesh, walls, goals }
-  function futBuild(host){
-    const ball = new CANNON.Body({ mass: host ? 55 : 0, type: host ? CANNON.Body.DYNAMIC : CANNON.Body.KINEMATIC, material: ballMat, linearDamping: .14, angularDamping: .3 });
-    ball.addShape(new CANNON.Sphere(BR)); ball.position.set((FX0 + FX1) / 2, 4, FZC); ball.collisionFilterGroup = 8; ball.kind = 'pelota'; world.addBody(ball);
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(BR, 24, 16), lam({ map: ballTex })); mesh.castShadow = true; scene.add(mesh);
-    const walls = [], wall = (x0, x1, y0, y1, z0, z1) => { const b = new CANNON.Body({ mass: 0 }); b.addShape(new CANNON.Box(new CANNON.Vec3((x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2))); b.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); b.collisionFilterGroup = 4; b.collisionFilterMask = 8; world.addBody(b); walls.push(b); };
-    const H = 9;
-    wall(FX0 - GD, FX1 + GD, 0, H, FZ0 - 1, FZ0); wall(FX0 - GD, FX1 + GD, 0, H, FZ1, FZ1 + 1);
-    for (const [x, s] of [[FX0, -1], [FX1, 1]]){
-      wall(x - .5, x + .5, 0, H, FZ0, FZC - GW); wall(x - .5, x + .5, 0, H, FZC + GW, FZ1); wall(x - .5, x + .5, GH, H, FZC - GW, FZC + GW);
-      const xb = x + s * GD; wall(Math.min(x, xb), Math.max(x, xb), GH, GH + .4, FZC - GW, FZC + GW);
-      wall(xb - .5, xb + .5, 0, GH, FZC - GW, FZC + GW);
-      wall(Math.min(x, xb), Math.max(x, xb), 0, GH, FZC - GW - .5, FZC - GW); wall(Math.min(x, xb), Math.max(x, xb), 0, GH, FZC + GW, FZC + GW + .5);
-    }
-    // arcos grandes: palos, travesaño y red
+  let fut = null;   // { b: {p, v}, mesh, goals, hold }
+  function futBuild(){
+    if (fut) return;
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(BR, 28, 18), lam({ map: ballTex })); mesh.castShadow = true; scene.add(mesh);
     const goals = new THREE.Group(), white = lam({ color: '#ffffff' }), net = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .22, side: THREE.DoubleSide, depthWrite: false });
     for (const [x, s, col] of [[FX0, -1, '#e0453a'], [FX1, 1, '#3d8bfd']]){
       for (const z of [FZC - GW, FZC + GW]){ const p = new THREE.Mesh(new THREE.CylinderGeometry(.18, .18, GH, 10), white); p.position.set(x, GH / 2, z); goals.add(p); }
@@ -349,65 +391,123 @@ export function createJuegos(env) {
       const band = new THREE.Mesh(new THREE.BoxGeometry(.3, .3, GW * 2), lam({ color: col })); band.position.set(x, GH + .3, FZC); goals.add(band);
     }
     scene.add(goals);
-    fut = { ball, mesh, walls, goals, host, tgt: null, sendT: 0 };
+    fut = { b: { p: new THREE.Vector3((FX0 + FX1) / 2, 4, FZC), v: new THREE.Vector3() }, mesh, goals, sendT: 0, hold: 0, kickCd: 0, tgt: null };
+    api.setRivaGoals(false);
   }
-  function futClear(){ if (!fut) return; world.removeBody(fut.ball); for (const w of fut.walls) world.removeBody(w); scene.remove(fut.mesh); scene.remove(fut.goals); fut = null; }
+  function futClear(){ if (!fut) return; scene.remove(fut.mesh); scene.remove(fut.goals); fut = null; api.setRivaGoals(true); }
+  const ballReset = () => { if (!fut) return; fut.b.p.set((FX0 + FX1) / 2, 4, FZC); fut.b.v.set(0, 0, 0); };
+  // física de la pelota de playa: liviana, cae despacio, rebota mucho y frena con el aire
+  function ballStep(dt){
+    const { p, v } = fut.b;
+    v.y -= 6.5 * dt;
+    const air = Math.exp(-.85 * dt); v.x *= air; v.z *= air;
+    p.addScaledVector(v, dt);
+    if (p.y < BGY + BR){ p.y = BGY + BR; if (v.y < 0) v.y = -v.y * .62; if (Math.abs(v.y) < .9) v.y = 0; const roll = Math.exp(-.9 * dt); v.x *= roll; v.z *= roll; }
+    if (p.z < FZ0 + BR){ p.z = FZ0 + BR; v.z = Math.abs(v.z) * .78; }
+    if (p.z > FZ1 - BR){ p.z = FZ1 - BR; v.z = -Math.abs(v.z) * .78; }
+    for (const [x, s] of [[FX0, -1], [FX1, 1]]){
+      const mouth = Math.abs(p.z - FZC) < GW - BR * .6 && p.y < GH;
+      const past = s < 0 ? p.x < x + BR : p.x > x - BR;
+      if (!past) continue;
+      if (!mouth && (s < 0 ? p.x > x - BR : p.x < x + BR)){ p.x = x - s * BR; v.x = -s * Math.abs(v.x) * .78; continue; }   // pega en la línea de fondo / palo
+      // adentro del arco: red atrás, a los costados y arriba
+      const xb = x + s * (GD - BR); if (s < 0 ? p.x < xb : p.x > xb){ p.x = xb; v.x = -s * Math.abs(v.x) * .25; }
+      if (s < 0 ? p.x < x : p.x > x){
+        if (p.z < FZC - GW + BR){ p.z = FZC - GW + BR; v.z = Math.abs(v.z) * .3; } if (p.z > FZC + GW - BR){ p.z = FZC + GW - BR; v.z = -Math.abs(v.z) * .3; }
+        if (p.y > GH - BR){ p.y = GH - BR; v.y = -Math.abs(v.y) * .3; }
+      }
+    }
+    if (p.y > 40) v.y = Math.min(v.y, 0);
+  }
+  // mi auto contra la pelota: caja del auto en sus ejes, empuje según la velocidad (el auto casi no lo siente: es una pelota de playa)
+  function carHitsBall(G, dt){
+    const c = G.d.car, s = c.state, def = api.carDef(c.key) || { len: 4, wx: .8 }, { p, v } = fut.b;
+    fut.kickCd -= dt; if (fut.kickCd > 0) return;
+    const L = def.len / 2 + .05, W = def.wx + .28, sh = Math.sin(s.h), ch = Math.cos(s.h);
+    const dx = p.x - s.x, dz = p.z - s.z, lz = dx * sh + dz * ch, lx = dx * ch - dz * sh;
+    const cx = Math.max(-W, Math.min(W, lx)), cz = Math.max(-L, Math.min(L, lz)), cy = Math.max(s.y + .2, Math.min(s.y + 1.9, p.y));
+    const qx = s.x + cx * ch + cz * sh, qz = s.z - cx * sh + cz * ch;
+    let nx = p.x - qx, ny = p.y - cy, nz = p.z - qz; const d = Math.hypot(nx, ny, nz);
+    if (d > BR) return;
+    if (d < 1e-3){ nx = sh; ny = .3; nz = ch; } else { nx /= d; ny /= d; nz /= d; }
+    const rvx = v.x - s.vx, rvz = v.z - s.vz, vn = rvx * nx + v.y * ny + rvz * nz;
+    if (vn >= -.2) return;
+    const turbo = !!s.turbo, e = turbo ? .85 : .55, j = -(1 + e) * vn;
+    v.x += j * nx; v.y += j * ny + Math.min(7, 1.2 + Math.abs(vn) * (turbo ? .26 : .18)); v.z += j * nz;   // siempre la levanta un poco
+    p.set(qx + nx * (BR + .02), Math.max(p.y, cy + ny * (BR + .02)), qz + nz * (BR + .02));
+    fut.kickCd = .12; fut.hold = .45;   // un ratito ignoro la posición del anfitrión (todavía no le llegó el golpe)
+    G.send({ k: 'kick', p: [p.x, p.y, p.z].map(x => +x.toFixed(2)), v: [v.x, v.y, v.z].map(x => +x.toFixed(2)) });
+    api.sfx('kick');
+  }
   function futSlot(G){
     const i = G.pl.findIndex(p => p[0] === selfId()), team = i % 2, k = Math.floor(i / 2), n = Math.ceil((G.pl.length - team) / 2);
     const x = team ? FX1 - 14 - (k % 2) * 6 : FX0 + 14 + (k % 2) * 6, z = FZC + (k - (n - 1) / 2) * 9;
     return { x, z, h: team ? -Math.PI / 2 : Math.PI / 2, team };
   }
-  function futKickoff(G){
-    const s = futSlot(G); api.placeCar(G.d.car, s.x, s.z, s.h); G.d.lockT = G.t + 2.5; api.setLock(true);
-    if (fut && fut.host){ fut.ball.position.set((FX0 + FX1) / 2, 3, FZC); fut.ball.velocity.setZero(); fut.ball.angularVelocity.setZero(); }
+  function futKickoff(G){ const s = futSlot(G); api.placeCar(G.d.car, s.x, s.z, s.h); G.d.lockT = G.t + 2.5; api.setLock(true); ballReset(); }
+  function ballNet(e, from, host){
+    if (!fut) return;
+    if (e.k === 'kick'){ fut.b.p.set(...e.p); fut.b.v.set(...e.v); fut.hold = .3; }
+    else if (e.k === 'b' && from === host){ if (fut.hold > 0) return; fut.tgt = { p: e.p, v: e.v, at: performance.now() }; }
+  }
+  function ballFollow(dt){   // corrige suave hacia lo que manda el anfitrión
+    fut.hold -= dt;
+    const T = fut.tgt; if (!T || fut.hold > 0) return;
+    const age = Math.min(.3, (performance.now() - T.at) / 1000), k = 1 - Math.exp(-6 * dt), { p, v } = fut.b;
+    const tx = T.p[0] + T.v[0] * age, ty = Math.max(BGY + BR, T.p[1] + T.v[1] * age), tz = T.p[2] + T.v[2] * age;
+    if (Math.hypot(tx - p.x, ty - p.y, tz - p.z) > 8){ p.set(tx, ty, tz); v.set(...T.v); return; }
+    p.x += (tx - p.x) * k; p.y += (ty - p.y) * k; p.z += (tz - p.z) * k;
+    v.x += (T.v[0] - v.x) * k; v.y += (T.v[1] - v.y) * k; v.z += (T.v[2] - v.z) * k;
+  }
+  function ballDraw(dt){
+    const { p, v } = fut.b; fut.mesh.position.copy(p);
+    if (Math.hypot(v.x, v.z) > .1){ fut.mesh.rotation.z -= v.x * dt / BR; fut.mesh.rotation.x += v.z * dt / BR; }
   }
   DEFS.push({
     id: 'futbol', name: 'Fútbol con autos', icon: '⚽', color: '#3d8bfd', spot: [146.25, 90], min: 1, max: 8, blockE: true,
-    desc: 'Kangoos rojas contra azules en la cancha del Club Rivadavia, con una pelota gigante y arcos grandes. 4 minutos; con turbo se pega más fuerte',
+    desc: 'Kangoos rojas contra azules en la cancha del Club Rivadavia, con una pelota de playa gigante y arcos grandes. 4 minutos; los autos no se rompen, tienen turbo (Shift) y empujan fuerte',
     start(G){
       const s = futSlot(G), c = api.takeCar('kangoo', s.x, s.z, s.h);
-      api.repairCar(c); api.setTempPaint(c, s.team ? '#1d63dc' : '#d62828'); c.state.nitro = 1;
+      api.repairCar(c); api.setTempPaint(c, s.team ? '#1d63dc' : '#d62828');
+      api.setTurbo(c, FUT_TURBO); api.setBoost(c, 1.25, 1.35); api.setDmg(0); api.setPush(2.4);
       G.d = { car: c, sc: [0, 0], dur: 240, lockT: 3, team: s.team, goalT: -1 };
-      api.setLock(true); futBuild(G.isHost);
+      api.setLock(true); futBuild(); ballReset();
     },
+    watch(G, on){ if (on){ futBuild(); ballReset(); } else futClear(); },
+    watchUpdate(G, dt){ if (!fut) return; ballStep(dt); ballFollow(dt); ballDraw(dt); },
+    onWatch(G, e, from){ ballNet(e, from, G.host); },
     update(G, dt){
       const D = G.d;
       if (G.t < D.lockT){ api.setLock(true); const n = Math.ceil(D.lockT - G.t); if (n !== D.cnt){ D.cnt = n; big(String(n), '', .7); api.sfx('count'); } }
       else if (D.cnt){ D.cnt = 0; api.setLock(false); big('¡YA!', '', .7); api.sfx('go'); }
-      if (D.car.state.broken) api.repairCar(D.car);
+      if (D.car.state.broken || D.car.state.hp < 100) api.repairCar(D.car);
       if (!fut) return;
-      const b = fut.ball;
-      if (fut.host){
+      ballStep(dt);
+      if (G.t >= D.lockT && api.state().driving) carHitsBall(G, dt);
+      const b = fut.b;
+      if (G.isHost){
         // el anfitrión manda la pelota y cuenta los goles
-        if ((fut.sendT += dt) > 1 / 15){ fut.sendT = 0; G.send({ k: 'b', p: [b.position.x, b.position.y, b.position.z].map(v => +v.toFixed(2)), v: [b.velocity.x, b.velocity.y, b.velocity.z].map(v => +v.toFixed(2)) }); }
+        if ((fut.sendT += dt) > .1){ fut.sendT = 0; G.send({ k: 'b', p: [b.p.x, b.p.y, b.p.z].map(v => +v.toFixed(2)), v: [b.v.x, b.v.y, b.v.z].map(v => +v.toFixed(2)) }); }
         if (D.goalT < 0){
-          const inMouth = Math.abs(b.position.z - FZC) < GW && b.position.y < GH;
-          if (inMouth && b.position.x < FX0 - BR) G.emit({ k: 'goal', team: 1 });
-          else if (inMouth && b.position.x > FX1 + BR) G.emit({ k: 'goal', team: 0 });
+          const inMouth = Math.abs(b.p.z - FZC) < GW && b.p.y < GH;
+          if (inMouth && b.p.x < FX0 - BR) G.emit({ k: 'goal', team: 1 });
+          else if (inMouth && b.p.x > FX1 + BR) G.emit({ k: 'goal', team: 0 });
         }
-        if (b.position.y < -5 || b.position.x < FX0 - 20 || b.position.x > FX1 + 20 || b.position.z < FZ0 - 20 || b.position.z > FZ1 + 20){ b.position.set((FX0 + FX1) / 2, 4, FZC); b.velocity.setZero(); }
         if (G.t > D.dur && D.goalT < 0){ const [a, c] = D.sc; G.finish(a === c ? `Empate ${a} a ${c}` : `Ganaron los ${a > c ? 'rojos' : 'azules'} ${Math.max(a, c)} a ${Math.min(a, c)}`); }
-      } else if (fut.tgt){
-        // en las demás compus la pelota sigue lo que manda el anfitrión (con un poquito de predicción)
-        const T = fut.tgt, age = Math.min(.25, (performance.now() - T.at) / 1000), k = 1 - Math.exp(-14 * dt);
-        b.position.x += (T.p[0] + T.v[0] * age - b.position.x) * k; b.position.y += (Math.max(BR, T.p[1] + T.v[1] * age) - b.position.y) * k; b.position.z += (T.p[2] + T.v[2] * age - b.position.z) * k;
-        b.velocity.set(T.v[0], T.v[1], T.v[2]);
-      }
-      fut.mesh.position.copy(b.position);
-      const sp = Math.hypot(b.velocity.x, b.velocity.z); if (sp > .1){ fut.mesh.rotation.z -= b.velocity.x * dt / BR; fut.mesh.rotation.x += b.velocity.z * dt / BR; }
+      } else ballFollow(dt);
+      ballDraw(dt);
       if (D.goalT >= 0 && G.t > D.goalT){ D.goalT = -1; futKickoff(G); }
     },
     onEv(G, e, from){
       const D = G.d;
-      if (e.k === 'b' && fut && !fut.host) fut.tgt = { p: e.p, v: e.v, at: performance.now() };
+      if (e.k === 'b' || e.k === 'kick') ballNet(e, from, G.host);
       else if (e.k === 'goal' && D.goalT < 0 && from === G.host){
         D.sc[e.team]++; D.goalT = G.t + 3;
         big(e.team === D.team ? '¡GOOOL!' : 'Gol de ellos', `🔴 ${D.sc[0]} - ${D.sc[1]} 🔵`, 2.6); api.sfx(e.team === D.team ? 'goal' : 'miss');
       }
     },
-    onQuit(G){ if (fut && G.isHost && !fut.host){ futClear(); futBuild(true); } },
-    hud(G){ const D = G.d; return `<div class="jb"><span style="color:#ff6b5e">${D.sc[0]}</span> - <span style="color:#6aa8ff">${D.sc[1]}</span></div>${fmtT(D.dur - G.t)} · jugás para los <b style="color:${D.team ? '#6aa8ff' : '#ff6b5e'}">${D.team ? 'azules' : 'rojos'}</b> (atacás el arco ${D.team ? 'rojo' : 'azul'})`; },
-    cleanup(G){ futClear(); api.setTempPaint(G.d.car, null); },
+    hud(G){ const D = G.d; return `<div class="jb"><span style="color:#ff6b5e">${D.sc[0]}</span> - <span style="color:#6aa8ff">${D.sc[1]}</span></div>${fmtT(D.dur - G.t)} · jugás para los <b style="color:${D.team ? '#6aa8ff' : '#ff6b5e'}">${D.team ? 'azules' : 'rojos'}</b> (atacás el arco ${D.team ? 'rojo' : 'azul'}) · Shift: turbo`; },
+    cleanup(G){ futClear(); api.setTempPaint(G.d.car, null); api.setTurbo(G.d.car, null); api.setBoost(G.d.car, 1, 1); api.repairCar(G.d.car); },
   });
 
   // ================================================================
@@ -526,9 +626,9 @@ export function createJuegos(env) {
       d.circle.g.visible = !M && !busy[d.id] && (online || d.min <= 1);
       if (d.circle.g.visible) d.circle.ringM.opacity = .6 + .35 * Math.sin(anim * 3);
     }
-    for (const [m, w] of watch) w.t += dt;
+    for (const [m, w] of watch){ w.t += dt; w.def.watchUpdate?.(w, dt); }
     if (!M) return;
-    M.t += dt;
+    M.t = (performance.now() - M.t0) / 1000;   // con el reloj (no sumando cuadros): si a uno se le traba un cuadro, la cuenta sigue pareja con los demás
     if (M.isHost && (M.hbT = (M.hbT || 0) + dt) > 15){ M.hbT = 0; send({ k: 'hb', m: M.m, g: M.def.id }); }
     checkDrops(dt);
     if (!M) return;
@@ -551,6 +651,7 @@ export function createJuegos(env) {
     get playing(){ return !!M; },
     get blocksE(){ return !!(M && M.def.blockE); },
     get current(){ return M ? M.def.id : ''; },
+    _dbg: { get fut(){ return fut; }, futBuild, futClear, ballStep, carHitsBall, makeBumper, get M(){ return M; } },
     isBusy: id => !!busy[id] || (M && M.def.id === id),
   };
 }

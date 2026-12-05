@@ -571,6 +571,7 @@ function addCol(x0, z0, x1, z1, maxY = 7.5){
     for (let j = Math.floor(z0/CELL); j <= Math.floor(z1/CELL); j++){
       const k = hk(i,j); if (!hash.has(k)) hash.set(k, []); hash.get(k).push(b);
     }
+  return b;   // b.off = true la desactiva (ej.: los arcos chicos del Rivadavia durante el fútbol con autos)
 }
 // Colisión orientada (OBB 2D) para edificios, ochavas y escenarios rotados en diagonal (sin paredes invisibles)
 function addColOBB(cx, cz, hx, hz, ry, maxY = 7.5){
