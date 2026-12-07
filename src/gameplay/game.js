@@ -1362,9 +1362,10 @@ const keys = {};
 let GS = 'menu', pauseDirty = true, skipPause = false;
 // OPCIONES (se guardan en el navegador)
 const OPT_DEF = { sens: 1, invY: false, fov: 60, view: 1700, res: 1.5, shadows: 2048, vol: 70, volVeh: 80, volAmb: 70, mute: false, mini: true, help: true, street: true };
+const OPT_MOBILE = { res: 0.6, shadows: 0, view: 400, sens: 1.2 };
 const OPT = Object.assign({}, OPT_DEF, (() => { try { return JSON.parse(localStorage.getItem('peyrano-opciones') || '{}'); } catch (e) { return {}; } })());
-// en el celular, la primera vez arranca más liviano (se puede cambiar en OPCIONES)
-try { if (isTouchDevice() && !localStorage.getItem('peyrano-opciones')) Object.assign(OPT, { res: 1, shadows: 1024, view: 1100, sens: 1.2 }); } catch (e) {}
+// en el celular, por defecto todos los gráficos arrancan al mínimo (se puede cambiar en OPCIONES)
+try { if (isTouchDevice() && !localStorage.getItem('peyrano-opciones')) Object.assign(OPT, OPT_MOBILE); } catch (e) {}
 function applyOpts(save = true){
   renderer.setPixelRatio(Math.min(devicePixelRatio, OPT.res)); renderer.setSize(innerWidth, innerHeight);
   scene.fog.far = OPT.view; scene.fog.near = Math.min(250, OPT.view * .15); camera.far = OPT.view + 500; camera.fov = OPT.fov; camera.updateProjectionMatrix();
@@ -1420,6 +1421,7 @@ document.addEventListener('pointerlockchange', () => {
     if (GS !== 'play' || !getTarget()) return;
     paintOpen = true; pb.style.display = 'flex'; syncSel();
     for (const k in keys) keys[k] = false;
+  jumpBuf = 0;
     if (document.pointerLockElement) { skipPause = true; document.exitPointerLock?.(); }
   };
   closePaintMenu = (relock = true) => {
@@ -1454,13 +1456,14 @@ addEventListener('keydown', e => {
   // gestos a pie (1 saludar · 2 festejar · 3 señalar · 4 aplaudir · 5 reírse) y bocina que escuchan todos
   if (/^Digit[1-5]$/.test(e.code) && !e.repeat && !bigOpen && !driving && !flying && !riding && !rag.active && !races?.inCircle) social?.emote(+e.code[5]);
   if (e.code === 'KeyH' && !e.repeat && driving && cur && !car.broken) mp.broadcastSfx?.('horn', pos.x, pos.z);
-  if (e.code === 'Space') e.preventDefault(); });
+  if (e.code === 'Space'){ e.preventDefault(); if (!e.repeat) jumpBuf = .18; } });
 addEventListener('keyup', e => { keys[e.code] = false; });
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; jumpBuf = 0; touch?.releaseAll(); });
+let jumpBuf = 0;
 let dragging = false;
 canvas.addEventListener('mousedown', () => { dragging = true; });
 addEventListener('mouseup', () => { dragging = false; });
-const lockMouse = () => { try { const p = canvas.requestPointerLock?.(); p?.catch?.(() => {}); } catch (e) {} };
+const lockMouse = () => { if (isTouchDevice()) return; try { const p = canvas.requestPointerLock?.(); p?.catch?.(() => {}); } catch (e) {} };
 canvas.addEventListener('click', () => { if (GS === 'play' && !vehMenuOpen && !paintOpen && !mp.chatOpen && document.pointerLockElement !== canvas) lockMouse(); });
 addEventListener('mousemove', e => {
   if (GS === 'play' && !vehMenuOpen && !paintOpen && !mp.chatOpen && (document.pointerLockElement === canvas || dragging)){
@@ -1505,7 +1508,9 @@ function updateFoot(dt){
     vy = ((keys.Space ? 1 : 0) - (keys.KeyC || keys.ControlLeft ? 1 : 0)) * sp * .6;
     pos.y = Math.max(gy, pos.y + vy * dt); onGround = pos.y <= gy + .02;
   } else {
-    if (keys.Space && onGround && !footLock){
+    if (jumpBuf > 0) jumpBuf = Math.max(0, jumpBuf - dt);
+    if ((keys.Space || jumpBuf > 0) && onGround && !footLock){
+      jumpBuf = 0;
       vy = 6.5; onGround = false;
       audio.playJump();
       const hv = Math.hypot(vel.x, vel.y);
@@ -2209,6 +2214,7 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
     vehMenuOpen = true;
     vm.style.display = 'flex';
     for (const k in keys) keys[k] = false;
+  jumpBuf = 0;
     if (document.pointerLockElement) { skipPause = true; document.exitPointerLock?.(); }
   };
   vm.addEventListener('click', e => {
@@ -2259,6 +2265,7 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
   const openPass = () => {
     passOpen = true; passEl.style.display = 'flex'; passIn.value = ''; passErr.textContent = '';
     for (const k in keys) keys[k] = false;
+  jumpBuf = 0;
     if (document.pointerLockElement){ skipPause = true; document.exitPointerLock?.(); }
     setTimeout(() => passIn.focus(), 0);
   };
@@ -2670,6 +2677,7 @@ function showMenu(mode){
   mPlay.textContent = mode === 'pause' ? 'REANUDAR' : 'JUGAR';
   document.body.classList.add('nohud'); bhopHud.style.display = 'none';
   for (const k in keys) keys[k] = false;
+  jumpBuf = 0;
   if (mode === 'menu'){ cineI = 0; cineT = 0; cineFading = false; fadeEl.style.opacity = 0; if (CINE.length){ cineCaption(); capEl.style.opacity = 1; } }
   else { capEl.style.opacity = 0; fadeEl.style.opacity = 0; }
   pauseDirty = true;
@@ -2720,7 +2728,7 @@ document.getElementById('byeBack').onclick = () => { byeEl.style.display = 'none
   bind('oMini', 'mini', t => t.checked, 'change'); bind('oHelp', 'help', t => t.checked, 'change'); bind('oStreet', 'street', t => t.checked, 'change');
   $('mOpts').onclick = () => { fill(); mainCard.style.display = 'none'; optsEl.style.display = 'block'; };
   $('oBack').onclick = () => { optsEl.style.display = 'none'; mainCard.style.display = 'block'; };
-  $('oReset').onclick = () => { Object.assign(OPT, OPT_DEF); applyOpts(); fill(); };
+  $('oReset').onclick = () => { Object.assign(OPT, OPT_DEF, isTouchDevice() ? OPT_MOBILE : {}); applyOpts(); fill(); };
 }
 // panel de MULTIJUGADOR (WebRTC P2P)
 {
@@ -3004,6 +3012,7 @@ const touch = isTouchDevice() ? createTouch({
     pitch = Math.min(1.35, Math.max(-.45, pitch + dy * k * (OPT.invY ? -1 : 1)));
   },
   zoom: f => { if (GS === 'play') dist = Math.min((flying || (riding && riding.mode === 'heli')) ? 26 : 15, Math.max(2.5, dist * f)); },
+  pause: openPause,
   state: () => ({ gs: GS, driving, flying, riding: !!riding, game: !!(juegos?.playing || pen?.playing), pen: !!pen?.playing, social: !!social?.busy, racing: !!races?.racing, connected: !!mp.connected, map: bigOpen, menu: vehMenuOpen || paintOpen || !!mp.chatOpen }),
 }) : null;
 

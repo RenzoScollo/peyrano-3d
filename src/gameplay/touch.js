@@ -10,7 +10,7 @@ export function isTouchDevice(){
   catch (e) { return false; }
 }
 
-export function createTouch({ canvas, look, zoom, state }){
+export function createTouch({ canvas, look, zoom, pause, state }){
   document.body.classList.add('touch');
   const css = document.createElement('style');
   css.textContent = `
@@ -29,7 +29,7 @@ export function createTouch({ canvas, look, zoom, state }){
   #tcJoy i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:rgba(255,255,255,.55);box-shadow:0 2px 8px rgba(0,0,0,.4)}
   #tcHint{position:absolute;left:28px;bottom:28px;width:110px;height:110px;border-radius:50%;border:2px dashed rgba(255,255,255,.35);color:rgba(255,255,255,.6);font-size:12px;display:flex;align-items:center;justify-content:center;text-align:center}
   #tcBtns{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));display:flex;flex-direction:row-reverse;flex-wrap:wrap-reverse;width:236px;gap:10px;align-items:center;justify-content:flex-start}
-  #tcTop{position:absolute;left:max(8px,env(safe-area-inset-left));top:8px;display:flex;gap:8px}
+  #tcTop{position:absolute;left:max(12px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));display:flex;gap:8px;z-index:35}
   #tc button{pointer-events:auto;border:2px solid rgba(255,255,255,.55);background:rgba(14,20,28,.55);color:#fff;font-weight:800;border-radius:50%;width:62px;height:62px;font-size:13px;line-height:1.05;padding:0;touch-action:none;-webkit-tap-highlight-color:transparent;text-shadow:0 1px 2px #000}
   #tc button.big{width:82px;height:82px;font-size:15px;background:rgba(40,120,60,.55)}
   #tc button.red{background:rgba(150,40,35,.6)}
@@ -67,23 +67,23 @@ export function createTouch({ canvas, look, zoom, state }){
     if (was !== s.size > 0) fire(code, s.size > 0);
   }
   const tap = code => { fire(code, true); setTimeout(() => fire(code, false), 80); };
-  function releaseAll(){ for (const [code, s] of held) if (s.size){ s.clear(); fire(code, false); } running = false; }
+  const activeHoldPtrs = new Map();   // pointerId -> () => void
+  function releaseAll(){ for (const [code, s] of held) if (s.size){ s.clear(); fire(code, false); } activeHoldPtrs.clear(); running = false; }
 
   // ---------- joystick y cámara ----------
   let joy = null;            // { id, x0, y0, dx, dy }
   const looks = new Map();   // dedos que mueven la cámara: id -> { x, y }
   let pinch = 0, running = false, mode = 'foot';
   const JR = 55;
-  const JOY_CODES = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft'];
+  const JOY_CODES = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
   function applyJoy(){
     const want = new Set();
     if (joy){
-      const mx = joy.dx / JR, my = joy.dy / JR, m = Math.hypot(mx, my), T = .32;
+      const mx = joy.dx / JR, my = joy.dy / JR, T = .32;
       if (mode === 'heli'){
         if (my < -T) want.add('ArrowUp'); if (my > T) want.add('ArrowDown'); if (mx < -T) want.add('ArrowLeft'); if (mx > T) want.add('ArrowRight');
       } else {
         if (my < -T) want.add('KeyW'); if (my > T) want.add('KeyS'); if (mx < -T) want.add('KeyA'); if (mx > T) want.add('KeyD');
-        if (mode === 'foot' && m > .95) want.add('ShiftLeft');   // joystick a fondo: corre
       }
     }
     for (const c of JOY_CODES) hold('joy', c, want.has(c));
@@ -149,22 +149,39 @@ export function createTouch({ canvas, look, zoom, state }){
     return [['Space', 'Saltar', 'hold', 'big'], ['KeyE', 'E<br>Acción', 'tap'], ['run', '🏃<br>Correr', 'run'], ['emo', '😀', 'emo']];
   }
   function topFor(s){
-    const b = [['Escape', '⏸', 'tap'], ['KeyM', '🗺', 'tap']];
+    const b = [['pause', '⏸', 'pause'], ['KeyM', '🗺', 'tap']];
     if (s.connected) b.push(['KeyT', '💬', 'tap']);
     if (s.game || s.social) b.push(['KeyQ', '✖ Salir', 'tap', 'q']);
     return b;
   }
+  const endHoldPtr = e => { const fn = activeHoldPtrs.get(e.pointerId); if (fn){ activeHoldPtrs.delete(e.pointerId); fn(); } };
+  window.addEventListener('pointerup', endHoldPtr);
+  window.addEventListener('pointercancel', endHoldPtr);
   function makeBtn([code, label, kind, cls]){
     const b = document.createElement('button'); b.innerHTML = label; if (cls) b.className = cls;
+    const src = 'btn:' + code;
+    let ptrCount = 0;
     const down = e => {
       e.preventDefault(); e.stopPropagation();
-      if (kind === 'hold'){ b.setPointerCapture?.(e.pointerId); b.classList.add('down'); hold('btn', code, true); }
-      else if (kind === 'tap'){ b.classList.add('down'); tap(code); }
-      else if (kind === 'run'){ running = !running; hold('run', 'ShiftLeft', running); b.classList.toggle('on', running); }
+      if (kind === 'hold'){
+        ptrCount++;
+        b.classList.add('down');
+        hold(src, code, true);
+        activeHoldPtrs.set(e.pointerId, () => {
+          ptrCount = Math.max(0, ptrCount - 1);
+          if (ptrCount === 0){ b.classList.remove('down'); hold(src, code, false); }
+        });
+      } else if (kind === 'tap'){ b.classList.add('down'); tap(code); setTimeout(() => b.classList.remove('down'), 120); }
+      else if (kind === 'pause'){ b.classList.add('down'); setTimeout(() => b.classList.remove('down'), 120); if (pause) pause(); else tap('Escape'); }
+      else if (kind === 'run'){
+        running = !running;
+        hold('run', 'ShiftLeft', running);
+        fire('ShiftLeft', running);   // garantiza sincronización con keys.ShiftLeft
+        b.classList.toggle('on', running);
+      }
       else if (kind === 'emo'){ emoEl.classList.toggle('on'); }
     };
-    const up = e => { b.classList.remove('down'); if (kind === 'hold') hold('btn', code, false); };
-    b.addEventListener('pointerdown', down); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up);
+    b.addEventListener('pointerdown', down);
     b.addEventListener('contextmenu', e => e.preventDefault());
     if (kind === 'run' && running) b.classList.add('on');
     return b;

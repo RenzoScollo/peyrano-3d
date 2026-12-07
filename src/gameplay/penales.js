@@ -85,29 +85,42 @@ export function createPenales(env) {
   // ---------- DOM ----------
   const css = document.createElement('style');
   css.textContent = `
-  #penHud{position:fixed;left:50%;top:14px;transform:translateX(-50%);display:none;z-index:25;pointer-events:none;background:rgba(12,18,26,.85);color:#fff;border-radius:12px;padding:8px 16px;text-align:center;border:1px solid rgba(255,255,255,.18);min-width:330px}
+  body.inpen #street{display:none !important}
+  #penHud{position:fixed;left:50%;top:10px;transform:translateX(-50%);display:none;z-index:26;pointer-events:none;background:rgba(12,18,26,.85);color:#fff;border-radius:12px;padding:7px 14px;text-align:center;border:1px solid rgba(255,255,255,.18);min-width:290px;max-width:92vw}
   #penHud .ph-t{font-size:11px;letter-spacing:.8px;opacity:.7}
-  #penHud .ph-row{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:4px}
-  #penHud .ph-team{font-weight:800;font-size:13px;min-width:110px}
-  #penHud .ph-sc{font-size:30px;font-weight:900;font-variant-numeric:tabular-nums}
-  #penHud .ph-dots{font-size:13px;letter-spacing:2px;margin-top:2px}
-  #penHud .ph-role{margin-top:6px;font-size:13px;font-weight:700;color:#ffe14a}
-  #penHud .ph-st{margin-top:3px;font-size:12px;opacity:.85}
-  #penHud .ph-grid{display:inline-grid;grid-template-columns:repeat(3,44px);grid-auto-rows:28px;gap:3px;margin-top:6px;padding:4px;border:4px solid #fff;border-bottom:none;border-radius:3px 3px 0 0}
-  #penHud .ph-grid b{background:rgba(255,255,255,.09);border-radius:3px;font-size:15px;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.45)}
-  #penHud .ph-grid b.on{background:#ffe14a;color:#111}
-  #penHud .ph-grid b.kp.on{background:#5fd0ff}
-  #penHud .ph-grid b.on.ok{background:#3fd16a}
-  #penBig{position:fixed;left:50%;top:24%;transform:translate(-50%,-50%);font-size:58px;font-weight:900;color:#fff;text-shadow:0 4px 18px rgba(0,0,0,.7),0 0 3px #000;z-index:31;pointer-events:none;display:none;text-align:center}
-  #penBig small{display:block;font-size:22px;font-weight:700}
-  #penPow{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);width:260px;height:16px;background:rgba(12,18,26,.8);border-radius:8px;border:1px solid rgba(255,255,255,.3);display:none;z-index:25;pointer-events:none;overflow:hidden}
+  #penHud .ph-row{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:3px}
+  #penHud .ph-team{font-weight:800;font-size:13px;min-width:96px}
+  #penHud .ph-sc{font-size:28px;font-weight:900;font-variant-numeric:tabular-nums}
+  #penHud .ph-dots{font-size:13px;letter-spacing:2px;margin-top:1px}
+  #penPick{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:none;z-index:26;pointer-events:none;background:rgba(12,18,26,.86);color:#fff;border-radius:12px;padding:8px 16px;text-align:center;border:1px solid rgba(255,255,255,.18);max-width:92vw}
+  #penPick .ph-role{font-size:13px;font-weight:700;color:#ffe14a}
+  #penPick .ph-st{margin-top:4px;font-size:12px;opacity:.85}
+  #penPick .ph-grid{display:inline-grid;grid-template-columns:repeat(3,44px);grid-auto-rows:28px;gap:3px;margin-top:6px;padding:4px;border:4px solid #fff;border-bottom:none;border-radius:3px 3px 0 0}
+  #penPick .ph-grid b{background:rgba(255,255,255,.09);border-radius:3px;font-size:15px;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.45)}
+  #penPick .ph-grid b.on{background:#ffe14a;color:#111}
+  #penPick .ph-grid b.kp.on{background:#5fd0ff}
+  #penPick .ph-grid b.on.ok{background:#3fd16a}
+  #penPow{position:relative;margin:8px auto 0;width:240px;max-width:70vw;height:14px;background:rgba(255,255,255,.12);border-radius:7px;border:1px solid rgba(255,255,255,.32);display:none;overflow:hidden}
   #penPow u{display:block;height:100%;width:0;background:linear-gradient(90deg,#3fd16a 0%,#f2c21b 70%,#e0453a 100%)}
   #penPow i{position:absolute;left:80%;top:0;bottom:0;width:2px;background:#fff}
-  body.nohud #penHud,body.nohud #penPow{display:none !important}`;
+  #penBig{position:fixed;left:50%;top:43%;transform:translate(-50%,-50%);font-size:52px;font-weight:900;color:#fff;text-shadow:0 4px 18px rgba(0,0,0,.75),0 0 3px #000;z-index:31;pointer-events:none;display:none;text-align:center;max-width:90vw}
+  #penBig small{display:block;font-size:20px;font-weight:700}
+  body.touch #penHud{top:8px;padding:5px 10px;min-width:220px}
+  body.touch #penHud .ph-sc{font-size:22px}
+  body.touch #penPick{bottom:10px;padding:6px 10px;max-width:48vw}
+  body.touch #penPick .ph-role{font-size:11px}
+  body.touch #penPick .ph-grid{grid-template-columns:repeat(3,34px);grid-auto-rows:22px}
+  body.touch #penPick .ph-grid b{font-size:13px}
+  body.touch #penBig{font-size:36px;top:44%}
+  body.touch #penBig small{font-size:15px}
+  body.nohud #penHud,body.nohud #penPick,body.nohud #penPow{display:none !important}`;
   document.head.appendChild(css);
   const mk = id => { const d = document.createElement('div'); d.id = id; document.body.appendChild(d); return d; };
-  const hudEl = mk('penHud'), bigEl = mk('penBig'), powEl = mk('penPow');
+  const hudEl = mk('penHud'), pickEl = mk('penPick'), bigEl = mk('penBig');
+  const pickBody = document.createElement('div');
+  const powEl = document.createElement('div'); powEl.id = 'penPow';
   powEl.innerHTML = '<u></u><i></i>'; const powBar = powEl.querySelector('u');
+  pickEl.appendChild(pickBody); pickEl.appendChild(powEl);
   const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   let bigT = 0;
   function big(txt, sub = '', t = 1.8){ bigEl.innerHTML = esc(txt) + (sub ? `<small>${esc(sub)}</small>` : ''); bigEl.style.display = 'block'; bigT = t; }
@@ -158,13 +171,13 @@ export function createPenales(env) {
   }
   // ¿ya está definido? (5 por equipo y, si empatan, muerte súbita de a pares)
   function decided(){
-    const n = M.n + 1, [a, b] = M.goals;
-    const kA = Math.ceil(n / 2), kB = Math.floor(n / 2);
-    if (n <= RONDAS * 2){
+    const kA = M.hist[0].length, kB = M.hist[1].length;
+    const [a, b] = M.goals;
+    if (kA <= RONDAS && kB <= RONDAS){
       const remA = RONDAS - kA, remB = RONDAS - kB;
       return a > b + remB || b > a + remA;
     }
-    return n % 2 === 0 && a !== b;
+    return kA === kB && a !== b;
   }
 
   // ---------- red ----------
@@ -222,7 +235,7 @@ export function createPenales(env) {
       if (e.g) M.goals[team]++;
       M.hist[team].push(e.g ? 1 : 0);
       const txt = e.g ? '¡GOOOL!' : e.w === 'atajo' ? '¡ATAJÓ!' : '¡AFUERA!';
-      if (M.mine || nearField(M.f)){ big(txt, `${TEAM_NAMES[0]} ${M.goals[0]} - ${M.goals[1]} ${TEAM_NAMES[1]}`, 2.2); api.sfx(e.g ? 'goal' : 'miss'); }
+      if (M.mine){ big(txt, `${TEAM_NAMES[0]} ${M.goals[0]} - ${M.goals[1]} ${TEAM_NAMES[1]}`, 2.2); api.sfx(e.g ? 'goal' : 'miss'); }
       if (M.host === selfId()){
         const fin = decided() || e.n + 1 >= MAX_PATADAS;
         setTimeout(() => { if (!M || M.m !== e.m) return; if (fin) emit({ k: 'end', m: M.m }); else nextTurn(e.n + 1); }, T_RES * 1000);
@@ -278,7 +291,8 @@ export function createPenales(env) {
       for (const p of M.pl) mp.setPeerPose?.(p[0], 0, false);
     }
     M = null; ball = null; keeper = null; shot = null; kcur = null;
-    ballM.visible = false; aimM.visible = false; BOT.g.visible = false; hudEl.style.display = 'none'; powEl.style.display = 'none';
+    document.body.classList.remove('inpen');
+    ballM.visible = false; aimM.visible = false; BOT.g.visible = false; hudEl.style.display = 'none'; pickEl.style.display = 'none'; powEl.style.display = 'none';
   }
 
   function quit(){
@@ -286,8 +300,6 @@ export function createPenales(env) {
     emit({ k: 'quit', m: M.m, id: selfId() });
     return true;
   }
-
-  const nearField = f => { const st = api.state(); return Math.hypot(st.pos.x - f.gx, st.pos.z - f.gz) < 160; };
 
   // ---------- pateada: la pelota sale del punto hacia el blanco que mandó el anfitrión ----------
   function launchBall(k){
@@ -494,12 +506,18 @@ export function createPenales(env) {
       role = `Patea ${esc(nameOf(M.sh))} · ataja ${esc(nameOf(M.kp))}`;
       extra = `<div class="ph-st">${ya(M.sh, !!M.pk.sh)} · ${ya(M.kp, M.pk.kp != null)}</div>`;
     }
+    document.body.classList.add('inpen');
     hudEl.style.display = 'block';
     hudEl.innerHTML = `<div class="ph-t">⚽ PENALES · ${esc(M.f.name.toUpperCase())} · Q: abandonar</div>
       <div class="ph-row"><div class="ph-team" style="color:${TEAM_COLS[0]}">${names(0)}<div class="ph-dots">${dots(0)}</div></div>
       <div class="ph-sc">${M.goals[0]} - ${M.goals[1]}</div>
-      <div class="ph-team" style="color:${TEAM_COLS[1]}">${names(1)}<div class="ph-dots">${dots(1)}</div></div></div>
-      ${role ? `<div class="ph-role">${role}</div>` : ''}${extra}`;
+      <div class="ph-team" style="color:${TEAM_COLS[1]}">${names(1)}<div class="ph-dots">${dots(1)}</div></div></div>`;
+    if (role || extra){
+      pickBody.innerHTML = `${role ? `<div class="ph-role">${role}</div>` : ''}${extra}`;
+      pickEl.style.display = 'block';
+    } else {
+      pickEl.style.display = 'none';
+    }
   }
 
   function prompt(){
