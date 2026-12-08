@@ -1,3 +1,4 @@
+import { inRiver } from './arroyo.js';
 // Edificios cívicos centrales (Parroquia, Escuela 186, Córdoba×Lavalle, Museo, Bomberos, Comuna, Banco Macro) y parques/arroyo OSM
 export function buildCivic(ctx) {
   const {
@@ -949,9 +950,9 @@ export function buildCivic(ctx) {
   for (const w of OSM.green){ const pts = osmPts(w.p); if (pts.length < 3) continue; const [cx, cz] = polyCenter(pts); if (inTownBox(cx, cz, 0)) continue; fillPoly(pts, -.09, '#7d9c55'); }
   for (const w of OSM.landfill) fillPoly(osmPts(w.p), -.09, '#9a8a6a');
   for (const w of OSM.wetland) fillPoly(osmPts(w.p), -.08, '#6a8a5c');
-  for (const w of OSM.scrub){ const pts = osmPts(w.p); if (pts.length < 3) continue; fillPoly(pts, -.085, '#5f7c40'); const [x0, z0, x1, z1] = bboxOf(pts); const n = Math.min(80, Math.abs(polyArea(pts)) / 120); for (let k = 0; k < n; k++){ const x = R(x0, x1), z = R(z0, z1); if (inPoly(x, z, pts) && !inTownBox(x, z, -20)) addBush(x, z, R(.8, 1.6)); } }
+  for (const w of OSM.scrub){ const pts = osmPts(w.p); if (pts.length < 3) continue; fillPoly(pts, -.085, '#5f7c40'); const [x0, z0, x1, z1] = bboxOf(pts); const n = Math.min(80, Math.abs(polyArea(pts)) / 120); for (let k = 0; k < n; k++){ const x = R(x0, x1), z = R(z0, z1); if (inPoly(x, z, pts) && !inTownBox(x, z, -20) && !inRiver(x, z, 1)) addBush(x, z, R(.8, 1.6)); } }
   for (const w of OSM.water){ const pts = osmPts(w.p); if (pts.length > 2){ fillPoly(pts, -.055, WATER); mapRoads.push({ pts: [...pts, pts[0]], w: 4, col: WATER, y: .05 }); } }
-  for (const w of OSM.waterway){ const pts = []; for (let i = 0; i < w.p.length; i += 2) pts.push([w.p[i], w.p[i + 1]]); const wd = w.k === 'river' ? 10 : w.k === 'stream' ? 5 : 3; flat.ribbon(pts, wd + 3, -.07, '#6f8a52'); flat.ribbon(pts, wd, -.055, WATER); mapRoads.push({ pts, w: wd, col: WATER, y: .05 }); if (w.n) mapLabels.push([...pts[Math.floor(pts.length / 2)], w.n]); }
+  for (const w of OSM.waterway){ const pts = []; for (let i = 0; i < w.p.length; i += 2) pts.push([w.p[i], w.p[i + 1]]); const wd = w.k === 'river' ? 10 : w.k === 'stream' ? 5 : 3; if (w.k !== 'river'){ flat.ribbon(pts, wd + 3, -.07, '#6f8a52'); flat.ribbon(pts, wd, -.055, WATER); } /* el Arroyo del Medio tiene cauce y agua propios (world/arroyo.js) */ mapRoads.push({ pts, w: wd, col: WATER, y: .05 }); if (w.n) mapLabels.push([...pts[Math.floor(pts.length / 2)], w.n]); }
   // parques reales (los del centro ya son las cuatro plazas)
   for (const w of OSM.park){
     const pts = osmPts(w.p); if (pts.length < 3) continue;

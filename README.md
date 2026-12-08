@@ -53,6 +53,12 @@ Juego web de exploración 3D de **Peyrano, Santa Fe, Argentina**, hecho con [Thr
 - En el área de la **cancha del Club Rivadavia** y de la **cancha del Polideportivo** hay un **círculo verde ⚽ PENALES**. Parado adentro, `E` empieza: si estás solo jugás contra la compu; si hay más gente en el círculo se arman dos equipos (1 contra 1, 2 contra 2…).
 - Se patea alternado, 5 por equipo y después muerte súbita. El arco está dividido en **6 zonas** (arriba y abajo × izquierda, medio y derecha) y cada uno elige la suya en secreto con `A`/`D` y `W`/`S`: el **pateador** mantiene `Espacio` para cargar la fuerza y suelta para confirmar; el **arquero** confirma con `Espacio` a dónde se tira. Cuando eligieron los dos se patea: **si el arquero adivina la zona, ataja; si no, es gol**. Si el pateador se pasa de la marca blanca de fuerza, la pelota se va afuera. `Q` abandona.
 
+### Arroyo del Medio
+- El arroyo tiene **agua de verdad en todo su recorrido** (~11 km, traza real de OpenStreetMap): el cauce está hundido con **barrancas**, orillas de barro y arena y bancos en las curvas; el agua corre en su sentido real, con olitas, espuma en la orilla y alrededor de las piedras, y refleja el cielo (también de noche).
+- Frente al **Monte de Eucaliptus** es más ancho y hondo: barranca alta con raíces colgando, toscas, troncos de eucalipto caídos al agua, **camalotes** que bajan flotando, juncos y totoras, pajonal amarillo y la **playita** con **muelle** de madera y un **bote** atado.
+- **Puente de fierro** del ferrocarril donde las vías cruzan el arroyo: reticulado remachado y oxidado, estribos de ladrillo, durmientes con tablones en el medio y grafitis. Se puede cruzar caminando por las vías o pasar nadando por abajo.
+- Te podés meter al agua: en la orilla vadeás y en lo hondo nadás (más lento). Los autos no se tiran por la barranca: se cruza por los puentes de las calles (losas de hormigón con baranda) o por el de las vías. Sauces llorones en las orillas.
+
 ### Rampas
 - Además de las rampas de la Kangoo, hay **Lomas de la cava** (montones de tierra en el campo al este de la Av. 9 de Julio, en fila para encadenar saltos) y **Lomadas** al norte, al costado del último camino de tierra.
 
@@ -88,7 +94,7 @@ Juego web de exploración 3D de **Peyrano, Santa Fe, Argentina**, hecho con [Thr
 - [`src/main.js`](./src/main.js) — Punto de entrada que inicializa el motor y arma la escena en orden.
 - [`src/core/engine.js`](./src/core/engine.js) — Motor Three.js, `Flat`, `RoadLayer`, `InstancedMesh`, colisiones AABB/OBB, pisos caminables y helpers (`bx`, `addTree`, `signIn`, `extrudePoly`, `makeCar`, etc.).
 - `src/data/` — Datos separados del código: `overture.js` (`REAL_BUILDINGS`), `osm.js` (`OSM`) y `polygons.js` (polígonos de exclusión `*_POLY`, rutas rurales y `CAR_OPEN`).
-- `src/world/` — Infraestructura y sistemas: `roads.js`, `plazas.js`, `civic.js`, `autofill.js`, `collisions.js` y `daynight.js`.
+- `src/world/` — Infraestructura y sistemas: `roads.js`, `plazas.js`, `civic.js`, `arroyo.js` (Arroyo del Medio: cauce hundido, agua animada, puentes), `autofill.js`, `collisions.js` y `daynight.js`.
 - `src/blocks/` — Manzanas y cuadras modeladas a mano, **un archivo por sector** para trabajar en equipo sin conflictos en Git:
   - `norte_iriondo_shell.js` · `centro_oeste_brunet.js` · `festival_monguillot.js` · `sur_clubes_diablito.js`
   - `oeste_ferrocarril_rural.js` · `plaza_se_agua.js` · `manzana_amfac_malvinas.js` · `sur_terminal_quinta.js`

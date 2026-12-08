@@ -1,3 +1,4 @@
+import { inRiver } from './arroyo.js';
 // Edificios Overture (REAL_BUILDINGS), Cooperativa, patios/medianeras automáticas, arbolado urbano y optimizador anti z-fighting
 export function buildAutofill(ctx) {
   const {
@@ -25,7 +26,7 @@ const USE_REAL_BUILDINGS = REAL_BUILDINGS.length > 0;
   const RB_FLAT = ['#cfc9bd','#bdb6a8','#d8d2c6','#a9a39a','#c4beb2'];
   const RB_SHED = ['#a9adb0','#9aa3a8','#b8bcbe','#c7c2b6'];
   const distToStreet = (x, z) => { const [a, b] = AB(x, z); return Math.min(Math.abs(a - Math.round(a / G) * G), Math.abs(b - Math.round(b / G) * G)) * S; };
-  const badPt = (x, z) => pointOnRoad(x, z) || inOsmPark(x, z) || ruralExcl.some(r => x > r[0] && x < r[2] && z > r[1] && z < r[3]);
+  const badPt = (x, z) => pointOnRoad(x, z) || inOsmPark(x, z) || inRiver(x, z, 1) || ruralExcl.some(r => x > r[0] && x < r[2] && z > r[1] && z < r[3]);
   const wp = [], wc = [], rp = [], rc = [], col = new THREE.Color();
   const tri = (P, C, a, b, c, color) => { col.set(color); for (const v of [a, b, c]){ P.push(v[0], v[1], v[2]); C.push(col.r, col.g, col.b); } };
   let kept = 0, skipped = 0, clamped = 0;
@@ -636,7 +637,7 @@ const SIN_ARBOLES = [[-37, -435, -23, -429.5], [-90, -336, -54, -327], [-94, -32
 const frentePorton = (x, z) => CAR_OPEN.some(([x0, z0, x1, z1]) => x > x0 - 1.8 && x < x1 + 1.8 && z > z0 - 1.8 && z < z1 + 1.8)
   || SIN_ARBOLES.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1);   // nada de árboles delante de un portón
 for (const [x, z, s] of streetTreeSpots) if (!overlap(x - .8, z - .8, x + .8, z + .8) && !frentePorton(x, z) && !onDiagRoad(x, z, 6.2) && !onCarriageway(x, z)) addTree(x, z, s, false);
-for (const [x, z, s] of ruralTreeSpots) if (!nearRuralRoad(x, z) && !nearRail(x, z, 7) && !inTownBox(x, z, 10) && !ruralExcl.some(r => x > r[0] && x < r[2] && z > r[1] && z < r[3])) addTree(x, z, s, false);
+for (const [x, z, s] of ruralTreeSpots) if (!nearRuralRoad(x, z) && !inRiver(x, z, 4) && !nearRail(x, z, 7) && !inTownBox(x, z, 10) && !ruralExcl.some(r => x > r[0] && x < r[2] && z > r[1] && z < r[3])) addTree(x, z, s, false);
 
 // Alambrados rurales tradicionales en los límites de cada parcela de campo (varillas finas + postes/tocones más grandes cada tanto + 4 hilos de alambre)
 // Instanciado por celdas espaciales de 450 m con culling por distancia para 60 FPS en todo el mapa rural
@@ -684,7 +685,7 @@ for (const [x, z, s] of ruralTreeSpots) if (!nearRuralRoad(x, z) && !nearRail(x,
   const stumpMat = lam();
   const STUMP_COLS = ['#44362a', '#3c3025', '#524234', '#4a3d31'];
 
-  const blocked = (x, z) => nearRuralRoad(x, z, 11) || nearRail(x, z, 10) || inTownBox(x, z, 12) || inOsmPark(x, z)
+  const blocked = (x, z) => inRiver(x, z, 2) || nearRuralRoad(x, z, 11) || nearRail(x, z, 10) || inTownBox(x, z, 12) || inOsmPark(x, z)
     || ruralExcl.some(r => x > r[0] && x < r[2] && z > r[1] && z < r[3]);
 
   const bayBuckets = new Map(), stumpBuckets = new Map();

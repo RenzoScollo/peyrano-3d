@@ -10,7 +10,7 @@ export function buildMonteEucaliptus(ctx) {
     addEucalyptus, addBush, addCol, addColOBB, signIn,
     trunks, crowns, poles, trims, eucLogs, tallGrass, cacti, tunaCacti,
     mapRoads, mapLabels, mapRects, ruralExcl,
-    MONTE_POLY, CHACABUCO_EXT, ARROYO_PTS, ST,
+    MONTE_POLY, CHACABUCO_EXT, ARROYO_PTS, ST, inRiver = () => false,
   } = ctx;
 
   // Excluir árboles rurales genéricos de todo el sector del Monte y el Arroyo
@@ -54,8 +54,7 @@ export function buildMonteEucaliptus(ctx) {
 
   // ---- 2) Arroyo del Medio (cauce de agua + barrancas + playita arenosa + puente) ----
   // Todas las capas quedan claramente separadas y por debajo de ROAD_Y (+0.015) para evitar cualquier z-fighting
-  flat.ribbon(ARROYO_PTS, 30, -.028, '#7e765a');     // orillas / barrancas de tierra y pasto bajo
-  flat.ribbon(ARROYO_PTS, 18, -.005, '#4a7d94');     // agua del Arroyo del Medio (empalma con OSM.waterway)
+  // (el cauce, las barrancas y el agua ahora se arman en world/arroyo.js: acá queda solo el minimapa y la playita)
   mapRoads.push({ pts: ARROYO_PTS, w: 18, col: '#4f7f99', y: .06 });
   mapLabels.push([1068, 1244, 'Playita del Arroyo']);
 
@@ -195,7 +194,7 @@ export function buildMonteEucaliptus(ctx) {
     // asegurarse de que ni el tronco ni su punta invadan ningún camino ni salgan al arroyo
     if (!inPoly(cx, cz, MONTE_POLY) || !inPoly(tipX, tipZ, MONTE_POLY)) return false;
     if (nearAnyRoad(x, z, .8) || nearAnyRoad(cx, cz, 1.2) || nearAnyRoad(tipX, tipZ, .8)) return false;
-    if (distToPolyline(cx, cz, ARROYO_PTS) < 16 || distToPolyline(tipX, tipZ, ARROYO_PTS) < 15) return false;
+    if (distToPolyline(cx, cz, ARROYO_PTS) < 16 || distToPolyline(tipX, tipZ, ARROYO_PTS) < 15 || inRiver(x, z, 2) || inRiver(cx, cz, 2) || inRiver(tipX, tipZ, 2)) return false;
     const sc = len / 10;
     if (withStump) addStump(x, z, .36 * sc, r(.55, 1.15), true);
     eucLogs.add(cx, 0, cz, sc, sc, sc, ang, pk(BARK_COLS));
@@ -218,13 +217,13 @@ export function buildMonteEucaliptus(ctx) {
   const addGrassPatch = (cx, cz, count = 4, spread = 2.6, tall = 1) => {
     for (let k = 0; k < count; k++) {
       const gx = cx + r(-spread, spread), gz = cz + r(-spread, spread);
-      if (nearAnyRoad(gx, gz, -.8)) continue;
+      if (nearAnyRoad(gx, gz, -.8) || inRiver(gx, gz, .3)) continue;
       const w = r(.9, 1.55), h = r(.75, 1.55) * tall;
       tallGrass.add(gx, 0, gz, w, h, w, r(0, Math.PI * 2), pk(GRASS_COLS));
     }
   };
   const addCactus = (x, z, columnar = rng() < .52) => {
-    if (nearAnyRoad(x, z, .4)) return;
+    if (nearAnyRoad(x, z, .4) || inRiver(x, z, .8)) return;
     if (columnar) {
       const h = r(1.35, 2.75), w = r(.9, 1.25);
       cacti.add(x, 0, z, w, h, w, r(0, Math.PI * 2), pk(CACTUS_COLS));
@@ -243,7 +242,7 @@ export function buildMonteEucaliptus(ctx) {
       const x = gx + r(-6.8, 6.8), z = gz + r(-6.8, 6.8);
       if (!inPoly(x, z, MONTE_POLY)) continue;
       if (nearAnyRoad(x, z)) continue;
-      if (distToPolyline(x, z, ARROYO_PTS) < 15) continue;
+      if (distToPolyline(x, z, ARROYO_PTS) < 15 || inRiver(x, z, 2.5)) continue;
 
       const dens = densityAt(x, z);
       if (rng() > dens) {
@@ -271,7 +270,7 @@ export function buildMonteEucaliptus(ctx) {
 
       if (dens > .87 && rng() < .22) {
         const x2 = x + r(-6.8, 6.8), z2 = z + r(-6.8, 6.8);
-        if (inPoly(x2, z2, MONTE_POLY) && !nearAnyRoad(x2, z2) && distToPolyline(x2, z2, ARROYO_PTS) >= 15) {
+        if (inPoly(x2, z2, MONTE_POLY) && !nearAnyRoad(x2, z2) && distToPolyline(x2, z2, ARROYO_PTS) >= 15 && !inRiver(x2, z2, 2.5)) {
           addEucalyptus(x2, z2, r(.78, 1.12), 0, rng);
         }
       }
@@ -333,6 +332,7 @@ export function buildMonteEucaliptus(ctx) {
   for (let i = 4; i < ARROYO_PTS.length - 4; i += 4) {
     const [ax, az] = ARROYO_PTS[i];
     if (ax < 700 || ax > 1600) continue;
-    addBush(ax + r(-10, 10), az + r(16, 26), r(1.3, 2.2));
+    const bxx = ax + r(-10, 10), bzz = az + r(16, 26), bs = r(1.3, 2.2);
+    if (!inRiver(bxx, bzz, 1)) addBush(bxx, bzz, bs);
   }
 }

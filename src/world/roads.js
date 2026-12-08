@@ -1,3 +1,4 @@
+import { inRiver } from './arroyo.js';
 // Red vial, ferrocarril, pasos a nivel, campos rurales y Acceso a Peyrano
 export function buildRoads(ctx) {
   const {
@@ -26,7 +27,7 @@ for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < zs.length - 1; j++){
   if (rnd() < .1){
     const cx = R(x0 + 40, x1 - 40), cz = R(z0 + 40, z1 - 40);
     const inMonteZone = cx > 810 && cx < 1630 && cz > 540 && cz < 1460;
-    if (!inMonteZone && !nearRuralRoad(cx, cz, 40) && !nearRail(cx, cz, 40)){
+    if (!inMonteZone && !inRiver(cx, cz, 40) && !nearRuralRoad(cx, cz, 40) && !nearRail(cx, cz, 40)){
       ruralHouse(cx, cz);
       for (let a = 0; a < Math.PI*2; a += .22) ruralTreeSpots.push([cx + Math.cos(a)*26, cz + Math.sin(a)*26, R(1, 1.4)]);
     }

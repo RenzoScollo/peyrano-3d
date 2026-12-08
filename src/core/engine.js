@@ -304,7 +304,7 @@ class Flat {
     const nrm = new Float32Array(this.p.length); for (let i = 1; i < nrm.length; i += 3) nrm[i] = 1;
     g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
     const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }));
-    m.receiveShadow = true; return m;
+    m.receiveShadow = true; m.renderOrder = -9; return m;   // el piso se dibuja antes que la tapa del cauce del arroyo (world/arroyo.js)
   }
 }
 const flat = new Flat();
@@ -730,6 +730,7 @@ function addColOBB(cx, cz, hx, hz, ry, maxY = 7.5){
     for (let j = Math.floor(b.z0/CELL); j <= Math.floor(b.z1/CELL); j++){
       const k = hk(i,j); if (!hash.has(k)) hash.set(k, []); hash.get(k).push(b);
     }
+  return b;
 }
 // Colisiones SOLO para el auto (veredas con cordón y canteros): el personaje camina por arriba sin problema
 const carHash = new Map();

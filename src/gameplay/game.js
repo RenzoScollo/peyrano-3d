@@ -9,6 +9,7 @@ import { createJuegos } from './juegos.js';
 import { createSocial } from './social.js';
 import { createInventory } from './inventory.js';
 import { WEAPONS, mountWeapon } from './weapons.js';
+import { riverAt, RIVER_CAR_WALLS } from '../world/arroyo.js';
 import { createEmoteWheel } from './emotes.js';
 import { buildAvatar, applyLook, decodeLook, encodeLook, LOOK_DEFAULT } from './avatar.js';
 import { createCustomizer } from './customize.js';
@@ -492,7 +493,17 @@ function streamStatics(x, z, force = false, x2 = null, z2 = null){
     const keep = focuses.some(([fx, fz, R]) => Math.hypot(bx0 - fx, bz0 - fz) - rad <= R + 25);
     if (!keep){ world.removeBody(body); statics.delete(b); }
   }
+  // barrancas del Arroyo del Medio: los autos no se tiran al agua (se cruza por los puentes)
+  for (const w of RIVER_CAR_WALLS){
+    const near = focuses.some(([fx, fz, R]) => Math.abs(w.cx - fx) < R + 40 && Math.abs(w.cz - fz) < R + 40);
+    if (near && !riverBodies.has(w)){
+      const body = new CANNON.Body({ mass: 0, material: matGround });
+      body.addShape(new CANNON.Box(new CANNON.Vec3(w.hx, 1.1, w.hz))); body.position.set(w.cx, 1.1, w.cz);
+      body.quaternion.setFromAxisAngle(Y_AXIS, w.ry); body.kind = 'barranca'; world.addBody(body); riverBodies.set(w, body);
+    } else if (!near && riverBodies.has(w)){ world.removeBody(riverBodies.get(w)); riverBodies.delete(w); }
+  }
 }
+const riverBodies = new Map();
 
 // Cada auto es un cuerpo rígido (cajas de su carrocería, origen en el centro de masa) con 4 ruedas con suspensión (RaycastVehicle)
 function createCar(key, x, z, h){
@@ -1284,7 +1295,7 @@ function groundY(x, z, curY = 0){
   let gy;
   if (pointOnRoad && pointOnRoad(x, z)) gy = ROAD_Y;
   else if (inTownBox(x, z, 15) && !inRailZone(x, z)) gy = .095;
-  else gy = .04;
+  else { const rv = riverAt(x, z); gy = rv ? Math.max(rv.ground + .03, rv.water - 1.32) : .04; }   // adentro del Arroyo del Medio: se baja por la barranca y en lo hondo se nada
   const maxStep = curY + .55;
   const pad = .22;
   const ci = Math.floor(x / CELL), cj = Math.floor(z / CELL);
@@ -1341,6 +1352,7 @@ function pushOut(pos, r, H = hash){
       for (const b of l){
         // Si el jugador está volando o saltando por encima de la altura real de esta caja, no se traba en el aire
         if (py >= (b.maxY || 7.5)) continue;
+        if (b.minY !== undefined && py + 1.75 < b.minY) continue;   // por debajo (ej.: nadando abajo del puente de fierro)
         if (b.obb){
           // Resolver en espacio local de la caja orientada (OBB 2D)
           const dx = pos.x - b.cx, dz = pos.z - b.cz;
@@ -1596,7 +1608,8 @@ function updateFoot(dt){
   const mx = footLock ? 0 : (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
   let dx = fx * mz + rx * mx, dz = fz * mz + rz * mx; const l = Math.hypot(dx, dz);
   const run = (keys.ShiftLeft || keys.ShiftRight) && (ADMIN.on || !stTired), fly = ADMIN.on && ADMIN.fly;   // sin stamina no se puede correr
-  const sp = ADMIN.on ? ADMIN.speed * (run ? 3 : 1) : (run ? 11 : 4.5) * footMult * (inv?.speedMult || 1);
+  const rvP = riverAt(pos.x, pos.z), wet = rvP && pos.y < rvP.water - .2 ? (pos.y < rvP.water - 1.1 ? .48 : .62) : 1;   // vadeando o nadando en el arroyo se avanza más lento
+  const sp = ADMIN.on ? ADMIN.speed * (run ? 3 : 1) : (run ? 11 : 4.5) * footMult * (inv?.speedMult || 1) * wet;
   let tx = 0, tz = 0;
   if (run && l > 0) ranNow = true;
   if (l > 0){ dx /= l; dz /= l; tx = dx * sp; tz = dz * sp; if (!flip) facing = lerpAngle(facing, Math.atan2(dx, dz), 1 - Math.exp(-12 * dt)); }
@@ -1877,7 +1890,7 @@ function update(dt){
     if (camSide > .005) camera.position.add(new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)).multiplyScalar(camSide));   // a la derecha: el personaje queda a la izquierda de la mira
     // mirar para arriba: si la cámara toca el piso se queda ahí, pero sigue girando hacia arriba (no se traba mirando al personaje)
     const gy = groundY(camera.position.x, camera.position.z, camera.position.y + 1) + .35;
-    if (camera.position.y < Math.max(.4, gy)) camera.position.y = Math.max(.4, gy);
+    { const rvC = riverAt(camera.position.x, camera.position.z); const minY = rvC ? Math.max(gy, rvC.water + .3) : Math.max(.4, gy); if (camera.position.y < minY) camera.position.y = minY; }   // en el arroyo la cámara baja por la barranca pero no se mete abajo del agua
     if (isInsideComuna() && camera.position.y > 4.25) camera.position.y = 4.25;
     if (camShake > .01){ const k = camShake * .22; camera.position.x += (Math.random() - .5) * k; camera.position.y += (Math.random() - .5) * k; camera.position.z += (Math.random() - .5) * k; }   // sacudón de cordones, choques y caídas
     camera.lookAt(camera.position.x - dir.x * 30, camera.position.y - dir.y * 30, camera.position.z - dir.z * 30);
