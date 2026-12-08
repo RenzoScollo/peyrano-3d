@@ -7,6 +7,7 @@ import { createRaces } from './races.js';
 import { createPenales } from './penales.js';
 import { createJuegos } from './juegos.js';
 import { createSocial } from './social.js';
+import { createInventory } from './inventory.js';
 import { createTouch, isTouchDevice } from './touch.js';
 export function startGame(ctx) {
   const {
@@ -274,7 +275,7 @@ function setCurrent(c){
   if (nitroRowEl) nitroRowEl.style.display = (c.def.turbo || c.gameTurbo) ? '' : 'none';   // el turbo es solo de los autos más piola
 }
 let driving = false, flying = false, riding = null;
-let races = null, raceLock = false;   // carreras online (races.js): durante la cuenta regresiva el auto queda frenado
+let races = null, raceLock = false, inv = null;   // carreras online (races.js) e inventario/lanzacohetes (inventory.js)
 let juegos = null, social = null;   // minijuegos (juegos.js) y plaza: gestos, mate, truco y cartel (social.js)
 let footMult = 1, footLock = false, dmgMult = 1, sitting = false, pushMult = 1;   // los minijuegos cambian la velocidad a pie, congelan al que cuenta y hacen los choques más dañinos
 let pen = null;   // penales en las canchas (penales.js)
@@ -1390,7 +1391,7 @@ applyOpts(false);
 addEventListener('pointerdown', () => audio.unlock(), { passive: true });
 addEventListener('keydown', () => audio.unlock(), { passive: true });
 document.addEventListener('pointerlockchange', () => {
-  if (document.pointerLockElement !== canvas && GS === 'play'){ if (skipPause) skipPause = false; else if (!vehMenuOpen && !paintOpen && !mp.chatOpen) openPause(); }
+  if (document.pointerLockElement !== canvas && GS === 'play'){ if (skipPause) skipPause = false; else if (!vehMenuOpen && !paintOpen && !inv?.modalOpen && !mp.chatOpen) openPause(); }
 });
 // ---- Selector flotante de pintura / tuneo de color de vehículos (tecla C al manejar o volar) ----
 {
@@ -1451,9 +1452,13 @@ addEventListener('keydown', e => {
   if (mp.chatOpen) return;
   if (paintOpen){ if (e.code === 'Escape' || (e.code === 'KeyC' && !e.repeat)){ e.preventDefault(); closePaintMenu(true); } return; }
   if (vehMenuOpen){ if (e.code === 'Escape') closeVehMenu(); return; }
+  if (inv?.modalOpen){ if (e.code === 'Escape' || (e.code === 'KeyI' && !e.repeat)){ e.preventDefault(); inv.closeModal(true); } return; }
   if (e.code === 'Escape' && document.pointerLockElement !== canvas){ openPause(); return; }
   if (e.code === 'KeyT' && !e.repeat && mp.connected){ e.preventDefault(); mp.openChat(); return; }
   if (e.code === 'KeyC' && !e.repeat && (driving || flying) && !races?.racing){ e.preventDefault(); openPaintMenu(); return; }
+  if (e.code === 'KeyI' && !e.repeat && !bigOpen){ e.preventDefault(); inv?.toggleModal(); return; }
+  if ((e.code === 'Tab' || e.code === 'KeyX') && !e.repeat && !bigOpen){ e.preventDefault(); inv?.quickToggle(); return; }
+  if (e.code === 'KeyF' && !e.repeat && !driving && !flying && !riding && inv?.hasRpg){ inv.fire(); return; }
   keys[e.code] = true; if (e.code === 'KeyM') toggleBig();
   if (e.code === 'KeyQ' && !e.repeat){ if (juegos?.playing) juegos.quit(); else if (social?.keyQ()) {} else if (pen?.playing) pen.quit(); }
   if (e.code === 'KeyE' && !e.repeat){
@@ -1470,18 +1475,21 @@ addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; jumpBuf = 0; touch?.releaseAll(); });
 let jumpBuf = 0;
 let dragging = false;
-canvas.addEventListener('mousedown', () => { dragging = true; });
+canvas.addEventListener('mousedown', e => {
+  dragging = true;
+  if (e.button === 0 && GS === 'play' && !vehMenuOpen && !paintOpen && !inv?.modalOpen && !mp.chatOpen && !bigOpen && document.pointerLockElement === canvas && inv?.hasRpg) inv.fire();
+});
 addEventListener('mouseup', () => { dragging = false; });
 const lockMouse = () => { if (isTouchDevice()) return; try { const p = canvas.requestPointerLock?.(); p?.catch?.(() => {}); } catch (e) {} };
-canvas.addEventListener('click', () => { if (GS === 'play' && !vehMenuOpen && !paintOpen && !mp.chatOpen && document.pointerLockElement !== canvas) lockMouse(); });
+canvas.addEventListener('click', () => { if (GS === 'play' && !vehMenuOpen && !paintOpen && !inv?.modalOpen && !mp.chatOpen && document.pointerLockElement !== canvas) lockMouse(); });
 addEventListener('mousemove', e => {
-  if (GS === 'play' && !vehMenuOpen && !paintOpen && !mp.chatOpen && (document.pointerLockElement === canvas || dragging)){
+  if (GS === 'play' && !vehMenuOpen && !paintOpen && !inv?.modalOpen && !mp.chatOpen && (document.pointerLockElement === canvas || dragging)){
     const k = .0025 * OPT.sens;
     yaw -= e.movementX * k; lastMouse = performance.now() / 1000;
     pitch = Math.min(1.35, Math.max(-.45, pitch + e.movementY * k * (OPT.invY ? -1 : 1)));
   }
 });
-addEventListener('wheel', e => { if (GS === 'play' && !vehMenuOpen && !paintOpen && !mp.chatOpen) dist = Math.min((flying || (riding && riding.mode === 'heli')) ? 26 : 15, Math.max(2.5, dist * (e.deltaY > 0 ? 1.1 : .9))); }, { passive: true });
+addEventListener('wheel', e => { if (GS === 'play' && !vehMenuOpen && !paintOpen && !inv?.modalOpen && !mp.chatOpen) dist = Math.min((flying || (riding && riding.mode === 'heli')) ? 26 : 15, Math.max(2.5, dist * (e.deltaY > 0 ? 1.1 : .9))); }, { passive: true });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); pauseDirty = true; });
 
 const lerpAngle = (a, b, t) => { let d = ((b - a + Math.PI) % (Math.PI*2) + Math.PI*2) % (Math.PI*2) - Math.PI; return a + d * t; };
@@ -1551,7 +1559,7 @@ function updateFoot(dt){
   const amp = Math.min(speed / 5, 1) * (run ? .9 : .6);
   const sw = onGround ? Math.sin(phase) * amp : .5;
   P.legL.rotation.x = sw; P.legR.rotation.x = onGround ? -sw : -.3;
-  P.armL.rotation.x = onGround ? -sw * .8 : -2.4; P.armR.rotation.x = onGround ? sw * .8 : -2.4;
+  P.armL.rotation.x = onGround ? -sw * .8 : -2.4; P.armR.rotation.x = inv?.hasRpg ? -1.35 : (onGround ? sw * .8 : -2.4);
   P.g.position.set(pos.x, pos.y + (onGround ? Math.abs(Math.cos(phase)) * amp * .08 : 0), pos.z);
   P.g.rotation.set(0, facing, 0);   // también endereza al personaje si quedó inclinado (arquero tirándose en los penales)
   if (sitting && speed < .5){ P.legL.rotation.x = P.legR.rotation.x = -1.45; P.armL.rotation.x = P.armR.rotation.x = -.5; P.g.position.y = pos.y - .36; }   // ronda de mate / truco
@@ -1613,6 +1621,7 @@ function update(dt){
   else if (pen?.controls()) pen.foot(dt, keys);
   else updateFoot(dt);
   social?.applyLocal(P, dt, !driving && !flying && !riding && !rag.active);
+  inv?.update(dt);
   updateFx(dt);
   const footPrompt = () => {
     if (pen?.playing || juegos?.playing) return '';
@@ -2678,6 +2687,7 @@ function cineFrame(dt){
 function showMenu(mode){
   GS = mode;
   closeVehMenu();
+  inv?.closeModal(false);
   mp.closeChat(false);
   audio.setPaused(true);
   menuEl.className = mode === 'pause' ? 'pause' : 'title'; menuEl.style.display = 'flex';
@@ -3012,18 +3022,53 @@ social = createSocial({
 });
 mapLabels.push([56, -303, 'Mate y truco'], [20, -326, 'Récords']);
 
+// inventario + lanzacohetes optimizado (pool fijo de cohetes, sin lag)
+inv = createInventory({
+  THREE, CANNON, scene, camera, lam, P,
+  api: {
+    pos: () => pos,
+    pitch: () => pitch,
+    groundY,
+    insideCol,
+    cars: () => cars,
+    heli: () => heli,
+    remoteMarkers: () => mp.getRemoteMarkers(),
+    canUseWeapon: () => GS === 'play' && !driving && !flying && !riding && !rag.active && !bigOpen && !juegos?.playing && !pen?.playing && !social?.busy && !sitting,
+    canOpenModal: () => GS === 'play' && !vehMenuOpen && !paintOpen && !mp.chatOpen && !bigOpen && !juegos?.playing && !pen?.playing && !social?.busy,
+    onModalOpen: () => { for (const k in keys) keys[k] = false; if (document.pointerLockElement) { skipPause = true; document.exitPointerLock?.(); } },
+    onModalClose: () => { if (GS === 'play') lockMouse(); },
+    faceToward: (dx, dz) => { facing = Math.atan2(dx, dz); },
+    playRocket: () => audio.playRocket(),
+    emitSmoke,
+    explodeAt,
+    damageCar: (c, d) => {
+      if (!c || d <= 0) return;
+      c.state.hp = Math.max(0, c.state.hp - d);
+      if (c.state.hp <= 0) c.state.broken = true;
+      refreshCarPaint(c);
+    },
+    damageHeli: (d, ivx, ivy, ivz) => {
+      if (!heli.spawned) return;
+      heliBody.wakeUp();
+      heliBody.velocity.x += ivx; heliBody.velocity.y += ivy; heliBody.velocity.z += ivz;
+      heli.hp = Math.max(0, heli.hp - d);
+      if (heli.hp <= 0) heli.broken = true;
+    },
+  },
+});
+
 // celular / tablet: joystick, cámara con el dedo y botones (simulan las mismas teclas)
 const touch = isTouchDevice() ? createTouch({
   canvas: renderer.domElement,
   look: (dx, dy) => {
-    if (GS !== 'play' || vehMenuOpen || paintOpen || mp.chatOpen || bigOpen) return;
+    if (GS !== 'play' || vehMenuOpen || paintOpen || inv?.modalOpen || mp.chatOpen || bigOpen) return;
     const k = .0055 * OPT.sens;
     yaw -= dx * k; lastMouse = performance.now() / 1000;
     pitch = Math.min(1.35, Math.max(-.45, pitch + dy * k * (OPT.invY ? -1 : 1)));
   },
   zoom: f => { if (GS === 'play') dist = Math.min((flying || (riding && riding.mode === 'heli')) ? 26 : 15, Math.max(2.5, dist * f)); },
   pause: openPause,
-  state: () => ({ gs: GS, driving, flying, riding: !!riding, game: !!(juegos?.playing || pen?.playing), pen: !!pen?.playing, social: !!social?.busy, racing: !!races?.racing, connected: !!mp.connected, map: bigOpen, menu: vehMenuOpen || paintOpen || !!mp.chatOpen }),
+  state: () => ({ gs: GS, driving, flying, riding: !!riding, game: !!(juegos?.playing || pen?.playing), pen: !!pen?.playing, social: !!social?.busy, racing: !!races?.racing, connected: !!mp.connected, map: bigOpen, menu: vehMenuOpen || paintOpen || !!inv?.modalOpen || !!mp.chatOpen, hasRpg: !!inv?.hasRpg }),
 }) : null;
 
 /* =========================================================
@@ -3082,5 +3127,5 @@ function loop(){
 }
 showMenu('menu');
 loop();
-window.__game = { pos, get car(){ return car; }, get chassis(){ return chassis; }, get vehicle(){ return vehicle; }, cars, SHELL_BAYS, getOrSpawnCar, clearAllVehicles, setCurrent, placeCar, CAR_DEFS, heli, placeHeli, despawnHeli, heliBody, repairHeli, openVehMenu, audio, mp, races, get pen(){ return pen; }, get juegos(){ return juegos; }, get social(){ return social; }, insideCol, groundY, mapRoads, mapLabels, streetAt, pointOnRoad, TUNE, segs, houses: walls.list.length, trees: trunks.list.length, view: (p, d, y) => { pitch = p; dist = d; yaw = y; } };
+window.__game = { pos, get car(){ return car; }, get chassis(){ return chassis; }, get vehicle(){ return vehicle; }, cars, SHELL_BAYS, getOrSpawnCar, clearAllVehicles, setCurrent, placeCar, CAR_DEFS, heli, placeHeli, despawnHeli, heliBody, repairHeli, openVehMenu, audio, mp, races, get pen(){ return pen; }, get juegos(){ return juegos; }, get social(){ return social; }, get inv(){ return inv; }, insideCol, groundY, mapRoads, mapLabels, streetAt, pointOnRoad, TUNE, segs, houses: walls.list.length, trees: trunks.list.length, view: (p, d, y) => { pitch = p; dist = d; yaw = y; } };
 }

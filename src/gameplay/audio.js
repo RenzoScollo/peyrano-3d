@@ -273,6 +273,29 @@ export function createAudioEngine() {
     }
   }
 
+  function playRocket() {
+    if (!ready || muted || paused) return;
+    const t = ctx.currentTime;
+    // Golpe seco de ignición
+    const osc = ctx.createOscillator(); osc.type = 'triangle';
+    osc.frequency.setValueAtTime(160, t); osc.frequency.exponentialRampToValueAtTime(48, t + .18);
+    const og = ctx.createGain();
+    og.gain.setValueAtTime(.28, t); og.gain.exponentialRampToValueAtTime(.001, t + .2);
+    osc.connect(og); og.connect(vehBus); osc.start(t); osc.stop(t + .22);
+    // Soplido (whoosh) del cohete con ruido filtrado
+    if (noiseBuf) {
+      const src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+      const flt = ctx.createBiquadFilter(); flt.type = 'bandpass';
+      flt.frequency.setValueAtTime(900, t); flt.frequency.exponentialRampToValueAtTime(320, t + .48);
+      flt.Q.value = 1.4;
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(.001, t); ng.gain.linearRampToValueAtTime(.26, t + .04);
+      ng.gain.exponentialRampToValueAtTime(.001, t + .50);
+      src.connect(flt); flt.connect(ng); ng.connect(vehBus);
+      src.start(t); src.stop(t + .52);
+    }
+  }
+
   function playExplosion(power = 1) {
     if (!ready || muted || paused) return;
     const t = ctx.currentTime, p = Math.min(1.4, Math.max(.2, power));
@@ -472,6 +495,7 @@ export function createAudioEngine() {
     playDoor,
     playSpawn,
     playBeep,
+    playRocket,
     playExplosion,
   };
 }
