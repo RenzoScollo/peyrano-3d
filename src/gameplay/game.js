@@ -2256,7 +2256,19 @@ const ADMIN = { on: false, fly: true, noclip: true, inf: true, speed: 25 };
 let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () => {};
 {
   const el = document.createElement('div');
-  el.style.cssText = 'position:fixed;right:12px;top:228px;max-height:calc(100% - 240px);overflow-y:auto;width:255px;background:rgba(20,24,30,.92);color:#fff;font:13px system-ui,sans-serif;border:2px solid #f2c21b;border-radius:10px;padding:10px 12px;display:none;z-index:20;line-height:1.7';
+  // ventana tipo Chrome: se arrastra desde la barra de arriba, se minimiza, se cierra y se agranda tirando de la esquina
+  el.id = 'adWin';
+  el.style.cssText = 'position:fixed;right:12px;top:228px;width:275px;height:min(560px, calc(100% - 240px));min-width:220px;min-height:36px;max-width:calc(100% - 8px);max-height:calc(100% - 8px);background:rgba(20,24,30,.94);color:#fff;font:13px system-ui,sans-serif;border:2px solid #f2c21b;border-radius:10px;display:none;flex-direction:column;z-index:20;line-height:1.7;overflow:hidden;resize:both;box-shadow:0 12px 34px rgba(0,0,0,.5)';
+  { const st = document.createElement('style'); st.textContent = `
+    #adWin .adBar{display:flex;align-items:center;gap:6px;padding:4px 6px 4px 10px;background:linear-gradient(#2c333d,#20262e);border-bottom:1px solid rgba(242,194,27,.45);cursor:grab;user-select:none;touch-action:none;flex:none}
+    #adWin .adBar:active{cursor:grabbing}
+    #adWin .adBar b{color:#f2c21b;white-space:nowrap} #adWin .adBar small{opacity:.6;white-space:nowrap}
+    #adWin .adBtns{margin-left:auto;display:flex;gap:3px}
+    #adWin .adBtns button{width:26px;height:22px;border:0;border-radius:5px;background:rgba(255,255,255,.1);color:#fff;font:700 13px system-ui;cursor:pointer;padding:0;line-height:22px}
+    #adWin .adBtns button:hover{background:rgba(255,255,255,.25)} #adWin .adBtns .adX:hover{background:#e0453a}
+    #adWin .adBody{flex:1;overflow-y:auto;padding:8px 12px 10px}
+    #adWin.min{height:auto !important;min-height:0;resize:none} #adWin.min .adBody{display:none} #adWin.min .adBar{border-bottom:0}`;
+    document.head.appendChild(st); }
   const places = () => [
     ['Mástil (Plaza Colón)', MX, MZ + 12],
     ['Playón Shell (autos)', 60, -606],
@@ -2264,7 +2276,8 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
     ...(heli.spawned ? [['Helicóptero', heli.x + 4, heli.z + 4]] : []),
     ...mapLabels.map(([x, z, t]) => [t, x, z]),
   ];
-  el.innerHTML = `<b style="color:#f2c21b">🛠 MODO ADMIN</b> <small style="opacity:.7">(º / F2)</small><br>
+  el.innerHTML = `<div class="adBar"><b>🛠 MODO ADMIN</b> <small>(º / F2)</small><span class="adBtns"><button class="adMin" title="Minimizar">–</button><button class="adRst" title="Volver a su lugar">❐</button><button class="adX" title="Cerrar">✕</button></span></div>
+    <div class="adBody">
     <label><input type="checkbox" id="adFly"> Volar <small>[V]</small></label><br>
     <label><input type="checkbox" id="adClip"> Noclip (atravesar todo) <small>[N]</small></label><br>
     <label><input type="checkbox" id="adInf"> Nafta, vida y turbo infinitos</label><br>
@@ -2283,9 +2296,41 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
     <button id="adFix" style="width:100%;margin-top:4px">🔧 Reparar vehículos</button>
     <button id="adClearVeh" style="width:100%;margin-top:4px;background:#7f2320;color:#fff;border:1px solid #c94642;border-radius:4px;cursor:pointer;padding:2px 6px">🗑 Borrar todos los vehículos</button>
     <div id="adPos" style="font:11px monospace;opacity:.85;margin-top:6px;white-space:pre"></div>
-    <small style="opacity:.75">Volando: Espacio sube, C baja, Shift x3 · [G] Menú de vehículos.<br>Con el mapa grande (M) abierto, hacé click para teletransportarte.</small>`;
+    <small style="opacity:.75">Volando: Espacio sube, C baja, Shift x3 · [B] Menú de vehículos.<br>Con el mapa grande (M) abierto, hacé click para teletransportarte.</small></div>`;
   document.body.appendChild(el);
   const $ = id => el.querySelector('#' + id);
+  // ---- arrastrar, minimizar, cerrar y recordar dónde la dejaste ----
+  {
+    const bar = el.querySelector('.adBar'), KEY = 'peyrano-admin-win';
+    const save = () => { try { const r = el.getBoundingClientRect(); localStorage.setItem(KEY, JSON.stringify({ x: r.left, y: r.top, w: el.offsetWidth, h: el.classList.contains('min') ? null : el.offsetHeight, min: el.classList.contains('min') })); } catch (e) {} };
+    const clamp = () => {   // que la barra nunca quede fuera de la pantalla
+      if (!el.style.left) return;
+      const W = document.body.clientWidth || innerWidth, H = document.body.clientHeight || innerHeight;
+      el.style.left = Math.max(0, Math.min(W - 80, parseFloat(el.style.left))) + 'px';
+      el.style.top = Math.max(0, Math.min(H - 34, parseFloat(el.style.top))) + 'px';
+    };
+    const placeAt = (x, y) => { el.style.right = 'auto'; el.style.left = x + 'px'; el.style.top = y + 'px'; clamp(); };
+    try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s){ placeAt(s.x, s.y); if (s.w) el.style.width = s.w + 'px'; if (s.h) el.style.height = s.h + 'px'; el.classList.toggle('min', !!s.min); } } catch (e) {}
+    let drag = null;
+    bar.addEventListener('pointerdown', e => {
+      if (e.target.closest('button')) return;
+      const r = el.getBoundingClientRect(); drag = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top };
+      bar.setPointerCapture?.(e.pointerId); e.preventDefault();
+    });
+    bar.addEventListener('pointermove', e => { if (drag && e.pointerId === drag.id) placeAt(e.clientX - drag.dx, e.clientY - drag.dy); });
+    const endDrag = e => { if (drag && e.pointerId === drag.id){ drag = null; save(); } };
+    bar.addEventListener('pointerup', endDrag); bar.addEventListener('pointercancel', endDrag);
+    const toggleMin = () => { el.classList.toggle('min'); save(); };
+    bar.addEventListener('dblclick', e => { if (!e.target.closest('button')) toggleMin(); });
+    el.querySelector('.adMin').onclick = toggleMin;
+    el.querySelector('.adRst').onclick = () => {   // vuelve a su lugar y tamaño de siempre
+      el.classList.remove('min'); el.style.left = ''; el.style.right = '12px'; el.style.top = '228px'; el.style.width = '275px'; el.style.height = 'min(560px, calc(100% - 240px))';
+      try { localStorage.removeItem(KEY); } catch (e) {}
+    };
+    el.querySelector('.adX').onclick = () => { if (ADMIN.on) toggle(); };
+    new ResizeObserver(() => { if (el.style.display !== 'none' && !drag) save(); }).observe(el);
+    addEventListener('resize', clamp);
+  }
 
   // ---- Menú de vehículos del Modo Admin (tecla B o botón "Vehículos") ----
   const VEHICLES = [
@@ -2434,7 +2479,7 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
   });
   const toggle = () => {
     if (!ADMIN.on && !adminOk){ if (!passOpen) openPass(); return; }
-    ADMIN.on = !ADMIN.on; el.style.display = ADMIN.on ? 'block' : 'none';
+    ADMIN.on = !ADMIN.on; el.style.display = ADMIN.on ? 'flex' : 'none';
     if (ADMIN.on){ fillTp(); sync(); if (document.pointerLockElement) skipPause = true; document.exitPointerLock?.(); }   // soltar el mouse para el panel sin abrir la pausa
     else { closeVehMenu(); if (!flying && !driving && !riding){ pos.y = 0; vy = 0; } }
   };
