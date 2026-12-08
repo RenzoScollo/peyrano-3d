@@ -466,7 +466,7 @@ export function createMultiplayer(env) {
         }
         setPeerVehicle(p, p.mode, p.carKey);
         if (Array.isArray(d.pk)) syncParked(p, d.pk);
-        if (typeof d.lk === 'string' && d.lk !== p.lookSig && d.lk.length < 1500) { p.lookSig = d.lk; applyLook(THREE, lam, p.avatar, decodeLook(d.lk)); }   // su personaje
+        if (typeof d.lk === 'string' && d.lk !== p.lookSig && d.lk.length < 3000) { p.lookSig = d.lk; applyLook(THREE, lam, p.avatar, decodeLook(d.lk)); }   // su personaje
         if (p.veh && p.veh.bodyMat && p.vehColor) p.veh.bodyMat.color.set(p.vehColor);
       });
 

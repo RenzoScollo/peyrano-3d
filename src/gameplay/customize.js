@@ -2,19 +2,23 @@
 // a la derecha el personaje en 3D girando (se arrastra para rotarlo, la rueda acerca). Guardar aplica el look y lo manda a la sala.
 import { LOOK_OPTS, LOOK_DEFAULT, SKIN_TONES, HAIR_COLORS, CLOTH_COLORS, cleanLook, randomLook, buildAvatar, applyLook } from './avatar.js';
 
+const EYES = ['#111111', '#3b2a1a', '#6b4423', '#2f6fb5', '#2e9a55', '#8a8a8a'];
 const TABS = [
   ['cuerpo', '🧍 Cuerpo', [
     ['slider', 'h', 'Altura'], ['slider', 'build', 'Contextura'], ['slider', 'muscle', 'Músculos'], ['slider', 'belly', 'Panza'], ['slider', 'head', 'Tamaño de cabeza'],
-    ['color', 'skin', 'Color de piel', SKIN_TONES],
+    ['color', 'skin', 'Color de piel', SKIN_TONES], ['opt', 'tattoo', 'Tatuajes (se ven en la piel al aire)'],
   ]],
   ['cara', '🙂 Cara y pelo', [
     ['opt', 'hair', 'Peinado'], ['color', 'hairCol', 'Color de pelo y barba', HAIR_COLORS], ['opt', 'beard', 'Barba'],
-    ['color', 'eyeCol', 'Ojos', ['#111111', '#3b2a1a', '#6b4423', '#2f6fb5', '#2e9a55', '#8a8a8a']], ['opt', 'glasses', 'Anteojos'],
+    ['color', 'eyeCol', 'Ojos', EYES], ['opt', 'face', 'Marcas en la cara'], ['opt', 'glasses', 'Anteojos'],
   ]],
-  ['arriba', '👕 Arriba', [['opt', 'top', 'Prenda'], ['color', 'topCol', 'Color principal', CLOTH_COLORS], ['color', 'top2Col', 'Detalles (rayas, bolsillo, corbata…)', CLOTH_COLORS]]],
-  ['abajo', '👖 Abajo', [['opt', 'pants', 'Prenda'], ['color', 'pantsCol', 'Color', CLOTH_COLORS], ['color', 'pants2Col', 'Detalles (raya, cinto)', CLOTH_COLORS],
+  ['cabeza', '🎩 Gorros', [['opt', 'hat', 'Gorro / sombrero'], ['color', 'hatCol', 'Color', CLOTH_COLORS], ['opt', 'mask', 'Máscara'], ['color', 'maskCol', 'Color de la máscara', CLOTH_COLORS]]],
+  ['arriba', '👕 Arriba', [['opt', 'top', 'Prenda'], ['color', 'topCol', 'Color principal', CLOTH_COLORS], ['opt', 'pattern', 'Estampado'],
+    ['color', 'top2Col', 'Color de detalles y estampado', CLOTH_COLORS], ['slider', 'num', 'Número en la espalda', 99]]],
+  ['abajo', '👖 Abajo', [['opt', 'pants', 'Prenda'], ['color', 'pantsCol', 'Color', CLOTH_COLORS], ['color', 'pants2Col', 'Detalles (raya, cinto, tobillo)', CLOTH_COLORS],
     ['opt', 'shoes', 'Calzado'], ['color', 'shoesCol', 'Color del calzado', CLOTH_COLORS]]],
-  ['extra', '🎒 Accesorios', [['opt', 'hat', 'Cabeza'], ['color', 'hatCol', 'Color', CLOTH_COLORS], ['opt', 'acc', 'Accesorio'], ['color', 'accCol', 'Color', CLOTH_COLORS]]],
+  ['extra', '🎒 Accesorios', [['opt', 'neck', 'Cuello'], ['color', 'neckCol', 'Color', CLOTH_COLORS], ['opt', 'acc', 'Espalda / cintura'], ['color', 'accCol', 'Color (también el paraguas)', CLOTH_COLORS],
+    ['opt', 'hand', 'En la mano'], ['opt', 'gloves', 'Guantes'], ['color', 'gloveCol', 'Color de los guantes', CLOTH_COLORS]]],
 ];
 
 export function createCustomizer({ THREE, lam, getLook, onSave }) {
@@ -66,7 +70,7 @@ export function createCustomizer({ THREE, lam, getLook, onSave }) {
   function renderFields() {
     const fields = TABS.find(t => t[0] === tab)[2];
     bodyEl.innerHTML = fields.map(([kind, key, label, pal]) => {
-      if (kind === 'slider') return `<div class="f">${label}<span>${Math.round(L[key] * 100)}</span></div><input type="range" min="0" max="100" value="${Math.round(L[key] * 100)}" data-k="${key}">`;
+      if (kind === 'slider') { const mx = pal || 100, v = Math.round(L[key] * mx); return `<div class="f">${label}<span>${v}</span></div><input type="range" min="0" max="${mx}" value="${v}" data-k="${key}">`; }
       if (kind === 'opt') return `<div class="f">${label}</div><div class="opts">${LOOK_OPTS[key].map(([id, n]) => `<button data-k="${key}" data-v="${id}"${L[key] === id ? ' class="on"' : ''}>${n}</button>`).join('')}</div>`;
       return `<div class="f">${label}</div><div class="cols">${pal.map(c => `<button data-k="${key}" data-c="${c}" style="background:${c}"${L[key] === c ? ' class="on"' : ''}></button>`).join('')}<input type="color" data-k="${key}" value="${L[key]}" title="Otro color"></div>`;
     }).join('');
@@ -74,7 +78,7 @@ export function createCustomizer({ THREE, lam, getLook, onSave }) {
   const changed = () => { if (av) applyLook(THREE, lam, av, L, false); };
   bodyEl.addEventListener('input', e => {
     const k = e.target.dataset.k; if (!k) return;
-    if (e.target.type === 'range') { L[k] = +e.target.value / 100; e.target.previousElementSibling.querySelector('span').textContent = e.target.value; }
+    if (e.target.type === 'range') { L[k] = +e.target.value / +e.target.max; e.target.previousElementSibling.querySelector('span').textContent = e.target.value; }
     else if (e.target.type === 'color') { L[k] = e.target.value; e.target.parentElement.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.c === L[k])); }
     changed();
   });
