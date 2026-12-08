@@ -442,9 +442,9 @@ for (const s of segs) drawSeg(s);
   // en marco metálico oscuro, postes de madera con cables y torre doble de señales ferroviarias a la izquierda
   for (const [cx, cz, ang] of [[-473.1, 49.6, .32]]){
     const cg = group(cx, cz, -ang);
-    // losa de hormigón gris al ras del asfalto y de los rieles (sin escalón marrón)
-    bx(cg, 0, .018, 0, 9.4, .038, 4.6, '#b4afa4');
-    for (const z of [-1.45, 0, 1.45]) bx(cg, 0, .054, z, 9.4, .012, .08, '#7f7a70');
+    // losa gris del mismo color que el asfalto de la calle, al ras de los rieles
+    bx(cg, 0, .012, 0, 9.4, .024, 4.6, ST.paved.c);
+    for (const z of [-1.45, 0, 1.45]) bx(cg, 0, .034, z, 9.4, .008, .07, '#84827d');
     // postes altos de madera a ambos costados de la calle + pórtico metálico aéreo con X (Street View)
     for (const sx of [-5.8, 5.8]) {
       bx(cg, sx, 0, -4.6, .22, 8.2, .22, '#5e4b38');

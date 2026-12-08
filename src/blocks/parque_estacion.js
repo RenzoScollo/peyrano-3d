@@ -285,19 +285,15 @@ export function buildParqueEstacion(ctx) {
       for (let y = .35; y <= 5.4; y += .36) poleIn(g, [t0 + .57, y, -(w0 - .14)], [t0 + .93, y, -(w0 - .14)], .02, '#5e3420');
       col(t0, w0, t1, w1, LAD);
 
-      // caño de agua saliendo del tanque MIRANDO HACIA EL EDIFICIO GRIS (en dirección -w, desde w0 hasta w = 33.9)
+      // caño de agua saliendo del tanque mirando hacia el edificio gris (tramo corto, ~3.7 m)
       const pt = 100.0;
       // codo y brida de hierro fundido oxidado en la pared del tanque
       cylIn(g, pt, 3.25, -(w0 - .22), .18, 1.05, '#6b3b22');
       cylIn(g, pt, 3.72, -(w0 - .22), .22, .14, '#542d1a');
-      // tramo horizontal galvanizado hacia el edificio gris con bridas y parantes de apoyo
-      poleIn(g, [pt, 3.55, -(w0 - .15)], [pt, 3.55, -33.7], .13, '#9da3a7');
-      for (const fw of [39.5, 37.0, 34.8]) {
-        cylIn(g, pt, 3.55, -fw, .17, .08, '#7a8084');
-      }
-      for (const sw2 of [38.2, 35.6]) {
-        poleIn(g, [pt, 0, -sw2], [pt, 3.48, -sw2], .065, '#6a6f72');
-      }
+      // tramo horizontal galvanizado a mitad de camino hacia el edificio gris con bridas y poste de apoyo
+      poleIn(g, [pt, 3.55, -(w0 - .15)], [pt, 3.55, -37.3], .13, '#9da3a7');
+      for (const fw of [39.6, 37.5]) cylIn(g, pt, 3.55, -fw, .17, .08, '#7a8084');
+      poleIn(g, [pt, 0, -38.0], [pt, 3.48, -38.0], .065, '#6a6f72');
 
       // edificio gris (casilla de bombeo de hormigón/revoque gris claro, Street View) frente al tanque
       const gt = 100.0, gw = 32.3, gsT = 3.4, gsW = 3.2, gh = 4.05;
@@ -312,8 +308,6 @@ export function buildParqueEstacion(ctx) {
       B(gt, 0, gw - gsW / 2 - .02, 1.05, 2.15, .08, '#5a5750');
       B(gt, .04, gw - gsW / 2 - .04, .88, 2.02, .06, '#a9a59b');
       B(gt, 2.95, gw - gsW / 2 - .03, .72, .45, .08, '#2d2f30');
-      // caño que baja desde la entrada del caño del tanque en la pared trasera
-      poleIn(g, [pt, 3.55, -(gw + gsW / 2 + .12)], [pt, .4, -(gw + gsW / 2 + .12)], .11, '#858a8e');
       col(gt - gsT / 2, gw - gsW / 2, gt + gsT / 2, gw + gsW / 2, '#8f8d86');
     }
 
@@ -337,15 +331,15 @@ export function buildParqueEstacion(ctx) {
       B(bt - .7, .56, bw - 1.57, .85, 1.90, .06, '#232624');
       col(bt - 2.45, bw - 1.65, bt + 2.90, bw + 1.65, LAD);
 
-      // cartel ferroviario histórico "PEYRANO" (foto 2): 2 postes de madera marrón oscuro, cartel principal largo de madera
-      // envejecida con letras blancas en relieve (con la N gastada/quebrada real) + cartel chico superior enmarcado en marrón
-      const ct = 166.8, cw = 41.2;
+      // cartel ferroviario histórico "PEYRANO" (foto 2) al lado del árbol: 2 postes de madera por detrás de los tableros
+      // (sin atravesar ni tapar las letras), cartel principal de madera envejecida + cartel chico superior enmarcado en marrón
+      const ct = 161.2, cw = 42.2;
       const cg = new THREE.Group(); cg.position.set(ct, 0, -cw); cg.rotation.y = .12; g.add(cg);
       const MAD = '#5c3118', MAD_O = '#6f3d1e';
-      // 2 postes de madera altos
-      bx(cg, -1.10, 0, 0, .14, 2.65, .14, MAD);
-      bx(cg, 1.05, 0, 0, .15, 3.65, .15, MAD);
-      // tablero inferior principal (3.6 m × 0.66 m) de madera oscura envejecida con textura detallada en ambas caras
+      // 2 postes de madera apoyados por detrás de los carteles (z = +0.12) para que nunca atraviesen los tableros
+      bx(cg, -1.10, 0, .12, .14, 2.48, .14, MAD);
+      bx(cg, 1.05, 0, .12, .15, 3.38, .15, MAD);
+      // tablero inferior principal (3.6 m × 0.66 m) montado al frente de los postes (z = 0)
       bx(cg, 0, 1.92, 0, 3.65, .66, .09, '#3a3731');
       {
         const cv = document.createElement('canvas'); cv.width = 768; cv.height = 160;
@@ -385,9 +379,9 @@ export function buildParqueEstacion(ctx) {
           p.userData.noMerge = true; cg.add(p);
         }
       }
-      // cartel chico superior enmarcado en madera rojiza/marrón (montado sobre el poste derecho)
-      bx(cg, .45, 2.95, 0, 1.98, .52, .10, MAD_O);
-      bx(cg, .45, 3.00, 0, 1.84, .42, .11, '#34322c');
+      // cartel chico superior enmarcado en madera rojiza/marrón (montado al frente del poste derecho)
+      bx(cg, .45, 2.95, 0, 1.98, .52, .09, MAD_O);
+      bx(cg, .45, 3.00, 0, 1.84, .42, .095, '#34322c');
       {
         const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128;
         const cx = cv.getContext('2d');
@@ -399,7 +393,7 @@ export function buildParqueEstacion(ctx) {
         const mat = new THREE.MeshBasicMaterial({ map: tex });
         for (const s of [-1, 1]) {
           const p = new THREE.Mesh(new THREE.PlaneGeometry(1.86, .44), mat);
-          p.position.set(.45, 3.21, s * .06); if (s < 0) p.rotation.y = Math.PI;
+          p.position.set(.45, 3.21, s * .052); if (s < 0) p.rotation.y = Math.PI;
           p.userData.noMerge = true; cg.add(p);
         }
       }
