@@ -296,6 +296,44 @@ export function createAudioEngine() {
     }
   }
 
+  // disparos: chasquido de ruido filtrado + golpe grave, distinto para cada arma (vol baja con la distancia)
+  const SHOT = {
+    pistol: [2600, .12, .32, 120], magnum: [1700, .26, .46, 85], smg: [3300, .07, .22, 150], shotgun: [1300, .36, .56, 68],
+    rifle: [2400, .14, .34, 108], lmg: [2000, .12, .32, 95], sniper: [1500, .55, .62, 58], taser: [5200, .22, .14, 0],
+  };
+  function playShot(kind = 'pistol', vol = 1) {
+    if (!ready || muted || paused || !noiseBuf || vol < .02) return;
+    const [fq, dur, amp, thump] = SHOT[kind] || SHOT.pistol, t = ctx.currentTime, v = Math.min(1, vol);
+    const src = ctx.createBufferSource(); src.buffer = noiseBuf;
+    const f = ctx.createBiquadFilter(); f.type = kind === 'taser' ? 'bandpass' : 'lowpass';
+    f.frequency.setValueAtTime(fq, t); f.frequency.exponentialRampToValueAtTime(Math.max(120, fq * .18), t + dur);
+    if (kind === 'taser') f.Q.value = 6;
+    const g = ctx.createGain(); g.gain.setValueAtTime(amp * v, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+    src.connect(f); f.connect(g); g.connect(vehBus); src.start(t); src.stop(t + dur + .02);
+    if (thump) {
+      const o = ctx.createOscillator(); o.type = 'sine';
+      o.frequency.setValueAtTime(thump, t); o.frequency.exponentialRampToValueAtTime(thump * .35, t + dur * .8);
+      const og = ctx.createGain(); og.gain.setValueAtTime(amp * .9 * v, t); og.gain.exponentialRampToValueAtTime(.001, t + dur * .9);
+      o.connect(og); og.connect(vehBus); o.start(t); o.stop(t + dur);
+    } else {
+      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 95;
+      const og = ctx.createGain(); og.gain.setValueAtTime(.08 * v, t); og.gain.exponentialRampToValueAtTime(.001, t + dur);
+      o.connect(og); og.connect(vehBus); o.start(t); o.stop(t + dur);
+    }
+  }
+  // gatillo sin balas y recarga (clics metálicos)
+  function playClick(n = 1, gap = .09, freq = 1900) {
+    if (!ready || muted || paused || !noiseBuf) return;
+    const t0 = ctx.currentTime;
+    for (let i = 0; i < n; i++) {
+      const t = t0 + i * gap;
+      const src = ctx.createBufferSource(); src.buffer = noiseBuf;
+      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq * (1 + i * .15); f.Q.value = 4;
+      const g = ctx.createGain(); g.gain.setValueAtTime(.16, t); g.gain.exponentialRampToValueAtTime(.001, t + .04);
+      src.connect(f); f.connect(g); g.connect(vehBus); src.start(t); src.stop(t + .05);
+    }
+  }
+
   function playExplosion(power = 1) {
     if (!ready || muted || paused) return;
     const t = ctx.currentTime, p = Math.min(1.4, Math.max(.2, power));
@@ -496,6 +534,8 @@ export function createAudioEngine() {
     playSpawn,
     playBeep,
     playRocket,
+    playShot,
+    playClick,
     playExplosion,
   };
 }

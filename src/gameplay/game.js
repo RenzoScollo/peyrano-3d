@@ -7,7 +7,8 @@ import { createRaces } from './races.js';
 import { createPenales } from './penales.js';
 import { createJuegos } from './juegos.js';
 import { createSocial } from './social.js';
-import { createInventory, buildRpgMesh } from './inventory.js';
+import { createInventory } from './inventory.js';
+import { WEAPONS, mountWeapon } from './weapons.js';
 import { createEmoteWheel } from './emotes.js';
 import { buildAvatar, applyLook, decodeLook, encodeLook, LOOK_DEFAULT } from './avatar.js';
 import { createCustomizer } from './customize.js';
@@ -1200,11 +1201,12 @@ const mp = createMultiplayer({
     if (riding) return { mode: 'pass', hostId: riding.peerId, seat: riding.seat, carKey: riding.carKey || '', x: pos.x, y: pos.y, z: pos.z, vx: vel.x, vy: 0, vz: vel.y, facing, speed: vel.length(), onGround: false };
     if (flying) return { mode: 'heli', vehColor: '#' + HELI.bodyMat.color.getHexString(), x: HELI.g.position.x, y: HELI.g.position.y, z: HELI.g.position.z, vx: heliBody.velocity.x, vy: heliBody.velocity.y, vz: heliBody.velocity.z, q: HELI.g.quaternion, facing: heli.h, speed: heli.speed, rpm: heli.rpm, onGround: heli.grounded };
     if (driving && cur) return { mode: 'car', carKey: cur.key, vehColor: '#' + CAR.bodyMat.color.getHexString(), x: CAR.g.position.x, y: CAR.g.position.y, z: CAR.g.position.z, vx: chassis.velocity.x, vy: chassis.velocity.y, vz: chassis.velocity.z, q: CAR.g.quaternion, facing: car.h, speed: car.speed, steer: car.steer, turbo: car.turbo, onGround: true };
-    return { mode: 'foot', x: pos.x, y: pos.y, z: pos.z, vx: vel.x, vy, vz: vel.y, facing, speed: vel.length(), onGround, weapon: inv?.hasRpg ? 'rpg' : '' };
+    return { mode: 'foot', x: pos.x, y: pos.y, z: pos.z, vx: vel.x, vy, vz: vel.y, facing, speed: vel.length(), onGround, weapon: inv?.shownWeapon || '', ap: -pitch };
   },
-  makeWeapon: kind => kind === 'rpg' ? buildRpgMesh(THREE, lam).g : null,   // el arma que tienen en la mano los demás
+  makeWeapon: id => WEAPONS[id] ? mountWeapon(THREE, lam, id) : null,   // el arma que tienen en la mano los demás
+  onShot: (id, e) => onShot(id, e),
   onPunch: (id, e) => onPunched(id, e),
-  onRemoteRocket: (x, y, z, vx, vy, vz) => inv?.remoteRocket(x, y, z, vx, vy, vz),
+  onRemoteRocket: (x, y, z, vx, vy, vz, g) => inv?.remoteRocket(x, y, z, vx, vy, vz, g),
   onRemoteExplode: (x, y, z) => { explodeAt(x, y, z, false); inv?.blast(x, y, z); },   // los cohetes de otros también dañan tus autos y tu helicóptero
   onRace: (e, id) => races?.onNet(e, id),
   onPen: (e, id) => pen?.onNet(e, id),
@@ -1307,7 +1309,7 @@ function collide(){
     if (d < 1.45 && d > 1e-6){ pos.x += dx / d * (1.45 - d); pos.z += dz / d * (1.45 - d); }
   }
 }
-let camDist = dist;
+let camDist = dist, camSide = 0;   // camSide: corrimiento al hombro derecho con un arma en la mano
 const isFirstPerson = () => GS === 'play' && dist < 1.35 && !rag.active && !riding && !pen?.controls() && !races?.inCircle;
 function insideCol(x, z){
   const l = hash.get(hk(Math.floor(x / CELL), Math.floor(z / CELL))); if (!l) return false;
@@ -1467,7 +1469,9 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyC' && !e.repeat && (driving || flying) && !races?.racing){ e.preventDefault(); openPaintMenu(); return; }
   if (e.code === 'KeyI' && !e.repeat && !bigOpen){ e.preventDefault(); inv?.toggleModal(); return; }
   if ((e.code === 'Tab' || e.code === 'KeyX') && !e.repeat && !bigOpen){ e.preventDefault(); inv?.quickToggle(); return; }
-  if (e.code === 'KeyF' && !e.repeat && !driving && !flying && !riding && inv?.use()) return;   // piña o disparo
+  if (e.code === 'KeyF' && !e.repeat && !driving && !flying && !riding && inv?.triggerDown()) return;   // piña, golpe o disparo (mantener: automáticas)
+  if (e.code === 'KeyR' && !e.repeat && !driving && !flying && !riding){ inv?.reload(); }
+  if (e.code === 'KeyZ' && !e.repeat && !driving && !flying && !riding){ inv?.toggleAim(); return; }   // apuntar sin mouse (botón del celular)
   // G: rueda de gestos (a pie)
   if (e.code === 'KeyG' && !e.repeat && !bigOpen && canEmote()){ e.preventDefault(); emoWheel?.open(); return; }
   // 1 a 5: lugares del inventario (el mismo número otra vez o 0: puños)
@@ -1477,6 +1481,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyQ' && !e.repeat){ if (juegos?.playing) juegos.quit(); else if (social?.keyQ()) {} else if (pen?.playing) pen.quit(); }
   if (e.code === 'KeyE' && !e.repeat){
     if (juegos?.playing) {}   // durante un minijuego no te subís ni te bajás de nada
+    else if (!driving && !flying && !riding && inv?.tryPickup()) {}   // armería de la Comisaría
     else if (juegos?.tryStart() || social?.keyE()) {}
     else if (pen?.playing || pen?.tryStart()) {}
     else if (!toggleComuna()) toggleVehicle();
@@ -1484,24 +1489,27 @@ addEventListener('keydown', e => {
   // bocina que escuchan todos
   if (e.code === 'KeyH' && !e.repeat && driving && cur && !car.broken) mp.broadcastSfx?.('horn', pos.x, pos.z);
   if (e.code === 'Space'){ e.preventDefault(); if (!e.repeat) jumpBuf = .18; } });
-addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyF') inv?.triggerUp(); });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; jumpBuf = 0; touch?.releaseAll(); });
 let jumpBuf = 0;
 let dragging = false;
 canvas.addEventListener('mousedown', e => {
   dragging = true;
   if (e.button === 0 && emoWheel?.isOpen){ emoWheel.confirm(); return; }
-  if (e.button === 0 && GS === 'play' && !vehMenuOpen && !paintOpen && !inv?.modalOpen && !mp.chatOpen && !bigOpen && document.pointerLockElement === canvas && !driving && !flying && !riding) inv?.use();
+  const free = GS === 'play' && !vehMenuOpen && !paintOpen && !inv?.modalOpen && !mp.chatOpen && !bigOpen && !driving && !flying && !riding;
+  if (e.button === 0 && free && document.pointerLockElement === canvas) inv?.triggerDown();
+  if (e.button === 2 && free) inv?.setAim(true);   // clic derecho: apuntar
 });
-addEventListener('mouseup', () => { dragging = false; });
+addEventListener('mouseup', e => { dragging = false; if (e.button === 0) inv?.triggerUp(); if (e.button === 2) inv?.setAim(false); });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
 const lockMouse = () => { if (isTouchDevice()) return; try { const p = canvas.requestPointerLock?.(); p?.catch?.(() => {}); } catch (e) {} };
 canvas.addEventListener('click', () => { if (GS === 'play' && !vehMenuOpen && !paintOpen && !inv?.modalOpen && !mp.chatOpen && document.pointerLockElement !== canvas) lockMouse(); });
 addEventListener('mousemove', e => {
   if (emoWheel?.isOpen && document.pointerLockElement === canvas){ emoWheel.move(e.movementX, e.movementY); return; }   // la rueda usa el mouse
   if (GS === 'play' && !vehMenuOpen && !paintOpen && !inv?.modalOpen && !mp.chatOpen && (document.pointerLockElement === canvas || dragging)){
-    const k = .0025 * OPT.sens;
+    const k = .0025 * OPT.sens * (inv?.zoom || 1);   // apuntando con zoom, el mouse va más fino
     yaw -= e.movementX * k; lastMouse = performance.now() / 1000;
-    pitch = Math.min(1.35, Math.max(-.45, pitch + e.movementY * k * (OPT.invY ? -1 : 1)));
+    pitch = Math.min(1.35, Math.max(-1.35, pitch + e.movementY * k * (OPT.invY ? -1 : 1)));
   }
 });
 addEventListener('wheel', e => {
@@ -1517,22 +1525,41 @@ const lerpAngle = (a, b, t) => { let d = ((b - a + Math.PI) % (Math.PI*2) + Math
 
 // ---- piñas entre jugadores, gestos y backflip ----
 const canEmote = () => GS === 'play' && !driving && !flying && !riding && !rag.active && !races?.inCircle && !vehMenuOpen && !paintOpen && !mp.chatOpen;
-function doPunch(){
+// o = { dmg, reach, knock, cd } para el bate y el cuchillo (sin nada: piña de 12)
+function doPunch(o = null){
   if (punchCd > 0 || rag.active || flip) return false;
-  punchCd = .45; punchT = 0;
+  punchCd = o?.cd || .45; punchT = 0;
   facing = Math.atan2(-Math.sin(yaw), -Math.cos(yaw));   // pega para donde mira la cámara
-  const fx = Math.sin(facing), fz = Math.cos(facing);
-  let best = null, bd = 1.9;
+  const fx = Math.sin(facing) * (o?.knock || 1), fz = Math.cos(facing) * (o?.knock || 1);
+  let best = null, bd = o?.reach || 1.9;
   for (const rm of mp.getRemoteMarkers()){
     if (rm.mode !== 'foot' && rm.mode !== 'rag') continue;
     const dx = rm.x - pos.x, dz = rm.z - pos.z, d = Math.hypot(dx, dz);
     if (d > bd || Math.abs((rm.y || 0) - pos.y) > 1.4) continue;
-    if (d > .3 && (dx * fx + dz * fz) / d < .35) continue;   // tiene que estar adelante
+    if (d > .3 && (dx * Math.sin(facing) + dz * Math.cos(facing)) / d < .35) continue;   // tiene que estar adelante
     best = rm; bd = d;
   }
-  mp.sendPunch?.(best ? best.id : '', fx, fz);
+  mp.sendPunch?.(best ? best.id : '', fx, fz, o?.dmg || 12);
   if (best){ audio.playBump(.5, false); camShake = Math.min(1, camShake + .12); }
   return true;
+}
+// me tiró otro jugador: trazadoras para todos; si me pegó a mí, me saca vida (el táser me tira en ragdoll)
+function onShot(fromId, e){
+  inv?.remoteShot(e);
+  if (GS !== 'play') return;
+  const me = mp.selfId;
+  // le pegó a mi vehículo (el que manejo): chapa
+  if (e.v && (driving && cur) && Array.isArray(e.es)) for (const q of e.es){ if (Array.isArray(q) && Math.hypot(+q[0] - car.x, +q[2] - car.z) < 3.2){ const c = cur; c.state.hp = Math.max(0, c.state.hp - Math.min(20, +e.vd || 2)); if (c.state.hp <= 0) c.state.broken = true; refreshCarPaint(c); break; } }
+  if (!e.to || e.to !== me || driving || flying || riding) return;
+  const d = Math.max(0, Math.min(250, +e.d || 0));
+  const px = Array.isArray(e.p) ? +e.p[0] : pos.x, pz = Array.isArray(e.p) ? +e.p[2] : pos.z, dl = Math.hypot(pos.x - px, pos.z - pz) || 1;
+  const kx = (pos.x - px) / dl, kz = (pos.z - pz) / dl;
+  inv?.flashDamage(Math.min(1.5, d / 40)); camShake = Math.min(1.2, camShake + .2 + d / 200);
+  audio.playBump(.4, false);
+  if (e.st && !rag.active){ triggerRagdoll(kx * 3, 2.5, kz * 3, 6); hurtPlayer(d, kx, kz); return; }
+  if (rag.active){ if (rag.torso){ rag.torso.wakeUp(); rag.torso.velocity.x += kx * d * .05; rag.torso.velocity.z += kz * d * .05; } plHp = Math.max(0, plHp - d); hpCalmT = 6; return; }
+  hurtPlayer(d, kx, kz);
+  if (plHp <= 0 && !rag.active) triggerRagdoll(kx * 5, 3, kz * 5, 6);
 }
 // me pegó otro jugador: me saca vida y me empuja (si me deja en 0, caigo desmayado)
 function onPunched(fromId, e){
@@ -1540,7 +1567,7 @@ function onPunched(fromId, e){
   const dx = +e.dx || 0, dz = +e.dz || 0;
   audio.playBump(.6, false); camShake = Math.min(1.2, camShake + .35);
   if (rag.active){ if (rag.torso){ rag.torso.wakeUp(); rag.torso.velocity.x += dx * 4; rag.torso.velocity.z += dz * 4; rag.torso.velocity.y += 2; } return; }
-  hurtPlayer(12, dx, dz);
+  hurtPlayer(Math.max(1, Math.min(60, +e.d || 12)), dx, dz);
   if (!rag.active){ vel.x += dx * 5.5; vel.y += dz * 5.5; vy = Math.max(vy, 3.2); onGround = false; flip = null; }
 }
 function startBackflip(){
@@ -1562,11 +1589,11 @@ function updateFoot(dt){
   const mx = footLock ? 0 : (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
   let dx = fx * mz + rx * mx, dz = fz * mz + rz * mx; const l = Math.hypot(dx, dz);
   const run = (keys.ShiftLeft || keys.ShiftRight) && (ADMIN.on || !stTired), fly = ADMIN.on && ADMIN.fly;   // sin stamina no se puede correr
-  const sp = ADMIN.on ? ADMIN.speed * (run ? 3 : 1) : (run ? 11 : 4.5) * footMult;
+  const sp = ADMIN.on ? ADMIN.speed * (run ? 3 : 1) : (run ? 11 : 4.5) * footMult * (inv?.speedMult || 1);
   let tx = 0, tz = 0;
   if (run && l > 0) ranNow = true;
   if (l > 0){ dx /= l; dz /= l; tx = dx * sp; tz = dz * sp; if (!flip) facing = lerpAngle(facing, Math.atan2(dx, dz), 1 - Math.exp(-12 * dt)); }
-  if ((isFirstPerson() || inv?.hasRpg) && !flip){ facing = lerpAngle(facing, yaw + Math.PI, 1 - Math.exp(-16 * dt)); }
+  if ((isFirstPerson() || inv?.armed) && !flip){ facing = lerpAngle(facing, yaw + Math.PI, 1 - Math.exp(-16 * dt)); }
   // BUNNYHOP: en el aire se conserva la velocidad (las teclas solo doblan la dirección); si saltás apenas tocás el piso
   // (o dejás apretado Espacio) no frena y cada salto suma un 10 %, hasta 150 km/h. Si no saltás enseguida, frena normal.
   const now = performance.now() / 1000, hs = Math.hypot(vel.x, vel.y);
@@ -1716,7 +1743,8 @@ function update(dt){
   updateFx(dt);
   const footPrompt = () => {
     if (pen?.playing || juegos?.playing) return '';
-    { const jp = juegos?.prompt() || social?.prompt(); if (jp) return jp; }
+    { const ap = inv?.prompt(); if (ap) return ap; }
+    { const jp =juegos?.prompt() || social?.prompt(); if (jp) return jp; }
     { const pp = pen?.prompt(); if (pp) return pp; }
     if (nearComunaOut()) return 'E: entrar a la Comuna de Peyrano';
     if (nearComunaIn()) return 'E: salir de la Comuna (volver a la plaza)';
@@ -1800,8 +1828,8 @@ function update(dt){
     hRpmEl.style.background = ridePeer.rpm > .7 ? '#38bdf8' : '#f2c21b';
     hHpEl.style.width = '100%'; hHpEl.style.background = '#4cc94c';
   }
-  const fov = (driving && car.turbo) || (ridingCar && ridePeer.turbo) ? OPT.fov + 14 : flying ? OPT.fov + Math.min(10, heli.speed * .18) : ridingHeli ? OPT.fov + Math.min(10, Math.abs(ridePeer.speed) * .18) : OPT.fov;
-  if (Math.abs(camera.fov - fov) > .05){ camera.fov += (fov - camera.fov) * (1 - Math.exp(-5 * dt)); camera.updateProjectionMatrix(); }
+  const fov = (driving && car.turbo) || (ridingCar && ridePeer.turbo) ? OPT.fov + 14 : flying ? OPT.fov + Math.min(10, heli.speed * .18) : ridingHeli ? OPT.fov + Math.min(10, Math.abs(ridePeer.speed) * .18) : OPT.fov * (inv?.zoom || 1);
+  if (Math.abs(camera.fov - fov) > .05){ camera.fov += (fov - camera.fov) * (1 - Math.exp(-(inv?.aiming > .02 ? 16 : 5) * dt)); camera.updateProjectionMatrix(); }
   promptEl.style.display = promptEl.textContent ? 'block' : 'none';
   // cámara (primera persona automática al acercar el zoom por debajo de 1.35 m)
   const fp = isFirstPerson();
@@ -1825,7 +1853,12 @@ function update(dt){
     if (camShake > .01){ const k = camShake * .14; camera.position.x += (Math.random() - .5) * k; camera.position.y += (Math.random() - .5) * k; camera.position.z += (Math.random() - .5) * k; }
     camera.lookAt(camera.position.x - dir.x * 10, camera.position.y - dir.y * 10, camera.position.z - dir.z * 10);
   } else {
+    // con un arma en la mano: cámara sobre el hombro derecho, más cerca, y todavía más cerca al apuntar (clic derecho)
+    const armed = !driving && !flying && !riding && !rag.active && !!inv?.armed, ads = armed ? inv.aiming : 0;
+    camSide += ((armed ? .55 + ads * .1 : 0) - camSide) * (1 - Math.exp(-10 * dt));
+    tgt.y += armed ? .05 : 0;
     let cd = isInsideComuna() ? Math.min(dist, 5.2) : dist;   // la cámara no se mete adentro de las paredes ni atraviesa el techo de la Comuna
+    if (armed) cd = Math.min(cd, 3.6) + (1.6 - Math.min(cd, 3.6)) * ads;
     // interiores de bloques (ctx.interiors: p. ej. el galpón grande junto al comedor): cámara más cerca y techo escondido
     { let inn = null; for (const f of (ctx.interiors || [])){ const inside = !inn && f.test(pos.x, pos.z); if (inside) inn = f; if (f._in !== inside){ f._in = inside; f.setInside(inside); } } if (inn) cd = Math.min(cd, inn.cam); }
     for (let d = 1.5; d <= cd; d += .5){
@@ -1834,10 +1867,13 @@ function update(dt){
     }
     camDist += (cd - camDist) * (cd < camDist ? 1 : 1 - Math.exp(-4 * dt));
     camera.position.copy(tgt).addScaledVector(dir, camDist);
-    if (camera.position.y < .4) camera.position.y = .4;
+    if (camSide > .005) camera.position.add(new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)).multiplyScalar(camSide));   // a la derecha: el personaje queda a la izquierda de la mira
+    // mirar para arriba: si la cámara toca el piso se queda ahí, pero sigue girando hacia arriba (no se traba mirando al personaje)
+    const gy = groundY(camera.position.x, camera.position.z, camera.position.y + 1) + .35;
+    if (camera.position.y < Math.max(.4, gy)) camera.position.y = Math.max(.4, gy);
     if (isInsideComuna() && camera.position.y > 4.25) camera.position.y = 4.25;
     if (camShake > .01){ const k = camShake * .22; camera.position.x += (Math.random() - .5) * k; camera.position.y += (Math.random() - .5) * k; camera.position.z += (Math.random() - .5) * k; }   // sacudón de cordones, choques y caídas
-    camera.lookAt(tgt);
+    camera.lookAt(camera.position.x - dir.x * 30, camera.position.y - dir.y * 30, camera.position.z - dir.z * 30);
   }
 
   updateSun(pos.x, pos.z);
@@ -3199,9 +3235,15 @@ inv = createInventory({
     onModalClose: () => { if (GS === 'play') lockMouse(); },
     faceToward: (dx, dz) => { facing = Math.atan2(dx, dz); },
     showHud: () => GS === 'play' && !driving && !flying && !riding,
-    vitals: () => ({ hp: plHp, st: plSt, tired: stTired }),
-    punch: () => doPunch(),
-    sendRocket: (x, y, z, vx, vy, vz) => mp.sendRocket?.(x, y, z, vx, vy, vz),
+    vitals: () => ({ hp: plHp, st: plSt, tired: stTired, speed: vel.length(), air: !onGround }),
+    punchT: () => punchT,
+    kick: (up, side) => { pitch = Math.max(-1.35, pitch - up); yaw += side; },
+    playShot: (k, v) => audio.playShot(k, v),
+    playClick: (n, g, f) => audio.playClick(n, g, f),
+    remoteVehicles: () => mp.getRemoteVehicles(),
+    sendShot: e => mp.sendShot?.(e),
+    punch: o => doPunch(o),
+    sendRocket: (x, y, z, vx, vy, vz, g) => mp.sendRocket?.(x, y, z, vx, vy, vz, g),
     playRocket: () => audio.playRocket(),
     emitSmoke,
     explodeAt,
@@ -3221,6 +3263,8 @@ inv = createInventory({
   },
 });
 
+inv.initArmory(addCol, groundY);   // armería en el patio de la Comisaría (E agarra un arma, la caja recarga la munición)
+
 // rueda de gestos (G)
 emoWheel = createEmoteWheel({ onPick: k => doEmote(k) });
 
@@ -3231,11 +3275,11 @@ const touch = isTouchDevice() ? createTouch({
     if (GS !== 'play' || vehMenuOpen || paintOpen || inv?.modalOpen || mp.chatOpen || bigOpen) return;
     const k = .0055 * OPT.sens;
     yaw -= dx * k; lastMouse = performance.now() / 1000;
-    pitch = Math.min(1.35, Math.max(-.45, pitch + dy * k * (OPT.invY ? -1 : 1)));
+    pitch = Math.min(1.35, Math.max(-1.35, pitch + dy * k * (OPT.invY ? -1 : 1)));
   },
   zoom: f => { if (GS === 'play') dist = Math.min((flying || (riding && riding.mode === 'heli')) ? 26 : 15, Math.max(.8, dist * f)); },
   pause: openPause,
-  state: () => ({ gs: GS, driving, flying, riding: !!riding, game: !!(juegos?.playing || pen?.playing), pen: !!pen?.playing, social: !!social?.busy, racing: !!races?.racing, connected: !!mp.connected, map: bigOpen, menu: vehMenuOpen || paintOpen || !!inv?.modalOpen || !!mp.chatOpen, hasRpg: !!inv?.hasRpg, wheel: !!emoWheel?.isOpen, rag: rag.active }),
+  state: () => ({ gs: GS, driving, flying, riding: !!riding, game: !!(juegos?.playing || pen?.playing), pen: !!pen?.playing, social: !!social?.busy, racing: !!races?.racing, connected: !!mp.connected, map: bigOpen, menu: vehMenuOpen || paintOpen || !!inv?.modalOpen || !!mp.chatOpen, hasRpg: !!inv?.hasRpg, armed: !!inv?.armed, holding: !!inv?.holding, wheel: !!emoWheel?.isOpen, rag: rag.active }),
 }) : null;
 
 /* =========================================================
