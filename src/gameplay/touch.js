@@ -10,6 +10,11 @@ export function isTouchDevice(){
   catch (e) { return false; }
 }
 
+// Si el celular está parado (o tiene la rotación automática bloqueada, o es un iPhone que no deja forzarla),
+// mientras se juega giramos todo el juego 90° por CSS: se ve acostado igual. viewSize() da el ancho y alto "de juego".
+export const isRot90 = () => !!document.body?.classList.contains('rot90');
+export const viewSize = () => isRot90() ? [innerHeight, innerWidth] : [innerWidth, innerHeight];
+
 export function createTouch({ canvas, look, zoom, pause, state }){
   document.body.classList.add('touch');
   const css = document.createElement('style');
@@ -41,7 +46,7 @@ export function createTouch({ canvas, look, zoom, pause, state }){
   #tcEmo.on{display:flex}
   #tcEmo button{width:50px;height:50px;font-size:24px}
   #tcRot{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:none;z-index:70;background:rgba(12,18,26,.92);color:#fff;padding:14px 20px;border-radius:12px;font-size:16px;font-weight:700;text-align:center;pointer-events:none}
-  @media (orientation:portrait){ body.touch.tcplay #tcRot{display:block} }
+  body.rot90{position:fixed;left:0;top:0;transform-origin:0 0;transform:rotate(90deg) translateY(-100%);overflow:hidden}
   @media (max-height:520px){
     body.touch #menu .card{padding:14px 18px;margin:auto 0}
     body.touch #menu h1{font-size:32px;letter-spacing:4px} body.touch #menu h2{font-size:20px;margin-bottom:8px}
@@ -54,7 +59,6 @@ export function createTouch({ canvas, look, zoom, pause, state }){
   const root = document.createElement('div'); root.id = 'tc';
   root.innerHTML = `<div id="tcHint">mové con<br>el pulgar</div><div id="tcJoy"><i></i></div><div id="tcTop"></div><div id="tcEmo"></div><div id="tcBtns"></div>`;
   document.body.appendChild(root);
-  const rot = document.createElement('div'); rot.id = 'tcRot'; rot.innerHTML = '📱↻ Girá el celular<br><small>se juega mejor acostado</small>'; document.body.appendChild(rot);
   const joyEl = root.querySelector('#tcJoy'), knob = joyEl.querySelector('i'), hintEl = root.querySelector('#tcHint');
   const btnsEl = root.querySelector('#tcBtns'), topEl = root.querySelector('#tcTop'), emoEl = root.querySelector('#tcEmo');
 
@@ -88,15 +92,18 @@ export function createTouch({ canvas, look, zoom, pause, state }){
     }
     for (const c of JOY_CODES) hold('joy', c, want.has(c));
   }
-  const inJoyZone = (x, y) => x < innerWidth * .42 && y > innerHeight * .3;
+  // coordenadas del dedo en el "marco de juego" (si giramos la pantalla por CSS, se rotan igual que el dibujo)
+  const P = t => isRot90() ? { x: t.clientY, y: innerWidth - t.clientX } : { x: t.clientX, y: t.clientY };
+  const inJoyZone = (x, y) => { const [w, h] = viewSize(); return x < w * .42 && y > h * .3; };
   canvas.addEventListener('touchstart', e => {
     e.preventDefault();
     for (const t of e.changedTouches){
-      if (!joy && inJoyZone(t.clientX, t.clientY)){
-        joy = { id: t.identifier, x0: t.clientX, y0: t.clientY, dx: 0, dy: 0 };
-        joyEl.style.display = 'block'; joyEl.style.left = t.clientX + 'px'; joyEl.style.top = t.clientY + 'px'; knob.style.transform = '';
+      const q = P(t);
+      if (!joy && inJoyZone(q.x, q.y)){
+        joy = { id: t.identifier, x0: q.x, y0: q.y, dx: 0, dy: 0 };
+        joyEl.style.display = 'block'; joyEl.style.left = q.x + 'px'; joyEl.style.top = q.y + 'px'; knob.style.transform = '';
         hintEl.style.display = 'none';
-      } else looks.set(t.identifier, { x: t.clientX, y: t.clientY });
+      } else looks.set(t.identifier, q);
     }
     pinch = 0;
   }, { passive: false });
@@ -104,7 +111,8 @@ export function createTouch({ canvas, look, zoom, pause, state }){
     e.preventDefault();
     for (const t of e.changedTouches){
       if (joy && t.identifier === joy.id){
-        let dx = t.clientX - joy.x0, dy = t.clientY - joy.y0; const l = Math.hypot(dx, dy);
+        const q = P(t);
+        let dx = q.x - joy.x0, dy = q.y - joy.y0; const l = Math.hypot(dx, dy);
         if (l > JR){ dx *= JR / l; dy *= JR / l; }
         joy.dx = dx; joy.dy = dy; knob.style.transform = `translate(${dx}px,${dy}px)`; applyJoy();
       }
@@ -112,12 +120,12 @@ export function createTouch({ canvas, look, zoom, pause, state }){
     if (looks.size >= 2){   // pellizco: zoom
       const [a, b] = [...looks.keys()].slice(0, 2).map(id => [...e.touches].find(t => t.identifier === id)).filter(Boolean);
       if (a && b){ const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); if (pinch) zoom(pinch / d); pinch = d; }
-      for (const t of e.touches) if (looks.has(t.identifier)) looks.set(t.identifier, { x: t.clientX, y: t.clientY });
+      for (const t of e.touches) if (looks.has(t.identifier)) looks.set(t.identifier, P(t));
       return;
     }
     for (const t of e.changedTouches){
       const p = looks.get(t.identifier); if (!p) continue;
-      look(t.clientX - p.x, t.clientY - p.y); p.x = t.clientX; p.y = t.clientY;
+      const q = P(t); look(q.x - p.x, q.y - p.y); p.x = q.x; p.y = q.y;
     }
   }, { passive: false });
   const end = e => {
@@ -192,11 +200,27 @@ export function createTouch({ canvas, look, zoom, pause, state }){
     const b = makeBtn(['Digit' + (i + 1), em, 'tap']); b.addEventListener('pointerup', () => emoEl.classList.remove('on')); emoEl.appendChild(b);
   }
 
+  // ---------- acostado por software ----------
+  let rotKey = '';
+  function checkRot(){
+    const B = document.body, want = B.classList.contains('tcplay') && innerHeight > innerWidth * 1.05;
+    const k = want ? innerWidth + 'x' + innerHeight : '';
+    if (k === rotKey) return;
+    const changed = want !== isRot90();
+    rotKey = k; B.classList.toggle('rot90', want);
+    B.style.width = want ? innerHeight + 'px' : ''; B.style.height = want ? innerWidth + 'px' : '';
+    if (changed){ releaseAll(); joy = null; joyEl.style.display = 'none'; looks.clear(); }
+    window.dispatchEvent(new Event('resize'));   // el juego vuelve a medir el canvas con viewSize()
+  }
+  window.addEventListener('resize', checkRot);
+  window.addEventListener('orientationchange', () => setTimeout(checkRot, 250));
+
   let key = '';
   function update(){
     const s = state();
     const show = s.gs === 'play' && !s.menu;
     root.classList.toggle('on', show); document.body.classList.toggle('tcplay', s.gs === 'play');
+    checkRot();
     if (!show){ if (key){ releaseAll(); key = ''; joy = null; joyEl.style.display = 'none'; looks.clear(); emoEl.classList.remove('on'); } return; }
     const newMode = s.flying ? 'heli' : s.driving ? 'car' : s.riding ? 'ride' : 'foot';
     const k = [newMode, s.map, s.racing, s.riding, s.social, s.pen, s.game, s.connected, s.hasRpg].join('|');

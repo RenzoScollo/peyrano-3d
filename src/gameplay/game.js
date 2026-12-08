@@ -8,7 +8,7 @@ import { createPenales } from './penales.js';
 import { createJuegos } from './juegos.js';
 import { createSocial } from './social.js';
 import { createInventory } from './inventory.js';
-import { createTouch, isTouchDevice } from './touch.js';
+import { createTouch, isTouchDevice, viewSize } from './touch.js';
 export function startGame(ctx) {
   const {
     AB, AGUA_POLY, CELL, COMISARIA_POLY, G, MX, MZ, PLAZA_INM, PUMPS, REAL_BUILDINGS, ROAD_Y, S, SPAWN, THREE, TX0, TX1, TZ0, TZ1, W, abToLatLon, addCol, anims, balls, bikeWheels, boxIn, bx, camera, canvas, carHash, crowns, cylIn, darks, flat, group, hash, hk, inPlaza, inRailZone, inTownBox, lam, ledHeads, makeCar, mapFields, mapLabels, mapRects, mapRoads, mapStreetNames, palmCrowns, palmTrunks, pointOnRoad, poleIn, poles, renderer, roadLayer, roofs, scene, segs, signIn, sleepers, streetAt, sun, trims, trunks, updateSun, walkHash, walls
@@ -1377,7 +1377,7 @@ const OPT = Object.assign({}, OPT_DEF, (() => { try { return JSON.parse(localSto
 // en el celular, por defecto todos los gráficos arrancan al mínimo (se puede cambiar en OPCIONES)
 try { if (isTouchDevice() && !localStorage.getItem('peyrano-opciones')) Object.assign(OPT, OPT_MOBILE); } catch (e) {}
 function applyOpts(save = true){
-  renderer.setPixelRatio(Math.min(devicePixelRatio, OPT.res)); renderer.setSize(innerWidth, innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, OPT.res)); renderer.setSize(...viewSize());
   scene.fog.far = OPT.view; scene.fog.near = Math.min(250, OPT.view * .15); camera.far = OPT.view + 500; camera.fov = OPT.fov; camera.updateProjectionMatrix();
   sun.castShadow = OPT.shadows > 0;
   if (OPT.shadows > 0 && sun.shadow.mapSize.x !== OPT.shadows){ sun.shadow.mapSize.set(OPT.shadows, OPT.shadows); if (sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map = null; } }
@@ -1490,7 +1490,7 @@ addEventListener('mousemove', e => {
   }
 });
 addEventListener('wheel', e => { if (GS === 'play' && !vehMenuOpen && !paintOpen && !inv?.modalOpen && !mp.chatOpen) dist = Math.min((flying || (riding && riding.mode === 'heli')) ? 26 : 15, Math.max(2.5, dist * (e.deltaY > 0 ? 1.1 : .9))); }, { passive: true });
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); pauseDirty = true; });
+addEventListener('resize', () => { const [w, h] = viewSize(); camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h); pauseDirty = true; });   // viewSize: en el celular parado el juego se gira 90°
 
 const lerpAngle = (a, b, t) => { let d = ((b - a + Math.PI) % (Math.PI*2) + Math.PI*2) % (Math.PI*2) - Math.PI; return a + d * t; };
 

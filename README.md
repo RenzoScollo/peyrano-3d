@@ -17,7 +17,7 @@ Juego web de exploración 3D de **Peyrano, Santa Fe, Argentina**, hecho con [Thr
 - **Esc:** pausa / opciones
 
 ### En el celular o la tablet
-- Entrando al link desde el celular aparecen **controles táctiles** solos (conviene jugar con el celular acostado; en Android se pone en pantalla completa).
+- Entrando al link desde el celular aparecen **controles táctiles** solos (en Android se pone en pantalla completa; si el celular queda parado o tiene la rotación bloqueada, el juego se gira solo y se juega igual en horizontal).
 - **Joystick** a la izquierda (aparece donde apoyás el pulgar): caminar (a fondo corre), doblar el auto o inclinar el helicóptero.
 - **Arrastrar el dedo** en el resto de la pantalla mueve la cámara; **pellizcar** con dos dedos hace zoom.
 - **Botones a la derecha** según lo que estés haciendo: a pie *Saltar*, *Acción (E)*, *Correr* y gestos 😀; en auto *Acelerar*, *Freno*, *Turbo*, *Freno de mano*, bocina y *Bajar* (y *Volver* en las carreras); en helicóptero *Subir*, *Bajar*, *Girar* y *Bajarse*.
