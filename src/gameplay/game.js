@@ -385,7 +385,8 @@ world.solver.iterations = 12;
 const matGround = new CANNON.Material('suelo'), matChassis = new CANNON.Material('chasis');
 const cmBody = new CANNON.ContactMaterial(matGround, matChassis, { friction: .06, restitution: .05 });   // la chapa contra el piso: resbala (volcado sigue de largo, derrapando)
 world.addContactMaterial(cmBody);
-world.addContactMaterial(new CANNON.ContactMaterial(matChassis, matChassis, { friction: .18, restitution: .32 }));   // choques entre vehículos (locales y de otros jugadores)
+const cmCars = new CANNON.ContactMaterial(matChassis, matChassis, { friction: .18, restitution: .32 });
+world.addContactMaterial(cmCars);   // choques entre vehículos (locales y de otros jugadores)
 const matRamp = new CANNON.Material('rampa');
 world.addContactMaterial(new CANNON.ContactMaterial(matRamp, matChassis, { friction: .02, restitution: 0 }));   // si la trompa roza la rampa al subir, resbala en vez de frenar
 // piso general (calles a ROAD_Y)
@@ -961,7 +962,7 @@ function controlCar(c, dt, me){
   const brkPow = 195 * (d.brakeK || 1) * d.mass / 1150;
   let force = 0, brake = 0, braking = false;
   if (thr > 0){ if (speed < -.4){ brake = brkPow * 1.15; braking = true; } else if (speed < vmax) force = (noFuel ? 900 : d.engine * (turbo ? td.k : 1) * (rb ? rb.f : 1)) * Math.max(.35, 1 - Math.pow(Math.max(0, speed) / vmax, 3.2)); }   // salida picante y empuje parejo hasta el tope
-  else if (thr < 0){ if (speed > .4){ brake = brkPow; braking = true; } else if (speed > -15) force = -d.engine * .62; }
+  else if (thr < 0){ if (speed > .4){ brake = brkPow; braking = true; } else if (speed > -15) force = -d.engine * .62 * (rb && rb.r ? rb.r : 1); }   // rb.r: reversa más ágil (fútbol con autos)
   else brake = me ? 5.5 * d.mass / 1150 : 85 * d.mass / 1150;   // sin acelerar: frena suave; estacionado: freno de mano puesto
   if (dead) brake = 65 * d.mass / 1150;
   c.braking = braking;
@@ -2969,7 +2970,8 @@ juegos = createJuegos({
     setDmg: m => { dmgMult = m; },
     setLock: v => { raceLock = !!v; },
     setTurbo: (c, t) => { c.gameTurbo = t || null; if (t) c.state.nitro = 1; if (c === cur && nitroRowEl) nitroRowEl.style.display = (c.def.turbo || c.gameTurbo) ? '' : 'none'; },
-    setBoost: (c, v, f) => { c.raceBoost = (v > 1 || f > 1) ? { v, f, fx: false } : null; },
+    setBoost: (c, v, f, r = 1) => { c.raceBoost = (v > 1 || f > 1 || r > 1) ? { v, f, r, fx: false } : null; },
+    setCarFriction: m => { cmCars.friction = .18 * m; cmCars.restitution = m < 1 ? .2 : .32; },   // fútbol: los autos se resbalan entre sí y no se traban pegados
     setPush: m => { pushMult = m; },
     // daño directo (el del paragolpes del derby): no pasa por el multiplicador de los choques
     hurtCar: (c, d) => { if (!c || d <= 0) return; c.state.hp = Math.max(0, c.state.hp - d); if (c.state.hp <= 0) c.state.broken = true; refreshCarPaint(c); camShake = Math.min(1.2, camShake + d / 40); audio.playCrash(Math.min(1.3, .4 + d / 40), true); },

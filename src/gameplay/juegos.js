@@ -141,7 +141,7 @@ export function createJuegos(env) {
     if (!M) return;
     const G = M; M = null;
     try { G.def.cleanup?.(G); } catch (err) { console.warn('[juegos]', err); }
-    api.setFoot(1, false); api.setDmg(1); api.setPush?.(1); api.setLock(false); mp.unhideAll?.();
+    api.setFoot(1, false); api.setDmg(1); api.setPush?.(1); api.setCarFriction?.(1); api.setLock(false); mp.unhideAll?.();
     hudEl.style.display = 'none'; warnEl.style.display = 'none'; arrowEl.style.display = 'none'; black(null);
     if (txt) big(`${G.def.icon} ${G.def.name}`, txt, 4);
   }
@@ -404,12 +404,12 @@ export function createJuegos(env) {
   // física de la pelota de playa: liviana, cae despacio, rebota mucho y frena con el aire
   function ballStep(dt){
     const { p, v } = fut.b;
-    v.y -= 6.5 * dt;
+    v.y -= 8 * dt;
     const air = Math.exp(-.85 * dt); v.x *= air; v.z *= air;
     p.addScaledVector(v, dt);
-    if (p.y < BGY + BR){ p.y = BGY + BR; if (v.y < 0) v.y = -v.y * .62; if (Math.abs(v.y) < .9) v.y = 0; const roll = Math.exp(-.9 * dt); v.x *= roll; v.z *= roll; }
-    if (p.z < FZ0 + BR){ p.z = FZ0 + BR; v.z = Math.abs(v.z) * .78; }
-    if (p.z > FZ1 - BR){ p.z = FZ1 - BR; v.z = -Math.abs(v.z) * .78; }
+    if (p.y < BGY + BR){ p.y = BGY + BR; if (v.y < 0) v.y = -v.y * .4; if (Math.abs(v.y) < 1.3) v.y = 0; const roll = Math.exp(-.9 * dt); v.x *= roll; v.z *= roll; }
+    if (p.z < FZ0 + BR){ p.z = FZ0 + BR; v.z = Math.abs(v.z) * .6; }
+    if (p.z > FZ1 - BR){ p.z = FZ1 - BR; v.z = -Math.abs(v.z) * .6; }
     for (const [x, s] of [[FX0, -1], [FX1, 1]]){
       const mouth = Math.abs(p.z - FZC) < GW - BR * .6 && p.y < GH;
       const past = s < 0 ? p.x < x + BR : p.x > x - BR;
@@ -424,22 +424,48 @@ export function createJuegos(env) {
     }
     if (p.y > 40) v.y = Math.min(v.y, 0);
   }
-  // mi auto contra la pelota: caja del auto en sus ejes, empuje según la velocidad (el auto casi no lo siente: es una pelota de playa)
+  // mi auto contra la pelota: abajo una caja en los ejes del auto y arriba un domo ovalado (techo redondeado), así la pelota
+  // se resbala para los costados en vez de quedar picando arriba del techo. Empuje según la velocidad (el auto casi no lo siente)
   function carHitsBall(G, dt){
     const c = G.d.car, s = c.state, def = api.carDef(c.key) || { len: 4, wx: .8 }, { p, v } = fut.b;
     fut.kickCd -= dt; if (fut.kickCd > 0) return;
     const L = def.len / 2 + .05, W = def.wx + .28, sh = Math.sin(s.h), ch = Math.cos(s.h);
     const dx = p.x - s.x, dz = p.z - s.z, lz = dx * sh + dz * ch, lx = dx * ch - dz * sh;
-    const cx = Math.max(-W, Math.min(W, lx)), cz = Math.max(-L, Math.min(L, lz)), cy = Math.max(s.y + .2, Math.min(s.y + 1.9, p.y));
-    const qx = s.x + cx * ch + cz * sh, qz = s.z - cx * sh + cz * ch;
-    let nx = p.x - qx, ny = p.y - cy, nz = p.z - qz; const d = Math.hypot(nx, ny, nz);
-    if (d > BR) return;
-    if (d < 1e-3){ nx = sh; ny = .3; nz = ch; } else { nx /= d; ny /= d; nz /= d; }
+    const YB = s.y + 1.05, HD = .85;   // altura donde termina la caja y alto del domo (arriba de todo: s.y + 1.9)
+    let qx, qy, qz, nx, ny, nz, d, dome = false;
+    if (p.y <= YB){
+      const cx = Math.max(-W, Math.min(W, lx)), cz = Math.max(-L, Math.min(L, lz)); qy = Math.max(s.y + .2, p.y);
+      qx = s.x + cx * ch + cz * sh; qz = s.z - cx * sh + cz * ch;
+      nx = p.x - qx; ny = p.y - qy; nz = p.z - qz; d = Math.hypot(nx, ny, nz);
+      if (d > BR) return;
+      if (d < 1e-3){ nx = sh; ny = .3; nz = ch; } else { nx /= d; ny /= d; nz /= d; }
+    } else {
+      // domo: medio elipsoide de semiejes W (ancho), HD (alto) y L (largo); el punto de la superficie va en la dirección del centro de la pelota
+      const ly = p.y - YB, r = Math.hypot(lx / W, ly / HD, lz / L) || 1e-3;
+      const sx = lx / r, sy = ly / r, sz = lz / r;
+      qx = s.x + sx * ch + sz * sh; qy = YB + sy; qz = s.z - sx * sh + sz * ch;
+      d = Math.hypot(p.x - qx, p.y - qy, p.z - qz) * (r < 1 ? -1 : 1);
+      if (d > BR) return;
+      const gx = lx / (W * W), gy = ly / (HD * HD), gz = lz / (L * L);   // normal = gradiente del elipsoide
+      nx = gx * ch + gz * sh; ny = gy; nz = -gx * sh + gz * ch;
+      const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+      dome = true;
+    }
     const rvx = v.x - s.vx, rvz = v.z - s.vz, vn = rvx * nx + v.y * ny + rvz * nz;
     if (vn >= -.2) return;
-    const turbo = !!s.turbo, e = turbo ? .85 : .55, j = -(1 + e) * vn;
-    v.x += j * nx; v.y += j * ny + Math.min(7, 1.2 + Math.abs(vn) * (turbo ? .26 : .18)); v.z += j * nz;   // siempre la levanta un poco
-    p.set(qx + nx * (BR + .02), Math.max(p.y, cy + ny * (BR + .02)), qz + nz * (BR + .02));
+    const turbo = !!s.turbo;
+    if (dome){
+      // en el techo: rebota poco y se cae para el costado (si quedó justo arriba, para atrás del auto o para cualquier lado)
+      const j = -(1 + .25) * vn; v.x += j * nx; v.y += j * ny; v.z += j * nz;
+      let hx = nx, hz = nz, hl = Math.hypot(hx, hz);
+      if (hl < .35){ const sp = Math.hypot(s.vx, s.vz); if (sp > 1){ hx = -s.vx / sp; hz = -s.vz / sp; } else { const a = Math.random() * Math.PI * 2; hx = Math.cos(a); hz = Math.sin(a); } hl = 1; }
+      v.x += hx / hl * 3.2; v.z += hz / hl * 3.2;
+      p.set(qx + nx * (BR + .02), qy + ny * (BR + .02), qz + nz * (BR + .02));
+    } else {
+      const e = turbo ? .62 : .38, j = -(1 + e) * vn;
+      v.x += j * nx; v.y += j * ny + Math.min(4.5, .6 + Math.abs(vn) * (turbo ? .17 : .1)); v.z += j * nz;   // la levanta un poquito
+      p.set(qx + nx * (BR + .02), Math.max(p.y, qy + ny * (BR + .02)), qz + nz * (BR + .02));
+    }
     fut.kickCd = .12; fut.hold = .45;   // un ratito ignoro la posición del anfitrión (todavía no le llegó el golpe)
     G.send({ k: 'kick', p: [p.x, p.y, p.z].map(x => +x.toFixed(2)), v: [v.x, v.y, v.z].map(x => +x.toFixed(2)) });
     api.sfx('kick');
@@ -474,7 +500,7 @@ export function createJuegos(env) {
     start(G){
       const s = futSlot(G), c = api.takeCar('kangoo', s.x, s.z, s.h);
       api.repairCar(c); api.setTempPaint(c, s.team ? '#1d63dc' : '#d62828');
-      api.setTurbo(c, FUT_TURBO); api.setBoost(c, 1.25, 1.35); api.setDmg(0); api.setPush(2.4);
+      api.setTurbo(c, FUT_TURBO); api.setBoost(c, 1.25, 2.9, 2.4); api.setDmg(0); api.setPush(2.4); api.setCarFriction?.(0);
       G.d = { car: c, sc: [0, 0], dur: 240, lockT: 3, team: s.team, goalT: -1 };
       api.setLock(true); futBuild(); ballReset();
     },
@@ -512,7 +538,7 @@ export function createJuegos(env) {
       }
     },
     hud(G){ const D = G.d; return `<div class="jb"><span style="color:#ff6b5e">${D.sc[0]}</span> - <span style="color:#6aa8ff">${D.sc[1]}</span></div>${fmtT(D.dur - G.t)} · jugás para los <b style="color:${D.team ? '#6aa8ff' : '#ff6b5e'}">${D.team ? 'azules' : 'rojos'}</b> (atacás el arco ${D.team ? 'rojo' : 'azul'}) · Shift: turbo`; },
-    cleanup(G){ futClear(); api.setTempPaint(G.d.car, null); api.setTurbo(G.d.car, null); api.setBoost(G.d.car, 1, 1); api.repairCar(G.d.car); },
+    cleanup(G){ futClear(); api.setTempPaint(G.d.car, null); api.setTurbo(G.d.car, null); api.setBoost(G.d.car, 1, 1); api.setCarFriction?.(1); api.repairCar(G.d.car); },
   });
 
   // ================================================================
