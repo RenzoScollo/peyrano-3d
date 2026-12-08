@@ -19,9 +19,9 @@ export function buildComedorFerroviario(ctx) {
   quad(-2.6, -2.1, 12.4, -.9, .07, '#bdb8ae');                           // camino de entrada (dibujo: celeste) hasta la vereda
   // vereda de la calle del paso a nivel (borde de la calzada en x ≈ 16,2) y del Bv. Ferrocarril (borde en z ≈ 26,2):
   // pasto, vereda de cemento, cordón; los faroles y árboles van en el pasto, nunca en la calle (Street View)
-  quad(X1 + .1, -18, 16.15, 22, .054, '#78a24c'); quad(12.4, -18, 13.8, 22, .074, '#c9c4b8');
+  quad(X1 + .1, -18, 16.15, 22, .054, '#78a24c'); quad(12.4, -18, 13.8, 22, .075, '#c9c4b8');
   bx(g, 16.12, 0, 2, .2, .16, 40, '#b8b4aa');
-  quad(-26, Z1 + .1, 12.4, 26.1, .054, '#78a24c'); quad(-26, 21.2, 12.4, 22.4, .074, '#c9c4b8');
+  quad(-26, Z1 + .1, X1 + .1, 26.1, .054, '#78a24c'); quad(X1 + .1, 22, 12.4, 26.1, .054, '#78a24c'); quad(-26, 21.2, 12.4, 22.4, .075, '#c9c4b8');
   bx(g, -6.8, 0, 26.12, 38.4, .16, .2, '#b8b4aa');
   quad(-3.4, -1.9, -2.2, .6, .072, '#bdb8ae');                           // remate frente a la puerta
 

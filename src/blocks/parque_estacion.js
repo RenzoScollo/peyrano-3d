@@ -27,23 +27,25 @@ export function buildParqueEstacion(ctx) {
   const wT = t => { const i = Math.max(0, Math.min(WT.length - 2, Math.floor(t / 5))), f = Math.min(1, Math.max(0, t / 5 - i)); return WT[i] * (1 - f) + WT[i + 1] * f; };
 
   // ---- pasto de todo el parque (tapa la playa ferroviaria), cordón, vereda de pasto y sendero de cemento
-  for (let t = T0; t < T1; t += 5){ const t1 = Math.min(T1, t + 5); flat.quad(P(t, 4.7), P(t1, 4.7), P(t1, wT(t1) + 3), P(t, wT(t) + 3), .05, '#6f9a45'); }
+  //      sin solapes coplanares para evitar z-fighting en la vereda del Bv. Ferrocarril
+  for (let t = T0; t < T1; t += 5){ const t1 = Math.min(T1, t + 5); flat.quad(P(t, 10.5), P(t1, 10.5), P(t1, wT(t1) + 3), P(t, wT(t) + 3), .05, '#6f9a45'); }
   quad(T0, 4.7, T1, 10.5, .052, '#79a34b');
   const ENTR = [[175, 4], [236, 2.6], [270, 2.4]];        // bocas de los caminos que salen de la calle (cordón amarillo)
   B((T0 + T1) / 2, 0, 4.6, T1 - T0, .16, .22, '#b8b4aa');
   for (const [t, a] of ENTR) B(t, 0, 4.6, a + 2.5, .17, .24, '#e2b52a');
   quad(T0, 10.6, T1, 12.1, .072, '#c9c4b8');
-  // empalme con la vereda del Comedor (su vereda de cemento va en w ≈ 9,1 y arranca en t ≈ 365): sin cortes ni escalón
+  // empalme con la vereda del Comedor (su vereda de cemento va en w ≈ 9,1 y arranca en t ≈ 365): sin cortes ni solape
   quad(T1, 4.7, 366, 10.5, .052, '#79a34b'); quad(T1, 10.5, 362, 34, .05, '#6f9a45');
   B((T1 + 365.5) / 2, 0, 4.6, 365.5 - T1, .16, .22, '#b8b4aa');
-  flat.ribbon([P(T1 - 1, 11.35), P(360, 11.3), P(363.5, 10), P(366.5, 9.1)], 1.5, .072, '#c9c4b8');
+  flat.ribbon([P(T1, 11.35), P(360, 11.3), P(363.5, 10), P(366, 9.1)], 1.5, .075, '#c9c4b8');
 
   // entrada a la Estación (satélite): camino de cemento en diagonal desde Chacabuco hasta el frente, y vereda a lo largo
-  // del edificio; al playón un caminito recto. El camino de tierra (camiones) entra por la punta oeste y por t = 168.
+  // del edificio; al playón un caminito recto. Alturas escalonadas (>= 6 mm) para cero z-fighting en cruces.
   const DG = [[236, 4.7], [208, 39]];
-  flat.ribbon([P(...DG[0]), P(...DG[1])], 2, .074, '#c9c4b8');
-  flat.ribbon([P(194, 38.4), P(228, 38.4)], 1.6, .074, '#c9c4b8');
-  quad(268.9, 4.7, 271.1, 14.4, .073, '#c9c4b8');
+  flat.ribbon([P(...DG[0]), P(...DG[1])], 2, .079, '#c9c4b8');
+  flat.ribbon([P(194, 38.4), P(228, 38.4)], 1.6, .085, '#c9c4b8');
+  quad(268.9, 4.7, 271.1, 10.6, .072, '#c9c4b8');
+  quad(268.9, 12.1, 271.1, 14.4, .072, '#c9c4b8');
   const TIERRA = '#ad9c7e';
   // caminos de tierra (dibujo del usuario): dos huellas trenzadas a lo largo de la vía desde el paso a nivel oeste,
   // unidas por atajos; la de la vía cruza las vías (t ≈ 150) y sigue por el descampado junto al alambrado del Semillero
@@ -100,22 +102,118 @@ export function buildParqueEstacion(ctx) {
     mapLabels.push([...P(224, 44), 'FM Sol 88.7']);
   }
 
-  // ---- fachada de la Estación hacia el parque (Street View): punta NO pintada de blanco, ventanas con marco claro,
-  //      puerta de dos hojas verde en arco, chimeneas sobre el techo plano y postes amarillos adelante.
-  //      Se arma en el marco propio del edificio (va girado igual que la vía) para que quede pegada a la pared.
+  // ---- fachada de la Estación / CASA DE LA CULTURA hacia el parque (fotos reales):
+  //      ladrillo visto rojo con cornisa denticulada en todo el frente, ala izquierda revocada blanca con 2 ventanitas oscuras
+  //      y pilastra de ladrillo en la esquina, 3 ventanas en arco rebajado con marco verde oscuro y reja, puerta doble vidriada
+  //      verde oscuro con reja negra y "CASA DE LA CULTURA" curvo sobre el arco, 2 banderas argentinas, maceteros de cemento,
+  //      bajadas de desagüe amarillentas y bolardos bajos blanco y negro en el pasto.
   {
     const [sx0, sz0] = ctx.latLonToXZ(-33.5394806, -60.8067806), ang = ctx.railAngAt(85), gs = group(sx0, sz0, ang);
     const d0 = [sx0 - S0[0], sz0 - S0[1]], sT = d0[0] * U[0] + d0[1] * U[1], sW = d0[0] * N[0] + d0[1] * N[1], fw = sW - 4.04;
     const zs = Math.sign(Math.sin(ang) * U[0] + Math.cos(ang) * U[1]) || 1, xs = Math.sign(-(Math.cos(ang) * N[0] - Math.sin(ang) * N[1])) || 1;
-    const F = (t, y, off, st, h, c) => bx(gs, xs * (4.0 + off), y, zs * (t - sT), .06, h, st, c);
-    F(sT - 9.6, .5, .03, 6.8, 4.75, '#f1efe9');                                                        // parte blanca
-    F(sT - 11.3, .5, .06, .9, 2.1, '#3a3a36'); F(sT - 8.4, 1.7, .06, .8, .9, '#2f3438');
-    for (const t of [sT - 3.6, sT + 5.4, sT + 10]){ F(t, 1.0, .03, 1.35, 1.85, '#d9d2c4'); F(t, 1.1, .06, 1.05, 1.6, '#2f3438'); for (let k = -.4; k <= .4; k += .2) F(t + k, 1.1, .09, .03, 1.6, '#1f1f1f'); }
-    F(sT + .8, .5, .03, 1.7, 2.95, '#d9d2c4'); F(sT + .8, .5, .06, 1.35, 2.35, '#2f5a3a'); F(sT + .8, .5, .09, .04, 2.35, '#1e3a26');
-    F(sT + .8, 2.9, .06, 1.1, .45, '#2f3438');                                                          // medio punto del arco
-    signIn(gs, 'CASA DE LA CULTURA', xs * 4.12, 3.62, zs * .8, 2.7, .3, '#9a5340', '#efe6cf', xs * Math.PI / 2);   // cartel (video de la Comuna)
-    for (const [t, x] of [[sT - 4, -1.2], [sT + 7.5, 1.5]]) bx(gs, x, 5.3, zs * (t - sT), .6, 1.1, .6, '#9a5340');   // chimeneas
-    for (const t of [sT - 6, sT - 1.5, sT + 3.5, sT + 8.5]){ B(t, 0, fw - 3, .14, 2.4, .14, '#e8c21a'); B(t, 2.4, fw - 3, .15, .25, .15, '#1c1c1c'); col(t - .1, fw - 3.1, t + .1, fw - 2.9); }
+    const F = (t, y, off, st, h, c, thick = .06) => bx(gs, xs * (4.0 + off), y, zs * (t - sT), thick, h, st, c);
+    const LAD = '#963b2d', LAD_D = '#7a2e22', LAD_L = '#ab4a39', VERDE_M = '#1c3b2e', VID = '#5b6f6a', VID_C = '#b7c4be';
+
+    // líneas sutiles de hiladas de ladrillo en la parte de ladrillo visto
+    for (let y = .45; y < 4.55; y += .42) F(sT + 3.4, y, .012, 19.2, .022, LAD_D, .02);
+
+    // cornisa superior de ladrillo con dentículos a lo largo de los 26 m (incluyendo sobre el ala blanca)
+    F(sT, 4.62, .05, 26.12, .12, LAD_D, .12);
+    for (let t = sT - 12.7; t <= sT + 12.7; t += .38) F(t, 4.74, .06, .18, .15, LAD_L, .12);
+    F(sT, 4.90, .08, 26.20, .34, LAD, .16);
+    F(sT, 5.24, .09, 26.26, .16, '#4d3b34', .18);
+
+    // ala izquierda (NO): revoque blanco, pilastra de ladrillo en la esquina, zócalo gris suave y 2 ventanitas oscuras
+    F(sT - 9.35, .04, .035, 6.25, 4.58, '#e6e4dc', .06);
+    F(sT - 12.72, 0, .05, .58, 4.64, LAD, .10);                // pilastra izquierda de ladrillo
+    F(sT - 9.35, 0, .045, 6.25, .28, '#c9c6bd', .06);          // zócalo bajo ala blanca
+    F(sT - 10.95, 1.35, .06, .66, 1.15, '#1d2122', .05);       // ventana izquierda oscura
+    F(sT - 10.95, 1.29, .075, .74, .06, '#b8b4aa', .08);       // alféizar
+    F(sT - 8.35, 1.75, .06, .56, .74, '#1d2122', .05);         // ventanita cuadrada derecha
+    F(sT - 8.35, 1.69, .075, .64, .06, '#b8b4aa', .08);
+
+    // bajadas pluviales verticales color crema/amarillo (como en las fotos)
+    for (const t of [sT - 6.2, sT - 9.2, sT + 3.45, sT + 12.65]) {
+      F(t, 0, .08, .11, 4.65, '#d6c46a', .11);
+      for (const y of [1.1, 2.5, 3.9]) F(t, y, .09, .16, .06, '#7a7254', .13);
+    }
+
+    // 3 ventanas en arco rebajado (1 a la izquierda de la puerta, 2 a la derecha) con marco verde oscuro y cuadrícula
+    for (const t of [sT - 3.6, sT + 5.65, sT + 9.95]) {
+      F(t, .92, .055, 1.44, .10, '#b5aea2', .12);              // alféizar de cemento
+      F(t, 1.02, .04, 1.32, 1.92, VERDE_M, .06);               // marco verde oscuro
+      F(t, 1.10, .055, 1.14, 1.74, VID, .04);                  // vidrio verdoso oscuro
+      F(t, 1.10, .072, .05, 1.74, VERDE_M, .03);               // parante central
+      for (const dt of [-.30, .30]) F(t + dt, 1.10, .07, .025, 1.74, '#162820', .025);
+      for (const dy of [1.45, 1.85, 2.25, 2.60]) F(t, dy, .072, 1.16, .03, VERDE_M, .03);
+      // arco rebajado de ladrillo arriba de la ventana
+      F(t, 2.94, .055, 1.44, .22, LAD_D, .09);
+      F(t, 3.04, .065, 1.05, .14, LAD_L, .09);
+    }
+
+    // entrada principal: puerta doble verde oscuro con vidrio/cortina clara, reja negra en hoja izquierda y banderola
+    const td = sT + .85;
+    F(td, 0, .045, 1.92, 2.92, VERDE_M, .07);                  // marco exterior
+    F(td, 0, .065, 1.72, .86, '#183327', .04);                 // zócalo sólido inferior verde oscuro
+    F(td, .86, .065, 1.72, 1.46, VID_C, .04);                  // vidrios con cortina clara interior
+    F(td, 2.38, .065, 1.72, .46, '#2a3d36', .04);              // banderola superior
+    F(td, 0, .078, .08, 2.86, VERDE_M, .04);                   // parante central entre hojas
+    F(td, 2.32, .078, 1.82, .08, VERDE_M, .05);                // travesaño de banderola
+    // cuadrícula verde en la hoja derecha
+    F(td + .43, .86, .076, .04, 1.46, VERDE_M, .03);
+    for (const dy of [1.32, 1.80]) F(td + .43, dy, .076, .80, .04, VERDE_M, .03);
+    // reja negra en la hoja izquierda y parte superior
+    for (let k = -.76; k <= -.06; k += .14) F(td + k, .05, .085, .025, 2.78, '#1a1c1c', .025);
+    for (const dy of [.86, 1.45, 2.02, 2.55]) F(td - .41, dy, .085, .82, .03, '#1a1c1c', .025);
+    for (let k = -.75; k <= .75; k += .18) F(td + k, 2.38, .082, .025, .46, '#1a1c1c', .025);
+
+    // arco de ladrillo sobre la entrada + letras blancas curvas "CASA DE LA CULTURA"
+    F(td, 2.92, .055, 2.26, .42, LAD_D, .09);
+    {
+      const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128;
+      const cx = cv.getContext('2d');
+      cx.clearRect(0, 0, 512, 128);
+      cx.fillStyle = '#f4efe2'; cx.font = 'bold 34px system-ui, Segoe UI, sans-serif';
+      cx.textAlign = 'center'; cx.textBaseline = 'middle';
+      const txt = 'CASA DE LA CULTURA';
+      for (let i = 0; i < txt.length; i++) {
+        const u = (i / (txt.length - 1)) - .5;
+        const a = u * .42;
+        cx.save();
+        cx.translate(256 + u * 430, 88 - Math.cos(a * 2.2) * 32);
+        cx.rotate(a * .55);
+        cx.fillText(txt[i], 0, 0);
+        cx.restore();
+      }
+      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(2.2, .55), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+      m.position.set(xs * 4.115, 3.16, zs * (td - sT)); m.rotation.y = xs * Math.PI / 2;
+      m.userData.noMerge = true; gs.add(m);
+    }
+
+    // dos banderas argentinas en astas cortas a los costados de la entrada
+    for (const side of [-1, 1]) {
+      const ft = td + side * 1.48;
+      F(ft, 2.42, .09, .05, .82, '#ecebe6', .05);              // asta blanca
+      const bxOff = ft + side * .26;
+      F(bxOff, 2.96, .12, .52, .11, '#75aadb', .03);           // franja celeste sup
+      F(bxOff, 2.85, .12, .52, .11, '#f4f4f2', .03);           // franja blanca
+      F(bxOff, 2.74, .12, .52, .11, '#75aadb', .03);           // franja celeste inf
+      F(bxOff, 2.87, .135, .07, .07, '#e6b822', .02);          // sol
+    }
+    // buzón / cajita negra a la derecha de la puerta + dos maceteros cilíndricos de cemento con plantitas
+    F(td + 1.38, 1.05, .08, .22, .30, '#1e2022', .10);
+    for (const side of [-1, 1]) {
+      const pt = td + side * 1.42;
+      cylIn(gs, xs * 4.26, .28, zs * (pt - sT), .20, .56, '#949088');
+      cylIn(gs, xs * 4.26, .64, zs * (pt - sT), .26, .24, '#4e7a35');
+    }
+
+    // vereda angosta de cemento pegada al frente del edificio + bolardos bajos blanco y negro en el pasto (foto 3)
+    for (const t of [sT - 7.8, sT - 4.5, sT - 1.2, sT + 2.6, sT + 6.8]) {
+      B(t, 0, fw - 3.6, .11, .45, .11, '#232629');
+      B(t, .45, fw - 3.6, .11, .32, .11, '#f0efe9');
+    }
   }
   {
     // descampado antes del paso a nivel oeste (Street View): viejo tanque de agua ferroviario de ladrillo con arcos y el
@@ -159,25 +257,129 @@ export function buildParqueEstacion(ctx) {
   // ---- juegos sobre el pasto (satélite + foto): el ROBOT gigante con dos toboganes de tubo, hamacas verde-amarillas,
   //      trepador blanco, caballito de resorte, mesa roja y bancos — entre la Estación y el playón (después del camino en diagonal)
   {
-    // robot: patas verdes con escalera, jaula naranja, jaula de malla verde y la cabeza con ojos, sonrisa y antenitas
-    const rt = 250, rw = 23, VERDE = '#2f5d3c', NAR = '#e0602a';
-    for (const [a, b] of [[-1.2, -1.2], [-1.2, 1.2], [1.2, -1.2], [1.2, 1.2]]) B(rt + a, 0, rw + b, .25, 4.1, .25, VERDE);
-    B(rt, 0, rw - 1.22, 2.2, 1.5, .08, VERDE); B(rt, 0, rw + 1.22, 2.2, 1.5, .08, VERDE);
-    for (let k = 0; k < 4; k++) B(rt, .25 + k * .33, rw - 1.3, .9, .05, .06, '#9aa0a4');                 // escalera del frente
-    B(rt, 1.5, rw, 2.6, .12, 2.6, '#c9a24a');
-    for (const s of [-1, 1]){ B(rt, 1.6, rw + s * 1.25, 2.5, 1.2, .05, NAR); B(rt + s * 1.25, 1.6, rw, .05, 1.2, 2.5, NAR); }   // jaula naranja
-    for (let k = -1; k <= 1; k += .25) for (const s of [-1, 1]){ B(rt + k, 2.8, rw + s * 1.24, .03, 1.2, .03, VERDE); B(rt + s * 1.24, 2.8, rw + k, .03, 1.2, .03, VERDE); }   // malla verde
-    B(rt, 2.8, rw, 2.6, .1, 2.6, VERDE); B(rt, 4.0, rw, 2.6, .12, 2.6, VERDE);
-    B(rt, 4.1, rw, 2.2, 1.4, 1.9, '#f2b62a'); for (let k = -.9; k <= .9; k += .3) B(rt + k, 4.1, rw - .97, .05, 1.4, .05, NAR);   // cabeza
-    for (const s of [-.5, .5]){ Bc(rt + s, 4.95, (rw - 1.08), .52, .52, .08, '#f4f4f2'); Bc(rt + s, 4.95, (rw - 1.14), .28, .28, .06, '#2a5aa8'); }
-    Bc(rt, 4.48, (rw - 1.1), .9, .12, .06, '#c8261e'); for (const s of [-.6, .6]) poleIn(g, [rt + s, 5.5, -rw], [rt + s * 1.2, 6.1, -rw], .04, '#c8261e');
-    // dos toboganes de tubo, uno a cada lado
-    for (const s of [-1, 1]){
-      const pts = [[rt + s * 1.3, 3.0, rw], [rt + s * 2.3, 2.6, rw - .4], [rt + s * 2.7, 1.8, rw - 1.2], [rt + s * 2.6, 1.0, rw - 2.2], [rt + s * 2.4, .45, rw - 3.1]];
-      for (let i = 0; i < pts.length - 1; i++){ const [a0, y0, b0] = pts[i], [a1, y1, b1] = pts[i + 1]; poleIn(g, [a0, y0, -b0], [a1, y1, -b1], .45, '#d9d6ce'); }
-      col(rt + s * 2.4 - .5, rw - 3.4, rt + s * 2.7 + .5, rw - .2);
+    // robot (foto real): dos piernas azul marino sobre patitas con escalera central, jaula roja/naranja de barrotes,
+    // jaula verde oscuro de barrotes, cabeza amarilla de reja abierta con orejas naranjas, ojos redondos y antenas rojas,
+    // y dos toboganes de fibra de vidrio crema (tubo anillado arriba → canaleta abierta abajo) sobre pisos de goma rojiza.
+    const rt = 250, rw = 23;
+    const AZUL = '#1c2d5a', AZUL_D = '#132042', ROJO = '#b83c24', ROJO_D = '#8e2b18';
+    const VERDE = '#1f5a33', VERDE_D = '#164225', AMAR = '#d9a426', NAR = '#c84820';
+    const TUBO = '#d5d6c8', ANILLO = '#b8baa8', METAL = '#4b5054';
+
+    // base de cemento bajo las piernas
+    quad(rt - 1.4, rw - 1.1, rt + 1.4, rw + 1.1, .056, '#8f8b82');
+
+    // piernas azul marino separadas (con 4 patitas metálicas cada una) + escalera central
+    for (const sx of [-.72, .72]) {
+      B(rt + sx, .28, rw, .86, 1.26, 1.45, AZUL);
+      B(rt + sx, .26, rw, .90, .06, 1.49, AZUL_D);
+      for (const ox of [-.34, .34]) for (const oz of [-.60, .60]) B(rt + sx + ox, 0, rw + oz, .08, .28, .08, METAL);
     }
-    col(rt - 1.4, rw - 1.4, rt + 1.4, rw + 1.4);
+    // escalera metálica central entre las piernas
+    for (const sx of [-.20, .20]) B(rt + sx, 0, rw - .55, .045, 1.62, .045, METAL);
+    for (let k = 0; k < 5; k++) B(rt, .22 + k * .30, rw - .55, .44, .04, .04, METAL);
+
+    // jaula intermedia ROJA/NARANJA (y = 1.54..2.84) con barrotes abiertos y plataforma interior
+    B(rt, 1.54, rw, 2.52, .10, 2.08, ROJO_D);
+    B(rt, 2.78, rw, 2.52, .08, 2.08, ROJO);
+    for (const [ax, az] of [[-1.22, -1.0], [1.22, -1.0], [-1.22, 1.0], [1.22, 1.0]]) B(rt + ax, 1.54, rw + az, .11, 1.32, .11, ROJO);
+    for (let k = -1.04; k <= 1.05; k += .19) {
+      B(rt + k, 1.62, rw - 1.0, .035, 1.18, .035, ROJO);
+      B(rt + k, 1.62, rw + 1.0, .035, 1.18, .035, ROJO);
+    }
+    for (let k = -.82; k <= .83; k += .20) for (const sx of [-1.22, 1.22]) B(rt + sx, 1.62, rw + k, .035, 1.18, .035, ROJO);
+    // plataforma y escalerita interior visibles a través de los barrotes
+    B(rt - .4, 2.15, rw + .1, .85, .06, .75, '#a86b3a');
+    for (const sx of [-.18, .18]) B(rt + sx, 1.62, rw + .15, .04, 1.26, .04, METAL);
+    for (let k = 0; k < 4; k++) B(rt, 1.85 + k * .28, rw + .15, .38, .035, .035, METAL);
+
+    // jaula superior VERDE OSCURO (y = 2.86..4.16) con barrotes abiertos
+    B(rt, 2.86, rw, 2.56, .10, 2.12, VERDE_D);
+    B(rt, 4.10, rw, 2.56, .12, 2.12, VERDE);
+    for (const [ax, az] of [[-1.24, -1.02], [1.24, -1.02], [-1.24, 1.02], [1.24, 1.02]]) B(rt + ax, 2.86, rw + az, .12, 1.32, .12, VERDE);
+    for (let k = -1.05; k <= 1.06; k += .18) {
+      B(rt + k, 2.94, rw - 1.02, .035, 1.18, .035, VERDE);
+      B(rt + k, 2.94, rw + 1.02, .035, 1.18, .035, VERDE);
+    }
+    for (let k = -.84; k <= .85; k += .20) for (const sx of [-1.24, 1.24]) {
+      if (Math.abs(k) < .45) continue;   // hueco para las bocas de los toboganes
+      B(rt + sx, 2.94, rw + k, .035, 1.18, .035, VERDE);
+    }
+
+    // cabeza AMARILLA (reja abierta con barrotes finos, orejas naranjas, ojos redondos y antenas rojas en V)
+    B(rt, 4.22, rw, 1.68, .08, 1.36, AMAR);
+    B(rt, 5.14, rw, 1.68, .08, 1.36, AMAR);
+    for (const [ax, az] of [[-.81, -.65], [.81, -.65], [-.81, .65], [.81, .65]]) B(rt + ax, 4.22, rw + az, .08, .98, .08, AMAR);
+    for (let k = -.64; k <= .65; k += .16) {
+      B(rt + k, 4.28, rw - .65, .028, .88, .028, AMAR);
+      B(rt + k, 4.28, rw + .65, .028, .88, .028, AMAR);
+    }
+    for (let k = -.48; k <= .49; k += .16) for (const sx of [-.81, .81]) B(rt + sx, 4.28, rw + k, .028, .88, .028, AMAR);
+    // orejas naranjas a los costados de la cabeza
+    for (const sx of [-.92, .92]) B(rt + sx, 4.46, rw, .18, .36, .34, NAR);
+    // ojos redondos con aro oscuro, blanco y pupila + boca/nariz
+    for (const sx of [-.34, .34]) {
+      const mkDisc = (r, len, col, offW) => {
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 14).rotateX(Math.PI / 2), ctx.lam({ color: col }));
+        m.position.set(rt + sx, 4.78, -(rw - .68 - offW)); g.add(m);
+      };
+      mkDisc(.21, .06, '#232830', 0);
+      mkDisc(.155, .07, '#f2f2ee', .015);
+      mkDisc(.08, .08, '#1b2028', .03);
+    }
+    B(rt, 4.44, rw - .70, .42, .08, .06, '#8a5a18');
+    // dos antenas rojas en V
+    for (const sx of [-1, 1]) {
+      poleIn(g, [rt + sx * .26, 5.20, -rw], [rt + sx * .44, 5.82, -rw], .032, '#c0281e');
+      cylIn(g, rt + sx * .44, 5.84, -rw, .055, .08, '#c0281e');
+    }
+
+    // dos toboganes largos en V (tubo anillado cerrado arriba → canaleta abierta con bordes abajo + patas y piso de goma)
+    for (const s of [-1, 1]) {
+      // tramo superior: tubo cerrado con anillos en las uniones
+      const tubePts = [
+        [rt + s * 1.24, 3.35, rw - .05],
+        [rt + s * 1.85, 2.95, rw - .95],
+        [rt + s * 2.45, 2.38, rw - 2.05],
+        [rt + s * 3.00, 1.75, rw - 3.15],
+        [rt + s * 3.45, 1.18, rw - 4.10],
+      ];
+      for (let i = 0; i < tubePts.length - 1; i++) {
+        const [a0, y0, b0] = tubePts[i], [a1, y1, b1] = tubePts[i + 1];
+        poleIn(g, [a0, y0, -b0], [a1, y1, -b1], .44, TUBO);
+        // anillo/costilla en la unión de fibra de vidrio
+        const mx = (a0 + a1) * .5, my = (y0 + y1) * .5, mz = -(b0 + b1) * .5;
+        const dx = a1 - a0, dy = y1 - y0, dz = -(b1 - b0), l = Math.hypot(dx, dy, dz);
+        poleIn(g, [mx - dx / l * .05, my - dy / l * .05, mz - dz / l * .05], [mx + dx / l * .05, my + dy / l * .05, mz + dz / l * .05], .49, ANILLO);
+      }
+      // boca oscura al final del tubo cerrado
+      const [ex, ey, ew] = tubePts[tubePts.length - 1];
+      poleIn(g, [ex, ey, -ew], [ex + s * .14, ey - .12, -(ew - .28)], .36, '#262824');
+
+      // tramo inferior: canaleta abierta en U (piso + dos bordes curvos) bajando hasta el piso
+      const chPts = [
+        [ex, ey - .25, ew],
+        [rt + s * 3.85, .68, rw - 5.10],
+        [rt + s * 4.15, .36, rw - 6.00],
+        [rt + s * 4.30, .24, rw - 6.75],
+      ];
+      for (let i = 0; i < chPts.length - 1; i++) {
+        const [a0, y0, b0] = chPts[i], [a1, y1, b1] = chPts[i + 1];
+        // fondo de la canaleta (3 cilindros chatos paralelos) + bordes laterales altos
+        poleIn(g, [a0, y0, -b0], [a1, y1, -b1], .30, TUBO);
+        for (const side of [-1, 1]) {
+          const ox = side * .32 * .93, oz = side * s * .32 * .36;
+          poleIn(g, [a0 + ox, y0 + .22, -(b0 + oz)], [a1 + ox, y1 + .22, -(b1 + oz)], .11, ANILLO);
+        }
+      }
+      // patas metálicas finas sosteniendo el tobogán
+      for (const [pt, py, pw] of [[rt + s * 2.45, 2.0, rw - 2.05], [rt + s * 3.45, .95, rw - 4.10]]) {
+        poleIn(g, [pt, 0, -pw], [pt, py, -pw], .035, '#8c928e');
+      }
+      // colchoneta / piso de goma rojizo en la llegada
+      quad(rt + s * 4.30 - .65, rw - 7.85, rt + s * 4.30 + .65, rw - 5.95, .056, '#8a4434');
+      col(Math.min(rt + s * 1.3, rt + s * 4.5) - .4, rw - 6.8, Math.max(rt + s * 1.3, rt + s * 4.5) + .4, rw - .1);
+    }
+    col(rt - 1.35, rw - 1.15, rt + 1.35, rw + 1.15);
     // hamacas: travesaño verde-amarillo, patas blancas
     const hamacas = (t, w) => {
       for (const s of [-2.1, 2.1]) for (const d of [-.9, .9]) poleIn(g, [t + s, 0, -(w + d)], [t + s, 2.5, -w], .05, '#e8e8e4');
@@ -341,8 +543,8 @@ export function buildParqueEstacion(ctx) {
     // calle, sigue por todo el costado del descampado y por Maipú hasta enfrente de la Plaza de los Inmigrantes, donde baja
     // a la calle y se termina; con faroles naranjas del lado de adentro y el brazo hacia la calle
     {
-      const VER = [[12, 11.35], [9.5, 12.5], [8.1, 15], [8.1, 126.5], [9.3, 131], [12.5, 134.4], [16, 136.2], [31, 136.5], [33.5, 138.2], [34.5, 139.8]];
-      flat.ribbon(VER.map(p => P(...p)), 1.8, .074, '#c9c4b8');
+      const VER = [[11.95, 11.35], [9.5, 12.5], [8.1, 15], [8.1, 126.5], [9.3, 131], [12.5, 134.4], [16, 136.2], [31, 136.5], [33.5, 138.2], [34.5, 139.8]];
+      flat.ribbon(VER.map(p => P(...p)), 1.8, .078, '#c9c4b8');
       for (const w of [27, 40, 68, 92, 116]) farol(9.6, w, 1, -1);
       farol(24, 134.6, -1);
     }

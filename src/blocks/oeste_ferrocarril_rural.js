@@ -9,15 +9,14 @@ export function buildOesteFerrocarrilRural(ctx) {
   const [sx, sz] = latLonToXZ(-33.5394806, -60.8067806), [px, pz] = latLonToXZ(-33.5396081, -60.8065863), ang = railAngAt(85);
   const pg = group(px, pz, ang); bx(pg, 0, 0, 0, 4.5, .9, 80, '#bdb6a8'); bx(pg, -2.1, .9, 0, .3, .02, 80, '#f2c21b');
   const g = group(sx, sz, ang);
-  // ladrillo visto, techo plano escondido detrás del parapeto con su remate (Street View); la fachada del lado del parque
-  // (parte blanca, ventanas, puerta en arco, postes amarillos) se arma en parque_estacion.js
-  bx(g, 0, 0, 0, 8, 5.3, 26, '#a65f45'); bx(g, 0, 0, 0, 8.2, .5, 26.2, '#8a8580'); bx(g, 0, 5.3, 0, 8.15, .15, 26.15, '#8e4f3a');
-  bx(g, 0, 5.3, 0, 7.5, .17, 25.5, '#6b6762');   // membrana del techo plano con el remate de ladrillo alrededor
+  // ladrillo visto rojo, techo plano escondido detrás del parapeto; la fachada de la Casa de la Cultura (lado del parque)
+  // se arma detallada en parque_estacion.js
+  bx(g, 0, 0, 0, 8, 5.3, 26, '#963b2d'); bx(g, 0, 0, 0, 8.08, .26, 26.08, '#7a2e22'); bx(g, 0, 5.3, 0, 8.15, .15, 26.15, '#7a2e22');
+  bx(g, 0, 5.3, 0, 7.5, .17, 25.5, '#59534e');   // membrana del techo plano con el remate de ladrillo alrededor
   const vSide = [-1, 1].map(s => { const v = new THREE.Vector3(s * 4, 0, 0); g.updateMatrixWorld(true); v.applyMatrix4(g.matrixWorld); return railDist(...AB(v.x, v.z)); });
   const sVia = vSide[0] < vSide[1] ? -1 : 1;                      // cara que mira a las vías (la del parque la arma el parque)
-  for (const z of [-9, -4, 4, 9]) bx(g, sVia * 4.05, .5, z, .1, 2.8, 1.4, '#2f5a3a');
-  signIn(g, 'PEYRANO', -4.2, 4.1, 0, 4, .6, '#1d1d1d', '#ffffff', -Math.PI/2);
-  signIn(g, 'PEYRANO', 4.2, 4.1, 0, 4, .6, '#1d1d1d', '#ffffff', Math.PI/2);
+  for (const z of [-9, -4, 4, 9]) bx(g, sVia * 4.05, .5, z, .1, 2.8, 1.4, '#1c3b2e');
+  signIn(g, 'PEYRANO', sVia * 4.2, 4.1, 0, 4, .6, '#1d1d1d', '#ffffff', sVia * Math.PI/2);
   colLocal(g, -4.2, -13.2, 4.2, 13.2, '#c9b7a0');
   mapLabels.push([sx, sz, 'Estación']);
 }
