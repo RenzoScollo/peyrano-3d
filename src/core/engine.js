@@ -488,10 +488,9 @@ class Inst {
   add(x, y, z, sx, sy, sz, ry, color){ this.list.push([x,y,z,sx,sy,sz,ry,color]); }
   // Se arma una malla instanciada por zona de 250 m (si hay muchas copias): así la cámara y las sombras solo dibujan
   // las zonas que ven, en vez de los miles de árboles / casas de todo el mapa cada vez.
-  build(cast = true){
-    // zonas grandes de 800 m; las que tienen muchas copias (el pueblo) se parten en zonas de 200 m.
-    // Lo que queda suelto en cada zona chica (campo, árboles aislados) vuelve a su zona grande, así nada cubre todo el mapa.
-    const BIG = 800, TILE = 200, MIN = 150, groups = new Map();
+  build(cast = true, tile = 200, min = 150){
+    // zonas grandes de 800 m; las que tienen muchas copias se parten en zonas de `tile` m para frustum culling fino.
+    const BIG = 800, TILE = tile, MIN = min, groups = new Map();
     const tileOf = (e, s) => Math.floor(e[0] / s) + ',' + Math.floor(e[2] / s);
     if (this.list.length < 2 * MIN) groups.set('all', this.list);
     else {
@@ -552,36 +551,26 @@ const palmCrowns = new Inst((() => {
   return mergeGeometries(parts.map(p => p.index ? p.toNonIndexed() : p));
 })(), lam({ side: THREE.DoubleSide }));
 const bikeWheels = new Inst(new THREE.TorusGeometry(.33, .03, 6, 16), lam());
-// Modelo dedicado de Eucalipto (instanciado = pocos draw calls para todo el monte):
-// · Tronco alto, fino, ligeramente sinuoso y claro con 5 ramas ascendentes en horquilla (16-26 m)
-// · Copa alta, abierta e irregular de mechones orgánicos esponjosos en varios niveles (NO esférica, NO conos)
+// Modelo dedicado de Eucalipto ULTRA-OPTIMIZADO (low-poly coherente con el juego + tiling de 160 m):
+// · Tronco alto, fino y sinuoso con 3 ramas ascendentes (~44 tris)
+// · Copa alta, abierta e irregular de 8 racimos orgánicos low-poly (~160 tris, 16x menos que antes)
 const eucTrunks = new Inst((() => {
   const parts = [];
-  // tronco principal levemente sinuoso (más natural que un cilindro recto)
-  const main = new THREE.CylinderGeometry(.11, .38, .90, 7, 5).translate(0, .45, 0);
+  const main = new THREE.CylinderGeometry(.11, .36, .90, 5, 2).translate(0, .45, 0);
   const mp = main.attributes.position;
   for (let i = 0; i < mp.count; i++) {
     const t = mp.getY(i) / .90;
-    mp.setX(i, mp.getX(i) + Math.sin(t * 2.8) * .22 * t);
-    mp.setZ(i, mp.getZ(i) + Math.cos(t * 2.2) * .16 * t);
+    mp.setX(i, mp.getX(i) + Math.sin(t * 2.6) * .20 * t);
+    mp.setZ(i, mp.getZ(i) + Math.cos(t * 2.1) * .15 * t);
   }
   main.computeVertexNormals();
   parts.push(main);
-  // 5 ramas ascendentes a distintas alturas (como en eucaliptos reales)
-  const branches = [
-    [.25, 2.35, .28, .38],
-    [1.55, 2.10, .30, .46],
-    [2.95, 2.50, .28, .53],
-    [4.20, 1.95, .26, .60],
-    [5.45, 1.75, .24, .66],
-  ];
-  for (const [ang, spread, len, y0] of branches) {
-    const b = new THREE.CylinderGeometry(.055, .14, len, 5, 3).translate(0, len / 2, 0);
+  for (const [ang, spread, len, y0] of [[.35, 2.35, .30, .42], [2.45, 2.45, .28, .52], [4.55, 2.05, .26, .62]]) {
+    const b = new THREE.CylinderGeometry(.05, .13, len, 4, 1).translate(0, len / 2, 0);
     const pa = b.attributes.position;
     for (let i = 0; i < pa.count; i++) {
       const t = pa.getY(i) / len;
-      // curva suave hacia afuera y arriba
-      pa.setX(i, pa.getX(i) + spread * Math.pow(t, .82));
+      pa.setX(i, pa.getX(i) + spread * t);
     }
     b.rotateY(ang); b.translate(0, y0, 0); b.computeVertexNormals();
     parts.push(b);
@@ -590,39 +579,27 @@ const eucTrunks = new Inst((() => {
 })(), lam());
 const eucCrowns = new Inst((() => {
   const parts = [];
-  // 16 racimos orgánicos de follaje ligero (icosaedros deformados y colgantes, sin puntas de cono)
-  // distribuidos en altura irregular (ramas bajas laterales + cuerpo medio aireado + penachos altos desparejos)
+  // 8 racimos orgánicos low-poly (IcosahedronGeometry(1,0) = 20 tris c/u → 160 tris por copa!)
+  // distribuidos en altura irregular (penachos altos desparejos + cuerpo medio aireado + ramas bajas asimétricas)
   const clusters = [
-    // penachos altos desparejos en la cima (dejan ver cielo entre sí)
-    [ .08, .96, -.05, .44, .34, .40],
-    [-.42, .88,  .22, .40, .32, .38],
-    [ .46, .84,  .26, .38, .30, .36],
-    [-.10, .82, -.48, .42, .34, .38],
-    // cuerpo medio-alto (frondoso pero asimétrico y con claros internos)
-    [ .58, .66, -.18, .46, .38, .42],
-    [-.56, .64, -.26, .44, .36, .44],
-    [ .12, .68,  .54, .45, .36, .42],
-    [-.20, .58,  .06, .48, .38, .46],
-    [ .36, .52,  .42, .42, .35, .40],
-    [-.52, .48,  .36, .44, .36, .40],
-    [ .22, .46, -.54, .44, .36, .42],
-    // ramas medias-bajas colgantes asimétricas (como la falda irregular del eucalipto)
-    [-.64, .34, -.08, .42, .34, .38],
-    [ .62, .32,  .18, .40, .32, .38],
-    [-.16, .28, -.46, .38, .30, .36],
-    [ .28, .22,  .46, .36, .28, .34],
-    [-.38, .16,  .22, .34, .26, .32],
+    [ .06, .96, -.04, .54, .38, .50],   // penacho cima
+    [-.46, .84,  .24, .48, .35, .46],   // penacho alto izq
+    [ .48, .78, -.22, .48, .36, .46],   // penacho alto der
+    [ .12, .64,  .52, .56, .42, .50],   // cuerpo medio frente
+    [-.52, .58, -.32, .54, .40, .52],   // cuerpo medio atrás-izq
+    [ .46, .48,  .36, .52, .38, .48],   // cuerpo medio der
+    [-.18, .42, -.52, .50, .38, .48],   // rama media-baja atrás
+    [-.54, .26,  .18, .44, .34, .42],   // rama baja asimétrica
   ];
   let k = 0;
   for (const [cx, cy, cz, sx, sy, sz] of clusters) {
     k++;
-    const g = new THREE.IcosahedronGeometry(1, 1);
+    const g = new THREE.IcosahedronGeometry(1, 0);
     const pa = g.attributes.position;
     for (let i = 0; i < pa.count; i++) {
       const vx = pa.getX(i), vy = pa.getY(i), vz = pa.getZ(i);
-      // ruido determinista orgánico para bordes plumosos + caída leve hacia abajo (hojas péndulas)
-      const n = 1 + .26 * Math.sin(vx * 4.7 + k * 1.9) * Math.cos(vz * 4.3 - k) + .16 * Math.sin(vy * 5.1 + k * 2.7);
-      const droop = vy < 0 ? (1 + .18 * (-vy)) : .94;
+      const n = 1 + .22 * Math.sin(vx * 4.3 + k * 2.1) * Math.cos(vz * 3.9 - k);
+      const droop = vy < 0 ? (1 + .16 * (-vy)) : .94;
       pa.setXYZ(i, vx * sx * n, vy * sy * n * droop, vz * sz * n);
     }
     g.translate(cx, cy, cz);
@@ -631,38 +608,82 @@ const eucCrowns = new Inst((() => {
   }
   return mergeGeometries(parts.map(p => p.index ? p.toNonIndexed() : p));
 })(), lam({ flatShading: true }));
-// Tronco caído de eucalipto (escala real 10 m en eje X, escala uniforme para que las ramas quebradas queden redondas)
+// Tronco caído de eucalipto low-poly (escala real 10 m en eje X, ~32 tris)
 const eucLogs = new Inst((() => {
   const parts = [];
-  const log = new THREE.CylinderGeometry(.16, .34, 10.0, 7, 1);
+  const log = new THREE.CylinderGeometry(.16, .34, 10.0, 5, 1);
   log.rotateZ(-Math.PI / 2);
   log.translate(0, .24, 0);
   parts.push(log);
-  for (const [bx, by, bz, len, rx, rz] of [[1.8, .26, .06, 1.5, .42, -.55], [3.3, .22, -.05, 1.25, -.48, -.42], [-1.1, .30, -.04, .9, .35, -.3]]) {
-    const st = new THREE.CylinderGeometry(.045, .10, len, 5).translate(0, len / 2, 0);
+  for (const [bx, by, bz, len, rx, rz] of [[1.9, .26, .06, 1.45, .42, -.55], [3.3, .22, -.05, 1.2, -.48, -.42]]) {
+    const st = new THREE.CylinderGeometry(.045, .10, len, 4).translate(0, len / 2, 0);
     st.rotateX(rx); st.rotateZ(rz); st.translate(bx, by, bz);
     parts.push(st);
   }
   return mergeGeometries(parts.map(p => p.index ? p.toNonIndexed() : p));
 })(), lam());
+// Pastos altos / pajonal de campo (4 briznas cruzadas en estrella = solo 8 tris por mata, sin sombra)
+const tallGrass = new Inst((() => {
+  const v = [];
+  for (let k = 0; k < 4; k++) {
+    const a = k * Math.PI / 4 + .18, c = Math.cos(a), s = Math.sin(a);
+    const ox = (k - 1.5) * .12, oz = ((k % 2) ? .10 : -.10);
+    const lean = .22 + (k % 2) * .14, w = .28, h = .88 + (k % 3) * .14;
+    // triángulo afilado hacia arriba levemente inclinado (pasto alto natural)
+    v.push(
+      ox - c * w, 0, oz - s * w,
+      ox + c * w, 0, oz + s * w,
+      ox - s * lean, h, oz + c * lean,
+    );
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+  g.computeVertexNormals();
+  return g;
+})(), lam({ side: THREE.DoubleSide, flatShading: true }));
+// Cactus columnar (cardón) con 2 brazos asimétricos (~36 tris por instancia)
+const cacti = new Inst((() => {
+  const parts = [];
+  const arm = (x, y, h, dir) => {
+    const horiz = new THREE.CylinderGeometry(.085, .095, .36, 5).rotateZ(Math.PI / 2).translate(x + dir * .16, y, 0);
+    const vert = new THREE.CylinderGeometry(.075, .09, h, 5).translate(x + dir * .32, y + h / 2, 0);
+    parts.push(horiz, vert);
+  };
+  parts.push(new THREE.CylinderGeometry(.11, .14, 1.0, 5).translate(0, .5, 0));
+  arm(0, .44, .42, 1);
+  arm(0, .58, .34, -1);
+  return mergeGeometries(parts.map(p => p.index ? p.toNonIndexed() : p));
+})(), lam({ flatShading: true }));
+// Tuna / nopal de pencas planas (opuntia silvestre, ~45 tris por mata)
+const tunaCacti = new Inst((() => {
+  const parts = [];
+  const pads = [
+    [0, .28, 0, .24, .32, .07, 0, .2, 0],
+    [.22, .56, .04, .20, .27, .065, .08, .6, -.35],
+    [-.21, .52, -.03, .21, .28, .065, -.06, -.5, .38],
+    [.04, .82, .08, .17, .23, .06, .12, 1.2, -.12],
+    [-.32, .78, -.06, .16, .22, .06, -.10, .3, .25],
+  ];
+  for (const [x, y, z, sx, sy, sz, rx, ry, rz] of pads) {
+    const g = new THREE.IcosahedronGeometry(1, 0);
+    g.scale(sx, sy, sz); g.rotateX(rx); g.rotateY(ry); g.rotateZ(rz); g.translate(x, y, z);
+    parts.push(g);
+  }
+  return mergeGeometries(parts.map(p => p.index ? p.toNonIndexed() : p));
+})(), lam({ flatShading: true }));
 const EUC_BARK = ['#b4ab98', '#a39a88', '#c0b6a2', '#948b7c', '#aba08e'];
-const EUC_LEAF = ['#374b30', '#415536', '#2e4129', '#4a5c3b', '#33462d', '#51603f', '#3b4d33'];
-const EUC_LEAF_SUN = ['#4e623d', '#596b43', '#445836', '#617047'];
+const EUC_LEAF = ['#374b30', '#415536', '#2e4129', '#4a5c3b', '#33462d', '#51603f', '#3b4d33', '#495e3a', '#556641'];
 function addEucalyptus(x, z, s = 1, y0 = 0, rngFn = rnd){
   const r = (a, b) => a + rngFn() * (b - a);
   const pk = arr => arr[Math.floor(rngFn() * arr.length)];
   const h = r(16.5, 25.5) * s;
   const ry = r(0, Math.PI * 2);
   const tr = s * r(.85, 1.18);
-  const dry = rngFn() < .038;   // ~4% de eucaliptos secos sin hojas (como el de la izquierda de la foto)
+  const dry = rngFn() < .04;
   eucTrunks.add(x, y0, z, tr, h, tr, ry, dry ? '#9c968b' : pk(EUC_BARK));
   if (!dry) {
-    const cw = s * r(3.4, 4.7);
+    const cw = s * r(3.8, 5.2);
     eucCrowns.add(x, y0 + h * .34, z, cw, h * .68, cw, ry, pk(EUC_LEAF));
-    if (rngFn() < .75) {
-      const cw2 = cw * r(.64, .84);
-      eucCrowns.add(x + r(-.85, .85), y0 + h * .46, z + r(-.85, .85), cw2, h * .58, cw2, ry + r(1.6, 4.4), pk(EUC_LEAF_SUN));
-    }
   }
   addCol(x - .42 * s, z - .42 * s, x + .42 * s, z + .42 * s);
 }
@@ -1265,6 +1286,9 @@ export const ctx = {
   eucTrunks,
   eucCrowns,
   eucLogs,
+  tallGrass,
+  cacti,
+  tunaCacti,
   addEucalyptus,
   bikeWheels,
   anims,

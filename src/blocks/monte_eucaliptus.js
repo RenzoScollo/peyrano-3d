@@ -8,7 +8,7 @@ export function buildMonteEucaliptus(ctx) {
   const {
     group, bx, flat, fillPoly, roadLayer, distToPolyline, inPoly, bboxOf,
     addEucalyptus, addBush, addCol, addColOBB, signIn,
-    trunks, crowns, poles, trims, eucLogs,
+    trunks, crowns, poles, trims, eucLogs, tallGrass, cacti, tunaCacti,
     mapRoads, mapLabels, mapRects, ruralExcl,
     MONTE_POLY, CHACABUCO_EXT, ARROYO_PTS, ST,
   } = ctx;
@@ -110,18 +110,18 @@ export function buildMonteEucaliptus(ctx) {
     if (len < 1.2) return;
     const ry = Math.atan2(-dz, dx);
     const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
-    // postes principales de madera (extremos reforzados + cada ~4.8 m) y varillas intermedias
-    const nPosts = Math.max(1, Math.round(len / 4.8));
+    // postes principales de madera (extremos reforzados + cada ~6.2 m) y varillas intermedias cada ~3.1 m (optimizado)
+    const nPosts = Math.max(1, Math.round(len / 6.2));
     for (let k = 0; k <= nPosts; k++) {
       const t = k / nPosts;
       const px = x0 + dx * t, pz = z0 + dz * t;
       const end = k === 0 || k === nPosts;
       poles.add(px, 0, pz, end ? .20 : .15, end ? 1.48 : 1.36, end ? .20 : .15, 0, pk(POST_COLS));
     }
-    const nVar = Math.max(2, Math.round(len / 1.6));
+    const nVar = Math.max(2, Math.round(len / 3.1));
     for (let k = 1; k < nVar; k++) {
       const t = k / nVar;
-      if (Math.abs(t * nPosts - Math.round(t * nPosts)) < .14) continue;
+      if (Math.abs(t * nPosts - Math.round(t * nPosts)) < .18) continue;
       poles.add(x0 + dx * t, .08, z0 + dz * t, .065, 1.18, .065, 0, '#7c654d');
     }
     // 4 hilos de alambre galvanizado
@@ -212,42 +212,90 @@ export function buildMonteEucaliptus(ctx) {
     return true;
   };
 
-  // Muestreo en grilla con jitter orgánico (~1.100 eucaliptus + árboles caídos + tocones)
-  const STEP = 15.5;
+  // Muestreo en grilla optimizado (~820 eucaliptus low-poly + árboles caídos + tocones + pastos altos + cactus)
+  const GRASS_COLS = ['#6b863c', '#7c9345', '#8d994c', '#a19d55', '#5a7533', '#738c40'];
+  const CACTUS_COLS = ['#3f6c35', '#4b7a3d', '#37612f', '#528043'];
+  const addGrassPatch = (cx, cz, count = 4, spread = 2.6, tall = 1) => {
+    for (let k = 0; k < count; k++) {
+      const gx = cx + r(-spread, spread), gz = cz + r(-spread, spread);
+      if (nearAnyRoad(gx, gz, -.8)) continue;
+      const w = r(.9, 1.55), h = r(.75, 1.55) * tall;
+      tallGrass.add(gx, 0, gz, w, h, w, r(0, Math.PI * 2), pk(GRASS_COLS));
+    }
+  };
+  const addCactus = (x, z, columnar = rng() < .52) => {
+    if (nearAnyRoad(x, z, .4)) return;
+    if (columnar) {
+      const h = r(1.35, 2.75), w = r(.9, 1.25);
+      cacti.add(x, 0, z, w, h, w, r(0, Math.PI * 2), pk(CACTUS_COLS));
+      addCol(x - .32 * w, z - .32 * w, x + .32 * w, z + .32 * w, h);
+    } else {
+      const s = r(.95, 1.65);
+      tunaCacti.add(x, 0, z, s, s * r(.85, 1.15), s, r(0, Math.PI * 2), pk(CACTUS_COLS));
+      addCol(x - .42 * s, z - .42 * s, x + .42 * s, z + .42 * s, 1.1 * s);
+    }
+  };
+
+  const STEP = 17.4;
   let fallenCount = 0, stumpCount = 0;
   for (let gx = mx0 + 4; gx < mx1 - 4; gx += STEP) {
     for (let gz = mz0 + 4; gz < mz1 - 4; gz += STEP) {
-      const x = gx + r(-6.2, 6.2), z = gz + r(-6.2, 6.2);
+      const x = gx + r(-6.8, 6.8), z = gz + r(-6.8, 6.8);
       if (!inPoly(x, z, MONTE_POLY)) continue;
       if (nearAnyRoad(x, z)) continue;
       if (distToPolyline(x, z, ARROYO_PTS) < 15) continue;
 
       const dens = densityAt(x, z);
       if (rng() > dens) {
-        // en los claros y bordes: tocones aislados de árboles talados o arbustos bajos
+        // en claros soleados y bordes: pastos altos, cactus (cardones y tunas), tocones y arbustos
         const roll = rng();
-        if (roll < .055 && stumpCount < 36) { addStump(x, z); stumpCount++; }
-        else if (roll < .08 && fallenCount < 34) { if (addFallenEuc(x, z)) fallenCount++; }
-        else if (roll < .26) addBush(x, z, r(.9, 1.5));
+        if (roll < .06 && stumpCount < 34) { addStump(x, z); addGrassPatch(x, z, 3, 1.8, .9); stumpCount++; }
+        else if (roll < .09 && fallenCount < 28) { if (addFallenEuc(x, z)) fallenCount++; }
+        else if (roll < .26) { addCactus(x, z); addGrassPatch(x, z, 2, 1.6, .85); }
+        else if (roll < .68) addGrassPatch(x, z, Math.floor(r(3, 6)), 3.2, 1.15);
+        else if (roll < .82) addBush(x, z, r(.9, 1.45));
         continue;
       }
 
-      // cada tanto, en vez de árbol en pie, un eucalipto tumbado con su tocón quebrado o un tocón viejo
       const fallRoll = rng();
-      if (fallRoll < .024 && fallenCount < 34) {
-        if (addFallenEuc(x, z)) { fallenCount++; continue; }
-      } else if (fallRoll < .042 && stumpCount < 36) {
-        addStump(x, z); stumpCount++; continue;
+      if (fallRoll < .026 && fallenCount < 28) {
+        if (addFallenEuc(x, z)) { addGrassPatch(x, z, 3, 2.2, 1.0); fallenCount++; continue; }
+      } else if (fallRoll < .046 && stumpCount < 34) {
+        addStump(x, z); addGrassPatch(x, z, 3, 1.6, .9); stumpCount++; continue;
       }
 
       const scale = dens > .7 ? r(.92, 1.24) : r(.74, 1.05);
       addEucalyptus(x, z, scale, 0, rng);
+      if (rng() < .24) addGrassPatch(x, z, 2, 2.4, .95);
+      if (dens < .65 && rng() < .09) addCactus(x + r(-3.5, 3.5), z + r(-3.5, 3.5));
 
-      if (dens > .86 && rng() < .32) {
-        const x2 = x + r(-6.5, 6.5), z2 = z + r(-6.5, 6.5);
+      if (dens > .87 && rng() < .22) {
+        const x2 = x + r(-6.8, 6.8), z2 = z + r(-6.8, 6.8);
         if (inPoly(x2, z2, MONTE_POLY) && !nearAnyRoad(x2, z2) && distToPolyline(x2, z2, ARROYO_PTS) >= 15) {
           addEucalyptus(x2, z2, r(.78, 1.12), 0, rng);
         }
+      }
+    }
+  }
+
+  // Pajonal alto y cactus silvestres a lo largo de la barranca/orilla del Arroyo y costados del camino principal
+  for (let i = 0; i < ARROYO_PTS.length - 1; i++) {
+    const [ax, az] = ARROYO_PTS[i];
+    if (ax < 860 || ax > 1540) continue;
+    addGrassPatch(ax + r(-6, 6), az - r(12, 20), 4, 3.4, 1.35);
+    if (rng() < .42) addCactus(ax + r(-7, 7), az - r(13, 22), rng() < .45);
+  }
+  for (const pts of [PATH_CROSS, PATH_SPINE, PATH_NW]) {
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [ax, az] = pts[i], [bx2, bz2] = pts[i + 1], l = Math.hypot(bx2 - ax, bz2 - az);
+      const nx = -(bz2 - az) / (l || 1), nz = (bx2 - ax) / (l || 1);
+      for (let t = 10; t < l - 10; t += 24) {
+        const s = rng() < .5 ? 1 : -1;
+        const px = ax + (bx2 - ax) * (t / l) + nx * s * r(3.6, 5.2);
+        const pz = az + (bz2 - az) * (t / l) + nz * s * r(3.6, 5.2);
+        if (!inPoly(px, pz, MONTE_POLY)) continue;
+        addGrassPatch(px, pz, 3, 1.8, 1.05);
+        if (rng() < .22) addCactus(px + nx * s * 1.4, pz + nz * s * 1.4);
       }
     }
   }

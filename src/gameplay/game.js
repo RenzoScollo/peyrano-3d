@@ -15,7 +15,7 @@ import { createCustomizer } from './customize.js';
 import { createTouch, isTouchDevice, viewSize } from './touch.js';
 export function startGame(ctx) {
   const {
-    AB, AGUA_POLY, CELL, COMISARIA_POLY, G, MX, MZ, PLAZA_INM, PUMPS, REAL_BUILDINGS, ROAD_Y, S, SPAWN, THREE, TX0, TX1, TZ0, TZ1, W, abToLatLon, addCol, anims, balls, bikeWheels, boxIn, bx, camera, canvas, carHash, crowns, cylIn, darks, flat, group, hash, hk, inPlaza, inRailZone, inTownBox, lam, ledHeads, makeCar, mapFields, mapLabels, mapRects, mapRoads, mapStreetNames, palmCrowns, palmTrunks, eucTrunks, eucCrowns, eucLogs, pointOnRoad, poleIn, poles, renderer, roadLayer, roofs, scene, segs, signIn, sleepers, streetAt, sun, trims, trunks, updateSun, walkHash, walls
+    AB, AGUA_POLY, CELL, COMISARIA_POLY, G, MX, MZ, PLAZA_INM, PUMPS, REAL_BUILDINGS, ROAD_Y, S, SPAWN, THREE, TX0, TX1, TZ0, TZ1, W, abToLatLon, addCol, anims, balls, bikeWheels, boxIn, bx, camera, canvas, carHash, crowns, cylIn, darks, flat, group, hash, hk, inPlaza, inRailZone, inTownBox, lam, ledHeads, makeCar, mapFields, mapLabels, mapRects, mapRoads, mapStreetNames, palmCrowns, palmTrunks, eucTrunks, eucCrowns, eucLogs, tallGrass, cacti, tunaCacti, pointOnRoad, poleIn, poles, renderer, roadLayer, roofs, scene, segs, signIn, sleepers, streetAt, sun, trims, trunks, updateSun, walkHash, walls
   } = ctx;
 
 const audio = createAudioEngine();
@@ -23,7 +23,14 @@ const audio = createAudioEngine();
 
 roadLayer.build();
 scene.add(flat.build());
-[walls, roofs, trims, darks, trunks, crowns, poles, balls, palmTrunks, palmCrowns, eucTrunks, eucCrowns, eucLogs, bikeWheels].forEach(m => m.build(true));
+[walls, roofs, trims, darks, trunks, crowns, poles, balls, palmTrunks, palmCrowns, bikeWheels].forEach(m => m.build(true));
+// Vegetación del Monte con tiling fino (160 m) para frustum/shadow culling agresivo y 60 FPS fluidos
+eucTrunks.build(true, 160, 24);
+eucCrowns.build(true, 160, 24);
+eucLogs.build(false, 160, 12);
+cacti.build(true, 160, 12);
+tunaCacti.build(false, 160, 12);
+tallGrass.build(false, 160, 32);
 sleepers.build(false);
 ledHeads.build(false);
 
