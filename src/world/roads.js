@@ -438,15 +438,45 @@ for (const s of segs) drawSeg(s);
   mapRoads.push({ pts: IRIONDO_TIERRA, w: 6, col: '#e8d23a', y: .08 });
   // banquinas de pasto de la RP 10-S fuera del pueblo
   flat.ribbon(RP10S_E.slice(3), 16, .035, '#7d9650');
-  // cruce de San Andrés y plataforma de madera en el paso a nivel oeste (el central RP 10-S se arma detallado aparte)
+  // paso a nivel oeste (Street View): losa de hormigón al ras de los rieles, pórtico aéreo con cruz de San Andrés
+  // en marco metálico oscuro, postes de madera con cables y torre doble de señales ferroviarias a la izquierda
   for (const [cx, cz, ang] of [[-473.1, 49.6, .32]]){
-    box(cx, .15, cz, 10, .14, 4.4, '#8b7355', ang);
-    for (const s of [-1, 1]){
-      const px = cx + s * 6.2 * Math.cos(ang), pz = cz + s * 6.2 * Math.sin(ang);
-      poles.add(px, 0, pz, .12, 3.4, .12, 0, '#e8e8e8');
-      trims.add(px, 2.75, pz, 1.5, .18, .08, ang + .65, '#f4f4f2');
-      trims.add(px, 2.75, pz, 1.5, .18, .08, ang - .65, '#f4f4f2');
-      addCol(px - .2, pz - .2, px + .2, pz + .2);
+    const cg = group(cx, cz, -ang);
+    // losa de hormigón gris al ras del asfalto y de los rieles (sin escalón marrón)
+    bx(cg, 0, .018, 0, 9.4, .038, 4.6, '#b4afa4');
+    for (const z of [-1.45, 0, 1.45]) bx(cg, 0, .054, z, 9.4, .012, .08, '#7f7a70');
+    // postes altos de madera a ambos costados de la calle + pórtico metálico aéreo con X (Street View)
+    for (const sx of [-5.8, 5.8]) {
+      bx(cg, sx, 0, -4.6, .22, 8.2, .22, '#5e4b38');
+      addCol(cx + sx * Math.cos(ang) - 4.6 * Math.sin(ang) - .18, cz + sx * Math.sin(ang) + 4.6 * Math.cos(ang) - .18,
+             cx + sx * Math.cos(ang) - 4.6 * Math.sin(ang) + .18, cz + sx * Math.sin(ang) + 4.6 * Math.cos(ang) + .18);
+    }
+    // brazo metálico aéreo desde el poste derecho sosteniendo el marco rectangular con la X de cruce ferroviario
+    bx(cg, 5.1, 0, -4.6, .12, 6.2, .12, '#3a4240');
+    bx(cg, 2.55, 6.1, -4.6, 5.2, .10, .10, '#3a4240');
+    // marco rectangular oscuro con X colgado sobre el carril
+    bx(cg, .6, 5.95, -4.6, 2.3, .08, .08, '#232e2c');
+    bx(cg, .6, 5.15, -4.6, 2.3, .08, .08, '#232e2c');
+    for (const ex of [-.52, 1.72]) bx(cg, ex, 5.15, -4.6, .08, .88, .08, '#232e2c');
+    poleIn(cg, [-.50, 5.20, -4.6], [1.70, 5.98, -4.6], .045, '#232e2c');
+    poleIn(cg, [-.50, 5.98, -4.6], [1.70, 5.20, -4.6], .045, '#232e2c');
+    // cables aéreos entre postes
+    poleIn(cg, [-5.8, 7.6, -4.6], [5.8, 7.6, -4.6], .014, '#2a2a2a');
+    poleIn(cg, [-5.8, 6.4, -4.6], [5.8, 6.4, -4.6], .014, '#2a2a2a');
+    // torre metálica doble de señales ferroviarias del lado izquierdo de las vías (Street View)
+    {
+      const tx = -11.5, tz = -3.8, MET = '#4c4f52';
+      for (const ox of [-.45, .45]) for (const oz of [-.45, .45]) poleIn(cg, [tx + ox, 0, tz + oz], [tx + ox * .55, 7.2, tz + oz * .55], .045, MET);
+      for (let y = 1.2; y <= 6.6; y += 1.4) {
+        const s = 1 - y / 16;
+        bx(cg, tx, y, tz, .9 * s, .06, .9 * s, MET);
+      }
+      bx(cg, tx, 7.1, tz, 2.4, .18, .9, '#5c5f62');                  // pasarela superior de la torre
+      // dos mástiles de señales altos arriba de la pasarela
+      for (const [mx, mh] of [[-.8, 4.4], [.8, 3.6]]) {
+        poleIn(cg, [tx + mx, 7.2, tz], [tx + mx, 7.2 + mh, tz], .055, '#55585c');
+        bx(cg, tx + mx + .45, 7.2 + mh - .6, tz, .95, .20, .05, '#c43b2b');   // brazo semafórico
+      }
     }
   }
 }

@@ -233,33 +233,178 @@ export function buildParqueEstacion(ctx) {
     }
   }
   {
-    // descampado antes del paso a nivel oeste (Street View): viejo tanque de agua ferroviario de ladrillo con arcos y el
-    // tanque de chapa negra arriba, un caño que sale de costado sobre postes, y enfrente, cruzando el camino, la casilla oscura
+    // descampado antes del paso a nivel oeste (fotos reales + Street View):
+    // 1) viejo tanque de agua ferroviario de ladrillo visto con arcos, escalera oxidada, tanque de hierro negro remachado
+    //    y el caño de agua saliendo hacia el edificio gris de enfrente;
+    // 2) edificio/casilla gris de hormigón revocado con cornisa, pilastras y puerta remetida.
     {
-      const t0 = 97, t1 = 103.5, w0 = 41.2, w1 = 47.2, tc = (t0 + t1) / 2, wc = (w0 + w1) / 2, LAD = '#9c5a43';
-      B(tc, 0, wc, t1 - t0, 4.4, w1 - w0, LAD); B(tc, 0, wc, t1 - t0 + .1, .5, w1 - w0 + .1, '#8a5a48');
-      for (let y = .7; y < 4.4; y += .55) B(tc, y, w0 - .02, t1 - t0 + .02, .04, .03, '#874a37');
-      B(tc, 4.4, wc, t1 - t0 + .4, .25, w1 - w0 + .4, '#b07a62');                                        // cornisa
-      B(tc, 4.65, wc, t1 - t0, 1.5, w1 - w0, '#353633'); B(tc, 6.15, wc, t1 - t0 + .15, .12, w1 - w0 + .15, '#2a2a28');   // tanque de chapa
-      for (let k = t0 + .9; k < t1; k += 1.3) B(k, 4.65, w0 - .02, .05, 1.5, .04, '#4a4a46');
-      cylIn(g, t1 - 1, 6.4, -(w1 - 1), .14, .3, '#4a4a46');
-      // arcos (puertas y ventanas en arco, oscuras) en las cuatro caras
-      const arco = (t, w, horiz, wide, h) => { if (horiz){ B(t, 0, w, wide, h, .1, '#2a2522'); Bc(t, h, w, wide * .7, wide * .7, .1, '#2a2522', 0, Math.PI / 4); } else { B(t, 0, w, .1, h, wide, '#2a2522'); } };
-      arco(t0 + 1.6, w0 - .03, true, .9, 2.2); arco(t1 - 1.6, w0 - .03, true, .9, 2.2); B(tc, 1.6, w0 - .03, .6, 1.2, .1, '#2a2522');
-      arco(t0 + 1.6, w1 + .03, true, .9, 2.2); arco(t1 - 1.6, w1 + .03, true, .9, 2.2);
-      for (const w of [w0 + 1.3, w1 - 1.3]) B(t0 - .03, 1.4, w, .1, 1.3, .6, '#2a2522');
+      const t0 = 96.6, t1 = 104.0, w0 = 41.2, w1 = 46.8, tc = (t0 + t1) / 2, wc = (w0 + w1) / 2;
+      const LAD = '#a95236', LAD_D = '#853a24', LAD_L = '#ba6546', ZOC = '#9c6e53';
+      const st = t1 - t0, sw = w1 - w0;
+      // cuerpo de ladrillo visto con zócalo desgastado, hiladas y pilastras en las esquinas
+      B(tc, 0, wc, st, 4.15, sw, LAD);
+      B(tc, 0, wc, st + .12, .52, sw + .12, ZOC);
+      for (let y = .75; y < 3.9; y += .46) {
+        B(tc, y, w0 - .015, st + .02, .03, .02, LAD_D);
+        B(tc, y, w1 + .015, st + .02, .03, .02, LAD_D);
+      }
+      for (const sx of [t0 + .22, t1 - .22]) for (const sz of [w0 + .22, w1 - .22]) B(sx, .5, sz, .52, 3.65, .52, LAD_L);
+      // cornisa escalonada de ladrillo en 3 niveles (como en la foto) + matitas verdes en el borde
+      B(tc, 3.85, wc, st + .22, .12, sw + .22, LAD_D);
+      B(tc, 3.97, wc, st + .34, .12, sw + .34, LAD_L);
+      B(tc, 4.09, wc, st + .42, .12, sw + .42, LAD_D);
+      for (const [mt, mw] of [[t0 + 1.2, w0 - .1], [t1 - 1.5, w1 + .1], [tc, w0 - .1]]) B(mt, 4.18, mw, .55, .18, .22, '#5c7a38');
+      // tanque de chapa/hierro negro arriba con costillas verticales oxidadas y borde oxidado
+      B(tc, 4.21, wc, st - .08, 1.38, sw - .08, '#2b2c2a');
+      B(tc, 5.56, wc, st + .06, .16, sw + .06, '#6b3822');           // coronamiento oxidado
+      for (let k = t0 + .6; k < t1 - .3; k += 1.05) {
+        B(k, 4.21, w0 + .01, .06, 1.38, .06, '#5c3422');
+        B(k, 4.21, w1 - .01, .06, 1.38, .06, '#5c3422');
+      }
+      for (let k = w0 + .7; k < w1 - .3; k += 1.1) {
+        B(t0 + .01, 4.21, k, .06, 1.38, .06, '#5c3422');
+        B(t1 - .01, 4.21, k, .06, 1.38, .06, '#5c3422');
+      }
+      // aberturas en arco de medio punto (2 en caras largas, 2 en caras cortas)
+      const arcoL = (t, w, y0, wide, h) => {
+        B(t, y0, w, wide, h, .12, '#241f1c');
+        B(t, y0 + h, w, wide + .18, .16, .14, LAD_D);
+        B(t, y0 - .06, w, wide + .16, .08, .16, ZOC);
+        for (let k = -wide * .3; k <= wide * .31; k += wide * .3) B(t + k, y0, w, .025, h, .14, '#3a2d24');
+      };
+      for (const dt of [t0 + 1.9, t1 - 1.9]) {
+        arcoL(dt, w0 - .03, 1.05, .88, 1.35);
+        arcoL(dt, w1 + .03, 1.05, .88, 1.35);
+      }
+      for (const dw of [w0 + 1.55, w1 - 1.55]) {
+        B(t0 - .03, .95, dw, .12, 1.55, .85, '#241f1c'); B(t0 - .04, 2.50, dw, .14, .16, 1.0, LAD_D);
+        B(t1 + .03, .95, dw, .12, 1.55, .85, '#241f1c'); B(t1 + .04, 2.50, dw, .14, .16, 1.0, LAD_D);
+      }
+      // escalera metálica oxidada subiendo por la esquina hacia el tanque negro
+      for (const ox of [-.18, .18]) poleIn(g, [t0 + .75 + ox, 0, -(w0 - .14)], [t0 + .75 + ox, 5.65, -(w0 - .14)], .025, '#5e3420');
+      for (let y = .35; y <= 5.4; y += .36) poleIn(g, [t0 + .57, y, -(w0 - .14)], [t0 + .93, y, -(w0 - .14)], .02, '#5e3420');
       col(t0, w0, t1, w1, LAD);
-      // caño que sale del costado (hacia el paso a nivel) sobre postes
-      poleIn(g, [t0, 3.7, -(w0 + 2)], [t0 - 11, 3.7, -(w0 + 2)], .14, '#8f8f8a');
-      for (const t of [t0 - 4, t0 - 8.5]){ poleIn(g, [t, 0, -(w0 + 2)], [t, 3.6, -(w0 + 2)], .08, '#6f6f6a'); }
-      poleIn(g, [t0 - 11, 3.7, -(w0 + 2)], [t0 - 11, 1, -(w0 + 2)], .14, '#8f8f8a');
-      // casilla oscura (alta, de chapa/hormigón viejo) del otro lado del camino
-      B(100, 0, 32.5, 2.8, 3.7, 2.8, '#4b4a46'); B(100, 3.7, 32.5, 3.1, .12, 3.1, '#3a3a37'); B(100, .4, 31.08, .7, .7, .05, '#2a2a28');
-      col(98.6, 31.1, 101.4, 33.9);
+
+      // caño de agua saliendo del tanque MIRANDO HACIA EL EDIFICIO GRIS (en dirección -w, desde w0 hasta w = 33.9)
+      const pt = 100.0;
+      // codo y brida de hierro fundido oxidado en la pared del tanque
+      cylIn(g, pt, 3.25, -(w0 - .22), .18, 1.05, '#6b3b22');
+      cylIn(g, pt, 3.72, -(w0 - .22), .22, .14, '#542d1a');
+      // tramo horizontal galvanizado hacia el edificio gris con bridas y parantes de apoyo
+      poleIn(g, [pt, 3.55, -(w0 - .15)], [pt, 3.55, -33.7], .13, '#9da3a7');
+      for (const fw of [39.5, 37.0, 34.8]) {
+        cylIn(g, pt, 3.55, -fw, .17, .08, '#7a8084');
+      }
+      for (const sw2 of [38.2, 35.6]) {
+        poleIn(g, [pt, 0, -sw2], [pt, 3.48, -sw2], .065, '#6a6f72');
+      }
+
+      // edificio gris (casilla de bombeo de hormigón/revoque gris claro, Street View) frente al tanque
+      const gt = 100.0, gw = 32.3, gsT = 3.4, gsW = 3.2, gh = 4.05;
+      B(gt, 0, gw, gsT, gh, gsW, '#8f8d86');                        // cuerpo principal gris claro revocado
+      B(gt, 0, gw, gsT + .14, .46, gsW + .14, '#76746e');           // zócalo de hormigón
+      B(gt, gh, gw, gsT + .34, .22, gsW + .34, '#7a7872');          // cornisa plana sobresaliente
+      // pilastras en las 4 esquinas para dar relieve al revoque
+      for (const sx of [-gsT / 2 + .18, gsT / 2 - .18]) for (const sz of [-gsW / 2 + .18, gsW / 2 - .18]) {
+        B(gt + sx, .45, gw + sz, .40, gh - .45, .40, '#9a9891');
+      }
+      // puerta remetida clara y ventanita superior hacia Bv. Ferrocarril
+      B(gt, 0, gw - gsW / 2 - .02, 1.05, 2.15, .08, '#5a5750');
+      B(gt, .04, gw - gsW / 2 - .04, .88, 2.02, .06, '#a9a59b');
+      B(gt, 2.95, gw - gsW / 2 - .03, .72, .45, .08, '#2d2f30');
+      // caño que baja desde la entrada del caño del tanque en la pared trasera
+      poleIn(g, [pt, 3.55, -(gw + gsW / 2 + .12)], [pt, .4, -(gw + gsW / 2 + .12)], .11, '#858a8e');
+      col(gt - gsT / 2, gw - gsW / 2, gt + gsT / 2, gw + gsW / 2, '#8f8d86');
     }
-    // casita cuadrada de ladrillo pegada a la vía (dibujo: violeta)
-    B(172, 0, 43.2, 3.4, 2.9, 3.4, '#a65a40'); B(172, 2.9, 43.2, 3.7, .18, 3.7, '#8e4f3a'); for (let y = .35; y < 2.9; y += .6) B(172, y, 41.48, 3.42, .04, .03, '#8e4a35');
-    B(172, 0, 41.47, .85, 1.95, .05, '#3c3a36'); B(173.2, 1.3, 41.47, .5, .5, .05, '#2a2a28'); col(170.3, 41.5, 173.7, 44.9, '#a65a40');
+
+    // edificio chico de ladrillo de la estación (foto 2): cuerpo escalonado de ladrillo visto con zócalo blanco alto
+    // y cornisas blancas molduradas + cartel vintage detallado de madera "PEYRANO" (doble cartel sobre postes)
+    {
+      const bt = 172.0, bw = 43.2;
+      const LAD = '#a84632', LAD_D = '#863424', BL = '#d8d5cd', BL_S = '#bab6ad';
+      // cuerpo principal más alto (izq/atrás)
+      B(bt - .7, 0, bw, 3.4, 3.15, 3.1, LAD);
+      B(bt - .7, 0, bw, 3.52, .56, 3.22, BL);                       // zócalo blanco prominente
+      for (const sx of [-1.52, 1.52]) for (const sz of [-1.42, 1.42]) B(bt - .7 + sx, .56, bw + sz, .42, 2.58, .42, LAD);
+      B(bt - .7, 2.98, bw, 3.58, .12, 3.28, BL_S);                  // moldura cornisa inf
+      B(bt - .7, 3.10, bw, 3.74, .22, 3.44, BL);                    // cornisa blanca superior
+      // cuerpo anexo más bajo (der/frente, como en la foto)
+      B(bt + 1.85, 0, bw - .1, 2.0, 2.10, 2.75, LAD);
+      B(bt + 1.85, 0, bw - .1, 2.12, .56, 2.87, BL);                // zócalo blanco continuo
+      B(bt + 1.85, 2.02, bw - .1, 2.18, .18, 2.93, BL);             // cornisa blanca del anexo bajo
+      B(bt + 1.85, 1.94, bw - .1, 2.10, .08, 2.85, BL_S);
+      // puertita oscura en el lateral
+      B(bt - .7, .56, bw - 1.57, .85, 1.90, .06, '#232624');
+      col(bt - 2.45, bw - 1.65, bt + 2.90, bw + 1.65, LAD);
+
+      // cartel ferroviario histórico "PEYRANO" (foto 2): 2 postes de madera marrón oscuro, cartel principal largo de madera
+      // envejecida con letras blancas en relieve (con la N gastada/quebrada real) + cartel chico superior enmarcado en marrón
+      const ct = 166.8, cw = 41.2;
+      const cg = new THREE.Group(); cg.position.set(ct, 0, -cw); cg.rotation.y = .12; g.add(cg);
+      const MAD = '#5c3118', MAD_O = '#6f3d1e';
+      // 2 postes de madera altos
+      bx(cg, -1.10, 0, 0, .14, 2.65, .14, MAD);
+      bx(cg, 1.05, 0, 0, .15, 3.65, .15, MAD);
+      // tablero inferior principal (3.6 m × 0.66 m) de madera oscura envejecida con textura detallada en ambas caras
+      bx(cg, 0, 1.92, 0, 3.65, .66, .09, '#3a3731');
+      {
+        const cv = document.createElement('canvas'); cv.width = 768; cv.height = 160;
+        const cx = cv.getContext('2d');
+        // fondo de tablas de madera envejecida
+        cx.fillStyle = '#3c3932'; cx.fillRect(0, 0, 768, 160);
+        for (let y = 0; y < 160; y += 6) {
+          cx.fillStyle = y % 36 === 0 ? 'rgba(18,16,14,.55)' : (y % 12 === 0 ? 'rgba(255,255,255,.04)' : 'rgba(0,0,0,.06)');
+          cx.fillRect(0, y, 768, y % 36 === 0 ? 3 : 2);
+        }
+        // letras "PEYRANO" blancas/crema envejecidas con relieve y sombra (la N con el quiebre característico de la foto)
+        cx.font = '900 112px Impact, Arial Black, sans-serif';
+        cx.textAlign = 'center'; cx.textBaseline = 'middle';
+        const lets = ['P', 'E', 'Y', 'R', 'A', 'N', 'O'];
+        const xsPos = [68, 174, 282, 392, 502, 608, 704];
+        for (let i = 0; i < lets.length; i++) {
+          cx.save();
+          cx.translate(xsPos[i], 86);
+          if (i === 5) {
+            // letra N parcialmente rota/gastada (como en la foto real de Peyrano)
+            cx.fillStyle = '#1d1b18'; cx.fillText('N', 4, 4);
+            cx.fillStyle = '#cfc9b3';
+            cx.beginPath(); cx.rect(-45, -62, 50, 124); cx.clip();
+            cx.fillText('N', 0, 0);
+          } else {
+            cx.fillStyle = '#1d1b18'; cx.fillText(lets[i], 4, 4);
+            cx.fillStyle = '#d8d2bc'; cx.fillText(lets[i], 0, 0);
+            cx.strokeStyle = 'rgba(90,82,65,.45)'; cx.lineWidth = 2; cx.strokeText(lets[i], 0, 0);
+          }
+          cx.restore();
+        }
+        const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+        const mat = new THREE.MeshBasicMaterial({ map: tex });
+        for (const s of [-1, 1]) {
+          const p = new THREE.Mesh(new THREE.PlaneGeometry(3.62, .64), mat);
+          p.position.set(0, 2.25, s * .05); if (s < 0) p.rotation.y = Math.PI;
+          p.userData.noMerge = true; cg.add(p);
+        }
+      }
+      // cartel chico superior enmarcado en madera rojiza/marrón (montado sobre el poste derecho)
+      bx(cg, .45, 2.95, 0, 1.98, .52, .10, MAD_O);
+      bx(cg, .45, 3.00, 0, 1.84, .42, .11, '#34322c');
+      {
+        const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128;
+        const cx = cv.getContext('2d');
+        cx.fillStyle = '#33312b'; cx.fillRect(0, 0, 512, 128);
+        cx.strokeStyle = '#754020'; cx.lineWidth = 10; cx.strokeRect(5, 5, 502, 118);
+        cx.fillStyle = '#d8d3be'; cx.font = '800 76px Arial Narrow, Arial, sans-serif';
+        cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText('PEYRANO', 256, 68);
+        const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+        const mat = new THREE.MeshBasicMaterial({ map: tex });
+        for (const s of [-1, 1]) {
+          const p = new THREE.Mesh(new THREE.PlaneGeometry(1.86, .44), mat);
+          p.position.set(.45, 3.21, s * .06); if (s < 0) p.rotation.y = Math.PI;
+          p.userData.noMerge = true; cg.add(p);
+        }
+      }
+      col(ct - 1.2, cw - .2, ct + 1.2, cw + .2);
+    }
     // desnivel de ladrillos rojos al oeste de la Estación (corrección del usuario): bordito bajo de la vereda hasta
     // el frente de la Estación, con dos árboles grandes del lado de las huellas
     for (let k = 0; k < 8; k++){

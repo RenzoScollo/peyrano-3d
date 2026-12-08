@@ -6,11 +6,7 @@ export function buildOesteFerrocarrilRural(ctx) {
 
 // Estación Peyrano y andén (lado SO, a ≈ 84 — fotos reales del lado de las vías)
 {
-  const [sx, sz] = latLonToXZ(-33.5394806, -60.8067806), [px, pz] = latLonToXZ(-33.5396081, -60.8065863), ang = railAngAt(85);
-  const pg = group(px, pz, ang);
-  bx(pg, 0, 0, 0, 4.5, .52, 80, '#a6a08f');                         // andén bajo de tierra/pasto compactado
-  bx(pg, -2.15, 0, 0, .26, .58, 80, '#8c6e54');                     // borde viejo de ladrillo/piedra junto a la vía
-  bx(pg, -.35, .52, 0, 3.3, .04, 22, '#c8c2b6');                    // solado de cemento bajo la galería del andén
+  const [sx, sz] = latLonToXZ(-33.5394806, -60.8067806), ang = railAngAt(85);
   const g = group(sx, sz, ang);
   const LAD = '#963b2d', LAD_D = '#7a2e22', LAD_L = '#ab4a39', VERDE = '#1f4d35', VERDE_D = '#173626';
   // ladrillo visto rojo, techo plano escondido detrás del parapeto; la fachada de la Casa de la Cultura (lado del parque)
@@ -46,24 +42,31 @@ export function buildOesteFerrocarrilRural(ctx) {
     // barandita metálica oscura baja frente al muro saliente
     for (const rz of [8.2, 11.4]) bx(g, sVia * 5.65, 0, rz, .06, .85, .06, '#26292c');
     bx(g, sVia * 5.65, .82, 9.8, .06, .06, 3.26, '#26292c');
+    colLocal(g, Math.min(sVia * 4.0, sVia * 5.2), wz0, Math.max(sVia * 4.0, sVia * 5.2), wz1, LAD);
   }
 
-  // galería del andén (alero de chapa inclinada + laterales triangulares verdes + 5 columnas de hierro verde)
+  // galería del andén (alero de chapa inclinada + laterales triangulares verdes + 5 columnas + solado solo bajo techo, sin pisar la vía)
   {
     const gz0 = -12.6, gz1 = 7.35, gzc = (gz0 + gz1) / 2, glen = gz1 - gz0;
-    const roofW = 3.35, slope = .34;
+    const roofW = 3.15, slope = .34;
+    // solado bajo solo debajo de la galería (queda bien separado de los rieles) con borde de ladrillo
+    bx(g, sVia * 5.45, 0, gzc, 2.95, .24, glen, '#c4beb2');
+    bx(g, sVia * 6.95, 0, gzc, .16, .26, glen + .04, '#8c6e54');
     const roof = new THREE.Mesh(new THREE.BoxGeometry(roofW, .09, glen), lam({ color: 0x7b827b }));
     roof.position.set(sVia * (4.0 + roofW * .46), 3.42, gzc);
     roof.rotation.z = -sVia * slope;
     roof.castShadow = true; roof.receiveShadow = true;
     g.add(roof);
     // cenefa delantera del alero
-    bx(g, sVia * 7.05, 2.78, gzc, .08, .16, glen, '#555c55');
-    // 5 columnas finas verde oscuro sosteniendo el alero
-    for (const cz of [-12.4, -7.5, -2.6, 2.3, 7.15]) bx(g, sVia * 6.96, 0, cz, .10, 2.86, .10, VERDE_D);
+    bx(g, sVia * 6.86, 2.78, gzc, .08, .16, glen, '#555c55');
+    // 5 columnas finas verde oscuro sosteniendo el alero (con colisión)
+    for (const cz of [-12.4, -7.5, -2.6, 2.3, 7.15]) {
+      bx(g, sVia * 6.78, .24, cz, .10, 2.62, .10, VERDE_D);
+      colLocal(g, sVia * 6.78 - .12, cz - .12, sVia * 6.78 + .12, cz + .12);
+    }
     // laterales triangulares verde oscuro cerrando ambos extremos del alero (como en las fotos)
     const triSh = new THREE.Shape();
-    triSh.moveTo(0, 0); triSh.lineTo(sVia * 3.05, 0); triSh.lineTo(0, 1.15); triSh.closePath();
+    triSh.moveTo(0, 0); triSh.lineTo(sVia * 2.86, 0); triSh.lineTo(0, 1.12); triSh.closePath();
     const triGeo = new THREE.ExtrudeGeometry(triSh, { depth: .07, bevelEnabled: false });
     const triMat = lam({ color: 0x1f4d35 });
     for (const tz of [gz0, gz1 - .07]) {
@@ -74,13 +77,13 @@ export function buildOesteFerrocarrilRural(ctx) {
     }
     // 4 puertas oscuras de la estación bajo la galería + cartelera blanca entre puertas
     for (const dz of [-10.0, -5.2, -.4, 4.4]) {
-      bx(g, sVia * 4.05, 0, dz, .10, 2.65, 1.32, VERDE_D);
-      bx(g, sVia * 4.08, .06, dz, .06, 2.52, 1.12, '#1a241f');
-      bx(g, sVia * 4.07, 2.65, dz, .12, .18, 1.44, LAD_D);
+      bx(g, sVia * 4.05, .24, dz, .10, 2.45, 1.32, VERDE_D);
+      bx(g, sVia * 4.08, .28, dz, .06, 2.34, 1.12, '#1a241f');
+      bx(g, sVia * 4.07, 2.68, dz, .12, .18, 1.44, LAD_D);
     }
     // cartelera / cuadro blanco de horarios en la pared bajo la galería (foto 4)
-    bx(g, sVia * 4.06, 1.25, 2.0, .06, 1.15, .92, '#c8c3b6');
-    bx(g, sVia * 4.08, 1.33, 2.0, .04, .98, .76, '#ebe8de');
+    bx(g, sVia * 4.06, 1.32, 2.0, .06, 1.15, .92, '#c8c3b6');
+    bx(g, sVia * 4.08, 1.40, 2.0, .04, .98, .76, '#ebe8de');
   }
 
   colLocal(g, -4.2, -13.2, 4.2, 13.2, '#c9b7a0');
