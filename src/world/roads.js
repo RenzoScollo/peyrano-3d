@@ -25,7 +25,8 @@ for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < zs.length - 1; j++){
   // chacra
   if (rnd() < .1){
     const cx = R(x0 + 40, x1 - 40), cz = R(z0 + 40, z1 - 40);
-    if (!nearRuralRoad(cx, cz, 40) && !nearRail(cx, cz, 40)){
+    const inMonteZone = cx > 810 && cx < 1630 && cz > 540 && cz < 1460;
+    if (!inMonteZone && !nearRuralRoad(cx, cz, 40) && !nearRail(cx, cz, 40)){
       ruralHouse(cx, cz);
       for (let a = 0; a < Math.PI*2; a += .22) ruralTreeSpots.push([cx + Math.cos(a)*26, cz + Math.sin(a)*26, R(1, 1.4)]);
     }
@@ -433,7 +434,7 @@ for (const s of segs) drawSeg(s);
   drawPolyRoad(RP20S_PTS, 'dirt', 22);                      // RP 20-S de tierra: bordea la Cooperativa y sigue al NO (OSM)
   drawPolyRoad(RP26S_PTS, 'dirt', 22);                      // RP 26-S de tierra: hacia el oeste, pasa junto al cementerio (OSM)
   drawPolyRoad(CINCO_ESQ, 'gravel', 36);                    // cruce de 5 esquinas: Dr. Brunet / Maipú / RP 20-S
-  drawPolyRoad(CHACABUCO_PTS, 'gravel', 37);                // Chacabuco paralela SE del lado SO de las vías (ripio según plano)
+  drawPolyRoad(CHACABUCO_PTS, 'dirt', 37);                  // Chacabuco de tierra paralela SE del lado SO de las vías (sigue hacia el Monte de Eucaliptus)
   drawPolyRoad(RP10S_E, 'dirt', 24, false, false, true);    // RP 10-S de tierra: de Iriondo a la Ruta 18 (OSM)
   drawPolyRoad(NUEVE_JULIO_N, 'dirt', 23, false, false, false);   // Av. 9 de Julio de tierra hasta la RP 10-S
   roadLayer.addRibbon(IRIONDO_TIERRA, 6, 21, '#a98a5f', 0, false, false);   // callecita de tierra de Iriondo hasta 9 de Julio

@@ -37,6 +37,9 @@ const {
   CASITAS_COOP_POLY,
   PLAZA_INM,
   TRI_SEMILLERO_POLY,
+  MONTE_POLY,
+  CHACABUCO_EXT,
+  ARROYO_PTS,
   PLAZA_SAGRADA_POLY,
   COOP_FP,
   AGUA_POLY,
@@ -549,6 +552,70 @@ const palmCrowns = new Inst((() => {
   return mergeGeometries(parts.map(p => p.index ? p.toNonIndexed() : p));
 })(), lam({ side: THREE.DoubleSide }));
 const bikeWheels = new Inst(new THREE.TorusGeometry(.33, .03, 6, 16), lam());
+// Modelo dedicado de Eucalipto (instanciado = 2 draw calls para todo el monte):
+// · Tronco alto, fino y claro con 3 ramas superiores en horquilla (16-26 m de alto)
+// · Copa irregular vertical y abierta de mechones alargados (NO esférica)
+const eucTrunks = new Inst((() => {
+  const parts = [];
+  parts.push(new THREE.CylinderGeometry(.14, .38, .88, 7).translate(0, .44, 0));
+  for (const [ang, spread, len, y0] of [[.3, 1.85, .30, .54], [2.4, 2.05, .28, .58], [4.5, 1.70, .26, .62]]) {
+    const b = new THREE.CylinderGeometry(.07, .14, len, 5, 2).translate(0, len / 2, 0);
+    const pa = b.attributes.position;
+    for (let i = 0; i < pa.count; i++) {
+      const t = pa.getY(i) / len;
+      pa.setX(i, pa.getX(i) + spread * t * (0.75 + 0.25 * t));
+    }
+    b.rotateY(ang); b.translate(0, y0, 0); b.computeVertexNormals();
+    parts.push(b);
+  }
+  return mergeGeometries(parts.map(p => p.index ? p.toNonIndexed() : p));
+})(), lam());
+const eucCrowns = new Inst((() => {
+  const parts = [];
+  // 9 mechones irregulares alargados verticalmente y colgantes (silueta abierta de eucalipto)
+  const tufts = [
+    [0, .92, 0, .58, .92, .54, 0, .1, 0],
+    [.44, .76, .26, .52, .82, .48, .22, 1.1, -.18],
+    [-.46, .74, .20, .50, .78, .50, -.18, 2.3, .22],
+    [.12, .72, -.48, .52, .80, .48, -.20, 3.7, -.15],
+    [-.36, .52, -.34, .48, .72, .46, .16, 4.9, .18],
+    [.48, .48, -.28, .46, .70, .48, -.16, 5.5, -.20],
+    [-.18, .44, .46, .48, .68, .44, .22, .6, .12],
+    [.30, .28, .34, .40, .58, .40, .24, 2.8, -.14],
+    [-.34, .26, -.10, .42, .56, .38, -.22, 4.1, .16],
+  ];
+  for (const [x, y, z, sx, sy, sz, rx, ry, rz] of tufts) {
+    const g = new THREE.CylinderGeometry(.18, .68, 1.0, 6, 1);
+    const posAttr = g.attributes.position;
+    for (let i = 0; i < posAttr.count; i++) {
+      const py = posAttr.getY(i);
+      // estrecha arriba y ligeramente abajo para dar forma orgánica de follaje colgante
+      const k = py > .2 ? .72 : (py < -.2 ? .82 : 1.08);
+      posAttr.setX(i, posAttr.getX(i) * k);
+      posAttr.setZ(i, posAttr.getZ(i) * k);
+    }
+    g.scale(sx, sy, sz); g.rotateX(rx); g.rotateY(ry); g.rotateZ(rz); g.translate(x, y, z);
+    parts.push(g);
+  }
+  return mergeGeometries(parts.map(p => p.index ? p.toNonIndexed() : p));
+})(), lam({ flatShading: true }));
+const EUC_BARK = ['#b4ab98', '#a39a88', '#c0b6a2', '#948b7c', '#aba08e'];
+const EUC_LEAF = ['#243a27', '#2c462f', '#344f36', '#1e3322', '#3c573c', '#29412c', '#1c2f20'];
+function addEucalyptus(x, z, s = 1, y0 = 0, rngFn = rnd){
+  const r = (a, b) => a + rngFn() * (b - a);
+  const pk = arr => arr[Math.floor(rngFn() * arr.length)];
+  const h = r(16.5, 25.5) * s;
+  const ry = r(0, Math.PI * 2);
+  const tr = s * r(.85, 1.18);
+  eucTrunks.add(x, y0, z, tr, h, tr, ry, pk(EUC_BARK));
+  const cw = s * r(3.4, 4.8);
+  eucCrowns.add(x, y0 + h * .46, z, cw, h * .56, cw, ry, pk(EUC_LEAF));
+  if (rngFn() < .65) {
+    const cw2 = cw * r(.68, .86);
+    eucCrowns.add(x + r(-.6, .6), y0 + h * .60, z + r(-.6, .6), cw2, h * .42, cw2, ry + 2.2, pk(EUC_LEAF));
+  }
+  addCol(x - .42 * s, z - .42 * s, x + .42 * s, z + .42 * s);
+}
 const anims = [];
 function addPalm(x, z, s, y0 = 0){
   const h = R(5.5, 8) * s;
@@ -894,7 +961,9 @@ function streetAt(x, z){
     return `Acceso a Peyrano (km ${Math.max(0, -b * S / 1000).toFixed(1)})`;
   }
   if (distToPolyline(x, z, BV_FC_NE) < 8 || distToPolyline(x, z, BV_FC_SO) < 8 || distToPolyline(x, z, PASO_OESTE) < 8) return 'Bulevar Ferrocarril';
-  if (distToPolyline(x, z, CHACABUCO_PTS) < 8) return 'Chacabuco';
+  if (distToPolyline(x, z, CHACABUCO_PTS) < 8 || distToPolyline(x, z, CHACABUCO_EXT) < 9) return 'Chacabuco';
+  if (inPoly(x, z, MONTE_POLY)) return 'Monte de Eucaliptus';
+  if (distToPolyline(x, z, ARROYO_PTS) < 22) return 'Arroyo del Medio';
   if (distToPolyline(x, z, CATAMARCA_CONN) < 8) return 'Catamarca';
   const rd = Math.abs(railDist(a, b)) * S;
   if (inRailZone(x, z)) return rd < 6 ? 'Vías del FC Mitre' : 'Predio Ferroviario';
@@ -1023,6 +1092,9 @@ export const ctx = {
   CASITAS_COOP_POLY,
   PLAZA_INM,
   TRI_SEMILLERO_POLY,
+  MONTE_POLY,
+  CHACABUCO_EXT,
+  ARROYO_PTS,
   PLAZA_SAGRADA_POLY,
   COOP_FP,
   AGUA_POLY,
@@ -1134,6 +1206,9 @@ export const ctx = {
   MAP_LAMPS,
   palmTrunks,
   palmCrowns,
+  eucTrunks,
+  eucCrowns,
+  addEucalyptus,
   bikeWheels,
   anims,
   addPalm,

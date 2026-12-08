@@ -14,7 +14,7 @@ import { createCustomizer } from './customize.js';
 import { createTouch, isTouchDevice, viewSize } from './touch.js';
 export function startGame(ctx) {
   const {
-    AB, AGUA_POLY, CELL, COMISARIA_POLY, G, MX, MZ, PLAZA_INM, PUMPS, REAL_BUILDINGS, ROAD_Y, S, SPAWN, THREE, TX0, TX1, TZ0, TZ1, W, abToLatLon, addCol, anims, balls, bikeWheels, boxIn, bx, camera, canvas, carHash, crowns, cylIn, darks, flat, group, hash, hk, inPlaza, inRailZone, inTownBox, lam, ledHeads, makeCar, mapFields, mapLabels, mapRects, mapRoads, mapStreetNames, palmCrowns, palmTrunks, pointOnRoad, poleIn, poles, renderer, roadLayer, roofs, scene, segs, signIn, sleepers, streetAt, sun, trims, trunks, updateSun, walkHash, walls
+    AB, AGUA_POLY, CELL, COMISARIA_POLY, G, MX, MZ, PLAZA_INM, PUMPS, REAL_BUILDINGS, ROAD_Y, S, SPAWN, THREE, TX0, TX1, TZ0, TZ1, W, abToLatLon, addCol, anims, balls, bikeWheels, boxIn, bx, camera, canvas, carHash, crowns, cylIn, darks, flat, group, hash, hk, inPlaza, inRailZone, inTownBox, lam, ledHeads, makeCar, mapFields, mapLabels, mapRects, mapRoads, mapStreetNames, palmCrowns, palmTrunks, eucTrunks, eucCrowns, pointOnRoad, poleIn, poles, renderer, roadLayer, roofs, scene, segs, signIn, sleepers, streetAt, sun, trims, trunks, updateSun, walkHash, walls
   } = ctx;
 
 const audio = createAudioEngine();
@@ -22,7 +22,7 @@ const audio = createAudioEngine();
 
 roadLayer.build();
 scene.add(flat.build());
-[walls, roofs, trims, darks, trunks, crowns, poles, balls, palmTrunks, palmCrowns, bikeWheels].forEach(m => m.build(true));
+[walls, roofs, trims, darks, trunks, crowns, poles, balls, palmTrunks, palmCrowns, eucTrunks, eucCrowns, bikeWheels].forEach(m => m.build(true));
 sleepers.build(false);
 ledHeads.build(false);
 
@@ -2159,7 +2159,7 @@ addEventListener('keydown', e => {
   else { const d = /^Digit([1-4])$/.exec(e.code); if (d) races.editor.setCar(+d[1] - 1); }
 });
 const BIG_MAIN_STREETS = new Set(['Av. Centenario', 'Bv. Lavalle', 'Bv. Independencia', 'Bv. Gálvez', 'Bv. Ferrocarril', 'Chacabuco', 'Acceso a Peyrano']);
-const BIG_MAIN_PLACES = new Set(['Plaza Colón', 'Estación', 'Polideportivo', 'Club Rivadavia', 'Cementerio', 'Shell']);
+const BIG_MAIN_PLACES = new Set(['Plaza Colón', 'Estación', 'Polideportivo', 'Club Rivadavia', 'Cementerio', 'Shell', 'Monte de Eucaliptus', 'Arroyo del Medio']);
 function drawBig(){
   const s = Math.floor(Math.min(innerWidth, innerHeight) * .9);
   if (big.width !== s){ big.width = big.height = s; }
