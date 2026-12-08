@@ -23,13 +23,12 @@ export function createInventory(env) {
   let sel = 0;                 // 0 = manos libres, 1 = lanzacohetes
   let modalOpen = false;
   let reloadT = 0;
+  let recoilT = 0;
   let activeCount = 0;
 
-  // ---------- modelo 3D del RPG-7 montado sobre el hombro derecho del jugador (sin sombras = 0 costo GPU) ----------
-  const rpgGroup = new THREE.Group();
-  rpgGroup.position.set(.29, 1.44, .10);
-  rpgGroup.visible = false;
-  {
+  // ---------- constructor compartido del RPG-7 (3ra persona en el hombro + 1ra persona en la cámara) ----------
+  function buildRpgMesh() {
+    const grp = new THREE.Group();
     const mTube = lam({ color: 0x3b4834 });
     const mWood = lam({ color: 0x7a4b2a });
     const mDark = lam({ color: 0x222528 });
@@ -37,31 +36,42 @@ export function createInventory(env) {
     const mk = (geo, mat, x, y, z, rx = 0) => {
       const me = new THREE.Mesh(geo, mat);
       me.position.set(x, y, z); if (rx) me.rotation.x = rx;
-      rpgGroup.add(me); return me;
+      grp.add(me); return me;
     };
-    // tubo principal (eje +Z hacia adelante)
-    mk(new THREE.CylinderGeometry(.052, .052, 1.02, 8), mTube, 0, 0, .02, Math.PI / 2);
-    // tobera trasera ensanchada
-    mk(new THREE.CylinderGeometry(.082, .050, .20, 8), mDark, 0, 0, -.56, Math.PI / 2);
-    // guardamanos de madera en el medio
-    mk(new THREE.CylinderGeometry(.066, .066, .34, 8), mWood, 0, 0, .06, Math.PI / 2);
-    // empuñadura y mira frontal
-    mk(new THREE.BoxGeometry(.05, .16, .07), mDark, 0, -.10, .14, .2);
-    mk(new THREE.BoxGeometry(.025, .10, .03), mDark, 0, .085, .44);
-    // ojiva del cohete asomando por adelante (se oculta mientras recarga)
+    mk(new THREE.CylinderGeometry(.048, .048, .92, 8), mTube, 0, 0, .02, Math.PI / 2);
+    mk(new THREE.CylinderGeometry(.076, .046, .18, 8), mDark, 0, 0, -.50, Math.PI / 2);
+    mk(new THREE.CylinderGeometry(.062, .062, .32, 8), mWood, 0, 0, .06, Math.PI / 2);
+    mk(new THREE.BoxGeometry(.045, .15, .065), mDark, 0, -.095, .13, .2);
+    mk(new THREE.BoxGeometry(.022, .09, .028), mDark, 0, .08, .40);
     const warhead = new THREE.Group();
-    const rod = new THREE.Mesh(new THREE.CylinderGeometry(.024, .024, .22, 6).rotateX(Math.PI / 2), mDark);
-    rod.position.set(0, 0, .58);
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(.088, .28, 8).rotateX(Math.PI / 2), mHead);
-    cone.position.set(0, 0, .74);
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(.032, .09, 6).rotateX(Math.PI / 2), mDark);
-    tip.position.set(0, 0, .90);
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(.022, .022, .20, 6).rotateX(Math.PI / 2), mDark);
+    rod.position.set(0, 0, .52);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(.082, .26, 8).rotateX(Math.PI / 2), mHead);
+    cone.position.set(0, 0, .66);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(.030, .08, 6).rotateX(Math.PI / 2), mDark);
+    tip.position.set(0, 0, .81);
     warhead.add(rod, cone, tip);
-    rpgGroup.add(warhead);
-    rpgGroup.userData.warhead = warhead;
+    grp.add(warhead);
+    grp.userData.warhead = warhead;
+    return grp;
   }
+
+  // 3ra persona: bien por fuera del hombro derecho para no clipear nunca con la cabeza, brazo o gorrito
+  const rpgGroup = buildRpgMesh();
+  rpgGroup.position.set(.43, 1.54, .14);
+  rpgGroup.visible = false;
   P.g.add(rpgGroup);
   const warheadM = rpgGroup.userData.warhead;
+
+  // 1ra persona: montado en el espacio de la cámara (cero clipping)
+  if (!camera.parent) scene.add(camera);
+  const fpRpg = buildRpgMesh();
+  fpRpg.position.set(.34, -.26, -.58);
+  fpRpg.rotation.set(0, Math.PI + .06, 0);
+  fpRpg.scale.setScalar(.88);
+  fpRpg.visible = false;
+  camera.add(fpRpg);
+  const warheadFP = fpRpg.userData.warhead;
 
   // ---------- pool fijo de cohetes (geometrías y materiales compartidos, cero allocations en vuelo) ----------
   const rockets = [];
@@ -211,7 +221,7 @@ export function createInventory(env) {
 
   // ---------- disparo y física optimizada del lanzacohetes ----------
   function canUseRpg() {
-    return slots[sel]?.id === 'rpg' && api.canUseWeapon();
+    return slots[sel]?.id === 'rpg' && api.canUseWeapon() && !api.isEmoting();
   }
 
   function fire() {
@@ -241,7 +251,9 @@ export function createInventory(env) {
     r.grp.visible = true;
 
     reloadT = RELOAD_TIME;
+    recoilT = 1;
     warheadM.visible = false;
+    warheadFP.visible = false;
     api.playRocket();
     // pequeño fogonazo trasero (backblast) usando el pool de humo ya existente
     api.emitSmoke(p.x - _dir.x * .6, p.y + 1.42, p.z - _dir.z * .6, false);
@@ -296,22 +308,30 @@ export function createInventory(env) {
 
   function update(dt) {
     const usable = api.canUseWeapon();
-    const rpgOn = usable && slots[sel]?.id === 'rpg';
+    const emoting = api.isEmoting();
+    const fp = api.isFirstPerson();
+    const rpgOn = usable && !emoting && slots[sel]?.id === 'rpg';
 
-    // visibilidad del HUD, mira y modelo 3D en el hombro
+    // visibilidad del HUD, mira y modelo 3D (se oculta durante emotes; en 1ra persona usa el viewmodel en cámara)
     barEl.style.display = usable ? 'flex' : 'none';
     aimEl.style.display = rpgOn && !modalOpen ? 'block' : 'none';
     aimEl.classList.toggle('cd', reloadT > 0);
-    rpgGroup.visible = rpgOn;
-    if (rpgOn) {
-      rpgGroup.rotation.x = Math.max(-.65, Math.min(.75, api.pitch()));
+    rpgGroup.visible = rpgOn && !fp;
+    fpRpg.visible = rpgOn && fp;
+    if (rpgOn && !fp) {
+      rpgGroup.rotation.x = Math.max(-.45, Math.min(.55, api.pitch()));
+    }
+    if (recoilT > 0) recoilT = Math.max(0, recoilT - dt * 4.5);
+    if (rpgOn && fp) {
+      fpRpg.position.set(.34, -.26 + recoilT * .03, -.58 + recoilT * .10);
+      fpRpg.rotation.x = -recoilT * .12;
     }
 
     // recarga
     if (reloadT > 0) {
       reloadT = Math.max(0, reloadT - dt);
       cdEls[1].style.width = ((reloadT / RELOAD_TIME) * 100).toFixed(1) + '%';
-      if (reloadT <= 0) { warheadM.visible = true; cdEls[1].style.width = '0'; }
+      if (reloadT <= 0) { warheadM.visible = true; warheadFP.visible = true; cdEls[1].style.width = '0'; }
     }
 
     // salida rápida si no hay cohetes volando (0 CPU en reposo)

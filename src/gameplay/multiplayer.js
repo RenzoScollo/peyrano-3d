@@ -23,10 +23,10 @@ export function applyEmote(av, k, t, g = av.g){
   if (k == 1){ av.armR.rotation.x = -2.7; av.armR.rotation.z = .35 + s * .35; }
   else if (k == 2){ av.armL.rotation.x = av.armR.rotation.x = -2.9 + s * .15; av.armL.rotation.z = -.3; av.armR.rotation.z = .3; if (g) g.position.y += Math.abs(Math.sin(t * 6)) * .35; }
   else if (k == 3){ av.armR.rotation.x = -1.55; av.armR.rotation.z = 0; }
-  else if (k == 4){ av.armL.rotation.x = av.armR.rotation.x = -1.3; av.armL.rotation.z = -.45 - s * .25; av.armR.rotation.z = .45 + s * .25; }
+  else if (k == 4){ const cl = .12 + .36 * (.5 + .5 * Math.sin(t * 14)); av.armL.rotation.x = av.armR.rotation.x = -1.42; av.armL.rotation.y = cl; av.armR.rotation.y = -cl; av.armL.rotation.z = av.armR.rotation.z = 0; }
   else if (k == 5){ av.armL.rotation.x = av.armR.rotation.x = -.6; if (g) g.rotation.z = Math.sin(t * 14) * .08; }
 }
-export function resetEmote(av){ av.armL.rotation.z = 0; av.armR.rotation.z = 0; }
+export function resetEmote(av){ av.armL.rotation.y = av.armR.rotation.y = 0; av.armL.rotation.z = av.armR.rotation.z = 0; }
 export function makeBubble(THREE, scene){
   const cv = document.createElement('canvas'); cv.width = cv.height = 96; const c = cv.getContext('2d');
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;

@@ -441,5 +441,5 @@ export function createSocial(env) {
     updateMate(dt); updateTruco(dt);
     if ((boardT += dt) > 2){ boardT = 0; const p = api.state().pos; if (Math.hypot(p.x - BOARD[0], p.z - BOARD[1]) < 120) drawBoard(); }
   }
-  return { update, onNet, prompt, keyE, keyQ, emote, applyLocal, get busy(){ return !!T || mySeat >= 0; }, _dbg: { get T(){ return T; }, act, renderUi } };
+  return { update, onNet, prompt, keyE, keyQ, emote, applyLocal, get busy(){ return !!T || mySeat >= 0; }, get emoting(){ return emo > 0; }, _dbg: { get T(){ return T; }, act, renderUi } };
 }

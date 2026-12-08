@@ -1308,6 +1308,7 @@ function collide(){
   }
 }
 let camDist = dist;
+const isFirstPerson = () => GS === 'play' && dist < 1.35 && !rag.active && !riding && !pen?.controls() && !races?.inCircle;
 function insideCol(x, z){
   const l = hash.get(hk(Math.floor(x / CELL), Math.floor(z / CELL))); if (!l) return false;
   for (const b of l){
@@ -1489,7 +1490,13 @@ addEventListener('mousemove', e => {
     pitch = Math.min(1.35, Math.max(-.45, pitch + e.movementY * k * (OPT.invY ? -1 : 1)));
   }
 });
-addEventListener('wheel', e => { if (GS === 'play' && !vehMenuOpen && !paintOpen && !inv?.modalOpen && !mp.chatOpen) dist = Math.min((flying || (riding && riding.mode === 'heli')) ? 26 : 15, Math.max(2.5, dist * (e.deltaY > 0 ? 1.1 : .9))); }, { passive: true });
+addEventListener('wheel', e => {
+  if (GS !== 'play' || vehMenuOpen || paintOpen || inv?.modalOpen || mp.chatOpen) return;
+  const maxD = (flying || (riding && riding.mode === 'heli')) ? 26 : 15;
+  if (e.deltaY < 0 && dist <= 2.2) dist = .8;               // zoom bien cerca -> entra limpio en primera persona
+  else if (e.deltaY > 0 && dist < 1.35) dist = 2.4;         // alejar desde primera persona -> vuelve a tercera persona
+  else dist = Math.min(maxD, Math.max(.8, dist * (e.deltaY > 0 ? 1.1 : .9)));
+}, { passive: true });
 addEventListener('resize', () => { const [w, h] = viewSize(); camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h); pauseDirty = true; });   // viewSize: en el celular parado el juego se gira 90°
 
 const lerpAngle = (a, b, t) => { let d = ((b - a + Math.PI) % (Math.PI*2) + Math.PI*2) % (Math.PI*2) - Math.PI; return a + d * t; };
@@ -1503,6 +1510,7 @@ function updateFoot(dt){
   const sp = ADMIN.on ? ADMIN.speed * (run ? 3 : 1) : (run ? 11 : 4.5) * footMult;
   let tx = 0, tz = 0;
   if (l > 0){ dx /= l; dz /= l; tx = dx * sp; tz = dz * sp; facing = lerpAngle(facing, Math.atan2(dx, dz), 1 - Math.exp(-12 * dt)); }
+  if (isFirstPerson() || inv?.hasRpg){ facing = lerpAngle(facing, yaw + Math.PI, 1 - Math.exp(-16 * dt)); }
   // BUNNYHOP: en el aire se conserva la velocidad (las teclas solo doblan la dirección); si saltás apenas tocás el piso
   // (o dejás apretado Espacio) no frena y cada salto suma un 10 %, hasta 150 km/h. Si no saltás enseguida, frena normal.
   const now = performance.now() / 1000, hs = Math.hypot(vel.x, vel.y);
@@ -1559,7 +1567,8 @@ function updateFoot(dt){
   const amp = Math.min(speed / 5, 1) * (run ? .9 : .6);
   const sw = onGround ? Math.sin(phase) * amp : .5;
   P.legL.rotation.x = sw; P.legR.rotation.x = onGround ? -sw : -.3;
-  P.armL.rotation.x = onGround ? -sw * .8 : -2.4; P.armR.rotation.x = inv?.hasRpg ? -1.35 : (onGround ? sw * .8 : -2.4);
+  P.armL.rotation.y = P.armR.rotation.y = 0; P.armL.rotation.z = P.armR.rotation.z = 0;
+  P.armL.rotation.x = onGround ? -sw * .8 : -2.4; P.armR.rotation.x = inv?.hasRpg ? -1.42 : (onGround ? sw * .8 : -2.4);
   P.g.position.set(pos.x, pos.y + (onGround ? Math.abs(Math.cos(phase)) * amp * .08 : 0), pos.z);
   P.g.rotation.set(0, facing, 0);   // también endereza al personaje si quedó inclinado (arquero tirándose en los penales)
   if (sitting && speed < .5){ P.legL.rotation.x = P.legR.rotation.x = -1.45; P.armL.rotation.x = P.armR.rotation.x = -.5; P.g.position.y = pos.y - .36; }   // ronda de mate / truco
@@ -1712,25 +1721,42 @@ function update(dt){
   const fov = (driving && car.turbo) || (ridingCar && ridePeer.turbo) ? OPT.fov + 14 : flying ? OPT.fov + Math.min(10, heli.speed * .18) : ridingHeli ? OPT.fov + Math.min(10, Math.abs(ridePeer.speed) * .18) : OPT.fov;
   if (Math.abs(camera.fov - fov) > .05){ camera.fov += (fov - camera.fov) * (1 - Math.exp(-5 * dt)); camera.updateProjectionMatrix(); }
   promptEl.style.display = promptEl.textContent ? 'block' : 'none';
-  // cámara
+  // cámara (primera persona automática al acercar el zoom por debajo de 1.35 m)
+  const fp = isFirstPerson();
+  if (!driving && !flying && !riding && !rag.active) P.g.visible = !fp;
   if (driving && performance.now() / 1000 - lastMouse > 1.2 && car.speed > 1) yaw = lerpAngle(yaw, car.h + Math.PI, 1 - Math.exp(-2.5 * dt));
   if (flying && performance.now() / 1000 - lastMouse > 1.3 && heli.speed > 3) yaw = lerpAngle(yaw, heli.h + Math.PI, 1 - Math.exp(-2.2 * dt));
   if (ridePeer && performance.now() / 1000 - lastMouse > 1.2 && Math.abs(ridePeer.speed) > 1.5) yaw = lerpAngle(yaw, ridePeer.facing + Math.PI, 1 - Math.exp(-2.4 * dt));
   const tgt = new THREE.Vector3(pos.x, pos.y + (rag.active ? .75 : (flying || ridingHeli) ? 1.85 : (driving || ridingCar) ? 1.3 : 1.6), pos.z);
   const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
-  let cd = isInsideComuna() ? Math.min(dist, 5.2) : dist;   // la cámara no se mete adentro de las paredes ni atraviesa el techo de la Comuna
-  // interiores de bloques (ctx.interiors: p. ej. el galpón grande junto al comedor): cámara más cerca y techo escondido
-  { let inn = null; for (const f of (ctx.interiors || [])){ const inside = !inn && f.test(pos.x, pos.z); if (inside) inn = f; if (f._in !== inside){ f._in = inside; f.setInside(inside); } } if (inn) cd = Math.min(cd, inn.cam); }
-  for (let d = 1.5; d <= cd; d += .5){
-    const x = tgt.x + dir.x * d, y = tgt.y + dir.y * d, z = tgt.z + dir.z * d;
-    if (!(ADMIN.on && ADMIN.noclip) && y < 7 && insideCol(x, z)){ cd = Math.max(1.2, d - .7); break; }
+  if (fp){
+    if (driving && cur){
+      const eye = new THREE.Vector3(0, cur.def.chY + .82, .32).applyQuaternion(cur.model.g.quaternion).add(cur.model.g.position);
+      camera.position.copy(eye);
+    } else if (flying){
+      const eye = new THREE.Vector3(0, 1.45, .85).applyQuaternion(HELI.g.quaternion).add(HELI.g.position);
+      camera.position.copy(eye);
+    } else {
+      const bob = onGround ? Math.abs(Math.cos(phase)) * Math.min(vel.length() / 5, 1) * .03 : 0;
+      camera.position.set(pos.x, pos.y + 1.60 + bob, pos.z);
+    }
+    if (camShake > .01){ const k = camShake * .14; camera.position.x += (Math.random() - .5) * k; camera.position.y += (Math.random() - .5) * k; camera.position.z += (Math.random() - .5) * k; }
+    camera.lookAt(camera.position.x - dir.x * 10, camera.position.y - dir.y * 10, camera.position.z - dir.z * 10);
+  } else {
+    let cd = isInsideComuna() ? Math.min(dist, 5.2) : dist;   // la cámara no se mete adentro de las paredes ni atraviesa el techo de la Comuna
+    // interiores de bloques (ctx.interiors: p. ej. el galpón grande junto al comedor): cámara más cerca y techo escondido
+    { let inn = null; for (const f of (ctx.interiors || [])){ const inside = !inn && f.test(pos.x, pos.z); if (inside) inn = f; if (f._in !== inside){ f._in = inside; f.setInside(inside); } } if (inn) cd = Math.min(cd, inn.cam); }
+    for (let d = 1.5; d <= cd; d += .5){
+      const x = tgt.x + dir.x * d, y = tgt.y + dir.y * d, z = tgt.z + dir.z * d;
+      if (!(ADMIN.on && ADMIN.noclip) && y < 7 && insideCol(x, z)){ cd = Math.max(1.2, d - .7); break; }
+    }
+    camDist += (cd - camDist) * (cd < camDist ? 1 : 1 - Math.exp(-4 * dt));
+    camera.position.copy(tgt).addScaledVector(dir, camDist);
+    if (camera.position.y < .4) camera.position.y = .4;
+    if (isInsideComuna() && camera.position.y > 4.25) camera.position.y = 4.25;
+    if (camShake > .01){ const k = camShake * .22; camera.position.x += (Math.random() - .5) * k; camera.position.y += (Math.random() - .5) * k; camera.position.z += (Math.random() - .5) * k; }   // sacudón de cordones, choques y caídas
+    camera.lookAt(tgt);
   }
-  camDist += (cd - camDist) * (cd < camDist ? 1 : 1 - Math.exp(-4 * dt));
-  camera.position.copy(tgt).addScaledVector(dir, camDist);
-  if (camera.position.y < .4) camera.position.y = .4;
-  if (isInsideComuna() && camera.position.y > 4.25) camera.position.y = 4.25;
-  if (camShake > .01){ const k = camShake * .22; camera.position.x += (Math.random() - .5) * k; camera.position.y += (Math.random() - .5) * k; camera.position.z += (Math.random() - .5) * k; }   // sacudón de cordones, choques y caídas
-  camera.lookAt(tgt);
 
   updateSun(pos.x, pos.z);
 }
@@ -3034,6 +3060,8 @@ inv = createInventory({
     heli: () => heli,
     remoteMarkers: () => mp.getRemoteMarkers(),
     canUseWeapon: () => GS === 'play' && !driving && !flying && !riding && !rag.active && !bigOpen && !juegos?.playing && !pen?.playing && !social?.busy && !sitting,
+    isEmoting: () => !!social?.emoting,
+    isFirstPerson,
     canOpenModal: () => GS === 'play' && !vehMenuOpen && !paintOpen && !mp.chatOpen && !bigOpen && !juegos?.playing && !pen?.playing && !social?.busy,
     onModalOpen: () => { for (const k in keys) keys[k] = false; if (document.pointerLockElement) { skipPause = true; document.exitPointerLock?.(); } },
     onModalClose: () => { if (GS === 'play') lockMouse(); },
@@ -3066,7 +3094,7 @@ const touch = isTouchDevice() ? createTouch({
     yaw -= dx * k; lastMouse = performance.now() / 1000;
     pitch = Math.min(1.35, Math.max(-.45, pitch + dy * k * (OPT.invY ? -1 : 1)));
   },
-  zoom: f => { if (GS === 'play') dist = Math.min((flying || (riding && riding.mode === 'heli')) ? 26 : 15, Math.max(2.5, dist * f)); },
+  zoom: f => { if (GS === 'play') dist = Math.min((flying || (riding && riding.mode === 'heli')) ? 26 : 15, Math.max(.8, dist * f)); },
   pause: openPause,
   state: () => ({ gs: GS, driving, flying, riding: !!riding, game: !!(juegos?.playing || pen?.playing), pen: !!pen?.playing, social: !!social?.busy, racing: !!races?.racing, connected: !!mp.connected, map: bigOpen, menu: vehMenuOpen || paintOpen || !!inv?.modalOpen || !!mp.chatOpen, hasRpg: !!inv?.hasRpg }),
 }) : null;
