@@ -805,7 +805,10 @@ function endRagdoll(){
   for (const pt of rag.parts){
     if (world.bodies.includes(pt.body)) world.removeBody(pt.body);
     scene.remove(pt.mesh);
+    pt.mesh.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
   }
+  for (const m of rag.av?._mats || []) { m.map?.dispose?.(); m.dispose(); }
+  rag.av = null;
   rag.parts = []; rag.constraints = []; rag.torso = null; rag.active = false; rag.cd = .7; rag.landed = false; rag.landT = 0;
   vel.set(0, 0); vy = 0; onGround = true; P.g.visible = true; jumpBuf = 0; flip = null;
   if (plHp <= 0){ plHp = 100; hpCalmT = 0; }   // te levantás después de desmayarte
@@ -822,12 +825,14 @@ function triggerRagdoll(ivx, ivy, ivz, spin = 7, tilt = 0){
   emoWheel?.close();
   P.g.visible = false; bhopHud.style.display = 'none';
   vel.set(0, 0); vy = 0; flip = null;
-  const sc = 1.8 / 1.875;
+  // el ragdoll es una copia de TU personaje (cuerpo, ropa y accesorios) partida en 6 pedazos
+  const ra = buildAvatar(THREE, lam, P.look || LOOK_DEFAULT);
+  rag.av = ra;
+  const sc = ra.g.scale.x, D = ra.dims;
   const bx0 = pos.x, by0 = Math.max(pos.y, groundY(pos.x, pos.z, pos.y)) + .08, bz0 = pos.z;
   const q0 = new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt, facing, 0, 'YXZ')), piv = tilt ? .9 : 0, _o = new THREE.Vector3();
-  const M = c => lam({ color: c });
-  const lk = P.look || LOOK_DEFAULT;   // el ragdoll usa los colores de tu personaje
-  const shirtM = M(P.shirtMat.color.getHex()), skinM = M(lk.skin), pantsM = M(lk.pants === 'pollera' || lk.pants === 'short' ? lk.skin : lk.pantsCol), hairM = M(lk.hair === 'pelado' ? lk.skin : lk.hairCol), shoeM = M(lk.shoesCol);
+  // saca una parte del personaje y la centra en su pedazo de física
+  const piece = (obj, cx, cy) => { obj.parent?.remove(obj); obj.position.x -= cx; obj.position.y -= cy; const w = new THREE.Group(); w.add(obj); return w; };
   const mkPart = (w, h, d, mass, lx, ly, lz, mesh) => {
     const body = new CANNON.Body({ mass, material: matRag, linearDamping: .16, angularDamping: .32 });
     body.addShape(new CANNON.Box(new CANNON.Vec3(w * sc / 2, h * sc / 2, d * sc / 2)));
@@ -844,28 +849,17 @@ function triggerRagdoll(ivx, ivy, ivz, spin = 7, tilt = 0){
     rag.parts.push({ body, mesh });
     return body;
   };
-  // Torso
-  const torsoG = new THREE.Group();
-  const tTop = new THREE.Mesh(new THREE.BoxGeometry(.5, .62, .28), shirtM); tTop.position.y = .06; torsoG.add(tTop);
-  const tHip = new THREE.Mesh(new THREE.BoxGeometry(.48, .12, .27), pantsM); tHip.position.y = -.26; torsoG.add(tHip);
-  const torso = mkPart(.5, .74, .28, 32, 0, 1.08, 0, torsoG);
-  // Cabeza con pelo y ojos
-  const headG = new THREE.Group();
-  headG.add(new THREE.Mesh(new THREE.BoxGeometry(.3, .32, .3), skinM));
-  const hTop = new THREE.Mesh(new THREE.BoxGeometry(.324, .1, .33), hairM); hTop.position.set(0, .195, -.005); headG.add(hTop);
-  const hBk = new THREE.Mesh(new THREE.BoxGeometry(.316, .2, .06), hairM); hBk.position.set(0, .05, -.162); headG.add(hBk);
-  const head = mkPart(.3, .34, .3, 6, 0, 1.63, 0, headG);
-  // Brazos y piernas
-  const mkLimbMesh = (w1, h1, d1, m1, w2, h2, d2, m2, z2 = 0) => {
-    const lg = new THREE.Group();
-    const u = new THREE.Mesh(new THREE.BoxGeometry(w1, h1, d1), m1); u.position.y = h2 / 2; lg.add(u);
-    const l = new THREE.Mesh(new THREE.BoxGeometry(w2, h2, d2), m2); l.position.set(0, -h1 / 2, z2); lg.add(l);
-    return lg;
-  };
-  const armL = mkPart(.15, .68, .17, 5, -.35, 1.08, 0, mkLimbMesh(.14, .55, .17, shirtM, .13, .14, .14, skinM));
-  const armR = mkPart(.15, .68, .17, 5,  .35, 1.08, 0, mkLimbMesh(.14, .55, .17, shirtM, .13, .14, .14, skinM));
-  const legL = mkPart(.22, .78, .24, 11, -.13, .40, 0, mkLimbMesh(.21, .70, .23, pantsM, .22, .10, .32, shoeM, .04));
-  const legR = mkPart(.22, .78, .24, 11,  .13, .40, 0, mkLimbMesh(.21, .70, .23, pantsM, .22, .10, .32, shoeM, .04));
+  const hc = 1.47 + .16 * D.hs;   // centro de la cabeza
+  const headG = piece(ra.head, 0, hc);
+  const armLG = piece(ra.armL, -D.ax, 1.06), armRG = piece(ra.armR, D.ax, 1.06);
+  const legLG = piece(ra.legL, -D.lx, .4), legRG = piece(ra.legR, D.lx, .4);
+  const torsoG = piece(ra.body, 0, 1.08);   // lo que queda: torso, cuello, espalda y cintura
+  const torso = mkPart(D.tw, .74, D.td, 32, 0, 1.08, 0, torsoG);
+  const head = mkPart(.3 * D.hs, .34 * D.hs, .3 * D.hs, 6, 0, hc, 0, headG);
+  const armL = mkPart(D.armT, .7, D.armT + .03, 5, -D.ax, 1.06, 0, armLG);
+  const armR = mkPart(D.armT, .7, D.armT + .03, 5,  D.ax, 1.06, 0, armRG);
+  const legL = mkPart(D.legW, .8, D.legW + .02, 11, -D.lx, .4, 0, legLG);
+  const legR = mkPart(D.legW, .8, D.legW + .02, 11,  D.lx, .4, 0, legRG);
   const join = (bA, pA, bB, pB) => {
     const ct = new CANNON.ConeTwistConstraint(bA, bB, {
       pivotA: new CANNON.Vec3(pA[0] * sc, pA[1] * sc, pA[2] * sc),
@@ -876,11 +870,11 @@ function triggerRagdoll(ivx, ivy, ivz, spin = 7, tilt = 0){
     world.addConstraint(ct);
     rag.constraints.push(ct);
   };
-  join(torso, [0, .39, 0], head, [0, -.18, 0]);
-  join(torso, [-.32, .30, 0], armL, [0, .32, 0]);
-  join(torso, [ .32, .30, 0], armR, [0, .32, 0]);
-  join(torso, [-.13, -.35, 0], legL, [0, .36, 0]);
-  join(torso, [ .13, -.35, 0], legR, [0, .36, 0]);
+  join(torso, [0, .39, 0], head, [0, 1.47 - hc, 0]);
+  join(torso, [-D.ax, .32, 0], armL, [0, .34, 0]);
+  join(torso, [ D.ax, .32, 0], armR, [0, .34, 0]);
+  join(torso, [-D.lx, -.28, 0], legL, [0, .4, 0]);
+  join(torso, [ D.lx, -.28, 0], legR, [0, .4, 0]);
   rag.torso = torso; rag.active = true; rag.t = 0; rag.stillT = 0; rag.landed = false; rag.landT = 0;
   audio.playCrash(Math.min(.9, Math.hypot(ivx, ivz) / 22 + .25), false);
   camShake = Math.min(1.2, camShake + .55);
