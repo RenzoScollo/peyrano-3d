@@ -332,8 +332,13 @@ export function createJuegos(env) {
         const L = api.carDef('r12').len / 2;
         for (const h of c.rHits){
           const p = mp.getPeer?.(h.peerId); if (!p || !D.alive.has(h.peerId)) continue;
-          const f = p.facing || 0, lz = (h.x - p.pos.x) * Math.sin(f) + (h.z - p.pos.z) * Math.cos(f);
+          const f = p.facing || 0, fx = Math.sin(f), fz = Math.cos(f), lz = (h.x - p.pos.x) * fx + (h.z - p.pos.z) * fz;
           if (lz < L * .45) continue;   // no fue con su trompa
+          // y su trompa me tiene que estar apuntando (yo adelante suyo): si YO le pego en el costado cerca de su trompa,
+          // el punto del choque también cae en su parte de adelante, pero yo estoy al costado → el que se daña es él, no yo.
+          // De frente los dos se apuntan, así que se dañan los dos.
+          const ox = c.state.x - p.pos.x, oz = c.state.z - p.pos.z, ol = Math.hypot(ox, oz) || 1;
+          if ((ox * fx + oz * fz) / ol < .55) continue;
           const rel = Math.max(h.imp, Math.hypot((p.vx || 0) - c.state.vx, (p.vz || 0) - c.state.vz) * .8), kmh = rel * 3.6;
           if (kmh < 8 || (D.cd[h.peerId] || 0) > G.t) continue;
           D.cd[h.peerId] = G.t + .6;
