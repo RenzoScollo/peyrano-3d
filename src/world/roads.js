@@ -1,7 +1,7 @@
 // Red vial, ferrocarril, pasos a nivel, campos rurales y Acceso a Peyrano
 export function buildRoads(ctx) {
   const {
-    ACC_PTS, ACC_RAMP_N, ACC_RAMP_S, AMAX, BMAX, BV_FC_NE, BV_FC_SO, CA, CAR_OPEN, CB, CHACABUCO_PTS, CINCO_ESQ, FIELD_COLS, G, IRIONDO_TIERRA, NA, NB, NUEVE_JULIO_N, OSM, PASO_OESTE, R, R18_PTS, RAIL_YARD_POLY, ROAD_Y, RP10S_E, RP20S_PTS, RP26S_PTS, S, ST, THREE, TX0, TX1, TZ0, TZ1, W, addBush, addCarCol, addCol, addPalm, addTree, balls, box, bx, chacabucoB, cylIn, distToPolyline, flat, group, inPoly, inTownBox, lam, mapFields, mapLabels, mapRects, mapRoads, nameA, nameB, nearRail, nearRuralRoad, overlap, pick, poleIn, poles, railB, railDist, region, rnd, roadLayer, roofs, scene, signIn, sleepers, textTex, trims, walls
+    ACC_PTS, ACC_RAMP_N, ACC_RAMP_S, AMAX, BMAX, BV_FC_NE, BV_FC_SO, CA, CAR_OPEN, CB, CHACABUCO_PTS, CINCO_ESQ, FIELD_COLS, G, IRIONDO_TIERRA, NA, NB, NUEVE_JULIO_N, OSM, PASO_OESTE, R, R18_PTS, RAIL_YARD_POLY, TRI_SEMILLERO_POLY, ROAD_Y, RP10S_E, RP20S_PTS, RP26S_PTS, S, ST, THREE, TX0, TX1, TZ0, TZ1, W, addBush, addCarCol, addCol, addPalm, addTree, balls, box, bx, chacabucoB, cylIn, distToPolyline, flat, group, inPoly, inTownBox, lam, mapFields, mapLabels, mapRects, mapRoads, nameA, nameB, nearRail, nearRuralRoad, overlap, pick, poleIn, poles, railB, railDist, region, rnd, roadLayer, roofs, scene, signIn, sleepers, textTex, trims, walls
   } = ctx;
 
 
@@ -306,6 +306,8 @@ function drawSeg(s){
         const run = (a0, a1, endA, endB) => {
           const sa0 = Math.max(a0, q0), sa1 = Math.min(a1, q1);
           const ca0 = Math.max(a0, c0), ca1 = Math.min(a1, c1);
+          const [mx, mz] = P((sa0 + sa1) / 2, sg * (st.w/2 + swW/2));
+          if (inPoly(mx, mz, TRI_SEMILLERO_POLY)) return;
           if (sa1 > sa0 + .1) swStrip(sg * (st.w/2 + swW/2), swW, sa0, sa1, '#bdb6a8');
           if (ca1 > ca0 + .1){
             curb(sg * (st.w/2 + .06), .12, .112, ca0, ca1, '#cbc5b8');

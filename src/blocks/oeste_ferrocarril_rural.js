@@ -1402,56 +1402,43 @@ const RP26_F = (d, t) => { const [x, z, ux, uz] = RP26_AT(d); return [x + uz * t
 
 // Triángulo verde frente al Semillero Don Enrique (Av. 25 de Mayo / Dr. Brunet / Bv. Ferrocarril NE / RP 20-S — Street View)
 {
-  const T = [[-483.0, -43.0], [-445.0, -43.0], [-450.2, -31.0], [-467.8, 19.6], [-483.0, 12.6]];
-  fillPoly(T, .055, '#749c46');
+  const T = [[-483.0, -43.0], [-446.6, -43.0], [-469.5, 21.4], [-483.0, 14.2]];
+  fillPoly(T, .095, '#749c46');
   plazaRects.push([-486, -46, -442, 23]);   // evita casas y árboles automáticos en el triángulo abierto
 
-  // cordones de hormigón en los 3 frentes pavimentados/ripio (Av. 25 de Mayo, Dr. Brunet y Bv. Ferrocarril NE)
-  const CURB = '#b8b4aa';
+  // cordón continuo de hormigón en los 4 lados del triángulo (sin vereda de cemento)
+  const CURB = '#cbc5b8';
   const cord = (x0, z0, x1, z1) => {
     const dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz), ang = Math.atan2(-dz, dx);
     const cg = group((x0 + x1) / 2, (z0 + z1) / 2, ang);
-    bx(cg, 0, 0, 0, l, .16, .22, CURB);
+    bx(cg, 0, 0, 0, l, .16, .24, CURB);
   };
-  cord(-483.0, -43.0, -483.0, 10.5);        // frente sobre Av. 25 de Mayo
-  cord(-483.0, -43.0, -445.0, -43.0);       // frente norte sobre Dr. Brunet
-  cord(-450.2, -31.0, -467.8, 19.6);        // frente este sobre Bv. Ferrocarril NE
-
-  // zanja en la punta SO junto a la RP 20-S + alcantarilla con muros de ladrillo (Street View s1 / s6)
-  {
-    const x0 = -468.6, z0 = 18.8, x1 = -482.2, z1 = 12.6;
-    const dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz), ang = Math.atan2(-dz, dx);
-    const zg = group((x0 + x1) / 2, (z0 + z1) / 2, ang);
-    flat.ribbon([[x0, z0], [x1, z1]], 2.1, .057, '#5c6e3b');
-    flat.ribbon([[x0, z0], [x1, z1]], 1.0, .059, '#49582e');
-    // cabezales de ladrillo visto de la alcantarilla en el extremo sur (s1)
-    bx(zg, -l * .36, 0, -.95, 3.2, .42, .28, '#9c4e38');
-    bx(zg, -l * .36, .42, -.95, 3.3, .06, .34, '#b5674e');
-    bx(zg, -l * .36, 0, .95, 2.2, .38, .28, '#9c4e38');
-    bx(zg, -l * .36, .04, 0, 2.6, .08, 1.7, '#aba79e');   // solera de hormigón del cruce
+  for (let i = 0; i < T.length; i++) {
+    const [x0, z0] = T[i], [x1, z1] = T[(i + 1) % T.length];
+    cord(x0, z0, x1, z1);
   }
 
-  // 3 arbolitos jóvenes en los bordes (exactamente los de Street View s3 y s5)
-  for (const [tx, tz, sc] of [[-453.2, -18.5, .68], [-481.2, -29.5, .74], [-481.2, -14.5, .64]]) {
+  // 3 arbolitos jóvenes bien adentro de los bordes (exactamente los de Street View s3 y s5)
+  for (const [tx, tz, sc] of [[-456.8, -18.5, .68], [-481.2, -29.5, .74], [-481.2, -14.5, .64]]) {
     addTree(tx, tz, sc, false, ['#7d9a42', '#95a846', '#6b8e3c']);
   }
 
-  // carteles viales, nomencladores de calles y poste alto de hormigón en los bordes (s1..s6)
+  // carteles viales, nomencladores de calles y poste alto de hormigón bien adentro del cordón (nunca sobre la calle)
   const gT = group(0, 0);
   // señal redonda en la punta SE (s1 / s2)
-  poles.add(-465.2, 0, 13.5, .07, 2.2, .07, 0, '#9a9e9f');
-  cylIn(gT, -465.2, 2.15, 13.5, .32, .04, '#d8dad6', Math.PI / 2);
+  poles.add(-467.8, 0, 13.5, .07, 2.2, .07, 0, '#9a9e9f');
+  cylIn(gT, -467.8, 2.15, 13.5, .32, .04, '#d8dad6', Math.PI / 2);
   // poste chico en el borde SE (s2)
-  poles.add(-461.2, 0, 4.5, .07, 1.8, .07, 0, '#9a9e9f');
-  bx(gT, -461.2, 1.65, 4.5, .55, .18, .04, '#cfd2ce');
-  // señal triangular + poste alto de hormigón en el borde NE (s3 / s5)
-  poles.add(-450.4, 0, -25.8, .07, 2.0, .07, 0, '#9a9e9f');
-  bx(gT, -450.4, 1.85, -25.8, .55, .48, .04, '#d4d6d2');
-  poles.add(-448.6, 0, -32.2, .22, 8.8, .22, 0, '#aba9a2');
-  bx(gT, -448.6, 8.2, -32.2, 1.8, .14, .18, '#9a9891');
-  addCol(-448.8, -32.4, -448.4, -32.0);
+  poles.add(-464.5, 0, 4.5, .07, 1.8, .07, 0, '#9a9e9f');
+  bx(gT, -464.5, 1.65, 4.5, .55, .18, .04, '#cfd2ce');
+  // señal triangular + poste alto de hormigón en el borde NE (dentro del pasto, lejos del asfalto)
+  poles.add(-454.5, 0, -25.8, .07, 2.0, .07, 0, '#9a9e9f');
+  bx(gT, -454.5, 1.85, -25.8, .55, .48, .04, '#d4d6d2');
+  poles.add(-452.5, 0, -32.2, .22, 8.8, .22, 0, '#aba9a2');
+  bx(gT, -452.5, 8.2, -32.2, 1.8, .14, .18, '#9a9891');
+  addCol(-452.7, -32.4, -452.3, -32.0);
   // nomenclador de calles en esquina NE (Dr. Brunet / Av. 25 de Mayo, s4) y esquina SO (s6)
-  for (const [nx, nz] of [[-448.8, -40.6], [-481.6, 10.6]]) {
+  for (const [nx, nz] of [[-449.8, -40.8], [-481.4, 11.6]]) {
     poles.add(nx, 0, nz, .06, 2.5, .06, 0, '#3a4248');
     bx(gT, nx, 2.38, nz, .75, .18, .04, '#24346f');
     bx(gT, nx, 2.16, nz, .04, .18, .75, '#24346f');
