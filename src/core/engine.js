@@ -441,8 +441,13 @@ class RoadLayer {
     }
     // Veredas: recortadas limpiamente contra todas las calzadas (incluyendo Bv. Ferrocarril y Chacabuco) y entre sí
     const swCutters = [];
-    const triCut = this._norm([[-483.2, -43.2], [-446.5, -43.2], [-469.6, 21.5], [-483.2, 14.3]]);
-    if (triCut) swCutters.push({ poly: triCut, bb: this._bbox(triCut) });
+    for (const raw of [
+      [[-483.2, -43.2], [-444.0, -43.2], [-469.6, 21.5], [-483.2, 14.3]],   // triángulo verde frente al Semillero
+      [[-434.0, -43.2], [-394.3, -43.2], [-394.3, -29.8]],                   // Plazoleta del Inmigrante (sin vereda encima del pasto)
+    ]) {
+      const c = this._norm(raw);
+      if (c) swCutters.push({ poly: c, bb: this._bbox(c) });
+    }
     for (const sw of this.sidewalks){
       let pieces = [sw.poly];
       const [ax0, az0, ax1, az1] = sw.bb;

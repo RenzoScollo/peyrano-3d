@@ -1353,7 +1353,7 @@ const RP26_F = (d, t) => { const [x, z, ux, uz] = RP26_AT(d); return [x + uz * t
 {
   const P = PLAZA_INM;
   plazaRects.push(bboxOf(P));
-  fillPoly(P, .055, '#5f9140');
+  fillPoly([[-433.3, -43.0], [-394.4, -43.0], [-394.4, -30.2]], .055, '#5f9140');
   const [px, pz] = [-404, -37.3];   // centro de la explanada (extremo ancho, hacia Buenos Aires)
   const ring = []; for (let k = 0; k <= 40; k++){ const a = k / 40 * Math.PI * 2; ring.push([px + Math.cos(a) * 1.9, pz + Math.sin(a) * 1.9]); }
   const disc = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.2, .14, 40), lam({ color: 0xd9d4c9 })); disc.position.set(px, .07, pz); disc.receiveShadow = true; scene.add(disc);
@@ -1415,6 +1415,13 @@ const RP26_F = (d, t) => { const [x, z, ux, uz] = RP26_AT(d); return [x + uz * t
   };
   cord(-446.6, -43.0, -469.5, 21.4);        // frente este sobre Bv. Ferrocarril NE
   cord(-469.5, 21.4, -483.0, 14.2);         // frente SO sobre RP 20-S
+
+  // cordón continuo en el borde de la manzana del ferrocarril / descampado con los arcos (frente a Bv. Ferrocarril NE)
+  const DESC_CURB = [[-462.4, 28.1], [-442.4, -28.3], [-438.1, -31.4], [-433.5, -31.6], [-388.4, -18.0], [-299.7, 12.4], [-284.2, 17.5]];
+  for (let i = 0; i < DESC_CURB.length - 1; i++) {
+    const [x0, z0] = DESC_CURB[i], [x1, z1] = DESC_CURB[i + 1];
+    cord(x0, z0, x1, z1);
+  }
 
   // 3 arbolitos jóvenes bien adentro de los bordes (exactamente los de Street View s3 y s5)
   for (const [tx, tz, sc] of [[-456.8, -18.5, .68], [-481.2, -29.5, .74], [-481.2, -14.5, .64]]) {

@@ -292,7 +292,9 @@ function drawSeg(s){
         ? [[-400.4, -393.1], [-286.9, -279.6]].filter(([g0, g1]) => g1 > sw0 && g0 < sw1)
         : (horiz && s.v === 117)
           ? [[-63.5, -56.0], [56.0, 63.5]].filter(([g0, g1]) => g1 > sw0 && g0 < sw1)
-          : [];
+          : (horiz && s.v === 234 && sg === 1)
+            ? [[-446.6, -433.3]].filter(([g0, g1]) => g1 > sw0 && g0 < sw1)
+            : [];
       const pSw0 = open0 ? perpSw(n0, sg) : 0, pSw1 = open1 ? perpSw(n1, sg) : 0;
       const q0 = sw0 + pSw0, q1 = sw1 - pSw1;
       let c0 = sw0 + (pSw0 ? .12 : 0), c1 = sw1 - (pSw1 ? .12 : 0);
@@ -311,8 +313,8 @@ function drawSeg(s){
             curb(sg * (st.w/2 + .06), .12, .112, ca0, ca1, '#cbc5b8');
             carBlock(oLo, oHi, ca0, ca1);
           }
-          if (endA) curbEnd(a0 + .1, oLo, oHi, .112, '#cbc5b8');
-          if (endB) curbEnd(a1 - .1, oLo, oHi, .112, '#cbc5b8');
+          if (endA && !(horiz && s.v === 234 && sg === 1)) curbEnd(a0 + .1, oLo, oHi, .112, '#cbc5b8');
+          if (endB && !(horiz && s.v === 234 && sg === 1)) curbEnd(a1 - .1, oLo, oHi, .112, '#cbc5b8');
         };
         let cur = sw0, afterGap = false;
         for (const [g0, g1] of swGaps){
