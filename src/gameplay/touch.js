@@ -154,8 +154,7 @@ export function createTouch({ canvas, look, zoom, pause, state }){
     if (s.social) return [['KeyE', 'E', 'tap', 'big']];
     if (s.pen) return [['Space', 'Espacio', 'hold', 'big']];
     if (s.game) return [['Space', 'Saltar', 'hold', 'big'], ['KeyE', 'E', 'tap']];
-    const b = [['Space', 'Saltar', 'hold', 'big'], ['KeyE', 'E<br>Acción', 'tap'], ['run', '🏃<br>Correr', 'run'], ['emo', '😀', 'emo']];
-    if (s.hasRpg) b.splice(1, 0, ['KeyF', '🚀<br>Disparar', 'tap', 'red']);
+    const b = [['Space', s.rag ? 'Levan-<br>tarse' : 'Saltar', 'hold', 'big'], ['KeyF', s.hasRpg ? '🚀<br>Disparar' : '👊<br>Pegar', 'tap', 'red'], ['KeyE', 'E<br>Acción', 'tap'], ['run', '🏃<br>Correr', 'run'], ['KeyG', '😀<br>Gestos', 'tap']];
     return b;
   }
   function topFor(s){
@@ -196,9 +195,6 @@ export function createTouch({ canvas, look, zoom, pause, state }){
     if (kind === 'run' && running) b.classList.add('on');
     return b;
   }
-  for (const [i, em] of ['👋', '🎉', '👉', '👏', '😂'].entries()){
-    const b = makeBtn(['Digit' + (i + 1), em, 'tap']); b.addEventListener('pointerup', () => emoEl.classList.remove('on')); emoEl.appendChild(b);
-  }
 
   // ---------- acostado por software ----------
   let rotKey = '';
@@ -223,7 +219,7 @@ export function createTouch({ canvas, look, zoom, pause, state }){
     checkRot();
     if (!show){ if (key){ releaseAll(); key = ''; joy = null; joyEl.style.display = 'none'; looks.clear(); emoEl.classList.remove('on'); } return; }
     const newMode = s.flying ? 'heli' : s.driving ? 'car' : s.riding ? 'ride' : 'foot';
-    const k = [newMode, s.map, s.racing, s.riding, s.social, s.pen, s.game, s.connected, s.hasRpg].join('|');
+    const k = [newMode, s.map, s.racing, s.riding, s.social, s.pen, s.game, s.connected, s.hasRpg, s.rag].join('|');
     if (k === key) return;
     // cambió lo que estás haciendo: se sueltan las teclas y se arman los botones de nuevo
     releaseAll(); mode = newMode; key = k; applyJoy();

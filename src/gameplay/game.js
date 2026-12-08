@@ -7,7 +7,8 @@ import { createRaces } from './races.js';
 import { createPenales } from './penales.js';
 import { createJuegos } from './juegos.js';
 import { createSocial } from './social.js';
-import { createInventory } from './inventory.js';
+import { createInventory, buildRpgMesh } from './inventory.js';
+import { createEmoteWheel } from './emotes.js';
 import { createTouch, isTouchDevice, viewSize } from './touch.js';
 export function startGame(ctx) {
   const {
@@ -56,9 +57,13 @@ function makePlayer(){
   return { g, legL, legR, armL, armR, shirtMat: shirt };
 }
 const P = makePlayer();
+P.g.rotation.order = 'YXZ';   // backflip: primero hacia dónde mira, después la vuelta
 const pos = new THREE.Vector3(SPAWN[0], 0, SPAWN[1]);
 const vel = new THREE.Vector2();
 let vy = 0, onGround = true, facing = SPAWN[2], phase = 0;
+// vida y stamina a pie (HUD de abajo a la derecha): correr gasta stamina; las piñas, explosiones y atropellos sacan vida
+let plHp = 100, plSt = 100, stTired = false, hpCalmT = 0, ranNow = false;
+let punchT = 9, punchCd = 0, flip = null, emoWheel = null;   // piña (animación y espera), backflip en curso y rueda de gestos (G)
 let landT = -9; const BHOP_MAX = 150 / 3.6;   // bunnyhop: momento del último aterrizaje y tope de 150 km/h
 const bhopHud = document.createElement('div');
 bhopHud.style.cssText = 'position:fixed;left:50%;bottom:70px;transform:translateX(-50%);font:bold 22px Arial,sans-serif;text-shadow:0 2px 4px #000;pointer-events:none;display:none;z-index:20';
@@ -792,10 +797,12 @@ function explodeAt(x, y, z, broadcast = true){
   if (flying && Math.hypot(heli.x - x, heli.z - z) < 5){
     exitHeli(true);
     triggerRagdoll((Math.random() - .5) * 10 + 4, 8.5, (Math.random() - .5) * 10 + 4, 11);
+    hurtPlayer(30);
   } else if (!driving && !flying && !riding && dCam < 10.5 && !(ADMIN.on && ADMIN.noclip)){
     const dx = pos.x - x || 1, dz = pos.z - z || 0, dl = Math.hypot(dx, dz) || 1;
     const f = Math.max(.35, 1 - dCam / 10.5);
     triggerRagdoll((dx / dl) * 14 * f, 7.5 * f + 2, (dz / dl) * 14 * f, 10);
+    hurtPlayer(75 * f);
   }
 }
 
@@ -804,7 +811,13 @@ const matRag = new CANNON.Material('rag');
 world.addContactMaterial(new CANNON.ContactMaterial(matGround, matRag, { friction: .55, restitution: .22 }));
 world.addContactMaterial(new CANNON.ContactMaterial(matRamp, matRag, { friction: .45, restitution: .2 }));
 world.addContactMaterial(new CANNON.ContactMaterial(matChassis, matRag, { friction: .35, restitution: .38 }));
-const rag = { active: false, t: 0, stillT: 0, cd: 0, parts: [], constraints: [], torso: null };
+const rag = { active: false, t: 0, stillT: 0, cd: 0, parts: [], constraints: [], torso: null, landed: false, landT: 0 };
+// vida del jugador a pie: a 0 quedás desmayado en ragdoll y al levantarte volvés con la vida llena
+function hurtPlayer(d, kx = 0, kz = 0){
+  if (d <= 0 || (ADMIN.on && ADMIN.noclip)) return;
+  plHp = Math.max(0, plHp - d); hpCalmT = 6;
+  if (plHp <= 0 && !rag.active && !driving && !flying && !riding) triggerRagdoll(kx * 8, 4.5, kz * 8, 8);
+}
 function endRagdoll(){
   if (!rag.active) return;
   if (rag.torso){
@@ -816,29 +829,33 @@ function endRagdoll(){
     if (world.bodies.includes(pt.body)) world.removeBody(pt.body);
     scene.remove(pt.mesh);
   }
-  rag.parts = []; rag.constraints = []; rag.torso = null; rag.active = false; rag.cd = .7;
-  vel.set(0, 0); vy = 0; onGround = true; P.g.visible = true;
+  rag.parts = []; rag.constraints = []; rag.torso = null; rag.active = false; rag.cd = .7; rag.landed = false; rag.landT = 0;
+  vel.set(0, 0); vy = 0; onGround = true; P.g.visible = true; jumpBuf = 0; flip = null;
+  if (plHp <= 0){ plHp = 100; hpCalmT = 0; }   // te levantás después de desmayarte
   collide();
 }
-function triggerRagdoll(ivx, ivy, ivz, spin = 7){
+// tilt: arranca inclinado hacia atrás ese ángulo (backflip fallido, cayéndote de cabeza a mitad de la vuelta)
+function triggerRagdoll(ivx, ivy, ivz, spin = 7, tilt = 0){
   if (rag.active){
     if (rag.torso){ rag.torso.wakeUp(); rag.torso.velocity.set(ivx, Math.max(3, ivy), ivz); }
-    rag.stillT = 0;
+    rag.stillT = 0; rag.landed = false; rag.landT = 0;
     return;
   }
   closePaintMenu(false);
+  emoWheel?.close();
   P.g.visible = false; bhopHud.style.display = 'none';
-  vel.set(0, 0); vy = 0;
+  vel.set(0, 0); vy = 0; flip = null;
   const sc = 1.8 / 1.875;
   const bx0 = pos.x, by0 = Math.max(pos.y, groundY(pos.x, pos.z, pos.y)) + .08, bz0 = pos.z;
+  const q0 = new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt, facing, 0, 'YXZ')), piv = tilt ? .9 : 0, _o = new THREE.Vector3();
   const M = c => lam({ color: c });
   const shirtM = M(P.shirtMat.color.getHex()), skinM = M(0xe0b08a), pantsM = M(0x2b2f3a), hairM = M(0x3a2616), shoeM = M(0x1f1f1f);
   const mkPart = (w, h, d, mass, lx, ly, lz, mesh) => {
     const body = new CANNON.Body({ mass, material: matRag, linearDamping: .16, angularDamping: .32 });
     body.addShape(new CANNON.Box(new CANNON.Vec3(w * sc / 2, h * sc / 2, d * sc / 2)));
-    const ca = Math.cos(facing), sa = Math.sin(facing);
-    body.position.set(bx0 + lx * sc * ca + lz * sc * sa, by0 + ly * sc, bz0 - lx * sc * sa + lz * sc * ca);
-    body.quaternion.setFromAxisAngle(Y_AXIS, facing);
+    _o.set(lx * sc, ly * sc - piv, lz * sc).applyQuaternion(q0);
+    body.position.set(bx0 + _o.x, by0 + piv + _o.y, bz0 + _o.z);
+    body.quaternion.set(q0.x, q0.y, q0.z, q0.w);
     body.velocity.set(ivx + (Math.random() - .5) * 1.4, ivy + (Math.random() - .5) * 1.2, ivz + (Math.random() - .5) * 1.4);
     body.angularVelocity.set((Math.random() - .5) * spin, (Math.random() - .5) * spin, (Math.random() - .5) * spin);
     body.kind = 'rag';
@@ -886,7 +903,7 @@ function triggerRagdoll(ivx, ivy, ivz, spin = 7){
   join(torso, [ .32, .30, 0], armR, [0, .32, 0]);
   join(torso, [-.13, -.35, 0], legL, [0, .36, 0]);
   join(torso, [ .13, -.35, 0], legR, [0, .36, 0]);
-  rag.torso = torso; rag.active = true; rag.t = 0; rag.stillT = 0;
+  rag.torso = torso; rag.active = true; rag.t = 0; rag.stillT = 0; rag.landed = false; rag.landT = 0;
   audio.playCrash(Math.min(.9, Math.hypot(ivx, ivz) / 22 + .25), false);
   camShake = Math.min(1.2, camShake + .55);
 }
@@ -899,9 +916,15 @@ function updateRagdoll(dt){
   }
   const tp = rag.torso.position;
   pos.set(tp.x, Math.max(0, tp.y - .7), tp.z);
+  // sigue en ragdoll hasta tocar el piso (o un techo / un auto) y, desde ahí, a los 3 s te podés levantar con Espacio
   const spd = rag.torso.velocity.length();
-  rag.stillT = (spd < 1.15 && rag.t > 1.0) ? rag.stillT + dt : 0;
-  if (rag.stillT > .8 || rag.t > 3.8 || (keys.Space && rag.t > 1.0)) endRagdoll();
+  if (!rag.landed){
+    const near = tp.y - groundY(tp.x, tp.z, tp.y + .5) < .75;
+    rag.stillT = (spd < 1.2 && rag.t > .5) ? rag.stillT + dt : 0;
+    if ((near && rag.t > .15) || rag.stillT > .3) rag.landed = true;
+  } else rag.landT += dt;
+  if (rag.landed && rag.landT >= 3 && keys.Space) endRagdoll();
+  else if (tp.y < -60 || rag.t > 40) endRagdoll();   // por si cayó fuera del mundo o quedó trabado
 }
 
 // Daño: choques de más de 10 km/h, caídas fuertes y vuelcos. La chapa se va oscureciendo; a 0 el auto queda roto.
@@ -1205,8 +1228,11 @@ const mp = createMultiplayer({
     if (riding) return { mode: 'pass', hostId: riding.peerId, seat: riding.seat, carKey: riding.carKey || '', x: pos.x, y: pos.y, z: pos.z, vx: vel.x, vy: 0, vz: vel.y, facing, speed: vel.length(), onGround: false };
     if (flying) return { mode: 'heli', vehColor: '#' + HELI.bodyMat.color.getHexString(), x: HELI.g.position.x, y: HELI.g.position.y, z: HELI.g.position.z, vx: heliBody.velocity.x, vy: heliBody.velocity.y, vz: heliBody.velocity.z, q: HELI.g.quaternion, facing: heli.h, speed: heli.speed, rpm: heli.rpm, onGround: heli.grounded };
     if (driving && cur) return { mode: 'car', carKey: cur.key, vehColor: '#' + CAR.bodyMat.color.getHexString(), x: CAR.g.position.x, y: CAR.g.position.y, z: CAR.g.position.z, vx: chassis.velocity.x, vy: chassis.velocity.y, vz: chassis.velocity.z, q: CAR.g.quaternion, facing: car.h, speed: car.speed, steer: car.steer, turbo: car.turbo, onGround: true };
-    return { mode: 'foot', x: pos.x, y: pos.y, z: pos.z, vx: vel.x, vy, vz: vel.y, facing, speed: vel.length(), onGround };
+    return { mode: 'foot', x: pos.x, y: pos.y, z: pos.z, vx: vel.x, vy, vz: vel.y, facing, speed: vel.length(), onGround, weapon: inv?.hasRpg ? 'rpg' : '' };
   },
+  makeWeapon: kind => kind === 'rpg' ? buildRpgMesh(THREE, lam).g : null,   // el arma que tienen en la mano los demás
+  onPunch: (id, e) => onPunched(id, e),
+  onRemoteRocket: (x, y, z, vx, vy, vz) => inv?.remoteRocket(x, y, z, vx, vy, vz),
   onRemoteExplode: (x, y, z) => explodeAt(x, y, z, false),
   onRace: (e, id) => races?.onNet(e, id),
   onPen: (e, id) => pen?.onNet(e, id),
@@ -1392,6 +1418,7 @@ applyOpts(false);
 addEventListener('pointerdown', () => audio.unlock(), { passive: true });
 addEventListener('keydown', () => audio.unlock(), { passive: true });
 document.addEventListener('pointerlockchange', () => {
+  if (document.pointerLockElement !== canvas && emoWheel?.isOpen && !isTouchDevice()) emoWheel.close();
   if (document.pointerLockElement !== canvas && GS === 'play'){ if (skipPause) skipPause = false; else if (!vehMenuOpen && !paintOpen && !inv?.modalOpen && !mp.chatOpen) openPause(); }
 });
 // ---- Selector flotante de pintura / tuneo de color de vehículos (tecla C al manejar o volar) ----
@@ -1454,12 +1481,24 @@ addEventListener('keydown', e => {
   if (paintOpen){ if (e.code === 'Escape' || (e.code === 'KeyC' && !e.repeat)){ e.preventDefault(); closePaintMenu(true); } return; }
   if (vehMenuOpen){ if (e.code === 'Escape') closeVehMenu(); return; }
   if (inv?.modalOpen){ if (e.code === 'Escape' || (e.code === 'KeyI' && !e.repeat)){ e.preventDefault(); inv.closeModal(true); } return; }
+  // rueda de gestos abierta: números 1-6 eligen, G elige el marcado (o cierra), Esc cierra; WASD sigue moviendo
+  if (emoWheel?.isOpen){
+    const d = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
+    if (e.code === 'Escape'){ e.preventDefault(); emoWheel.close(); return; }
+    if (d && !e.repeat){ e.preventDefault(); emoWheel.pickNum(+d[1]); return; }
+    if (e.code === 'KeyG'){ e.preventDefault(); if (!e.repeat) emoWheel.confirm(); return; }
+  }
   if (e.code === 'Escape' && document.pointerLockElement !== canvas){ openPause(); return; }
   if (e.code === 'KeyT' && !e.repeat && mp.connected){ e.preventDefault(); mp.openChat(); return; }
   if (e.code === 'KeyC' && !e.repeat && (driving || flying) && !races?.racing){ e.preventDefault(); openPaintMenu(); return; }
   if (e.code === 'KeyI' && !e.repeat && !bigOpen){ e.preventDefault(); inv?.toggleModal(); return; }
   if ((e.code === 'Tab' || e.code === 'KeyX') && !e.repeat && !bigOpen){ e.preventDefault(); inv?.quickToggle(); return; }
-  if (e.code === 'KeyF' && !e.repeat && !driving && !flying && !riding && inv?.hasRpg){ inv.fire(); return; }
+  if (e.code === 'KeyF' && !e.repeat && !driving && !flying && !riding && inv?.use()) return;   // piña o disparo
+  // G: rueda de gestos (a pie)
+  if (e.code === 'KeyG' && !e.repeat && !bigOpen && canEmote()){ e.preventDefault(); emoWheel?.open(); return; }
+  // 1 a 5: lugares del inventario (el mismo número otra vez o 0: puños)
+  { const d = /^Digit([0-5])$/.exec(e.code);
+    if (d && !e.repeat && !bigOpen && !races?.inCircle && !races?.editor?.on){ if (+d[1] === 0) inv?.selectFists(); else inv?.select(+d[1] - 1); } }
   keys[e.code] = true; if (e.code === 'KeyM') toggleBig();
   if (e.code === 'KeyQ' && !e.repeat){ if (juegos?.playing) juegos.quit(); else if (social?.keyQ()) {} else if (pen?.playing) pen.quit(); }
   if (e.code === 'KeyE' && !e.repeat){
@@ -1468,8 +1507,7 @@ addEventListener('keydown', e => {
     else if (pen?.playing || pen?.tryStart()) {}
     else if (!toggleComuna()) toggleVehicle();
   }
-  // gestos a pie (1 saludar · 2 festejar · 3 señalar · 4 aplaudir · 5 reírse) y bocina que escuchan todos
-  if (/^Digit[1-5]$/.test(e.code) && !e.repeat && !bigOpen && !driving && !flying && !riding && !rag.active && !races?.inCircle) social?.emote(+e.code[5]);
+  // bocina que escuchan todos
   if (e.code === 'KeyH' && !e.repeat && driving && cur && !car.broken) mp.broadcastSfx?.('horn', pos.x, pos.z);
   if (e.code === 'Space'){ e.preventDefault(); if (!e.repeat) jumpBuf = .18; } });
 addEventListener('keyup', e => { keys[e.code] = false; });
@@ -1478,12 +1516,14 @@ let jumpBuf = 0;
 let dragging = false;
 canvas.addEventListener('mousedown', e => {
   dragging = true;
-  if (e.button === 0 && GS === 'play' && !vehMenuOpen && !paintOpen && !inv?.modalOpen && !mp.chatOpen && !bigOpen && document.pointerLockElement === canvas && inv?.hasRpg) inv.fire();
+  if (e.button === 0 && emoWheel?.isOpen){ emoWheel.confirm(); return; }
+  if (e.button === 0 && GS === 'play' && !vehMenuOpen && !paintOpen && !inv?.modalOpen && !mp.chatOpen && !bigOpen && document.pointerLockElement === canvas && !driving && !flying && !riding) inv?.use();
 });
 addEventListener('mouseup', () => { dragging = false; });
 const lockMouse = () => { if (isTouchDevice()) return; try { const p = canvas.requestPointerLock?.(); p?.catch?.(() => {}); } catch (e) {} };
 canvas.addEventListener('click', () => { if (GS === 'play' && !vehMenuOpen && !paintOpen && !inv?.modalOpen && !mp.chatOpen && document.pointerLockElement !== canvas) lockMouse(); });
 addEventListener('mousemove', e => {
+  if (emoWheel?.isOpen && document.pointerLockElement === canvas){ emoWheel.move(e.movementX, e.movementY); return; }   // la rueda usa el mouse
   if (GS === 'play' && !vehMenuOpen && !paintOpen && !inv?.modalOpen && !mp.chatOpen && (document.pointerLockElement === canvas || dragging)){
     const k = .0025 * OPT.sens;
     yaw -= e.movementX * k; lastMouse = performance.now() / 1000;
@@ -1501,16 +1541,58 @@ addEventListener('resize', () => { const [w, h] = viewSize(); camera.aspect = w 
 
 const lerpAngle = (a, b, t) => { let d = ((b - a + Math.PI) % (Math.PI*2) + Math.PI*2) % (Math.PI*2) - Math.PI; return a + d * t; };
 
+// ---- piñas entre jugadores, gestos y backflip ----
+const canEmote = () => GS === 'play' && !driving && !flying && !riding && !rag.active && !races?.inCircle && !vehMenuOpen && !paintOpen && !mp.chatOpen;
+function doPunch(){
+  if (punchCd > 0 || rag.active || flip) return false;
+  punchCd = .45; punchT = 0;
+  facing = Math.atan2(-Math.sin(yaw), -Math.cos(yaw));   // pega para donde mira la cámara
+  const fx = Math.sin(facing), fz = Math.cos(facing);
+  let best = null, bd = 1.9;
+  for (const rm of mp.getRemoteMarkers()){
+    if (rm.mode !== 'foot' && rm.mode !== 'rag') continue;
+    const dx = rm.x - pos.x, dz = rm.z - pos.z, d = Math.hypot(dx, dz);
+    if (d > bd || Math.abs((rm.y || 0) - pos.y) > 1.4) continue;
+    if (d > .3 && (dx * fx + dz * fz) / d < .35) continue;   // tiene que estar adelante
+    best = rm; bd = d;
+  }
+  mp.sendPunch?.(best ? best.id : '', fx, fz);
+  if (best){ audio.playBump(.5, false); camShake = Math.min(1, camShake + .12); }
+  return true;
+}
+// me pegó otro jugador: me saca vida y me empuja (si me deja en 0, caigo desmayado)
+function onPunched(fromId, e){
+  if (driving || flying || riding || GS !== 'play') return;
+  const dx = +e.dx || 0, dz = +e.dz || 0;
+  audio.playBump(.6, false); camShake = Math.min(1.2, camShake + .35);
+  if (rag.active){ if (rag.torso){ rag.torso.wakeUp(); rag.torso.velocity.x += dx * 4; rag.torso.velocity.z += dz * 4; rag.torso.velocity.y += 2; } return; }
+  hurtPlayer(12, dx, dz);
+  if (!rag.active){ vel.x += dx * 5.5; vel.y += dz * 5.5; vy = Math.max(vy, 3.2); onGround = false; flip = null; }
+}
+function startBackflip(){
+  if (!onGround || footLock || sitting || juegos?.playing || pen?.playing || social?.busy) return false;
+  vy = 7.6; onGround = false;
+  flip = { t: 0, fail: Math.random() < .5, failAt: .35 + Math.random() * .25 };   // 50 % sale bien, 50 % caés en ragdoll a mitad de la vuelta
+  audio.playJump();
+  return true;
+}
+function doEmote(k){
+  if (!canEmote()) return;
+  if (k === 6 && !startBackflip()) return;
+  social?.emote(k);
+}
+
 function updateFoot(dt){
   const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
   const mz = footLock ? 0 : (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
   const mx = footLock ? 0 : (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
   let dx = fx * mz + rx * mx, dz = fz * mz + rz * mx; const l = Math.hypot(dx, dz);
-  const run = keys.ShiftLeft || keys.ShiftRight, fly = ADMIN.on && ADMIN.fly;
+  const run = (keys.ShiftLeft || keys.ShiftRight) && (ADMIN.on || !stTired), fly = ADMIN.on && ADMIN.fly;   // sin stamina no se puede correr
   const sp = ADMIN.on ? ADMIN.speed * (run ? 3 : 1) : (run ? 11 : 4.5) * footMult;
   let tx = 0, tz = 0;
-  if (l > 0){ dx /= l; dz /= l; tx = dx * sp; tz = dz * sp; facing = lerpAngle(facing, Math.atan2(dx, dz), 1 - Math.exp(-12 * dt)); }
-  if (isFirstPerson() || inv?.hasRpg){ facing = lerpAngle(facing, yaw + Math.PI, 1 - Math.exp(-16 * dt)); }
+  if (run && l > 0) ranNow = true;
+  if (l > 0){ dx /= l; dz /= l; tx = dx * sp; tz = dz * sp; if (!flip) facing = lerpAngle(facing, Math.atan2(dx, dz), 1 - Math.exp(-12 * dt)); }
+  if ((isFirstPerson() || inv?.hasRpg) && !flip){ facing = lerpAngle(facing, yaw + Math.PI, 1 - Math.exp(-16 * dt)); }
   // BUNNYHOP: en el aire se conserva la velocidad (las teclas solo doblan la dirección); si saltás apenas tocás el piso
   // (o dejás apretado Espacio) no frena y cada salto suma un 10 %, hasta 150 km/h. Si no saltás enseguida, frena normal.
   const now = performance.now() / 1000, hs = Math.hypot(vel.x, vel.y);
@@ -1556,6 +1638,8 @@ function updateFoot(dt){
       if (pos.y <= gy){ if (!onGround){ landT = now; if (vy < -4) audio.playBump(Math.min(.55, -vy / 16), false); } pos.y = gy; vy = 0; onGround = true; }
       else onGround = false;
     }
+    // caída larga (tirarte del helicóptero, de un techo alto...): pasás a ragdoll en el aire y seguís así hasta tocar el piso
+    if (!onGround && vy < -14 && !flip && !(ADMIN.on && ADMIN.noclip)){ triggerRagdoll(vel.x, vy, vel.y, 4); return; }
   }
   { const v = Math.hypot(vel.x, vel.y) * 3.6;   // velocímetro del bunnyhop
     if (v > 45 && !fly){ bhopHud.style.display = 'block'; bhopHud.textContent = `🐇 ${Math.round(v)} km/h`; bhopHud.style.color = `hsl(${Math.max(0, 120 - v * .8)}, 90%, 60%)`; }
@@ -1572,6 +1656,22 @@ function updateFoot(dt){
   P.g.position.set(pos.x, pos.y + (onGround ? Math.abs(Math.cos(phase)) * amp * .08 : 0), pos.z);
   P.g.rotation.set(0, facing, 0);   // también endereza al personaje si quedó inclinado (arquero tirándose en los penales)
   if (sitting && speed < .5){ P.legL.rotation.x = P.legR.rotation.x = -1.45; P.armL.rotation.x = P.armR.rotation.x = -.5; P.g.position.y = pos.y - .36; }   // ronda de mate / truco
+  // piña: el brazo derecho sale derecho para adelante y vuelve
+  if (punchT < .32){ const k = Math.sin(Math.min(1, punchT / .32) * Math.PI); P.armR.rotation.x = -1.6 * k; P.armL.rotation.x = -.55 * k; }
+  // backflip: vuelta para atrás girando alrededor de la cintura; si sale mal, a mitad de la vuelta caés en ragdoll
+  if (flip){
+    flip.t += dt;
+    const pr = flip.t / .72, th = -2 * Math.PI * Math.min(1, pr);
+    if (flip.fail && pr >= flip.failAt){ const fvx = vel.x, fvz = vel.y, fvy = vy; flip = null; triggerRagdoll(fvx, Math.max(1.5, fvy), fvz, 5, th); return; }
+    if (pr >= 1 || (onGround && flip.t > .2)) flip = null;
+    else {
+      const cy = .9, sn = Math.sin(th);
+      P.g.rotation.x = th;
+      P.g.position.x -= cy * sn * Math.sin(facing); P.g.position.z -= cy * sn * Math.cos(facing);
+      P.g.position.y += cy - cy * Math.cos(th);
+      P.armL.rotation.x = P.armR.rotation.x = -2.8; P.legL.rotation.x = P.legR.rotation.x = -.9;
+    }
+  }
 
   // Atropello → ragdoll al ser chocado a pie por un vehículo en movimiento (propio o de otro jugador)
   if (rag.cd <= 0 && !(ADMIN.on && ADMIN.noclip)){
@@ -1582,6 +1682,7 @@ function updateFoot(dt){
       for (const k of [-o, 0, o]){
         if (Math.hypot(pos.x - (s.x + Math.sin(s.h) * k), pos.z - (s.z + Math.cos(s.h) * k)) < 1.45){
           triggerRagdoll(s.vx * 1.15, 4.2 + Math.min(5.5, v * .22), s.vz * 1.15, 9);
+          hurtPlayer(Math.min(70, v * 2.6));
           return;
         }
       }
@@ -1591,6 +1692,7 @@ function updateFoot(dt){
       if (v < 4.5 || Math.abs(pos.y - rv.pos.y) > 2.2) continue;
       if (Math.hypot(pos.x - rv.pos.x, pos.z - rv.pos.z) < rv.rad + .9){
         triggerRagdoll(rv.vx * 1.15, 4.6 + Math.min(6, v * .22), rv.vz * 1.15, 10);
+        hurtPlayer(Math.min(70, v * 2.6));
         return;
       }
     }
@@ -1625,11 +1727,17 @@ function update(dt){
     }
   }
   rag.cd = Math.max(0, rag.cd - dt);
+  punchT += dt; punchCd = Math.max(0, punchCd - dt);
+  ranNow = false;
   if (rag.active) updateRagdoll(dt);
   else if (driving || flying || riding) bhopHud.style.display = 'none';
   else if (pen?.controls()) pen.foot(dt, keys);
   else updateFoot(dt);
   social?.applyLocal(P, dt, !driving && !flying && !riding && !rag.active);
+  // stamina (correr gasta, ~5 s a full; si llegás a 0 no corrés hasta recuperar un 35 %) y vida (se recupera sola si no te pegan por 6 s)
+  if (ranNow && !ADMIN.on){ plSt = Math.max(0, plSt - 20 * dt); if (plSt <= 0) stTired = true; }
+  else { plSt = Math.min(100, plSt + (stTired ? 14 : 24) * dt); if (stTired && plSt >= 35) stTired = false; }
+  if (hpCalmT > 0) hpCalmT -= dt; else if (plHp > 0 && plHp < 100 && !rag.active) plHp = Math.min(100, plHp + 5 * dt);
   inv?.update(dt);
   updateFx(dt);
   const footPrompt = () => {
@@ -1650,7 +1758,7 @@ function update(dt){
   };
   const rideSeats = riding && ridePeer ? mp.countSeats(ridePeer.id, ridePeer.mode, ridePeer.carKey) : null;
   promptEl.textContent = rag.active
-    ? (rag.t > 1.0 ? 'Espacio para levantarte' : '')
+    ? (!rag.landed ? '' : rag.landT >= 3 ? 'Espacio para levantarte' : `Podés levantarte en ${Math.ceil(3 - rag.landT)}...`)
     : riding && ridePeer
     ? `Acompañante de ${ridePeer.name} en ${riding.label} (${rideSeats.occupied}/${rideSeats.max}) · E para bajar`
     : flying
@@ -2148,7 +2256,7 @@ const ADMIN = { on: false, fly: true, noclip: true, inf: true, speed: 25 };
 let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () => {};
 {
   const el = document.createElement('div');
-  el.style.cssText = 'position:fixed;right:12px;top:12px;width:255px;background:rgba(20,24,30,.92);color:#fff;font:13px system-ui,sans-serif;border:2px solid #f2c21b;border-radius:10px;padding:10px 12px;display:none;z-index:20;line-height:1.7';
+  el.style.cssText = 'position:fixed;right:12px;top:228px;max-height:calc(100% - 240px);overflow-y:auto;width:255px;background:rgba(20,24,30,.92);color:#fff;font:13px system-ui,sans-serif;border:2px solid #f2c21b;border-radius:10px;padding:10px 12px;display:none;z-index:20;line-height:1.7';
   const places = () => [
     ['Mástil (Plaza Colón)', MX, MZ + 12],
     ['Playón Shell (autos)', 60, -606],
@@ -2171,7 +2279,7 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
       <button id="adNight" style="padding:1px 5px;font-size:11px">Noche</button>
     </span><br>
     <select id="adTp" style="width:100%;margin:4px 0"></select>
-    <button id="adGo" style="width:49%">Ir</button> <button id="adVeh" style="width:49%;background:#f2c21b;color:#141b24;border:1px solid #f2c21b;font-weight:700;cursor:pointer;border-radius:4px">🚗 Vehículos [G]</button>
+    <button id="adGo" style="width:49%">Ir</button> <button id="adVeh" style="width:49%;background:#f2c21b;color:#141b24;border:1px solid #f2c21b;font-weight:700;cursor:pointer;border-radius:4px">🚗 Vehículos [B]</button>
     <button id="adFix" style="width:100%;margin-top:4px">🔧 Reparar vehículos</button>
     <button id="adClearVeh" style="width:100%;margin-top:4px;background:#7f2320;color:#fff;border:1px solid #c94642;border-radius:4px;cursor:pointer;padding:2px 6px">🗑 Borrar todos los vehículos</button>
     <div id="adPos" style="font:11px monospace;opacity:.85;margin-top:6px;white-space:pre"></div>
@@ -2179,7 +2287,7 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
   document.body.appendChild(el);
   const $ = id => el.querySelector('#' + id);
 
-  // ---- Menú de vehículos del Modo Admin (tecla G o botón "Vehículos") ----
+  // ---- Menú de vehículos del Modo Admin (tecla B o botón "Vehículos") ----
   const VEHICLES = [
     // un renglón por cada auto (Kangoo, Renault 12, Supra, Ranger), spawneable bajo demanda
     ...Object.entries(CAR_DEFS).map(([key, def]) => ({
@@ -2376,7 +2484,7 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
     if (e.code === 'Backquote' || e.code === 'F2'){ e.preventDefault(); toggle(); }
     if (!ADMIN.on) return;
-    if (e.code === 'KeyG' && !e.repeat){ e.preventDefault(); if (vehMenuOpen) closeVehMenu(true); else openVehMenu(); return; }
+    if (e.code === 'KeyB' && !e.repeat){ e.preventDefault(); if (vehMenuOpen) closeVehMenu(true); else openVehMenu(); return; }   // la G es la rueda de gestos
     if (e.code === 'KeyV'){ ADMIN.fly = !ADMIN.fly; if (!ADMIN.fly) vy = 0; sync(); }
     if (e.code === 'KeyN'){ ADMIN.noclip = !ADMIN.noclip; sync(); }
   });
@@ -3066,6 +3174,10 @@ inv = createInventory({
     onModalOpen: () => { for (const k in keys) keys[k] = false; if (document.pointerLockElement) { skipPause = true; document.exitPointerLock?.(); } },
     onModalClose: () => { if (GS === 'play') lockMouse(); },
     faceToward: (dx, dz) => { facing = Math.atan2(dx, dz); },
+    showHud: () => GS === 'play' && !driving && !flying && !riding,
+    vitals: () => ({ hp: plHp, st: plSt, tired: stTired }),
+    punch: () => doPunch(),
+    sendRocket: (x, y, z, vx, vy, vz) => mp.sendRocket?.(x, y, z, vx, vy, vz),
     playRocket: () => audio.playRocket(),
     emitSmoke,
     explodeAt,
@@ -3085,6 +3197,9 @@ inv = createInventory({
   },
 });
 
+// rueda de gestos (G)
+emoWheel = createEmoteWheel({ onPick: k => doEmote(k) });
+
 // celular / tablet: joystick, cámara con el dedo y botones (simulan las mismas teclas)
 const touch = isTouchDevice() ? createTouch({
   canvas: renderer.domElement,
@@ -3096,7 +3211,7 @@ const touch = isTouchDevice() ? createTouch({
   },
   zoom: f => { if (GS === 'play') dist = Math.min((flying || (riding && riding.mode === 'heli')) ? 26 : 15, Math.max(.8, dist * f)); },
   pause: openPause,
-  state: () => ({ gs: GS, driving, flying, riding: !!riding, game: !!(juegos?.playing || pen?.playing), pen: !!pen?.playing, social: !!social?.busy, racing: !!races?.racing, connected: !!mp.connected, map: bigOpen, menu: vehMenuOpen || paintOpen || !!inv?.modalOpen || !!mp.chatOpen, hasRpg: !!inv?.hasRpg }),
+  state: () => ({ gs: GS, driving, flying, riding: !!riding, game: !!(juegos?.playing || pen?.playing), pen: !!pen?.playing, social: !!social?.busy, racing: !!races?.racing, connected: !!mp.connected, map: bigOpen, menu: vehMenuOpen || paintOpen || !!inv?.modalOpen || !!mp.chatOpen, hasRpg: !!inv?.hasRpg, wheel: !!emoWheel?.isOpen, rag: rag.active }),
 }) : null;
 
 /* =========================================================

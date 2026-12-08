@@ -16,7 +16,7 @@ const ICE_SERVERS = [
 const SHIRT_COLORS = ['#2f6fb5', '#d9483b', '#2e9a55', '#e6a817', '#8b5cf6', '#ec4899'];
 
 // ---- Gestos (teclas 1–5 a pie): animación de los brazos y globito con emoji arriba de la cabeza ----
-export const EMOTES = { 1: ['👋', 'saluda'], 2: ['🎉', 'festeja'], 3: ['👉', 'señala'], 4: ['👏', 'aplaude'], 5: ['😂', 'se ríe'] };
+export const EMOTES = { 1: ['👋', 'saluda', 'Saludo'], 2: ['🎉', 'festeja', 'Festejo'], 3: ['👉', 'señala', 'Señalar'], 4: ['👏', 'aplaude', 'Aplauso'], 5: ['😂', 'se ríe', 'Risa'], 6: ['🤸', 'hace un backflip', 'Backflip'] };
 // pisa la animación de caminar mientras dura el gesto (t = segundos desde que empezó)
 export function applyEmote(av, k, t, g = av.g){
   const s = Math.sin(t * 9);
@@ -25,6 +25,7 @@ export function applyEmote(av, k, t, g = av.g){
   else if (k == 3){ av.armR.rotation.x = -1.55; av.armR.rotation.z = 0; }
   else if (k == 4){ const cl = .12 + .36 * (.5 + .5 * Math.sin(t * 14)); av.armL.rotation.x = av.armR.rotation.x = -1.42; av.armL.rotation.y = cl; av.armR.rotation.y = -cl; av.armL.rotation.z = av.armR.rotation.z = 0; }
   else if (k == 5){ av.armL.rotation.x = av.armR.rotation.x = -.6; if (g) g.rotation.z = Math.sin(t * 14) * .08; }
+  else if (k == 6 && t < .75){ av.armL.rotation.x = av.armR.rotation.x = -2.8; av.legL.rotation.x = av.legR.rotation.x = -.9; }   // backflip: brazos arriba y rodillas encogidas
 }
 export function resetEmote(av){ av.armL.rotation.y = av.armR.rotation.y = 0; av.armL.rotation.z = av.armR.rotation.z = 0; }
 export function makeBubble(THREE, scene){
@@ -46,6 +47,7 @@ export function createMultiplayer(env) {
     getLocalState, onRemoteTime, getLocalTime, onStatusChange, onChatLock,
     onRemoteHit, onRemoteExplode, onRace, onPen, onJuego, isGhost, ghostLook, audio,
     getParked, parkedGhost,
+    makeWeapon, onPunch, onRemoteRocket,   // arma en la mano de los demás, piñas y cohetes que tiran los otros
   } = env;
 
   let trysteroMod = null;
@@ -93,6 +95,7 @@ export function createMultiplayer(env) {
     for (const L of [legL, legR]) { part(.21, .7, .23, pants, 0, -.35, 0, L); part(.22, .1, .32, shoe, 0, -.75, .04, L); }
     const armL = limb(-.33, 1.4), armR = limb(.33, 1.4);
     for (const A of [armL, armR]) { part(.14, .55, .17, shirt, 0, -.27, 0, A); part(.13, .14, .14, skin, 0, -.62, 0, A); }
+    g.rotation.order = 'YXZ';   // para el backflip: primero hacia dónde mira, después la vuelta
     g.scale.setScalar(1.8 / 1.875);   // misma altura proporcional de 1,80 m contando el pelo
     scene.add(g);
     return { g, legL, legR, armL, armR, shirtMat: shirt };
@@ -478,6 +481,7 @@ export function createMultiplayer(env) {
         p.turbo = !!d.tb;
         p.rpm = d.r || 0;
         p.onGround = d.g !== 0;
+        p.weapon = d.w || '';
         if (!p.hasState) {
           p.pos.copy(p.tgtPos);
           p.prevPos.copy(p.tgtPos);
@@ -516,6 +520,12 @@ export function createMultiplayer(env) {
           onPen?.(e, id);
         } else if (e.t === 'jg' || e.t === 'so') {
           onJuego?.(e, id);
+        } else if (e.t === 'pch') {
+          // piña: todos ven el brazo; si me la pegaron a mí, el juego me saca vida y me empuja
+          p.punchT = 0;
+          if (e.to && e.to === selfId) onPunch?.(id, e);
+        } else if (e.t === 'rk' && Array.isArray(e.p) && Array.isArray(e.v)) {
+          onRemoteRocket?.(+e.p[0] || 0, +e.p[1] || 0, +e.p[2] || 0, +e.v[0] || 0, +e.v[1] || 0, +e.v[2] || 0);
         } else if (e.t === 'emo' && EMOTES[e.k]) {
           p.emo = e.k; p.emoT = 0;
           if (!p.bubble) p.bubble = makeBubble(THREE, scene);
@@ -654,6 +664,7 @@ export function createMultiplayer(env) {
       tb: s.turbo ? 1 : 0,
       r: +(s.rpm || 0).toFixed(2),
       g: s.onGround ? 1 : 0,
+      ...(s.weapon ? { w: s.weapon } : {}),
     });
   }
 
@@ -714,6 +725,7 @@ export function createMultiplayer(env) {
         p.tag.sp.position.set(bx, by + baseH + (p.seat || 1) * .62, bz);
       } else if (p.mode === 'rag') {
         p.avatar.g.visible = true;
+        if (p.rpg) p.rpg.visible = false;
         p.avatar.g.position.set(p.pos.x, p.pos.y, p.pos.z);
         p.avatar.g.quaternion.copy(p.q);
         p.avatar.legL.rotation.x = .9; p.avatar.legR.rotation.x = -.7;
@@ -733,7 +745,22 @@ export function createMultiplayer(env) {
         p.avatar.g.rotation.z = p.lean || 0;   // penales: el arquero tirándose
         if (p.armsUp) p.avatar.armL.rotation.x = p.avatar.armR.rotation.x = -2.9;
         if (p.sit && Math.abs(p.speed) < .5){ p.avatar.legL.rotation.x = p.avatar.legR.rotation.x = -1.45; p.avatar.armL.rotation.x = p.avatar.armR.rotation.x = -.5; p.avatar.g.position.y = p.pos.y - .36; }   // ronda de mate / truco: sentado
+        // arma en la mano (lanzacohetes al hombro)
+        if (p.weapon === 'rpg' && !p.sit && !p.emo) {
+          if (!p.rpg && makeWeapon) { p.rpg = makeWeapon('rpg'); if (p.rpg) p.avatar.g.add(p.rpg); }
+          if (p.rpg) p.rpg.visible = true;
+          p.avatar.armR.rotation.x = -1.35;
+        } else if (p.rpg) p.rpg.visible = false;
+        // piña
+        if (p.punchT != null && p.punchT < .32) { p.punchT += dt; p.avatar.armR.rotation.x = -1.6 * Math.sin(Math.min(1, p.punchT / .32) * Math.PI); }
         if (p.emo){ p.emoT += dt; if (p.emoT < 2.6) applyEmote(p.avatar, p.emo, p.emoT); else { p.emo = 0; resetEmote(p.avatar); } }
+        // backflip: vuelta para atrás girando alrededor de la cintura
+        if (p.emo == 6 && p.emoT < .72) {
+          const th = -2 * Math.PI * (p.emoT / .72), cy = .9, sn = Math.sin(th);
+          p.avatar.g.rotation.x = th;
+          p.avatar.g.position.x -= cy * sn * Math.sin(p.facing); p.avatar.g.position.z -= cy * sn * Math.cos(p.facing);
+          p.avatar.g.position.y += cy - cy * Math.cos(th);
+        }
         p.tag.sp.position.set(p.pos.x, p.pos.y + 2.35, p.pos.z);
       } else if (p.veh) {
         p.veh.g.position.copy(p.pos);
@@ -781,7 +808,7 @@ export function createMultiplayer(env) {
     const out = [];
     for (const p of peers.values()) {
       if (!p.hasState || (forMap && p.hidden)) continue;
-      out.push({ id: p.id, x: p.pos.x, z: p.pos.z, name: p.name, color: p.color, mode: p.mode });
+      out.push({ id: p.id, x: p.pos.x, y: p.pos.y, z: p.pos.z, name: p.name, color: p.color, mode: p.mode });
     }
     return out;
   }
@@ -811,6 +838,8 @@ export function createMultiplayer(env) {
     setPeerHidden: (id, on) => { const p = peers.get(id); if (p) p.hidden = !!on; },
     unhideAll: () => { for (const p of peers.values()) p.hidden = false; },
     sendEmote: k => { if (connected && sendEvt) sendEvt({ t: 'emo', k }); },
+    sendPunch: (to, dx, dz) => { if (connected && sendEvt) sendEvt({ t: 'pch', to: to || '', dx: +dx.toFixed(3), dz: +dz.toFixed(3) }); },
+    sendRocket: (x, y, z, vx, vy, vz) => { if (connected && sendEvt) sendEvt({ t: 'rk', p: [x, y, z].map(n => +n.toFixed(2)), v: [vx, vy, vz].map(n => +n.toFixed(2)) }); },
     setPeerSit: (id, on) => { const p = peers.get(id); if (p) p.sit = !!on; },
     setPeerPose: (id, lean, arms) => { const p = peers.get(id); if (p) { p.lean = lean || 0; p.armsUp = !!arms; } },
     countSeats,

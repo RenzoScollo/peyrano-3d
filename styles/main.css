@@ -83,7 +83,7 @@
   #mpLog .mpc-line{background:rgba(12,18,26,.68);color:#fff;padding:4px 8px;border-radius:6px;font-size:12px;line-height:1.35;transition:opacity .5s;word-break:break-word}
   #mpLog .mpc-sys{color:#93c5fd;font-style:italic}
   #mpIn{display:none;pointer-events:auto;width:100%;box-sizing:border-box;background:rgba(12,18,26,.92);color:#fff;border:1.5px solid #f2c21b;border-radius:7px;padding:6px 10px;font-size:13px;outline:none}
-  #mini{position:fixed;right:12px;bottom:12px;border:2px solid rgba(255,255,255,.85);border-radius:50%;background:#2c3a22}
+  #mini{position:fixed;right:12px;top:12px;border:2px solid rgba(255,255,255,.85);border-radius:50%;background:#2c3a22}
   #bigwrap{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.6)}
   #big{border:2px solid #fff;border-radius:8px;background:#2c3a22}
   #legend{position:absolute;right:24px;top:24px;background:rgba(255,255,255,.95);padding:10px 14px;border-radius:8px;font-size:13px;line-height:1.7}

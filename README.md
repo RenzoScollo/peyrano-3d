@@ -20,7 +20,7 @@ Juego web de exploración 3D de **Peyrano, Santa Fe, Argentina**, hecho con [Thr
 - Entrando al link desde el celular aparecen **controles táctiles** solos (en Android se pone en pantalla completa; si el celular queda parado o tiene la rotación bloqueada, el juego se gira solo y se juega igual en horizontal).
 - **Joystick** a la izquierda (aparece donde apoyás el pulgar): caminar (a fondo corre), doblar el auto o inclinar el helicóptero.
 - **Arrastrar el dedo** en el resto de la pantalla mueve la cámara; **pellizcar** con dos dedos hace zoom.
-- **Botones a la derecha** según lo que estés haciendo: a pie *Saltar*, *Acción (E)*, *Correr* y gestos 😀; en auto *Acelerar*, *Freno*, *Turbo*, *Freno de mano*, bocina y *Bajar* (y *Volver* en las carreras); en helicóptero *Subir*, *Bajar*, *Girar* y *Bajarse*.
+- **Botones a la derecha** según lo que estés haciendo: a pie *Saltar*, *Pegar* (o *Disparar* con el lanzacohetes), *Acción (E)*, *Correr* y *Gestos* (abre la rueda); el inventario se toca en el HUD de abajo; en auto *Acelerar*, *Freno*, *Turbo*, *Freno de mano*, bocina y *Bajar* (y *Volver* en las carreras); en helicóptero *Subir*, *Bajar*, *Girar* y *Bajarse*.
 - Arriba a la izquierda: **pausa**, **mapa**, **chat** (en multijugador) y **Salir** de un minijuego. Tocar el cartel de abajo ("E: ...") es lo mismo que apretar E.
 - La primera vez, en el celular arranca con gráficos más livianos (se cambian en OPCIONES).
 
@@ -42,7 +42,7 @@ Juego web de exploración 3D de **Peyrano, Santa Fe, Argentina**, hecho con [Thr
 - **E:** bajar del helicóptero (frenado o en tierra)
 
 ### Modo Admin
-- **F2 / º:** abrir panel Admin (pide contraseña; queda desbloqueado hasta cerrar la pestaña) (volar con `V`, noclip con `N`, **Menú de Vehículos con `G`** o botón **Vehículos**, borrar todos los vehículos, ciclo **Día / Tarde / Noche** con barra de hora y pausa, visor de colisiones, teletransporte, reparar vehículos y nafta/vida/turbo infinitos).
+- **F2 / º:** abrir panel Admin (pide contraseña; queda desbloqueado hasta cerrar la pestaña) (volar con `V`, noclip con `N`, **Menú de Vehículos con `B`** o botón **Vehículos**, borrar todos los vehículos, ciclo **Día / Tarde / Noche** con barra de hora y pausa, visor de colisiones, teletransporte, reparar vehículos y nafta/vida/turbo infinitos).
 
 ### Multijugador P2P (WebRTC)
 - Desde el menú principal (o pausa) entrá a **MULTIJUGADOR**, elegí tu nombre, color de remera y un **código de sala** (o compartí el link `?sala=...` con **COPIAR LINK**).
@@ -73,7 +73,9 @@ Juego web de exploración 3D de **Peyrano, Santa Fe, Argentina**, hecho con [Thr
 - **🚁 Rescate en helicóptero** (campo de las rampas, solo): 6 tramos contra reloj cargando y entregando paquetes en canchas y campos. Puntos por el tiempo que sobra.
 
 ### La plaza (para estar con amigos)
-- **Gestos a pie**: `1` saludar · `2` festejar · `3` señalar · `4` aplaudir · `5` reírse (los ven todos). La **bocina** (`H`) la escuchan los demás.
+- **Gestos a pie**: apretá `G` y se abre la **rueda de gestos** (mové el mouse hacia uno y hacé click, o apretá su número): saludar, festejar, señalar, aplaudir, reírse y **backflip** (50 % sale perfecto, 50 % te caés de cabeza a mitad de la vuelta en ragdoll). Los ven todos. La **bocina** (`H`) la escuchan los demás.
+- **Inventario y HUD**: abajo a la derecha está el HUD con el arma en la mano, las **balas** (por ahora infinitas), la **vida** y la **stamina** (correr la gasta; sin stamina no corrés hasta recuperarte). `1` a `5` eligen el lugar del inventario (máximo 5 cosas), el mismo número otra vez o `0` vuelve a los **puños**, `Tab`/`X` cambia rápido, `I` abre el inventario grande. **Click izquierdo o `F`**: piña con los puños o disparo con el lanzacohetes. Las piñas les sacan vida a los otros jugadores online y los empujan; los demás ven el arma que tenés en la mano y los cohetes que tirás. El minimapa está arriba a la derecha.
+- **Ragdoll**: si te atropellan, explota algo cerca, te tirás de muy alto o te quedás sin vida, caés en ragdoll hasta tocar el piso; desde ahí, a los 3 segundos te levantás con `Espacio` (y si te habías quedado sin vida, volvés con la vida llena).
 - **🧉 Ronda de mate**: mesa con 6 banquitos; `E` para sentarte y para devolver el mate, `Q` para levantarte. El cebador lo va pasando en ronda.
 - **🃏 Truco** a 15: `E` en la mesa; si hay otro jugador al lado juegan 1 contra 1, si no contra la compu. Envido, real envido, falta envido, truco, retruco, vale cuatro y al mazo.
 - **🏆 Cartel de récords**: mejores tiempos de cada carrera de la sala y los últimos resultados de los juegos.

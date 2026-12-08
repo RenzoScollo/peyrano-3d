@@ -131,7 +131,7 @@ export function createRaces(env) {
   // ---------- estilos y DOM ----------
   const css = document.createElement('style');
   css.textContent = `
-  #raceLobby{position:fixed;right:14px;top:64px;display:none;gap:12px;background:rgba(12,18,26,.86);border:1px solid rgba(255,255,255,.18);border-radius:12px;padding:12px;color:#fff;z-index:30;font-size:13px;box-shadow:0 8px 30px rgba(0,0,0,.45);backdrop-filter:blur(4px)}
+  #raceLobby{position:fixed;right:14px;top:228px;display:none;gap:12px;background:rgba(12,18,26,.86);border:1px solid rgba(255,255,255,.18);border-radius:12px;padding:12px;color:#fff;z-index:30;font-size:13px;box-shadow:0 8px 30px rgba(0,0,0,.45);backdrop-filter:blur(4px)}
   #raceLobby canvas{width:250px;height:250px;border-radius:9px;border:1px solid rgba(255,255,255,.25);background:#2c3a22;flex:none}
   #raceLobby .rl-col{width:290px;display:flex;flex-direction:column;gap:8px}
   #raceLobby h3{margin:0;font-size:17px;letter-spacing:.3px}
