@@ -3,6 +3,7 @@
 // colisiones reales entre vehículos (cuerpos cinemáticos con velocidad + transferencia de impulso),
 // etiquetas flotantes, chat rápido (T), marcadores en minimapa/mapa grande y hora del día.
 import { buildHeliMesh } from './helicopter.js';
+import { buildAvatar, applyLook, decodeLook, LOOK_DEFAULT } from './avatar.js';
 
 const TRYSTERO_URLS = [
   'https://cdn.jsdelivr.net/npm/trystero@0.22.0/mqtt/+esm',
@@ -60,6 +61,7 @@ export function createMultiplayer(env) {
   const hitCdByPeer = new Map();
   let sendAcc = 0, chatOpen = false;
   let pkSig = '', pkT = 0;   // último envío de la lista de autos estacionados
+  let myLook = '', lkT = -1e9;   // mi personaje (avatar.js): va en el estado cuando cambia y cada 2 s para los que recién entran
   const SEND_HZ = 30;
   // con la pestaña en segundo plano el navegador frena el loop del juego: igual se sigue mandando el estado (5 por segundo)
   // para que los demás no te vean congelado ni te saquen de la carrera por falta de datos
@@ -67,38 +69,11 @@ export function createMultiplayer(env) {
   setInterval(() => { if (connected && (document.hidden || performance.now() - lastUpd > 400)) { try { sendStateNow(); } catch (e) {} } }, 200);
 
   // ---- Helpers 3D para avatares y nametags remotos ----
+  // personaje personalizable (avatar.js): arranca con la pinta por defecto y la remera de su color, hasta que llega su look
   function makeRemoteAvatar(hexCol) {
-    const g = new THREE.Group();
-    const M = c => lam({ color: c });
-    const skin = M(0xe0b08a), shirt = M(hexCol), pants = M(0x2b2f3a), shoe = M(0x1f1f1f), hair = M(0x3a2616);
-    const part = (w, h, d, m, x, y, z, parent = g) => {
-      const me = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
-      me.position.set(x, y, z); me.castShadow = true; parent.add(me); return me;
-    };
-    part(.5, .62, .28, shirt, 0, 1.12, 0);
-    part(.48, .12, .27, pants, 0, .82, 0);
-    part(.3, .32, .3, skin, 0, 1.63, 0);
-    part(.324, .1, .33, hair, 0, 1.825, -.005);
-    part(.316, .2, .06, hair, 0, 1.68, -.162);
-    // gorrito de Navidad
-    const hatRed = M(0xd62424), hatWht = M(0xf5f5f2);
-    part(.36, .08, .37, hatWht, 0, 1.875, -.005);
-    part(.30, .12, .30, hatRed, 0, 1.965, -.02);
-    part(.22, .12, .22, hatRed, .02, 2.07, -.06);
-    part(.13, .11, .14, hatRed, .06, 2.15, -.12);
-    part(.09, .10, .09, hatRed, .10, 2.11, -.18);
-    part(.11, .11, .11, hatWht, .12, 2.04, -.21);
-    part(.06, .05, .02, M(0x111111), -.07, 1.66, .155);
-    part(.06, .05, .02, M(0x111111),  .07, 1.66, .155);
-    const limb = (x, y) => { const p = new THREE.Group(); p.position.set(x, y, 0); g.add(p); return p; };
-    const legL = limb(-.13, .8), legR = limb(.13, .8);
-    for (const L of [legL, legR]) { part(.21, .7, .23, pants, 0, -.35, 0, L); part(.22, .1, .32, shoe, 0, -.75, .04, L); }
-    const armL = limb(-.33, 1.4), armR = limb(.33, 1.4);
-    for (const A of [armL, armR]) { part(.14, .55, .17, shirt, 0, -.27, 0, A); part(.13, .14, .14, skin, 0, -.62, 0, A); }
-    g.rotation.order = 'YXZ';   // para el backflip: primero hacia dónde mira, después la vuelta
-    g.scale.setScalar(1.8 / 1.875);   // misma altura proporcional de 1,80 m contando el pelo
-    scene.add(g);
-    return { g, legL, legR, armL, armR, shirtMat: shirt };
+    const av = buildAvatar(THREE, lam, { ...LOOK_DEFAULT, topCol: hexCol });
+    scene.add(av.g);
+    return av;
   }
 
   function makeNameTag(text, dotColor) {
@@ -462,7 +437,7 @@ export function createMultiplayer(env) {
         p.lastSeen = performance.now();
         if (d.n && (d.n !== p.name || d.c !== p.color)) {
           p.name = String(d.n).slice(0, 18);
-          if (d.c) { p.color = d.c; p.avatar.shirtMat.color.set(d.c); }
+          if (d.c) { p.color = d.c; if (!p.lookSig) p.avatar.shirtMat.color.set(d.c); }
           p.tag.update(p.name, p.color);
           refreshHud();
         }
@@ -491,6 +466,7 @@ export function createMultiplayer(env) {
         }
         setPeerVehicle(p, p.mode, p.carKey);
         if (Array.isArray(d.pk)) syncParked(p, d.pk);
+        if (typeof d.lk === 'string' && d.lk !== p.lookSig && d.lk.length < 1500) { p.lookSig = d.lk; applyLook(THREE, lam, p.avatar, decodeLook(d.lk)); }   // su personaje
         if (p.veh && p.veh.bodyMat && p.vehColor) p.veh.bodyMat.color.set(p.vehColor);
       });
 
@@ -498,7 +474,7 @@ export function createMultiplayer(env) {
         const p = ensurePeer(id);
         if (e.t === 'hi') {
           if (e.n) p.name = String(e.n).slice(0, 18);
-          if (e.c) { p.color = e.c; p.avatar.shirtMat.color.set(e.c); }
+          if (e.c) { p.color = e.c; if (!p.lookSig) p.avatar.shirtMat.color.set(e.c); }
           p.tag.update(p.name, p.color);
           pushChat('', `${p.name} entró a Peyrano`);
           refreshHud();
@@ -643,6 +619,9 @@ export function createMultiplayer(env) {
     if (!connected || !sendState || peers.size === 0) return;
     sendAcc = 0;
     const s = getLocalState();
+    // mi personaje: cada 2 s (y apenas cambia, porque setLook pone lkT en 0)
+    let lk;
+    if (myLook && performance.now() - lkT > 2000) { lk = myLook; lkT = performance.now(); }
     // autos estacionados: van cuando cambian y, igual, una vez por segundo (para los que recién entran a la sala)
     let pk;
     if (getParked) {
@@ -651,6 +630,7 @@ export function createMultiplayer(env) {
     }
     sendState({
       ...(pk ? { pk } : {}),
+      ...(lk ? { lk } : {}),
       n: playerName, c: playerColor,
       m: s.mode, k: s.carKey || '',
       h: s.hostId || '', se: s.seat || 0,
@@ -838,6 +818,7 @@ export function createMultiplayer(env) {
     setPeerHidden: (id, on) => { const p = peers.get(id); if (p) p.hidden = !!on; },
     unhideAll: () => { for (const p of peers.values()) p.hidden = false; },
     sendEmote: k => { if (connected && sendEvt) sendEvt({ t: 'emo', k }); },
+    setLook: s => { myLook = s; lkT = -1e9; },
     sendPunch: (to, dx, dz) => { if (connected && sendEvt) sendEvt({ t: 'pch', to: to || '', dx: +dx.toFixed(3), dz: +dz.toFixed(3) }); },
     sendRocket: (x, y, z, vx, vy, vz) => { if (connected && sendEvt) sendEvt({ t: 'rk', p: [x, y, z].map(n => +n.toFixed(2)), v: [vx, vy, vz].map(n => +n.toFixed(2)) }); },
     setPeerSit: (id, on) => { const p = peers.get(id); if (p) p.sit = !!on; },

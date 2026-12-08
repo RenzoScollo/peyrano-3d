@@ -9,6 +9,8 @@ import { createJuegos } from './juegos.js';
 import { createSocial } from './social.js';
 import { createInventory, buildRpgMesh } from './inventory.js';
 import { createEmoteWheel } from './emotes.js';
+import { buildAvatar, applyLook, decodeLook, encodeLook, LOOK_DEFAULT } from './avatar.js';
+import { createCustomizer } from './customize.js';
 import { createTouch, isTouchDevice, viewSize } from './touch.js';
 export function startGame(ctx) {
   const {
@@ -27,36 +29,11 @@ ledHeads.build(false);
 /* =========================================================
    Personaje
    ========================================================= */
-function makePlayer(){
-  const g = new THREE.Group();
-  const M = c => lam({ color: c });
-  const skin = M(0xe0b08a), shirt = M(0x2f6fb5), pants = M(0x2b2f3a), shoe = M(0x1f1f1f), hair = M(0x3a2616);
-  const part = (w, h, d, m, x, y, z, parent = g) => { const me = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); me.position.set(x, y, z); me.castShadow = true; parent.add(me); return me; };
-  part(.5, .62, .28, shirt, 0, 1.12, 0);
-  part(.48, .12, .27, pants, 0, .82, 0);
-  part(.3, .32, .3, skin, 0, 1.63, 0);
-  part(.324, .1, .33, hair, 0, 1.825, -.005);
-  part(.316, .2, .06, hair, 0, 1.68, -.162);
-  // gorrito de Navidad
-  const hatRed = M(0xd62424), hatWht = M(0xf5f5f2);
-  part(.36, .08, .37, hatWht, 0, 1.875, -.005);
-  part(.30, .12, .30, hatRed, 0, 1.965, -.02);
-  part(.22, .12, .22, hatRed, .02, 2.07, -.06);
-  part(.13, .11, .14, hatRed, .06, 2.15, -.12);
-  part(.09, .10, .09, hatRed, .10, 2.11, -.18);
-  part(.11, .11, .11, hatWht, .12, 2.04, -.21);
-  part(.06, .05, .02, M(0x111111), -.07, 1.66, .155);
-  part(.06, .05, .02, M(0x111111),  .07, 1.66, .155);
-  const limb = (x, y) => { const p = new THREE.Group(); p.position.set(x, y, 0); g.add(p); return p; };
-  const legL = limb(-.13, .8), legR = limb(.13, .8);
-  for (const L of [legL, legR]){ part(.21, .7, .23, pants, 0, -.35, 0, L); part(.22, .1, .32, shoe, 0, -.75, .04, L); }
-  const armL = limb(-.33, 1.4), armR = limb(.33, 1.4);
-  for (const A of [armL, armR]){ part(.14, .55, .17, shirt, 0, -.27, 0, A); part(.13, .14, .14, skin, 0, -.62, 0, A); }
-  g.scale.setScalar(1.8 / 1.875);   // altura total proporcional de 1,80 m contando el pelo
-  scene.add(g);
-  return { g, legL, legR, armL, armR, shirtMat: shirt };
-}
-const P = makePlayer();
+// personaje personalizable (avatar.js): se guarda en el navegador y lo ven igual los demás jugadores online
+const LOOK_KEY = 'peyrano-look';
+let savedLook = null; try { const s = localStorage.getItem(LOOK_KEY); if (s) savedLook = decodeLook(s); } catch (e) {}
+const P = buildAvatar(THREE, lam, savedLook || LOOK_DEFAULT);
+scene.add(P.g);
 P.g.rotation.order = 'YXZ';   // backflip: primero hacia dónde mira, después la vuelta
 const pos = new THREE.Vector3(SPAWN[0], 0, SPAWN[1]);
 const vel = new THREE.Vector2();
@@ -849,7 +826,8 @@ function triggerRagdoll(ivx, ivy, ivz, spin = 7, tilt = 0){
   const bx0 = pos.x, by0 = Math.max(pos.y, groundY(pos.x, pos.z, pos.y)) + .08, bz0 = pos.z;
   const q0 = new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt, facing, 0, 'YXZ')), piv = tilt ? .9 : 0, _o = new THREE.Vector3();
   const M = c => lam({ color: c });
-  const shirtM = M(P.shirtMat.color.getHex()), skinM = M(0xe0b08a), pantsM = M(0x2b2f3a), hairM = M(0x3a2616), shoeM = M(0x1f1f1f);
+  const lk = P.look || LOOK_DEFAULT;   // el ragdoll usa los colores de tu personaje
+  const shirtM = M(P.shirtMat.color.getHex()), skinM = M(lk.skin), pantsM = M(lk.pants === 'pollera' || lk.pants === 'short' ? lk.skin : lk.pantsCol), hairM = M(lk.hair === 'pelado' ? lk.skin : lk.hairCol), shoeM = M(lk.shoesCol);
   const mkPart = (w, h, d, mass, lx, ly, lz, mesh) => {
     const body = new CANNON.Body({ mass, material: matRag, linearDamping: .16, angularDamping: .32 });
     body.addShape(new CANNON.Box(new CANNON.Vec3(w * sc / 2, h * sc / 2, d * sc / 2)));
@@ -1233,7 +1211,7 @@ const mp = createMultiplayer({
   makeWeapon: kind => kind === 'rpg' ? buildRpgMesh(THREE, lam).g : null,   // el arma que tienen en la mano los demás
   onPunch: (id, e) => onPunched(id, e),
   onRemoteRocket: (x, y, z, vx, vy, vz) => inv?.remoteRocket(x, y, z, vx, vy, vz),
-  onRemoteExplode: (x, y, z) => explodeAt(x, y, z, false),
+  onRemoteExplode: (x, y, z) => { explodeAt(x, y, z, false); inv?.blast(x, y, z); },   // los cohetes de otros también dañan tus autos y tu helicóptero
   onRace: (e, id) => races?.onNet(e, id),
   onPen: (e, id) => pen?.onNet(e, id),
   onJuego: (e, id) => { juegos?.onNet(e, id); social?.onNet(e, id); },
@@ -1293,7 +1271,9 @@ const mp = createMultiplayer({
     else if (relock && GS === 'play') lockMouse();
   },
 });
-P.shirtMat.color.set(mp.playerColor);
+// sin personaje guardado: arranca con la remera del color de jugador; y la sala recibe tu look
+if (!savedLook) applyLook(THREE, lam, P, { ...LOOK_DEFAULT, topCol: mp.playerColor });
+mp.setLook?.(encodeLook(P.look));
 streamStatics(pos.x, pos.z, true, heli.x, heli.z);
 
 // Altura del suelo caminable bajo (x, z): calles (ROAD_Y = 0.015), veredas y edificios/manzanas al mismo nivel (0.095), escaleras con step-up automático
@@ -2931,16 +2911,21 @@ document.getElementById('byeBack').onclick = () => { byeEl.style.display = 'none
 // panel de MULTIJUGADOR (WebRTC P2P)
 {
   const $ = id => document.getElementById(id);
-  const mpCard = $('mpCard'), nameIn = $('mpName'), roomIn = $('mpRoom'), colsEl = $('mpColors'), stEl = $('mpStatus');
+  const mpCard = $('mpCard'), nameIn = $('mpName'), roomIn = $('mpRoom'), stEl = $('mpStatus');
   const joinBtn = $('mpJoin'), copyBtn = $('mpCopy'), leaveBtn = $('mpLeave');
-  let selColor = mp.playerColor;
-  const renderSwatches = () => {
-    colsEl.innerHTML = mp.SHIRT_COLORS.map(c => `<button type="button" class="mp-sw${c === selColor ? ' sel' : ''}" data-c="${c}" style="background:${c}"></button>`).join('');
-  };
-  colsEl.addEventListener('click', e => {
-    const sw = e.target.closest('.mp-sw'); if (!sw) return;
-    selColor = sw.dataset.c; P.shirtMat.color.set(selColor); renderSwatches();
+  // editor de personaje (cuerpo, cara, pelo, ropa y accesorios): se guarda en el navegador y se manda a la sala
+  const custom = createCustomizer({
+    THREE, lam,
+    getLook: () => P.look,
+    onSave: look => {
+      applyLook(THREE, lam, P, look);
+      try { localStorage.setItem(LOOK_KEY, encodeLook(P.look)); } catch (e) {}
+      mp.setLook?.(encodeLook(P.look));
+    },
   });
+  $('mpLook').onclick = () => custom.open();
+  let selColor = mp.playerColor;
+  const renderSwatches = () => { selColor = P.look.topCol; };   // el punto de color del nombre sigue a la remera
   const syncMpUi = (st = {}) => {
     const conn = st.connected ?? mp.connected;
     const ing = st.connecting ?? mp.connecting;
@@ -2973,7 +2958,7 @@ document.getElementById('byeBack').onclick = () => { byeEl.style.display = 'none
   joinBtn.onclick = async () => {
     const code = (roomIn.value || 'peyrano').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'peyrano';
     roomIn.value = code;
-    P.shirtMat.color.set(selColor);
+    selColor = P.look.topCol;
     const res = await mp.join(code, nameIn.value, selColor);
     if (res.ok) {
       // todos arrancan en el mismo punto: cada uno aparece un poco corrido para no quedar uno adentro del otro

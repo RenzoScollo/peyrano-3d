@@ -283,6 +283,11 @@ export function createInventory(env) {
     retire(r);
     if (r.visual) return;
     api.explodeAt(x, Math.max(.2, y), z, true);   // explosión, sonido, ragdoll y aviso a la sala
+    blast(x, y, z);
+  }
+  // onda expansiva sobre MIS vehículos (autos y helicóptero). La llama también cada jugador cuando le llega la explosión de
+  // otro: así los cohetes de los demás dañan y empujan el auto que estás manejando (y los tuyos estacionados).
+  function blast(x, y, z) {
     for (const c of api.cars()) {
       const s = c.state, dx = s.x - x, dy = (s.y + .7) - y, dz = s.z - z, d = Math.hypot(dx, dy, dz);
       if (d < BLAST_R) {
@@ -376,7 +381,7 @@ export function createInventory(env) {
   renderUI();
 
   return {
-    update, fire, use, select, selectFists, quickToggle, openModal, closeModal, toggleModal, remoteRocket,
+    update, fire, use, select, selectFists, quickToggle, openModal, closeModal, toggleModal, remoteRocket, blast,
     get modalOpen() { return modalOpen; },
     get hasRpg() { return canUseRpg(); },
     get equippedId() { return cur().id; },
