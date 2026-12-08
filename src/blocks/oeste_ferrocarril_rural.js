@@ -4,19 +4,85 @@ export function buildOesteFerrocarrilRural(ctx) {
     AB, CA, G, GALP26_POLY, HOGAR_POLY, OSM, PLAZA_INM, PLAZA_SAGRADA_POLY, R, REAL_BUILDINGS, RP26S_PTS, S, THREE, W, addBush, addCol, addFlowers, addPalm, addTree, anims, bboxOf, box, boxIn, bx, canvas, colLocal, crowns, cylIn, darks, fillPoly, flat, gableIn, group, inPoly, lam, lampSpots, latLonToXZ, ledHeads, mapLabels, mapRects, osmPts, pick, plazaRects, poleIn, poles, railAngAt, railDist, railFrame, rnd, roofs, ruralExcl, scene, signIn, trims, trunks, walls
   } = ctx;
 
-// Estación Peyrano y andén (lado SO, a ≈ 84)
+// Estación Peyrano y andén (lado SO, a ≈ 84 — fotos reales del lado de las vías)
 {
   const [sx, sz] = latLonToXZ(-33.5394806, -60.8067806), [px, pz] = latLonToXZ(-33.5396081, -60.8065863), ang = railAngAt(85);
-  const pg = group(px, pz, ang); bx(pg, 0, 0, 0, 4.5, .9, 80, '#bdb6a8'); bx(pg, -2.1, .9, 0, .3, .02, 80, '#f2c21b');
+  const pg = group(px, pz, ang);
+  bx(pg, 0, 0, 0, 4.5, .52, 80, '#a6a08f');                         // andén bajo de tierra/pasto compactado
+  bx(pg, -2.15, 0, 0, .26, .58, 80, '#8c6e54');                     // borde viejo de ladrillo/piedra junto a la vía
+  bx(pg, -.35, .52, 0, 3.3, .04, 22, '#c8c2b6');                    // solado de cemento bajo la galería del andén
   const g = group(sx, sz, ang);
+  const LAD = '#963b2d', LAD_D = '#7a2e22', LAD_L = '#ab4a39', VERDE = '#1f4d35', VERDE_D = '#173626';
   // ladrillo visto rojo, techo plano escondido detrás del parapeto; la fachada de la Casa de la Cultura (lado del parque)
   // se arma detallada en parque_estacion.js
-  bx(g, 0, 0, 0, 8, 5.3, 26, '#963b2d'); bx(g, 0, 0, 0, 8.08, .26, 26.08, '#7a2e22'); bx(g, 0, 5.3, 0, 8.15, .15, 26.15, '#7a2e22');
+  bx(g, 0, 0, 0, 8, 5.3, 26, LAD); bx(g, 0, 0, 0, 8.08, .26, 26.08, LAD_D); bx(g, 0, 5.3, 0, 8.15, .15, 26.15, LAD_D);
   bx(g, 0, 5.3, 0, 7.5, .17, 25.5, '#59534e');   // membrana del techo plano con el remate de ladrillo alrededor
   const vSide = [-1, 1].map(s => { const v = new THREE.Vector3(s * 4, 0, 0); g.updateMatrixWorld(true); v.applyMatrix4(g.matrixWorld); return railDist(...AB(v.x, v.z)); });
   const sVia = vSide[0] < vSide[1] ? -1 : 1;                      // cara que mira a las vías (la del parque la arma el parque)
-  for (const z of [-9, -4, 4, 9]) bx(g, sVia * 4.05, .5, z, .1, 2.8, 1.4, '#1c3b2e');
-  signIn(g, 'PEYRANO', sVia * 4.2, 4.1, 0, 4, .6, '#1d1d1d', '#ffffff', sVia * Math.PI/2);
+
+  // cornisa denticulada de ladrillo + pilastras de esquina del lado de las vías y en los laterales
+  bx(g, sVia * 4.05, 4.62, 0, .12, .12, 26.12, LAD_D);
+  for (let z = -12.7; z <= 12.7; z += .38) bx(g, sVia * 4.06, 4.74, z, .12, .15, .18, LAD_L);
+  bx(g, sVia * 4.08, 4.90, 0, .16, .34, 26.20, LAD);
+  for (const ez of [-13.0, 13.0]) {
+    bx(g, 0, 4.62, ez, 8.12, .12, .12, LAD_D);
+    bx(g, 0, 4.90, ez, 8.20, .34, .16, LAD);
+    for (let x = -3.7; x <= 3.7; x += .40) bx(g, x, 4.74, ez + Math.sign(ez) * .04, .18, .15, .10, LAD_L);
+  }
+  for (const pz of [-12.75, 7.35, 12.75]) bx(g, sVia * 4.05, 0, pz, .14, 4.95, .52, LAD);
+
+  // cuerpo saliente de ladrillo en un extremo (fotos 3 y 4) con puerta en arco de reja verde y baranda baja
+  {
+    const wz0 = 7.4, wz1 = 13.0, wzc = (wz0 + wz1) / 2, wlen = wz1 - wz0;
+    bx(g, sVia * 4.55, 0, wzc, 1.15, 5.25, wlen, LAD);
+    bx(g, sVia * 4.55, 4.62, wzc, 1.25, .12, wlen + .12, LAD_D);
+    bx(g, sVia * 4.55, 4.90, wzc, 1.32, .34, wlen + .18, LAD);
+    for (let z = wz0 + .2; z <= wz1 - .2; z += .38) bx(g, sVia * 5.14, 4.74, z, .10, .15, .18, LAD_L);
+    // puerta en arco con reja verde oscuro
+    bx(g, sVia * 5.14, 0, 9.8, .08, 2.55, 1.15, '#1a1f1c');
+    bx(g, sVia * 5.16, 2.55, 9.8, .10, .20, 1.26, LAD_D);
+    for (let k = -.45; k <= .46; k += .15) bx(g, sVia * 5.17, .05, 9.8 + k, .03, 2.48, .03, VERDE);
+    for (const y of [.75, 1.50, 2.20]) bx(g, sVia * 5.17, y, 9.8, .03, .035, 1.08, VERDE);
+    // barandita metálica oscura baja frente al muro saliente
+    for (const rz of [8.2, 11.4]) bx(g, sVia * 5.65, 0, rz, .06, .85, .06, '#26292c');
+    bx(g, sVia * 5.65, .82, 9.8, .06, .06, 3.26, '#26292c');
+  }
+
+  // galería del andén (alero de chapa inclinada + laterales triangulares verdes + 5 columnas de hierro verde)
+  {
+    const gz0 = -12.6, gz1 = 7.35, gzc = (gz0 + gz1) / 2, glen = gz1 - gz0;
+    const roofW = 3.35, slope = .34;
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(roofW, .09, glen), lam({ color: 0x7b827b }));
+    roof.position.set(sVia * (4.0 + roofW * .46), 3.42, gzc);
+    roof.rotation.z = -sVia * slope;
+    roof.castShadow = true; roof.receiveShadow = true;
+    g.add(roof);
+    // cenefa delantera del alero
+    bx(g, sVia * 7.05, 2.78, gzc, .08, .16, glen, '#555c55');
+    // 5 columnas finas verde oscuro sosteniendo el alero
+    for (const cz of [-12.4, -7.5, -2.6, 2.3, 7.15]) bx(g, sVia * 6.96, 0, cz, .10, 2.86, .10, VERDE_D);
+    // laterales triangulares verde oscuro cerrando ambos extremos del alero (como en las fotos)
+    const triSh = new THREE.Shape();
+    triSh.moveTo(0, 0); triSh.lineTo(sVia * 3.05, 0); triSh.lineTo(0, 1.15); triSh.closePath();
+    const triGeo = new THREE.ExtrudeGeometry(triSh, { depth: .07, bevelEnabled: false });
+    const triMat = lam({ color: 0x1f4d35 });
+    for (const tz of [gz0, gz1 - .07]) {
+      const m = new THREE.Mesh(triGeo, triMat);
+      m.position.set(sVia * 4.0, 2.84, tz);
+      m.castShadow = true; m.receiveShadow = true;
+      g.add(m);
+    }
+    // 4 puertas oscuras de la estación bajo la galería + cartelera blanca entre puertas
+    for (const dz of [-10.0, -5.2, -.4, 4.4]) {
+      bx(g, sVia * 4.05, 0, dz, .10, 2.65, 1.32, VERDE_D);
+      bx(g, sVia * 4.08, .06, dz, .06, 2.52, 1.12, '#1a241f');
+      bx(g, sVia * 4.07, 2.65, dz, .12, .18, 1.44, LAD_D);
+    }
+    // cartelera / cuadro blanco de horarios en la pared bajo la galería (foto 4)
+    bx(g, sVia * 4.06, 1.25, 2.0, .06, 1.15, .92, '#c8c3b6');
+    bx(g, sVia * 4.08, 1.33, 2.0, .04, .98, .76, '#ebe8de');
+  }
+
   colLocal(g, -4.2, -13.2, 4.2, 13.2, '#c9b7a0');
   mapLabels.push([sx, sz, 'Estación']);
 }

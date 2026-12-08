@@ -80,22 +80,16 @@ export function buildParqueEstacion(ctx) {
     const [x, z] = P(t, R(7, 8.6)); addTree(x, z, R(.95, 1.35), false, ARB);
   }
 
-  // ---- RADIO FM SOL 88.7 pegada a la punta SE de la Estación (casita blanca) y su antena alta con riendas
+  // ---- RADIO FM SOL 88.7: ala de ladrillo visto pegada a la punta SE de la Casa de la Cultura + antena con riendas
   {
-    const t0 = 221.1, t1 = 227, w0 = 40.4, w1 = 46.8;
-    B((t0 + t1) / 2, 0, (w0 + w1) / 2, t1 - t0, 3.3, w1 - w0, '#efede6'); B((t0 + t1) / 2, 3.3, (w0 + w1) / 2, t1 - t0 + .3, .35, w1 - w0 + .3, '#dedbd2');
-    B((t0 + t1) / 2, 0, (w0 + w1) / 2, t1 - t0 + .06, .45, w1 - w0 + .06, '#b9b4aa');
-    B(222.6, 0, w0 - .03, 1, 2.1, .08, '#2b2b2b'); B(225.4, 1, w0 - .03, 1.3, 1, .08, '#3a4248');   // puerta y ventana hacia el parque
-    Bc(224, 2.75, w0 - .05, 3, .45, .05, '#e8a21c'); signIn(g, 'FM SOL 88.7', 224, 2.75, -(w0 - .1), 2.8, .38, '#e8a21c', '#1c1c1c', Math.PI);
-    col(t0, w0, t1, w1, '#efede6');
-    const at = 229.8, aw = 43.5, H = 34, r = .55;
+    const at = 231.5, aw = 43.8, H = 34, r = .55;
     for (let s = 0; s < H; s += 4){
       const s1 = Math.min(H, s + 4), k = [0, 1, 2].map(i => i * Math.PI * 2 / 3);
       k.forEach((a, i) => { const a2 = k[(i + 1) % 3];
         poleIn(g, [at + Math.cos(a) * r, s, -aw + Math.sin(a) * r], [at + Math.cos(a) * r, s1, -aw + Math.sin(a) * r], .045, '#9aa0a4');
         poleIn(g, [at + Math.cos(a) * r, s, -aw + Math.sin(a) * r], [at + Math.cos(a2) * r, s1, -aw + Math.sin(a2) * r], .02, '#9aa0a4'); });
     }
-    for (const a of [.4, 2.5, 4.6]){ const ex = at + Math.cos(a) * 8, ez = -aw + Math.sin(a) * 8; poleIn(g, [at, H * .8, -aw], [ex, 0, ez], .012, '#6c6f72'); poleIn(g, [at, H * .45, -aw], [ex, 0, ez], .012, '#6c6f72'); Bc(ex, .15, -ez, .4, .3, .4, '#9a958a'); }
+    for (const a of [.2, 2.1, 4.3]){ const ex = at + Math.cos(a) * 6.5, ez = -aw + Math.sin(a) * 6.5; poleIn(g, [at, H * .8, -aw], [ex, 0, ez], .012, '#6c6f72'); poleIn(g, [at, H * .45, -aw], [ex, 0, ez], .012, '#6c6f72'); Bc(ex, .15, -ez, .4, .3, .4, '#9a958a'); }
     const lmp = new THREE.Mesh(new THREE.SphereGeometry(.25, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff3020 })); lmp.position.set(at, H + .2, -aw); g.add(lmp); lmp.userData.noMerge = true;
     ctx.anims.push(t => { lmp.visible = Math.sin(t * 2.6) > 0; });
     const [ax, az] = P(at, aw); addCol(ax - .6, az - .6, ax + .6, az + .6);
@@ -209,6 +203,29 @@ export function buildParqueEstacion(ctx) {
       cylIn(gs, xs * 4.26, .64, zs * (pt - sT), .26, .24, '#4e7a35');
     }
 
+    // anexo FM SOL 88.7 pegado a la punta SE de la Casa de la Cultura (mismo ladrillo visto, cornisa y aberturas)
+    {
+      const fmZ = zs * 16.0;                                    // z = 13..19 pegado sin espacio a la Estación
+      bx(gs, 0, 0, fmZ, 8.0, 3.85, 6.0, LAD);
+      bx(gs, 0, 0, fmZ, 8.08, .26, 6.08, LAD_D);
+      bx(gs, 0, 3.85, fmZ, 8.18, .16, 6.18, LAD_D);
+      bx(gs, 0, 3.85, fmZ, 7.6, .18, 5.6, '#59534e');
+      // dentículos de ladrillo en la cornisa del anexo
+      for (let dt = 13.3; dt <= 18.7; dt += .42) bx(gs, xs * 4.06, 3.68, zs * dt, .10, .14, .18, LAD_L);
+      // puerta y ventana verde oscuro hacia el parque + cartel chico blanco con letras azules "FM SOL 88.7"
+      const fmDoorT = sT + 14.6, fmWinT = sT + 17.3;
+      F(fmDoorT, 0, .045, 1.15, 2.25, VERDE_M, .06);
+      F(fmDoorT, 0, .065, .96, 2.12, '#183327', .04);
+      F(fmDoorT, 1.12, .072, .76, .82, VID, .03);
+      signIn(gs, 'FM SOL 88.7', xs * 4.10, 2.62, zs * (fmDoorT - sT), 1.45, .36, '#f4f4f0', '#164ea6', xs * Math.PI / 2);
+      F(fmWinT, 1.05, .055, 1.32, .09, '#b5aea2', .11);
+      F(fmWinT, 1.14, .04, 1.22, 1.48, VERDE_M, .06);
+      F(fmWinT, 1.22, .06, 1.04, 1.30, VID, .04);
+      F(fmWinT, 1.22, .075, .04, 1.30, VERDE_M, .03);
+      F(fmWinT, 1.85, .075, 1.06, .04, VERDE_M, .03);
+      colLocal(gs, -4.1, Math.min(zs * 13, zs * 19.1), 4.1, Math.max(zs * 13, zs * 19.1), LAD);
+    }
+
     // vereda angosta de cemento pegada al frente del edificio + bolardos bajos blanco y negro en el pasto (foto 3)
     for (const t of [sT - 7.8, sT - 4.5, sT - 1.2, sT + 2.6, sT + 6.8]) {
       B(t, 0, fw - 3.6, .11, .45, .11, '#232629');
@@ -257,129 +274,132 @@ export function buildParqueEstacion(ctx) {
   // ---- juegos sobre el pasto (satélite + foto): el ROBOT gigante con dos toboganes de tubo, hamacas verde-amarillas,
   //      trepador blanco, caballito de resorte, mesa roja y bancos — entre la Estación y el playón (después del camino en diagonal)
   {
-    // robot (foto real): dos piernas azul marino sobre patitas con escalera central, jaula roja/naranja de barrotes,
-    // jaula verde oscuro de barrotes, cabeza amarilla de reja abierta con orejas naranjas, ojos redondos y antenas rojas,
-    // y dos toboganes de fibra de vidrio crema (tubo anillado arriba → canaleta abierta abajo) sobre pisos de goma rojiza.
-    const rt = 250, rw = 23;
+    // robot (foto real, escala aumentada 1.22x): dos piernas azul marino sobre patitas con escalera central,
+    // jaula roja/naranja de barrotes, jaula verde oscuro de barrotes, cabeza amarilla de reja abierta con orejas naranjas,
+    // ojos redondos y antenas rojas, y dos toboganes cortos en V (tubo anillado arriba → canaleta curva en embudo abajo).
+    const rt = 250, rw = 23, RS = 1.22;
+    const rg = new THREE.Group(); rg.position.set(rt, 0, -rw); rg.scale.setScalar(RS); g.add(rg);
+    const RB = (x, y, z, sx, sy, sz, c) => bx(rg, x, y, z, sx, sy, sz, c);
     const AZUL = '#1c2d5a', AZUL_D = '#132042', ROJO = '#b83c24', ROJO_D = '#8e2b18';
     const VERDE = '#1f5a33', VERDE_D = '#164225', AMAR = '#d9a426', NAR = '#c84820';
     const TUBO = '#d5d6c8', ANILLO = '#b8baa8', METAL = '#4b5054';
 
-    // base de cemento bajo las piernas
-    quad(rt - 1.4, rw - 1.1, rt + 1.4, rw + 1.1, .056, '#8f8b82');
-
     // piernas azul marino separadas (con 4 patitas metálicas cada una) + escalera central
     for (const sx of [-.72, .72]) {
-      B(rt + sx, .28, rw, .86, 1.26, 1.45, AZUL);
-      B(rt + sx, .26, rw, .90, .06, 1.49, AZUL_D);
-      for (const ox of [-.34, .34]) for (const oz of [-.60, .60]) B(rt + sx + ox, 0, rw + oz, .08, .28, .08, METAL);
+      RB(sx, .28, 0, .86, 1.26, 1.45, AZUL);
+      RB(sx, .26, 0, .90, .06, 1.49, AZUL_D);
+      for (const ox of [-.34, .34]) for (const oz of [-.60, .60]) RB(sx + ox, 0, oz, .08, .28, .08, METAL);
     }
-    // escalera metálica central entre las piernas
-    for (const sx of [-.20, .20]) B(rt + sx, 0, rw - .55, .045, 1.62, .045, METAL);
-    for (let k = 0; k < 5; k++) B(rt, .22 + k * .30, rw - .55, .44, .04, .04, METAL);
+    // escalera metálica central entre las piernas (frente = +z en rg, que corresponde a -w hacia el parque)
+    for (const sx of [-.20, .20]) RB(sx, 0, .55, .045, 1.62, .045, METAL);
+    for (let k = 0; k < 5; k++) RB(0, .22 + k * .30, .55, .44, .04, .04, METAL);
 
-    // jaula intermedia ROJA/NARANJA (y = 1.54..2.84) con barrotes abiertos y plataforma interior
-    B(rt, 1.54, rw, 2.52, .10, 2.08, ROJO_D);
-    B(rt, 2.78, rw, 2.52, .08, 2.08, ROJO);
-    for (const [ax, az] of [[-1.22, -1.0], [1.22, -1.0], [-1.22, 1.0], [1.22, 1.0]]) B(rt + ax, 1.54, rw + az, .11, 1.32, .11, ROJO);
+    // jaula intermedia ROJA/NARANJA (y = 1.54..2.84) con barrotes abiertos y escalerita interior
+    RB(0, 1.54, 0, 2.52, .10, 2.08, ROJO_D);
+    RB(0, 2.78, 0, 2.52, .08, 2.08, ROJO);
+    for (const [ax, az] of [[-1.22, -1.0], [1.22, -1.0], [-1.22, 1.0], [1.22, 1.0]]) RB(ax, 1.54, az, .11, 1.32, .11, ROJO);
     for (let k = -1.04; k <= 1.05; k += .19) {
-      B(rt + k, 1.62, rw - 1.0, .035, 1.18, .035, ROJO);
-      B(rt + k, 1.62, rw + 1.0, .035, 1.18, .035, ROJO);
+      RB(k, 1.62, 1.0, .035, 1.18, .035, ROJO);
+      RB(k, 1.62, -1.0, .035, 1.18, .035, ROJO);
     }
-    for (let k = -.82; k <= .83; k += .20) for (const sx of [-1.22, 1.22]) B(rt + sx, 1.62, rw + k, .035, 1.18, .035, ROJO);
-    // plataforma y escalerita interior visibles a través de los barrotes
-    B(rt - .4, 2.15, rw + .1, .85, .06, .75, '#a86b3a');
-    for (const sx of [-.18, .18]) B(rt + sx, 1.62, rw + .15, .04, 1.26, .04, METAL);
-    for (let k = 0; k < 4; k++) B(rt, 1.85 + k * .28, rw + .15, .38, .035, .035, METAL);
+    for (let k = -.82; k <= .83; k += .20) for (const sx of [-1.22, 1.22]) RB(sx, 1.62, k, .035, 1.18, .035, ROJO);
+    for (const sx of [-.18, .18]) RB(sx, 1.62, -.15, .04, 1.26, .04, METAL);
+    for (let k = 0; k < 4; k++) RB(0, 1.85 + k * .28, -.15, .38, .035, .035, METAL);
 
     // jaula superior VERDE OSCURO (y = 2.86..4.16) con barrotes abiertos
-    B(rt, 2.86, rw, 2.56, .10, 2.12, VERDE_D);
-    B(rt, 4.10, rw, 2.56, .12, 2.12, VERDE);
-    for (const [ax, az] of [[-1.24, -1.02], [1.24, -1.02], [-1.24, 1.02], [1.24, 1.02]]) B(rt + ax, 2.86, rw + az, .12, 1.32, .12, VERDE);
+    RB(0, 2.86, 0, 2.56, .10, 2.12, VERDE_D);
+    RB(0, 4.10, 0, 2.56, .12, 2.12, VERDE);
+    for (const [ax, az] of [[-1.24, -1.02], [1.24, -1.02], [-1.24, 1.02], [1.24, 1.02]]) RB(ax, 2.86, az, .12, 1.32, .12, VERDE);
     for (let k = -1.05; k <= 1.06; k += .18) {
-      B(rt + k, 2.94, rw - 1.02, .035, 1.18, .035, VERDE);
-      B(rt + k, 2.94, rw + 1.02, .035, 1.18, .035, VERDE);
+      RB(k, 2.94, 1.02, .035, 1.18, .035, VERDE);
+      RB(k, 2.94, -1.02, .035, 1.18, .035, VERDE);
     }
     for (let k = -.84; k <= .85; k += .20) for (const sx of [-1.24, 1.24]) {
       if (Math.abs(k) < .45) continue;   // hueco para las bocas de los toboganes
-      B(rt + sx, 2.94, rw + k, .035, 1.18, .035, VERDE);
+      RB(sx, 2.94, k, .035, 1.18, .035, VERDE);
     }
 
     // cabeza AMARILLA (reja abierta con barrotes finos, orejas naranjas, ojos redondos y antenas rojas en V)
-    B(rt, 4.22, rw, 1.68, .08, 1.36, AMAR);
-    B(rt, 5.14, rw, 1.68, .08, 1.36, AMAR);
-    for (const [ax, az] of [[-.81, -.65], [.81, -.65], [-.81, .65], [.81, .65]]) B(rt + ax, 4.22, rw + az, .08, .98, .08, AMAR);
+    RB(0, 4.22, 0, 1.68, .08, 1.36, AMAR);
+    RB(0, 5.14, 0, 1.68, .08, 1.36, AMAR);
+    for (const [ax, az] of [[-.81, -.65], [.81, -.65], [-.81, .65], [.81, .65]]) RB(ax, 4.22, az, .08, .98, .08, AMAR);
     for (let k = -.64; k <= .65; k += .16) {
-      B(rt + k, 4.28, rw - .65, .028, .88, .028, AMAR);
-      B(rt + k, 4.28, rw + .65, .028, .88, .028, AMAR);
+      RB(k, 4.28, .65, .028, .88, .028, AMAR);
+      RB(k, 4.28, -.65, .028, .88, .028, AMAR);
     }
-    for (let k = -.48; k <= .49; k += .16) for (const sx of [-.81, .81]) B(rt + sx, 4.28, rw + k, .028, .88, .028, AMAR);
-    // orejas naranjas a los costados de la cabeza
-    for (const sx of [-.92, .92]) B(rt + sx, 4.46, rw, .18, .36, .34, NAR);
-    // ojos redondos con aro oscuro, blanco y pupila + boca/nariz
+    for (let k = -.48; k <= .49; k += .16) for (const sx of [-.81, .81]) RB(sx, 4.28, k, .028, .88, .028, AMAR);
+    for (const sx of [-.92, .92]) RB(sx, 4.46, 0, .18, .36, .34, NAR);
     for (const sx of [-.34, .34]) {
-      const mkDisc = (r, len, col, offW) => {
+      const mkDisc = (r, len, col, offZ) => {
         const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 14).rotateX(Math.PI / 2), ctx.lam({ color: col }));
-        m.position.set(rt + sx, 4.78, -(rw - .68 - offW)); g.add(m);
+        m.position.set(sx, 4.78, .68 + offZ); rg.add(m);
       };
       mkDisc(.21, .06, '#232830', 0);
       mkDisc(.155, .07, '#f2f2ee', .015);
       mkDisc(.08, .08, '#1b2028', .03);
     }
-    B(rt, 4.44, rw - .70, .42, .08, .06, '#8a5a18');
-    // dos antenas rojas en V
+    RB(0, 4.44, .70, .42, .08, .06, '#8a5a18');
     for (const sx of [-1, 1]) {
-      poleIn(g, [rt + sx * .26, 5.20, -rw], [rt + sx * .44, 5.82, -rw], .032, '#c0281e');
-      cylIn(g, rt + sx * .44, 5.84, -rw, .055, .08, '#c0281e');
+      poleIn(rg, [sx * .26, 5.20, 0], [sx * .44, 5.82, 0], .032, '#c0281e');
+      cylIn(rg, sx * .44, 5.84, 0, .055, .08, '#c0281e');
     }
 
-    // dos toboganes largos en V (tubo anillado cerrado arriba → canaleta abierta con bordes abajo + patas y piso de goma)
+    // dos toboganes más compactos en V: tubo anillado arriba → canaleta curva abierta que remata en embudo ensanchado
+    const matTubo = ctx.lam({ color: TUBO, side: THREE.DoubleSide });
+    const matAnillo = ctx.lam({ color: ANILLO, side: THREE.DoubleSide });
+    const mkHalfPipe = (p0, p1, r0, r1, mat) => {
+      const a = new THREE.Vector3(...p0), b = new THREE.Vector3(...p1);
+      const yAxis = b.clone().sub(a), len = yAxis.length();
+      yAxis.normalize();
+      const xAxis = new THREE.Vector3(0, 1, 0).cross(yAxis).normalize();
+      const zAxis = xAxis.clone().cross(yAxis).normalize();   // apunta hacia abajo = fondo de la canaleta
+      const geo = new THREE.CylinderGeometry(r1, r0, len, 16, 1, true, -Math.PI * .55, Math.PI * 1.10);
+      const m = new THREE.Mesh(geo, mat);
+      m.position.copy(a).add(b).multiplyScalar(.5);
+      m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xAxis, yAxis, zAxis));
+      m.castShadow = true; m.receiveShadow = true;
+      rg.add(m);
+    };
     for (const s of [-1, 1]) {
-      // tramo superior: tubo cerrado con anillos en las uniones
       const tubePts = [
-        [rt + s * 1.24, 3.35, rw - .05],
-        [rt + s * 1.85, 2.95, rw - .95],
-        [rt + s * 2.45, 2.38, rw - 2.05],
-        [rt + s * 3.00, 1.75, rw - 3.15],
-        [rt + s * 3.45, 1.18, rw - 4.10],
+        [s * 1.24, 3.35, .05],
+        [s * 1.65, 2.88, .75],
+        [s * 2.05, 2.25, 1.55],
+        [s * 2.40, 1.55, 2.35],
       ];
       for (let i = 0; i < tubePts.length - 1; i++) {
-        const [a0, y0, b0] = tubePts[i], [a1, y1, b1] = tubePts[i + 1];
-        poleIn(g, [a0, y0, -b0], [a1, y1, -b1], .44, TUBO);
-        // anillo/costilla en la unión de fibra de vidrio
-        const mx = (a0 + a1) * .5, my = (y0 + y1) * .5, mz = -(b0 + b1) * .5;
-        const dx = a1 - a0, dy = y1 - y0, dz = -(b1 - b0), l = Math.hypot(dx, dy, dz);
-        poleIn(g, [mx - dx / l * .05, my - dy / l * .05, mz - dz / l * .05], [mx + dx / l * .05, my + dy / l * .05, mz + dz / l * .05], .49, ANILLO);
+        const [a0, y0, z0] = tubePts[i], [a1, y1, z1] = tubePts[i + 1];
+        poleIn(rg, [a0, y0, z0], [a1, y1, z1], .44, TUBO);
+        const mx = (a0 + a1) * .5, my = (y0 + y1) * .5, mz = (z0 + z1) * .5;
+        const dx = a1 - a0, dy = y1 - y0, dz = z1 - z0, l = Math.hypot(dx, dy, dz);
+        poleIn(rg, [mx - dx / l * .05, my - dy / l * .05, mz - dz / l * .05], [mx + dx / l * .05, my + dy / l * .05, mz + dz / l * .05], .49, ANILLO);
       }
-      // boca oscura al final del tubo cerrado
-      const [ex, ey, ew] = tubePts[tubePts.length - 1];
-      poleIn(g, [ex, ey, -ew], [ex + s * .14, ey - .12, -(ew - .28)], .36, '#262824');
+      // anillo de transición y boca oscura del tubo
+      const [ex, ey, ez] = tubePts[tubePts.length - 1];
+      poleIn(rg, [ex, ey, ez], [ex + s * .06, ey - .08, ez + .12], .48, ANILLO);
+      poleIn(rg, [ex, ey, ez], [ex + s * .09, ey - .12, ez + .18], .37, '#222420');
 
-      // tramo inferior: canaleta abierta en U (piso + dos bordes curvos) bajando hasta el piso
+      // canaleta abierta en U que termina ensanchándose en forma de embudo
       const chPts = [
-        [ex, ey - .25, ew],
-        [rt + s * 3.85, .68, rw - 5.10],
-        [rt + s * 4.15, .36, rw - 6.00],
-        [rt + s * 4.30, .24, rw - 6.75],
+        [ex, ey, ez],
+        [s * 2.68, .92, 3.15],
+        [s * 2.88, .48, 3.90],
+        [s * 3.00, .32, 4.45],
       ];
+      const chR = [.44, .46, .52, .64];   // se ensancha al final formando el embudo
       for (let i = 0; i < chPts.length - 1; i++) {
-        const [a0, y0, b0] = chPts[i], [a1, y1, b1] = chPts[i + 1];
-        // fondo de la canaleta (3 cilindros chatos paralelos) + bordes laterales altos
-        poleIn(g, [a0, y0, -b0], [a1, y1, -b1], .30, TUBO);
-        for (const side of [-1, 1]) {
-          const ox = side * .32 * .93, oz = side * s * .32 * .36;
-          poleIn(g, [a0 + ox, y0 + .22, -(b0 + oz)], [a1 + ox, y1 + .22, -(b1 + oz)], .11, ANILLO);
-        }
+        mkHalfPipe(chPts[i], chPts[i + 1], chR[i], chR[i + 1], matTubo);
       }
+      // borde redondeado en el labio final del embudo
+      const [fx, fy, fz] = chPts[chPts.length - 1];
+      mkHalfPipe([fx - s * .04, fy + .02, fz - .08], [fx + s * .02, fy - .01, fz + .08], .64, .68, matAnillo);
       // patas metálicas finas sosteniendo el tobogán
-      for (const [pt, py, pw] of [[rt + s * 2.45, 2.0, rw - 2.05], [rt + s * 3.45, .95, rw - 4.10]]) {
-        poleIn(g, [pt, 0, -pw], [pt, py, -pw], .035, '#8c928e');
+      for (const [pt, py, pz] of [[s * 2.05, 1.9, 1.55], [s * 2.68, .65, 3.15]]) {
+        poleIn(rg, [pt, 0, pz], [pt, py, pz], .035, '#8c928e');
       }
-      // colchoneta / piso de goma rojizo en la llegada
-      quad(rt + s * 4.30 - .65, rw - 7.85, rt + s * 4.30 + .65, rw - 5.95, .056, '#8a4434');
-      col(Math.min(rt + s * 1.3, rt + s * 4.5) - .4, rw - 6.8, Math.max(rt + s * 1.3, rt + s * 4.5) + .4, rw - .1);
+      col(Math.min(rt + s * 1.3 * RS, rt + s * 3.2 * RS) - .4, rw - 4.7 * RS, Math.max(rt + s * 1.3 * RS, rt + s * 3.2 * RS) + .4, rw - .1);
     }
-    col(rt - 1.35, rw - 1.15, rt + 1.35, rw + 1.15);
+    col(rt - 1.35 * RS, rw - 1.15 * RS, rt + 1.35 * RS, rw + 1.15 * RS);
     // hamacas: travesaño verde-amarillo, patas blancas
     const hamacas = (t, w) => {
       for (const s of [-2.1, 2.1]) for (const d of [-.9, .9]) poleIn(g, [t + s, 0, -(w + d)], [t + s, 2.5, -w], .05, '#e8e8e4');
