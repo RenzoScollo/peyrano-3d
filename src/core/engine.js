@@ -441,6 +441,8 @@ class RoadLayer {
     }
     // Veredas: recortadas limpiamente contra todas las calzadas (incluyendo Bv. Ferrocarril y Chacabuco) y entre sí
     const swCutters = [];
+    const triCut = this._norm([[-483.2, -43.2], [-446.5, -43.2], [-469.6, 21.5], [-483.2, 14.3]]);
+    if (triCut) swCutters.push({ poly: triCut, bb: this._bbox(triCut) });
     for (const sw of this.sidewalks){
       let pieces = [sw.poly];
       const [ax0, az0, ax1, az1] = sw.bb;

@@ -35,6 +35,14 @@ function makePlayer(){
   part(.3, .32, .3, skin, 0, 1.63, 0);
   part(.324, .1, .33, hair, 0, 1.825, -.005);
   part(.316, .2, .06, hair, 0, 1.68, -.162);
+  // gorrito de Navidad
+  const hatRed = M(0xd62424), hatWht = M(0xf5f5f2);
+  part(.36, .08, .37, hatWht, 0, 1.875, -.005);
+  part(.30, .12, .30, hatRed, 0, 1.965, -.02);
+  part(.22, .12, .22, hatRed, .02, 2.07, -.06);
+  part(.13, .11, .14, hatRed, .06, 2.15, -.12);
+  part(.09, .10, .09, hatRed, .10, 2.11, -.18);
+  part(.11, .11, .11, hatWht, .12, 2.04, -.21);
   part(.06, .05, .02, M(0x111111), -.07, 1.66, .155);
   part(.06, .05, .02, M(0x111111),  .07, 1.66, .155);
   const limb = (x, y) => { const p = new THREE.Group(); p.position.set(x, y, 0); g.add(p); return p; };

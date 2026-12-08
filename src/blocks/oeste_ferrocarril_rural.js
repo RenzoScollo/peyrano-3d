@@ -1403,20 +1403,18 @@ const RP26_F = (d, t) => { const [x, z, ux, uz] = RP26_AT(d); return [x + uz * t
 // Triángulo verde frente al Semillero Don Enrique (Av. 25 de Mayo / Dr. Brunet / Bv. Ferrocarril NE / RP 20-S — Street View)
 {
   const T = [[-483.0, -43.0], [-446.6, -43.0], [-469.5, 21.4], [-483.0, 14.2]];
-  fillPoly(T, .095, '#749c46');
+  fillPoly(T, .055, '#749c46');
   plazaRects.push([-486, -46, -442, 23]);   // evita casas y árboles automáticos en el triángulo abierto
 
-  // cordón continuo de hormigón en los 4 lados del triángulo (sin vereda de cemento)
+  // cordones de hormigón en los 2 lados diagonales (oeste y norte ya llevan su cordón limpio desde roads.js)
   const CURB = '#cbc5b8';
   const cord = (x0, z0, x1, z1) => {
     const dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz), ang = Math.atan2(-dz, dx);
     const cg = group((x0 + x1) / 2, (z0 + z1) / 2, ang);
-    bx(cg, 0, 0, 0, l, .16, .24, CURB);
+    bx(cg, 0, 0, 0, l, .112, .22, CURB);
   };
-  for (let i = 0; i < T.length; i++) {
-    const [x0, z0] = T[i], [x1, z1] = T[(i + 1) % T.length];
-    cord(x0, z0, x1, z1);
-  }
+  cord(-446.6, -43.0, -469.5, 21.4);        // frente este sobre Bv. Ferrocarril NE
+  cord(-469.5, 21.4, -483.0, 14.2);         // frente SO sobre RP 20-S
 
   // 3 arbolitos jóvenes bien adentro de los bordes (exactamente los de Street View s3 y s5)
   for (const [tx, tz, sc] of [[-456.8, -18.5, .68], [-481.2, -29.5, .74], [-481.2, -14.5, .64]]) {
