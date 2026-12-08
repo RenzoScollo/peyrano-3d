@@ -32,6 +32,7 @@ const IRIONDO_TIERRA = [[419, -632.5], [432, -631.2], [450, -630.6], [468, -631]
 const NUEVE_JULIO_N =[[487.5, -628], [487.8, -679], [486.8, -684.8], [482.3, -694.4]];   // Av. 9 de Julio pasando Iriondo hasta la RP 10-S
 const CASITAS_COOP_POLY =[[-492,-82.5],[-526,-82.5],[-526,-98],[-536,-98],[-536,-135],[-492,-135]];   // casitas al norte del Semillero + galpón gris de techo redondo (armados a mano)
 const PLAZA_INM = [[-433.3,-42],[-395.5,-42],[-395.5,-30.5]];   // Plazoleta del Inmigrante (triángulo Dr. Brunet / Maipú / Buenos Aires)
+const TRI_SEMILLERO_POLY = [[-487,-47],[-440,-47],[-466,26],[-487,17]];   // triángulo verde frente al Semillero Don Enrique (Av. 25 de Mayo / Dr. Brunet / Bv. Ferrocarril NE / RP 20-S)
 const PLAZA_SAGRADA_POLY = [[-148.0, 54.4], [-101.8, 54.4], [-101.8, 69.5]];   // Plazoleta de la Sagrada Familia (triángulo La Rioja / Córdoba / Bv. Ferrocarril)
 const COOP_FP = [];
 const AGUA_POLY = [[105.3, -329.7], [121.2, -329.7], [121.2, -295.8], [105.3, -295.8]];   // lote del tanque de agua potable (Entre Ríos 978 y Bv. Lavalle)
@@ -146,6 +147,7 @@ export {
   NUEVE_JULIO_N,
   CASITAS_COOP_POLY,
   PLAZA_INM,
+  TRI_SEMILLERO_POLY,
   PLAZA_SAGRADA_POLY,
   COOP_FP,
   AGUA_POLY,
