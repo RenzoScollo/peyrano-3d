@@ -56,13 +56,21 @@ export function createMonteFx({ THREE, scene, MONTE_POLY, inPoly, distToPolyline
   geo.setAttribute('aA', new THREE.BufferAttribute(aA, 1).setUsage(THREE.DynamicDrawUsage));
   geo.setIndex(ix);
   const uni = { map: { value: tex }, uFog: { value: new THREE.Color() }, uLeaf: { value: new THREE.Color() }, uK: { value: 0 }, uC: { value: .5 } };
-  const VS = `attribute float aA; varying vec2 vUv; varying float vA; varying float vR;
-    void main(){ vUv = uv; vA = aA; vR = length(position.xz) / ${RMAX.toFixed(1)}; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+  // (el juego usa profundidad logarítmica: sin los trozos logdepthbuf el telón quedaba "al fondo de todo" y los campos se dibujaban encima)
+  const VS = `#include <common>
+    #include <logdepthbuf_pars_vertex>
+    attribute float aA; varying vec2 vUv; varying float vA; varying float vR;
+    void main(){ vUv = uv; vA = aA; vR = length(position.xz) / ${RMAX.toFixed(1)}; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      #include <logdepthbuf_vertex>
+    }`;
   const colMat = new THREE.ShaderMaterial({
     uniforms: uni, vertexShader: VS, side: THREE.DoubleSide, forceSinglePass: true, transparent: true, depthWrite: false,
-    fragmentShader: `uniform sampler2D map; uniform vec3 uFog; uniform vec3 uLeaf; uniform float uK; uniform float uC;
+    fragmentShader: `#include <common>
+      #include <logdepthbuf_pars_fragment>
+      uniform sampler2D map; uniform vec3 uFog; uniform vec3 uLeaf; uniform float uK; uniform float uC;
       varying vec2 vUv; varying float vA; varying float vR;
       void main(){
+        #include <logdepthbuf_fragment>
         vec4 t = texture2D(map, vUv); float a = t.a * vA * uK; if (a < .01) discard;
         gl_FragColor = vec4(mix(uFog, uLeaf, clamp(t.r * uC * mix(1.5, .75, vR), 0.0, 1.0)), a);
         #include <colorspace_fragment>
@@ -71,8 +79,12 @@ export function createMonteFx({ THREE, scene, MONTE_POLY, inPoly, distToPolyline
   // segunda pasada: solo profundidad, para que las estrellas, el sol y el agua de atrás no se dibujen encima del telón
   const depMat = new THREE.ShaderMaterial({
     uniforms: uni, vertexShader: VS, side: THREE.DoubleSide, forceSinglePass: true, transparent: true, depthWrite: true, colorWrite: false,
-    fragmentShader: `uniform sampler2D map; uniform float uK; varying vec2 vUv; varying float vA;
-      void main(){ if (texture2D(map, vUv).a * vA * uK < .6) discard; gl_FragColor = vec4(0.0); }`,
+    fragmentShader: `#include <common>
+      #include <logdepthbuf_pars_fragment>
+      uniform sampler2D map; uniform float uK; varying vec2 vUv; varying float vA;
+      void main(){
+        #include <logdepthbuf_fragment>
+        if (texture2D(map, vUv).a * vA * uK < .6) discard; gl_FragColor = vec4(0.0); }`,
   });
   const wall = new THREE.Mesh(geo, colMat), wallZ = new THREE.Mesh(geo, depMat);
   for (const [m, o] of [[wall, -2], [wallZ, -1]]){ m.frustumCulled = false; m.renderOrder = o; m.visible = false; scene.add(m); }

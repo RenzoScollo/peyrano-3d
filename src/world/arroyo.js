@@ -244,7 +244,17 @@ export function buildArroyo(ctx){
   const inGap = (x, z, pad = 0) => BRIDGE_GAPS.some(([gx, gz, gr]) => Math.hypot(x - gx, z - gz) < gr + pad);
 
   // ================= 1) Tapa invisible + barrancas + agua (por tramos de ~240 m para que se recorten fuera de cámara) =================
+  // La tapa borra la profundidad sin mirar qué hay adelante, así que primero se marca (stencil) dónde el cauce está a la vista:
+  // si hay una loma entre la cámara y el arroyo, ahí no se borra nada (antes el agua se veía a través de las lomas)
+  const marcaMat = new THREE.ShaderMaterial({
+    vertexShader: '#include <common>\n#include <logdepthbuf_pars_vertex>\nvoid main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);\n#include <logdepthbuf_vertex>\n}',
+    // un 10 % más cerca que la tapa real: el pasto que la cubre (unos cm más alto) no cuenta como "algo adelante"
+    fragmentShader: '#include <common>\n#include <logdepthbuf_pars_fragment>\nvoid main(){ gl_FragColor = vec4(0.0);\n#ifdef USE_LOGDEPTHBUF\ngl_FragDepth = log2(max(1.0, vFragDepth * .9 - .2)) * logDepthBufFC * .5;\n#else\ngl_FragDepth = gl_FragCoord.z;\n#endif\n}',
+    colorWrite: false, depthWrite: false, side: THREE.DoubleSide,
+    stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp,
+  });
   const capMat = new THREE.ShaderMaterial({
+    stencilWrite: true, stencilRef: 1, stencilFunc: THREE.EqualStencilFunc,
     vertexShader: 'void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: 'void main(){ gl_FragColor = vec4(0.0); gl_FragDepth = 1.0; }',
     colorWrite: false, depthWrite: true, depthFunc: THREE.AlwaysDepth, side: THREE.DoubleSide,
@@ -348,6 +358,7 @@ diffuseColor.a = max(mix(.88, .6, aw * aw), foam);`)
       for (let rI = 0; rI < rows - 1; rI++){ const a = rI * 2; I.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I);
       const m = new THREE.Mesh(g, capMat); m.renderOrder = -8; scene.add(m);
+      const mk = new THREE.Mesh(g, marcaMat); mk.renderOrder = -8.5; scene.add(mk);
     }
     // agua
     { const P = [], A = [], Tn = [], Nm = [], I = [];

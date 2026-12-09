@@ -11,11 +11,14 @@ const xs = [], zs = [];
 for (let x = -3600; x < 3600; x += R(180, 420)) xs.push(x);
 for (let z = -3600; z < 3600; z += R(220, 480)) zs.push(z);
 const ruralTreeSpots = [];
+// pasto entre los lotes y donde no hay lote: también se apoya en el relieve (ver autofill.js)
+const pasto = mapFields.pasto = [[xs[xs.length - 1], -3600, 3600, 3600], [-3600, zs[zs.length - 1], xs[xs.length - 1], 3600]];
 // Cultivos pampeanos (para el minimapa y las texturas con surcos orientados en autofill.js): 0 soja, 1 maíz, 2 trigo, 3 arado, 4 pastura
 const CROP_MAP_COL = ['#5b843b', '#4d7332', '#c8aa58', '#7d6349', '#6e9045'];
 for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < zs.length - 1; j++){
   const x0 = xs[i] + 4, x1 = xs[i+1] - 4, z0 = zs[j] + 4, z1 = zs[j+1] - 4;
-  if (x1 > TX0 - 40 && x0 < TX1 + 40 && z1 > TZ0 - 40 && z0 < TZ1 + 40) continue;
+  if (x1 > TX0 - 40 && x0 < TX1 + 40 && z1 > TZ0 - 40 && z0 < TZ1 + 40){ pasto.push([x0 - 4, z0 - 4, x1 + 4, z1 + 4]); continue; }
+  pasto.push([x0 - 4, z0 - 4, x1 + 4, z0], [x0 - 4, z1, x1 + 4, z1 + 4], [x0 - 4, z0, x0, z1], [x1, z0, x1 + 4, z1]);
   const rc = rnd(), crop = rc < .30 ? 0 : rc < .52 ? 1 : rc < .70 ? 2 : rc < .85 ? 3 : 4;
   const col = CROP_MAP_COL[crop];
   // Orientación de surcos alineada al lado largo de la parcela (o diagonal en ~20% de los lotes)

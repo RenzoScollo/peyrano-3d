@@ -87,7 +87,7 @@ const {
 } = POLYS;
 
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { ruralReliefY } from '../world/terrain.js';
+import { ruralReliefY, reliefNormal, drapePoly } from '../world/terrain.js';
 
 /* =========================================================
    Random con semilla (el pueblo siempre sale igual)
@@ -300,10 +300,24 @@ class Flat {
   }
   build(){
     this._placed = []; this._cells = new Map(); this._big = []; this._stamp = [];   // ya no se necesitan: liberar memoria
+    // apoyar sobre el relieve todo lo que cae en las lomas de afuera (pastos, zanjas, caminos): cada capa conserva su altura sobre el terreno
+    const P0 = this.p, C0 = this.c, P = [], C = [], nrmL = new Map();
+    for (let i = 0; i < P0.length; i += 9){
+      const y = P0[i + 1];
+      const done = drapePoly([[P0[i], P0[i + 2]], [P0[i + 3], P0[i + 5]], [P0[i + 6], P0[i + 8]]], poly => {
+        for (let k = 1; k < poly.length - 1; k++) for (const v of [poly[0], poly[k], poly[k + 1]]){
+          const r = ruralReliefY(v[0], v[1]); if (r) nrmL.set(P.length, reliefNormal(v[0], v[1]));
+          P.push(v[0], y + r, v[1]); C.push(C0[i], C0[i + 1], C0[i + 2]);
+        }
+      });
+      if (!done) for (let k = 0; k < 9; k++){ P.push(P0[i + k]); C.push(C0[i + k]); }
+    }
+    this.p = P; this.c = C;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
     const nrm = new Float32Array(this.p.length); for (let i = 1; i < nrm.length; i += 3) nrm[i] = 1;
+    for (const [i, n] of nrmL) nrm.set(n, i);
     g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
     const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }));
     m.receiveShadow = true; m.renderOrder = -9; return m;   // el piso se dibuja antes que la tapa del cauce del arroyo (world/arroyo.js)

@@ -1,6 +1,6 @@
 import { inRiver } from './arroyo.js';
 import { CANOPY_TREES } from '../data/canopy_trees.js';
-import { ruralReliefY } from './terrain.js';
+import { ruralReliefY, reliefNormal, drapePoly } from './terrain.js';
 // Edificios Overture (REAL_BUILDINGS) con detección frente/medianera y kits de fachada santafesinos, Cooperativa, patios/medianeras, arbolado real Meta/WRI y optimizador anti z-fighting
 export function buildAutofill(ctx) {
   const {
@@ -858,14 +858,21 @@ for (const [x, z, s] of ruralTreeSpots){
 
 // Relieve real Copernicus en el suelo exterior + campos rurales subdivididos con surcos y cultivos pampeanos orientados a cada parcela (5 llamadas de dibujo totales)
 {
-  // 1) Adaptar el plano exterior base al relieve real (renderOrder = -10, depthWrite = false)
-  const gPos = ground.geometry.attributes.position;
-  for (let i = 0; i < gPos.count; i++){
-    const lx = gPos.getX(i), ly = gPos.getY(i);
-    gPos.setZ(i, ruralReliefY(lx, -ly));
+  // 1) El plano base queda plano y sin profundidad (fondo lejano). Donde hay lomas, el pasto entre lotes se arma sobre la misma
+  //    superficie que los campos: antes el plano tenía triángulos de 94 m que no coincidían y se veía a través de las lomas
+  {
+    const P = [], Nn = [], I = [];
+    for (const [x0, z0, x1, z1] of mapFields.pasto || []) drapePoly([[x0, z0], [x0, z1], [x1, z1], [x1, z0]], (poly, plano) => {
+      if (plano) return;
+      const b0 = P.length / 3;
+      for (const [x, z] of poly){ P.push(x, -.12 + ruralReliefY(x, z), z); Nn.push(...reliefNormal(x, z)); }
+      for (let k = 1; k < poly.length - 1; k++) I.push(b0, b0 + k, b0 + k + 1);
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3)); geo.setIndex(I);
+    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0x6f8c48 }));
+    mesh.receiveShadow = true; mesh.renderOrder = -9; mesh.userData.noMerge = true; scene.add(mesh);
   }
-  gPos.needsUpdate = true;
-  ground.geometry.computeVertexNormals();
 
   // 2) Texturas procedurales de cultivos pampeanos con surcos marcados: 0 soja, 1 maíz, 2 trigo, 3 tierra arada/rastrojo, 4 pastura
   const makeCropTex = kind => {
@@ -909,7 +916,7 @@ for (const [x, z, s] of ruralTreeSpots){
   };
 
   // 3) Construir 5 mallas fusionadas subdivididas (una por cultivo) adaptadas al relieve real y con UVs rotadas según cada parcela
-  const buckets = Array.from({ length: 5 }, () => ({ P: [], U: [], C: [], I: [] }));
+  const buckets = Array.from({ length: 5 }, () => ({ P: [], N: [], U: [], C: [], I: [] }));
   const colTmp = new THREE.Color();
   const TILE_M = 18;   // 1 repetición de textura cada 18 m -> surcos nítidos desde el auto y el helicóptero
   for (let fi = 0; fi < mapFields.length; fi++){
@@ -921,32 +928,26 @@ for (const [x, z, s] of ruralTreeSpots){
     const ang = typeof f[6] === 'number' ? f[6] : 0;
     const ca = Math.cos(ang), sa = Math.sin(ang);
     const b = buckets[crop];
-    const nx = Math.max(4, Math.min(20, Math.ceil(w / 28)));
-    const nz = Math.max(4, Math.min(20, Math.ceil(d / 28)));
     // Leve variación de tono por parcela para que dos lotes pegados del mismo cultivo se distingan entre sí
     const h = Math.sin(fi * 127.1 + 311.7) * 43758.5453;
     const frac = h - Math.floor(h);
     const tint = .90 + frac * .18;
     colTmp.setRGB(tint, tint * (.97 + frac * .06), tint * .95);
-    const baseV = b.P.length / 3;
-    for (let iz = 0; iz <= nz; iz++){
-      const vz = z0 + d * iz / nz;
-      for (let ix = 0; ix <= nx; ix++){
-        const vx = x0 + w * ix / nx;
-        const vy = -.11 + ruralReliefY(vx, vz);
-        b.P.push(vx, vy, vz);
+    // recortado justo sobre los triángulos del terreno (los vértices repetidos se comparten)
+    const seen = new Map();
+    const vert = (vx, vz) => {
+      const key = Math.round(vx * 100) + ',' + Math.round(vz * 100); let id = seen.get(key);
+      if (id === undefined){
+        seen.set(key, id = b.P.length / 3);
         const rx = vx - x0, rz = vz - z0;
-        b.U.push((rx * ca + rz * sa) / TILE_M, (-rx * sa + rz * ca) / TILE_M);
-        b.C.push(colTmp.r, colTmp.g, colTmp.b);
+        b.P.push(vx, -.11 + ruralReliefY(vx, vz), vz); b.N.push(...reliefNormal(vx, vz));
+        b.U.push((rx * ca + rz * sa) / TILE_M, (-rx * sa + rz * ca) / TILE_M); b.C.push(colTmp.r, colTmp.g, colTmp.b);
       }
-    }
-    const stride = nx + 1;
-    for (let iz = 0; iz < nz; iz++){
-      for (let ix = 0; ix < nx; ix++){
-        const a = baseV + iz * stride + ix, b0 = a + 1, c0 = a + stride, d0 = c0 + 1;
-        b.I.push(a, c0, b0, b0, c0, d0);
-      }
-    }
+      return id;
+    };
+    const emit = poly => { const id = poly.map(p => vert(p[0], p[1])); for (let k = 1; k < id.length - 1; k++) b.I.push(id[0], id[k], id[k + 1]); };
+    const rect = [[x0, z0], [x0, z1], [x1, z1], [x1, z0]];
+    if (!drapePoly(rect, emit)) emit(rect);
   }
   for (let k = 0; k < 5; k++){
     const b = buckets[k];
@@ -955,8 +956,8 @@ for (const [x, z, s] of ruralTreeSpots){
     geo.setAttribute('position', new THREE.Float32BufferAttribute(b.P, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(b.U, 2));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(b.C, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(b.N, 3));
     geo.setIndex(b.I);
-    geo.computeVertexNormals();
     const mat = new THREE.MeshLambertMaterial({ map: makeCropTex(k), vertexColors: true });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
