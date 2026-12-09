@@ -6,7 +6,7 @@
 // · Bosque de eucaliptus altos con densidad variable, claros centrales, bosquecitos aislados, árboles caídos y tocones
 // · Sotobosque cerrado (matorrales, renovales y helechos: world/maleza.js) y Sendero del Arroyo (blocks/monte_sendero.js)
 import { createMaleza } from '../world/maleza.js';
-import { SENDERO, SENDERO_HW, senderoAt } from '../world/sendero.js';
+import { TRAIL } from '../world/sendero.js';
 import { buildMonteSendero } from './monte_sendero.js';
 export function buildMonteEucaliptus(ctx) {
   const {
@@ -16,6 +16,13 @@ export function buildMonteEucaliptus(ctx) {
     mapRoads, mapLabels, mapRects, ruralExcl,
     MONTE_POLY, CHACABUCO_EXT, ARROYO_PTS, ST, inRiver = () => false,
   } = ctx;
+
+  // Trazas de los caminos internos (datos reales de OSM con el andar torcido de una huella): salen de world/sendero.js
+  const PATH_CROSS = TRAIL.cross.map, PATH_SPINE = TRAIL.spine.map, PATH_EAST = TRAIL.east.map, PATH_NW = TRAIL.nw.map, PATH_NE = TRAIL.ne.map;
+  // distancia a un camino: en las huellas se busca en su grilla (99 si está a más de ~12 m), mucho más rápido que recorrer todos los puntos
+  const trailOf = new Map(Object.values(TRAIL).map(t => [t.map, t]));
+  const roadDist = (x, z, pts) => { const t = trailOf.get(pts); if (!t) return distToPolyline(x, z, pts); const q = t.at(x, z); return q ? q.d : 99; };
+  const SENDERO = TRAIL.arroyo.P, SENDERO_HW = TRAIL.arroyo.HW, senderoAt = TRAIL.arroyo.at;
 
   // Excluir árboles rurales genéricos de todo el sector del Monte y el Arroyo
   ruralExcl.push([830, 560, 1600, 1430]);
@@ -32,29 +39,20 @@ export function buildMonteEucaliptus(ctx) {
   const pk = arr => arr[Math.floor(rng() * arr.length)];
 
   // ---- 1) Caminos reales de tierra (OpenStreetMap) con prioridades distintas para cero z-fighting ----
-  const PATH_CROSS  = [[1007.7,601.0],[1025.8,609.8],[1047.7,626.0],[1057.3,633.0],[1059.8,645.3],[1065.3,860.1],[1062.0,889.7],[1066.8,1242.0]];
-  const PATH_NW     = [[1065.3,860.1],[894.3,805.2]];
-  const PATH_SPINE  = [[1065.3,860.1],[1351.2,959.5],[1380.8,975.1],[1407.1,1012.6],[1431.4,1056.0],[1474.0,1139.2],[1504.2,1214.8],[1523.2,1261.4],[1526.7,1284.9],[1521.2,1307.8],[1527.5,1335.7]];
-  const PATH_EAST   = [[1057.3,633.0],[1117.2,682.3],[1215.0,770.6],[1306.3,869.4],[1360.4,941.8],[1365.7,953.5],[1380.8,975.1]];
-  const PATH_NE     = [[1027.5,574.4],[1040.9,576.9],[1117.8,635.6],[1179.3,682.7]];
   const AV9_SUR     = [[487.5,634.0],[491.9,640.5],[495.3,781.7],[498.0,795.5],[511.0,820.6],[732.5,1212.5],[764.0,1267.5],[772.0,1289.1],[777.9,1312.4],[835.0,1485.0]];
 
+  // (los caminos de adentro del Monte los dibuja blocks/monte_sendero.js: huella con pozos, raíces y ramas)
   const drawDirt = (pts, w, prio) => {
     roadLayer.addRibbon(pts, w, prio, ST.dirt.c, 0, true, true);
     mapRoads.push({ pts, w, col: ST.dirt.map, y: ST.dirt.y });
   };
   drawDirt(CHACABUCO_EXT, 7.6, 26);   // Chacabuco de tierra desde 9 de Julio hasta el Monte y más allá
   drawDirt(AV9_SUR, 7.2, 25);         // Av. 9 de Julio sur hacia el puente del Arroyo del Medio
-  drawDirt(PATH_CROSS, 5.6, 24);      // calle principal que atraviesa el Monte hasta la playita del arroyo
-  drawDirt(PATH_SPINE, 5.4, 23);      // avenida central del Monte hacia la punta sur sobre el arroyo
-  drawDirt(PATH_EAST, 4.8, 22);       // camino curvo por el borde este
-  drawDirt(PATH_NW, 4.4, 21);         // ramal interno hacia el NO
-  drawDirt(PATH_NE, 4.4, 20);         // acceso secundario NE
 
   const ALL_ROADS = [
     [CHACABUCO_EXT, 7.2], [PATH_CROSS, 6.0], [PATH_SPINE, 5.8],
     [PATH_EAST, 5.2], [PATH_NW, 4.8], [PATH_NE, 4.8], [AV9_SUR, 6.8],
-    [SENDERO.filter((_, i) => i % 5 === 0), 4.2],
+    [TRAIL.arroyo.map, 4.2],
   ];
 
   // ---- 2) Arroyo del Medio (cauce de agua + barrancas + playita arenosa + puente) ----
@@ -103,7 +101,7 @@ export function buildMonteEucaliptus(ctx) {
   const FENCE_EDGES = [24, 25, 0, 1, 2, 3, 4, 5, 6, 7];
   const nearRoadForFence = (x, z) => {
     for (const [pts, minD] of ALL_ROADS) {
-      if (distToPolyline(x, z, pts) < Math.max(4.6, minD - 0.6)) return true;
+      if (roadDist(x, z, pts) < Math.max(4.6, minD - 0.6)) return true;
     }
     return false;
   };
@@ -173,7 +171,7 @@ export function buildMonteEucaliptus(ctx) {
 
   const nearAnyRoad = (x, z, extra = 0) => {
     for (const [pts, minD] of ALL_ROADS) {
-      if (distToPolyline(x, z, pts) < minD + extra) return true;
+      if (roadDist(x, z, pts) < minD + extra) return true;
     }
     return false;
   };
@@ -244,9 +242,9 @@ export function buildMonteEucaliptus(ctx) {
   const pathClear = (x, z) => {
     const ds = distToPolyline(x, z, PATH_SPINE);
     if (ds < 11 || (ds < 24 && rng() < .55)) return true;
-    if (distToPolyline(x, z, PATH_CROSS) < 9.5) return true;
+    if (roadDist(x, z, PATH_CROSS) < 9.5) return true;
     const open = .5 + .5 * Math.sin(x * .045 + z * .031);
-    for (const pts of [PATH_EAST, PATH_NW, PATH_NE]) if (distToPolyline(x, z, pts) < 5.5 + open * 6) return true;
+    for (const pts of [PATH_EAST, PATH_NW, PATH_NE]) if (roadDist(x, z, pts) < 5.5 + open * 6) return true;
     return false;
   };
   const STEP = 11.4;   // grilla optimizada (~2000 eucaliptus con copas amplias: mismo techo cerrado con casi la mitad de instancias y colisiones)
@@ -296,7 +294,8 @@ export function buildMonteEucaliptus(ctx) {
     for (let i = 0; i < pts.length - 1; i++) {
       const [ax, az] = pts[i], [bx2, bz2] = pts[i + 1], l = Math.hypot(bx2 - ax, bz2 - az);
       const nx = -(bz2 - az) / (l || 1), nz = (bx2 - ax) / (l || 1);
-      for (let t = 10; t < l - 10; t += 24) {
+      if (i % 5) continue;
+      for (let t = l / 2; t < l; t += l) {
         const s = rng() < .5 ? 1 : -1;
         const px = ax + (bx2 - ax) * (t / l) + nx * s * r(3.6, 5.2);
         const pz = az + (bz2 - az) * (t / l) + nz * s * r(3.6, 5.2);
@@ -355,7 +354,7 @@ export function buildMonteEucaliptus(ctx) {
   const HEL_COLS = ['#5f8238', '#6f9142', '#4f7230', '#82984c', '#5a7a3a', '#94934f'];
   const FIELD_EDGE = [...MONTE_POLY.slice(24), ...MONTE_POLY.slice(0, 9)];   // borde que da al campo (sin la ribera)
   const KEEP = [[1015.5, 611.5, 4.5], [1118, 932, 3.4], [1134, 956, 3.4], [1096, 995, 3.4]];   // cartel y mesas
-  const roadGap = (x, z) => { let b = 99; for (const [pts, minD] of ALL_ROADS) b = Math.min(b, distToPolyline(x, z, pts) - minD * .5); return b; };   // distancia al borde del camino más cercano
+  const roadGap = (x, z) => { let b = 99; for (const [pts, minD] of ALL_ROADS) b = Math.min(b, roadDist(x, z, pts) - minD * .5); return b; };   // distancia al borde del camino más cercano
   const CE = 5;
   for (let gx = mx0; gx < mx1 + 5; gx += CE) for (let gz = mz0; gz < mz1 + 16; gz += CE) {
     const cx = gx + CE / 2, cz = gz + CE / 2;

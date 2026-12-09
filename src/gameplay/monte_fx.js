@@ -1,11 +1,12 @@
 // Ambiente visual del Monte de Eucaliptus:
 // · Telón de bosque: una "pared" pintada con siluetas de troncos, yuyos y copas que rodea a la cámara y se estira, dirección por
 //   dirección, hasta el borde real del Monte (o hasta donde llega la bruma). Tapa el campo de afuera, así parece que el bosque no termina.
-//   Se abre solo al acercarse al borde. Cuesta una sola textura y permite dibujar mucho menos bosque de verdad.
+//   Aparece de a poco recién cuando te metés más allá de los caminos que rodean el Monte (o del alambrado, donde no hay camino). Cuesta una sola textura y permite dibujar mucho menos bosque de verdad.
 // · Bruma: verdosa de día, negra y cerrada de noche
 // · Ráfagas de viento (mueven la maleza y suenan a la vez en monte_audio.js)
 // · De noche: ojos que brillan entre los yuyos y, muy de vez en cuando, alguien parado a lo lejos
 import { RIVER } from '../world/arroyo.js';
+import { BOSQUE } from '../world/sendero.js';
 
 export function createMonteFx({ THREE, scene, MONTE_POLY, inPoly, distToPolyline, maleza, onEvent = () => {} }){
   const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -13,6 +14,10 @@ export function createMonteFx({ THREE, scene, MONTE_POLY, inPoly, distToPolyline
   const field = [...MONTE_POLY.slice(24), ...MONTE_POLY.slice(0, 9)], lip = [], mid = [];
   for (let i = 2530; i >= 2252; i -= 4){ const s = RIVER[i]; if (!s) continue; lip.push([s.x - s.nx * s.top[1], s.z - s.nz * s.top[1]]); mid.push([s.x, s.z]); }
   const RAY_POLY = [...field, ...lip], FOG_POLY = [...field, ...mid];
+
+  // cuántos metros te metiste en el bosque, contando desde los caminos que lo rodean o el alambrado (0 = afuera)
+  const RING = [...BOSQUE, BOSQUE[0]];
+  const hondo = (x, z) => inPoly(x, z, BOSQUE) ? distToPolyline(x, z, RING) : 0;
 
   // ---------- textura del telón (2048 × 512, se repite sin costura) ----------
   const TW = 2048, TH = 512, HM = 34, Y0 = -3, pxm = TH / HM;   // 34 m de alto, desde 3 m bajo el piso
@@ -139,15 +144,17 @@ export function createMonteFx({ THREE, scene, MONTE_POLY, inPoly, distToPolyline
 
   // ---------- por cuadro ----------
   const fogDark = new THREE.Color(0x06080a), fogDay = new THREE.Color(0x73826a), leafDay = new THREE.Color(0x1c2a14), leafNight = new THREE.Color(0x010202);
-  const st = { k: 0, aud: 0, water: 0, gust: .3, time: 0 };
+  const st = { k: 0, aud: 0, water: 0, gust: .3, time: 0, signal: 1 };
   let wallK = 0, tick = 9;
   function hide(){ wall.visible = wallZ.visible = fig.visible = false; for (const e of eyes){ e.on = false; e.g.visible = false; } st.k = wallK = 0; }
   function update(dt, cam, pl, yaw, nf, view){
     const x = cam.x, z = cam.z, box = x > 820 && x < 1590 && z > 545 && z < 1450;
     const alt = 1 - sstep(15, 30, cam.y);   // volando por arriba del Monte no hay bruma ni telón
     const inside = box && inPoly(x, z, FOG_POLY), dF = box ? distToPolyline(x, z, field) : 999, dW = box ? distToPolyline(x, z, mid) : 999;
-    const ease = 1 - Math.exp(-2.5 * dt);
-    st.k += ((inside ? Math.min(1, dF / 30) * alt : 0) - st.k) * ease;
+    const ease = 1 - Math.exp(-2.5 * dt), dep = box ? hondo(x, z) : 0;
+    st.k += (Math.max(0, Math.min(1, (dep - 8) / 37)) * alt - st.k) * ease;
+    // señal del minimapa: se va cortando al entrar al bosque y vuelve al salir a los caminos de alrededor (o volando por arriba)
+    st.signal = 1 - sstep(3, 24, box ? hondo(pl.x, pl.z) : 0) * (1 - sstep(14, 28, pl.y));
     st.aud += ((inside ? 1 : Math.max(0, 1 - Math.min(dF, dW) / 45)) * alt - st.aud) * ease;
     st.water = Math.max(0, 1 - dW / 48) * alt;
     st.time += dt;
@@ -164,8 +171,8 @@ export function createMonteFx({ THREE, scene, MONTE_POLY, inPoly, distToPolyline
       fog.color.lerp(fogDay, k * .8 * (1 - nf)).lerp(fogDark, k * Math.min(1, nf * 1.3));
     }
 
-    const inRay = inside && inPoly(x, z, RAY_POLY);
-    wallK += ((inRay ? alt * sstep(0, 5, dF) : 0) - wallK) * (1 - Math.exp(-4 * dt));
+    const inRay = dep > 0 && inPoly(x, z, RAY_POLY);
+    wallK += ((inRay ? alt * sstep(10, 42, dep) : 0) - wallK) * (1 - Math.exp(-4 * dt));
     const vis = wallK > .01; wall.visible = wallZ.visible = vis;
     if (vis){
       if (inRay && (tick += dt) > .1){
@@ -183,8 +190,8 @@ export function createMonteFx({ THREE, scene, MONTE_POLY, inPoly, distToPolyline
       wall.position.set(x, 0, z); wallZ.position.set(x, 0, z);
       uni.uK.value = wallK; uni.uFog.value.copy(fog.color); uni.uLeaf.value.copy(leafDay).lerp(leafNight, nf); uni.uC.value = .62 - .2 * nf;
     }
-    night(dt, cam, pl, yaw, nf > .75 && st.k > .4);
+    night(dt, cam, pl, yaw, nf > .75 && st.aud > .9);
     return st;
   }
-  return { update, hide, state: st, RAY_POLY, FOG_POLY, exitD };
+  return { update, hide, state: st, RAY_POLY, FOG_POLY, exitD, hondo };
 }

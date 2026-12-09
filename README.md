@@ -61,9 +61,9 @@ Juego web de exploración 3D de **Peyrano, Santa Fe, Argentina**, hecho con [Thr
 
 ### Monte de Eucaliptus: maleza, sonidos y Sendero del Arroyo
 - **Maleza cerrada** (`src/world/maleza.js`): matorrales, renovales y helechos en zonas de 50 m que solo se dibujan cerca de la cámara. Se mueven con el viento y se aplastan entre la cámara y el jugador.
-- **Telón de bosque** (`src/gameplay/monte_fx.js`): siluetas pintadas que se estiran hasta el borde real del Monte y tapan el campo; se abren al acercarse al borde o al arroyo. También maneja la bruma y las apariciones de noche.
+- **Telón de bosque** (`src/gameplay/monte_fx.js`): siluetas pintadas que se estiran hasta el borde real del Monte y tapan el campo. Aparece de a poco recién al pasar los caminos que rodean el Monte, o el alambrado donde no hay camino (`BOSQUE` en `sendero.js`). Ahí adentro el **minimapa se queda sin señal**. También maneja la bruma y las apariciones de noche.
 - **Sonidos** (`src/gameplay/monte_audio.js`, sintetizados, volumen "Ambiente"): de día viento en las hojas, chicharras y pájaros; de noche grillos que se callan, pasos que te siguen, ramas que se quiebran, silbidos, susurros y más.
-- **Sendero del Arroyo** (`src/world/sendero.js` traza y relieve, `src/blocks/monte_sendero.js` dibujo): huella de tierra de ~920 m por el borde de la barranca, desde Av. 9 de Julio hasta la punta sur del Monte. Los pozos y lomos se sienten a pie y en auto.
+- **Sendero del Arroyo** (`src/world/sendero.js` traza y relieve, `src/blocks/monte_sendero.js` dibujo): huella de tierra de ~920 m por el borde de la barranca, desde Av. 9 de Julio hasta la punta sur del Monte. Todos los caminos internos del Monte usan el mismo estilo, y los pozos y lomos se sienten a pie y en auto.
 
 ### Centro Tradicionalista La Posta
 Saliendo por el Acceso, al lado de la Virgen de Luján está la tranquera con el cartel. El camino de tierra sigue derecho entre los campos y en el codo baja hasta el predio, entre dos hileras de árboles. Alrededor del predio hay un camino de tierra en anillo, con una arboleda frondosa que le da sombra a casi todo. Adentro está el descampado de las jineteadas: alambrado de 5 hilos, tranquera del lado del galponcito, palenques y palco del locutor. En la esquina está el galponcito principal con las parrillas, la cantina y los tablones; al lado están los baños.

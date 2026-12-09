@@ -1,17 +1,22 @@
-// Sendero del Arroyo (dibujo): huella de tierra descuidada con pozos, charcos, raíces, ramas y hojarasca, más lo que fue quedando:
+// Huellas del Monte (dibujo): todos los caminos internos y el Sendero del Arroyo. Es una huella de tierra descuidada con pozos, charcos, raíces, ramas y hojarasca, más lo que fue quedando:
 // cartel viejo, hamaca de cubierta, altarcito con cintas rojas, rincón de pesca abandonado y postes vencidos.
 // La traza y el relieve salen de world/sendero.js (los mismos números que usan el jugador y los autos).
-import { SENDERO, SENDERO_HW, SENDERO_NRM, SENDERO_POZOS, senderoH } from '../world/sendero.js';
+import { TRAILS, TRAIL } from '../world/sendero.js';
 
 export function buildMonteSendero(ctx, rng){
   const { THREE, scene, lam, flat, group, bx, signIn, anims, crowns, eucLogs, tallGrass, addEucalyptus, addCol, addColOBB, mapRoads, mapLabels, ruralExcl, inPoly, MONTE_POLY, ST, inRiver } = ctx;
-  const N = SENDERO.length; if (N < 50) return;
+  // camino en el que se está trabajando (todas las funciones de abajo usan el actual)
+  let SENDERO, SENDERO_HW, SENDERO_NRM, SENDERO_POZOS, senderoH, N, ID;
+  const use = t => { SENDERO = t.P; SENDERO_HW = t.HW; SENDERO_NRM = t.NRM; SENDERO_POZOS = t.POZOS; senderoH = t.H; N = t.P.length; ID = t.id; };
+  use(TRAIL.arroyo); if (N < 50) return;
+  const tierra = [], sueltos = [];   // mallas por tramo (el juego apaga las que quedan detrás de la bruma)
+  const tramo = (g, m, list) => { g.computeBoundingSphere(); m.boundingSphere = g.boundingSphere; m.receiveShadow = true; scene.add(m); list.push(m); };
   const r = (a, b) => a + rng() * (b - a), pk = a => a[Math.floor(rng() * a.length)];
   // (s, u) de la huella → mundo. u > 0 es el lado del arroyo, u < 0 el lado del Monte
   const at = (s, u) => { const i = Math.max(0, Math.min(N - 2, Math.floor(s))), t = Math.max(0, Math.min(1, s - i)), a = SENDERO[i], b = SENDERO[i + 1], n = SENDERO_NRM[i], m = SENDERO_NRM[i + 1]; return [a[0] + (b[0] - a[0]) * t + (n[0] + (m[0] - n[0]) * t) * u, a[1] + (b[1] - a[1]) * t + (n[1] + (m[1] - n[1]) * t) * u]; };
   const yawAt = s => { const n = SENDERO_NRM[Math.max(0, Math.min(N - 1, Math.round(s)))]; return Math.atan2(n[0], n[1]); };   // eje x local = a lo largo de la huella, z local = hacia el arroyo
 
-  mapRoads.push({ pts: SENDERO.filter((_, i) => i % 6 === 0 || i === N - 1), w: 3.4, col: ST.dirt.map, y: ST.dirt.y });
+  for (const t of TRAILS) mapRoads.push({ pts: t.map, w: t.hw0 * 1.8, col: ST.dirt.map, y: ST.dirt.y });
   mapLabels.push([...SENDERO[Math.round(N * .72)], 'Sendero del Arroyo']);
   ruralExcl.push([760, 1260, 834, 1294]);
 
@@ -23,9 +28,11 @@ export function buildMonteSendero(ctx, rng){
   }
 
   // ---- 2) Huella con relieve (tramos de 60 m para que se recorten fuera de cámara) ----
-  const US = [-2.9, -2.4, -2, -1.6, -1.2, -.82, -.45, 0, .45, .82, 1.2, 1.6, 2, 2.4, 2.9], DS = .75;
+  const DS = .75, pud = [];
   const cDry = new THREE.Color('#8d7453'), cWet = new THREE.Color('#4b3b2a'), cPale = new THREE.Color('#a48b66'), cWeed = new THREE.Color('#56653a'), C = new THREE.Color();
   const dirtMat = lam({ vertexColors: true });
+  for (const tr of TRAILS){ use(tr);
+  const w0 = tr.hw0 / 1.95, US = [-2.9 * w0, -2.4 * w0, -2 * w0, -1.6 * w0, -1.2, -.82, -.45, 0, .45, .82, 1.2, 1.6 * w0, 2 * w0, 2.4 * w0, 2.9 * w0];
   for (let s0 = 0; s0 < N - 1; s0 += 60){
     const s1 = Math.min(N - 1, s0 + 60), n = Math.max(1, Math.round((s1 - s0) / DS)), p = [], c = [], ix = [];
     for (let k = 0; k <= n; k++){
@@ -42,13 +49,14 @@ export function buildMonteSendero(ctx, rng){
     for (let k = 0; k < n; k++) for (let j = 0; j < W - 1; j++){ const a = k * W + j, b = a + 1, d = a + W, e = d + 1; ix.push(a, b, d, b, e, d); }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(ix); g.computeVertexNormals();
-    const m = new THREE.Mesh(g, dirtMat); m.receiveShadow = true; scene.add(m);
+    tramo(g, new THREE.Mesh(g, dirtMat), tierra);
+  }
   }
 
   // ---- 3) Detalles sueltos: se juntan en una malla por tramo ----
   const bins = new Map(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Yv = new THREE.Vector3(0, 1, 0), v3 = (x, y, z) => new THREE.Vector3(x, y, z), T = new THREE.Vector3(), NM = new THREE.Matrix3();
   const put = (geo, m, col, s) => {
-    const k = Math.floor(s / 60); let b = bins.get(k); if (!b) bins.set(k, b = { p: [], n: [], c: [] });
+    const k = ID + Math.floor(s / 60); let b = bins.get(k); if (!b) bins.set(k, b = { p: [], n: [], c: [] });
     const P = geo.attributes.position, Nn = geo.attributes.normal; NM.getNormalMatrix(m); C.set(col);
     for (let i = 0; i < P.count; i++){ T.fromBufferAttribute(P, i).applyMatrix4(m); b.p.push(T.x, T.y, T.z); T.fromBufferAttribute(Nn, i).applyMatrix3(NM).normalize(); b.n.push(T.x, T.y, T.z); b.c.push(C.r, C.g, C.b); }
   };
@@ -59,6 +67,7 @@ export function buildMonteSendero(ctx, rng){
   const P3 = (s, u, dy = 0) => { const [x, z] = at(s, u); return v3(x, Math.max(-.05, senderoH(s, u)) + dy, z); };
   const WOOD = ['#6f5f4b', '#7d6d58', '#5d4e3d', '#8a7c68'], ROOT = ['#5a4634', '#6a5440', '#4d3b2b'];
 
+  for (const tr of TRAILS){ use(tr);
   for (let s = 6; s < N - 6; s += r(5, 12)){              // ramas caídas, atravesadas de cualquier manera
     const u = r(-1.9, 1.9), l = r(.5, 1.5), a = r(0, 6.28), w = r(.04, .1), col = pk(WOOD);
     const A = P3(s - Math.cos(a) * l, u - Math.sin(a) * l, w * .5), B = P3(s + Math.cos(a) * l, u + Math.sin(a) * l, w * .5); stick(A, B, w, col, s);
@@ -66,9 +75,10 @@ export function buildMonteSendero(ctx, rng){
   }
   for (let s = 16; s < N - 12; s += r(11, 24)){           // raíces que salen del lado del Monte y cruzan la huella
     if (SENDERO[Math.round(s)][0] < 890) continue;
+    const sd = ID === 'arroyo' || rng() < .5 ? 1 : -1;
     for (let k = 0, n = 2 + Math.floor(r(0, 3)); k < n; k++){
-      let ss = s + r(-1, 1), u = -3, w = r(.12, .22), prev = P3(ss, u, .06); const end = r(-.3, 2.3), col = pk(ROOT), dir = r(-.5, .5);
-      while (u < end){ u += r(.5, .8); ss += dir * r(.2, .9) + r(-.25, .25); w *= .86; const p = P3(ss, u, u >= end ? -.05 : r(0, .06)); stick(prev, p, w, col, s); prev = p; }
+      let ss = s + r(-1, 1), u = -3, w = r(.12, .22), prev = P3(ss, u * sd, .06); const end = r(-.3, 2.3), col = pk(ROOT), dir = r(-.5, .5);
+      while (u < end){ u += r(.5, .8); ss += dir * r(.2, .9) + r(-.25, .25); w *= .86; const p = P3(ss, u * sd, u >= end ? -.05 : r(0, .06)); stick(prev, p, w, col, s); prev = p; }
     }
   }
   for (let s = 3; s < N - 3; s += .3){                    // hojarasca de eucalipto
@@ -82,22 +92,27 @@ export function buildMonteSendero(ctx, rng){
     tallGrass.add(p.x, p.y - .02, p.z, w, r(.3, .75) * (mid ? .5 : 1), w, r(0, 6.28), pk(['#6b863c', '#7c9345', '#8d994c', '#5a7533', '#a19d55']));
   }
   {                                                       // charcos en los pozos más hondos
-    const pud = [];
     for (const [s, u, pr, , agua] of SENDERO_POZOS) if (agua){ const [x, z] = at(s, u), y = Math.max(.034, senderoH(s, u) + .03), n = 12; for (let k = 0; k < n; k++){ const q = j => { const a = j / n * 6.283, R = pr * (.62 + .1 * Math.sin(a * 3 + s)); return [x + Math.cos(a) * R, y, z - Math.sin(a) * R]; }; pud.push(x, y, z, ...q(k), ...q((k + 1) % n)); } }
+  }
+  }
+  {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pud, 3)); g.computeVertexNormals();
     const m = new THREE.Mesh(g, new THREE.MeshPhongMaterial({ color: 0x55503f, specular: 0xc8d4d8, shininess: 60, transparent: true, opacity: .8, depthWrite: false })); m.receiveShadow = true; scene.add(m);
   }
 
+  use(TRAIL.arroyo);
   // ---- 4) Eucaliptus en la franja sin árboles entre el Monte y la huella, y troncos que la tapan a medias ----
   for (let s = 100; s < N - 20; s += r(5, 8)){
-    const [x, z] = at(s, -r(4.6, 10)); if (x < 888 || inRiver(x, z, 2) || (Math.hypot(x - 1066, z - 1236) < 14)) continue;
+    const [x, z] = at(s, -r(4.6, 10)); if (x < 888 || inRiver(x, z, 2) || (Math.hypot(x - 1066, z - 1236) < 14) || TRAILS.some(t => (t.at(x, z)?.d ?? 99) < 4)) continue;
     addEucalyptus(x, z, r(.8, 1.15), 0, rng);
   }
-  for (const [s, u0, len, tilt] of [[232, -6.6, 6.4, .25], [505, -7.2, 7, -.3], [742, -6.8, 6.6, .2]]){   // entran desde el Monte y dejan paso del lado del arroyo
+  for (const [id, s, u0, len, tilt] of [['arroyo', 232, -6.6, 6.4, .25], ['arroyo', 505, -7.2, 7, -.3], ['arroyo', 742, -6.8, 6.6, .2], ['cross', 150, -7, 6.6, .3], ['cross', 455, 7, -6.5, .25], ['spine', 170, -7, 6.7, -.3], ['spine', 520, -6.8, 6.4, .2], ['nw', 95, 6.4, -6.2, .2]]){   // tapan media huella y dejan paso del otro lado
+    use(TRAIL[id]); if (s > N - 15) continue;
     const [x0, z0] = at(s, u0), [x1, z1] = at(s + tilt * len, u0 + len), L = Math.hypot(x1 - x0, z1 - z0), ang = Math.atan2(-(z1 - z0), x1 - x0), sc = L / 10;
     eucLogs.add((x0 + x1) / 2, .04, (z0 + z1) / 2, sc, sc * 1.3, sc * 1.3, ang, pk(['#9f9684', '#8f8676']));
     addColOBB((x0 + x1) / 2, (z0 + z1) / 2, L * .48, .3, ang, .8);
   }
+  use(TRAIL.arroyo);
   {                                                       // eucalipto vencido que quedó apoyado en un tronco seco: se pasa por abajo
     const s = 590, a = P3(s, -5.4, -.1), b = P3(s + 1.2, 3.2, 5.4), top = P3(s + 1.5, 4.1, 6.1);
     stick(a, top, .62, '#a39a88', s); stick(P3(s + 1.2, 3, -.1), v3(b.x, b.y + 1.2, b.z), .5, '#7d7567', s);
@@ -150,7 +165,8 @@ export function buildMonteSendero(ctx, rng){
   const dm = lam({ vertexColors: true, side: THREE.DoubleSide });
   for (const b of bins.values()){
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3));
-    const m = new THREE.Mesh(g, dm); m.receiveShadow = true; scene.add(m);
+    tramo(g, new THREE.Mesh(g, dm), sueltos);
   }
+  ctx.monteHuellas = [{ list: tierra, maxD: 9999, sh: false }, { list: sueltos, maxD: 110, sh: false }];
   ctx.monteHamaca = hamaca;
 }

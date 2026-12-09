@@ -11,7 +11,7 @@ import { createInventory } from './inventory.js';
 import { WEAPONS, mountWeapon } from './weapons.js';
 import { riverAt, carGroundY } from '../world/arroyo.js';
 import { ruralReliefY } from '../world/terrain.js';
-import { senderoY } from '../world/sendero.js';
+import { senderoY, nearTrail } from '../world/sendero.js';
 import { createMonteFx } from './monte_fx.js';
 import { createEmoteWheel } from './emotes.js';
 import { buildAvatar, applyLook, decodeLook, encodeLook, LOOK_DEFAULT } from './avatar.js';
@@ -527,7 +527,7 @@ const _wfwd = new CANNON.Vec3();
 function buildRiverPatch(c, cx, cz){
   if (c.hf) world.removeBody(c.hf);
   const x0 = cx - HF_SIZE / 2, zTop = cz + HF_SIZE / 2, data = [];
-  for (let i = 0; i < HF_N; i++){ const col = []; for (let j = 0; j < HF_N; j++) { const X = x0 + i * HF_ES, Z = zTop - j * HF_ES; col.push(Math.max(carGroundY(X, Z, ROAD_Y), senderoY(X, Z) > 0 && !riverAt(X, Z) ? senderoY(X, Z) : -99)); } data.push(col); }
+  for (let i = 0; i < HF_N; i++){ const col = []; for (let j = 0; j < HF_N; j++) { const X = x0 + i * HF_ES, Z = zTop - j * HF_ES; col.push(Math.max(carGroundY(X, Z, ROAD_Y), nearTrail(X, Z) && !riverAt(X, Z) ? senderoY(X, Z) : -99)); } data.push(col); }
   // pendiente máxima ~38° para los autos: se rellena el pie de las barrancas altas (como una rampa) para que suban y bajen sin trabarse
   const D = HF_ES * .78, Dd = D * Math.SQRT2;
   for (let pass = 0; pass < 2; pass++){
@@ -544,7 +544,7 @@ function buildRiverPatch(c, cx, cz){
 function riverCar(c, dt){
   const ch = c.chassis, s = c.state, x = ch.position.x, z = ch.position.z;
   const nearHill = Math.abs(ruralReliefY(x, z)) > .05 || Math.abs(ruralReliefY(x + 18, z)) > .05 || Math.abs(ruralReliefY(x - 18, z)) > .05 || Math.abs(ruralReliefY(x, z + 18)) > .05 || Math.abs(ruralReliefY(x, z - 18)) > .05;
-  if (!riverAt(x, z, 22) && !nearHill){
+  if (!riverAt(x, z, 22) && !nearHill && !nearTrail(x, z)){
     if (c.hf){ world.removeBody(c.hf); c.hf = null; }
     if (c.riverMode){ c.riverMode = false; ch.collisionFilterMask = -1; }
     c.wet = 0; return;
@@ -1368,7 +1368,7 @@ function groundY(x, z, curY = 0){
   else if (pointOnRoad && pointOnRoad(x, z)) gy = ROAD_Y;
   else if (inTownBox(x, z, 15) && !inRailZone(x, z)) gy = .095;
   else gy = .04 + ruralReliefY(x, z);
-  if (!rv) gy = Math.max(gy, senderoY(x, z));   // lomos y pozos del Sendero del Arroyo
+  if (!rv) gy = Math.max(gy, senderoY(x, z));   // lomos y pozos de las huellas del Monte
   const maxStep = curY + .55;
   const pad = .22;
   const ci = Math.floor(x / CELL), cj = Math.floor(z / CELL);
@@ -2227,7 +2227,32 @@ function drawArrow(ctx, x, y, s){
   ctx.beginPath(); ctx.moveTo(0, -s); ctx.lineTo(s * .7, s * .7); ctx.lineTo(0, s * .3); ctx.lineTo(-s * .7, s * .7); ctx.closePath(); ctx.fill(); ctx.stroke();
   ctx.restore();
 }
+// adentro del Monte no hay señal: el minimapa se va llenando de lluvia hasta cortarse del todo
+const lluvia = document.createElement('canvas'); lluvia.width = lluvia.height = 128;
+{ const c = lluvia.getContext('2d'), d = c.createImageData(128, 128); for (let i = 0; i < d.data.length; i += 4){ const v = 30 + Math.random() * 170; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } c.putImageData(d, 0, 0); }
+let senalT = 0, senalOk = true;
+function drawSinSenal(q){   // q: 0 = señal completa, 1 = sin señal
+  mc.save(); mc.beginPath(); mc.arc(100, 100, 100, 0, Math.PI * 2); mc.clip(); mc.imageSmoothingEnabled = false;
+  if (q >= .98){ mc.fillStyle = '#14181a'; mc.fillRect(0, 0, 200, 200); }
+  mc.globalAlpha = q >= .98 ? .3 : q * .85;
+  mc.drawImage(lluvia, -Math.random() * 56, -Math.random() * 56, 256, 256);
+  mc.globalAlpha = .25 * q; mc.fillStyle = '#fff'; mc.fillRect(0, (performance.now() * .05) % 230 - 20, 200, 12);   // franja que baja
+  if (q > .9){
+    mc.globalAlpha = 1; mc.fillStyle = 'rgba(0,0,0,.62)'; mc.fillRect(0, 66, 200, 70);
+    for (let i = 0; i < 4; i++){ mc.fillStyle = '#6b7276'; mc.fillRect(80 + i * 11, 98 - 6 * (i + 1), 7, 6 * (i + 1)); }
+    mc.strokeStyle = '#e0453a'; mc.lineWidth = 4; mc.beginPath(); mc.moveTo(76, 72); mc.lineTo(124, 101); mc.stroke();
+    mc.fillStyle = performance.now() % 1400 < 950 ? '#f0f0f0' : '#8a8f92'; mc.font = 'bold 18px Arial, sans-serif'; mc.textAlign = 'center'; mc.textBaseline = 'middle'; mc.fillText('SIN SEÑAL', 100, 120);
+  }
+  mc.restore();
+}
 function drawMini(){
+  const q = 1 - monteFx.state.signal;
+  if (q >= .98){ const n = performance.now(); if (senalOk || n - senalT > 70){ senalT = n; senalOk = false; mc.clearRect(0, 0, 200, 200); drawSinSenal(1); } return; }   // cortado: ni se dibuja el mapa
+  senalOk = true;
+  drawMiniMapa();
+  if (q > .01) drawSinSenal(q);
+}
+function drawMiniMapa(){
   mc.save(); mc.clearRect(0, 0, 200, 200);
   mc.beginPath(); mc.arc(100, 100, 100, 0, Math.PI*2); mc.clip();
   mc.fillStyle = '#5a7a3a'; mc.fillRect(0, 0, 200, 200);
@@ -3456,6 +3481,7 @@ const MONTE_CHUNK_GROUPS = [
   { list: tunaCacti.meshes || [], maxD: 165,  sh: false },
   { list: tallGrass.meshes || [], maxD: 115,  sh: false },
   ...(ctx.monteMaleza ? ctx.monteMaleza.groups : []),
+  ...(ctx.monteHuellas || []),
 ];
 function cullMonteChunks(dt){
   if ((monteCullT += dt) < .1) return;
