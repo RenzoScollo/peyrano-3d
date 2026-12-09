@@ -143,7 +143,14 @@ export function riverAt(x, z, pad = 0){
 export const inRiver = (x, z, pad = 0) => !!riverAt(x, z, pad);
 
 // paredes solo para autos en el borde de arriba de las barrancas (con huecos en los puentes); el juego las carga cerca del auto
-export const RIVER_CAR_WALLS = [];
+// tableros de los puentes (para la física de los autos que bajan al arroyo): { cx, cz, hx, hz, c, s, top }
+export const RIVER_DECKS = [];
+const addDeck = (cx, cz, hx, hz, ang, top) => RIVER_DECKS.push({ cx, cz, hx, hz, c: Math.cos(ang), s: Math.sin(ang), top });
+// altura del piso para los autos: tablero de puente, cauce o piso común (ROAD_Y)
+export function carGroundY(x, z, roadY){
+  for (const d of RIVER_DECKS){ const dx = x - d.cx, dz = z - d.cz, lx = dx * d.c - dz * d.s, lz = dx * d.s + dz * d.c; if (Math.abs(lx) <= d.hx && Math.abs(lz) <= d.hz) return d.top; }
+  const q = riverAt(x, z); return q ? q.ground : roadY;
+}
 const BRIDGE_GAPS = [];   // [x, z, radio]
 
 function nearestSample(x, z){ let b = 0, bd = 1e18; for (let i = 0; i < N; i++){ const d = (RIVER[i].x - x) ** 2 + (RIVER[i].z - z) ** 2; if (d < bd){ bd = d; b = i; } } return b; }
@@ -329,16 +336,6 @@ diffuseColor.a = max(mix(.88, .6, aw * aw), foam);`)
       const p0 = new THREE.Vector3(P[0], P[1], P[2]), p1 = new THREE.Vector3(P[3], P[4], P[5]), p3 = new THREE.Vector3(P[9], P[10], P[11]);
       if (new THREE.Vector3().subVectors(p1, p0).cross(new THREE.Vector3().subVectors(p3, p0)).y < 0){ for (let k = 0; k < I.length; k += 3){ const t = I[k + 1]; I[k + 1] = I[k + 2]; I[k + 2] = t; } g.setIndex(I); }
       const m = new THREE.Mesh(g, waterMat); m.receiveShadow = true; scene.add(m);
-    }
-  }
-
-  // paredes para autos sobre el borde de arriba (cada ~9 m), salvo en los puentes y en el pueblo
-  for (let i = 0; i + 3 < N; i += 3){
-    for (const [side, arr] of [[0, capL], [1, capR]]){
-      const ax = arr[i * 2], az = arr[i * 2 + 1], bx = arr[(i + 3) * 2], bz = arr[(i + 3) * 2 + 1];
-      const cx = (ax + bx) / 2, cz = (az + bz) / 2, l = Math.hypot(bx - ax, bz - az);
-      if (l < .5 || inGap(cx, cz)) continue;
-      RIVER_CAR_WALLS.push({ cx, cz, hx: l / 2 + .4, hz: .35, ry: Math.atan2(-(bz - az), bx - ax), side });
     }
   }
 
@@ -546,7 +543,7 @@ diffuseColor.a = max(mix(.88, .6, aw * aw), foam);`)
       const lx = c.x + sn * z, lz = c.z + cs * z; const b = addColOBB(lx, lz, half + 1, .2, ang, .9); if (b) b.minY = -.1;
     }
     const m = new THREE.Mesh(bmg.geo(), lam({ vertexColors: true })); m.castShadow = true; m.receiveShadow = true; g.add(m);
-    addFloorOBB(c.x, c.z, half + 1, w / 2, ang, .015);
+    addFloorOBB(c.x, c.z, half + 1, w / 2, ang, .015); addDeck(c.x, c.z, half + 1, w / 2 + .3, ang, .015);
   }
 
   // ================= 7) PUENTE DE FIERRO del ferrocarril (reticulado Pratt remachado, fotos) =================
@@ -650,7 +647,7 @@ diffuseColor.a = max(mix(.88, .6, aw * aw), foam);`)
     // colisiones: costados del reticulado (solo a la altura del puente: por abajo se pasa nadando), piso caminable y estribos
     const toW = (lx, lz) => [rail.x + lx * cs + lz * sn, rail.z - lx * sn + lz * cs];
     for (const zs of [-ZT, ZT]){ const [wx, wz] = toW(0, zs); const b = addColOBB(wx, wz, L / 2 + .3, .3, ang, H + .5); if (b) b.minY = BOT - .1; }
-    addFloorOBB(rail.x, rail.z, rail.half - .6, 1.08, ang, .3);   // solo el ancho de los durmientes (con el margen de los pies queda ~1,3 m por lado), hasta el borde de la barranca
+    addFloorOBB(rail.x, rail.z, rail.half - .6, 1.08, ang, .3); addDeck(rail.x, rail.z, rail.half - .6, 1.5, ang, .3);   // solo el ancho de los durmientes (con el margen de los pies queda ~1,3 m por lado), hasta el borde de la barranca
     for (const sg of [-1, 1]) for (const zs of [-1, 1]){ const [wx, wz] = toW(sg * (L / 2 + .6), zs * (ZT + 1.25)); addColOBB(wx, wz, 1.3, .6, ang, 1.2); }
     mapLabels.push([rail.x, rail.z + 14, 'Puente de fierro']);
   }

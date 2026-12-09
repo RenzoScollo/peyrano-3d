@@ -9,7 +9,7 @@ import { createJuegos } from './juegos.js';
 import { createSocial } from './social.js';
 import { createInventory } from './inventory.js';
 import { WEAPONS, mountWeapon } from './weapons.js';
-import { riverAt, RIVER_CAR_WALLS } from '../world/arroyo.js';
+import { riverAt, carGroundY } from '../world/arroyo.js';
 import { createEmoteWheel } from './emotes.js';
 import { buildAvatar, applyLook, decodeLook, encodeLook, LOOK_DEFAULT } from './avatar.js';
 import { createCustomizer } from './customize.js';
@@ -226,6 +226,14 @@ function makeRanger(){
   for (const s of [-1, 1]){ b(.42, .18, .05, M(0xf4f2e6), s * .68, 1.12, 2.655); b(.14, .32, .05, M(0xb8261c), s * .85, 1.25, -2.655); }
   b(1.9, .28, .25, M(0x2e3033), 0, .58, 2.7); b(1.9, .22, .2, CHR, 0, .6, -2.68);   // paragolpes
   b(.5, .12, .02, M(0xf4f4f2), 0, .62, 2.84); b(.5, .12, .02, M(0xf4f4f2), 0, 1.15, -2.67);
+  { // snorkel (tubo de respiración del motor) del lado del acompañante: sale del guardabarros, sube por el parante y toma aire arriba del techo mirando adelante
+    const SN = M(0x141516);
+    const p1 = new THREE.Mesh(new THREE.CylinderGeometry(.068, .068, .46, 10), SN); p1.position.set(-.97, 1.2, 1.3); g.add(p1);
+    const p2 = new THREE.Mesh(new THREE.CylinderGeometry(.062, .062, .98, 10), SN); p2.position.set(-.96, 1.8, 1.12); p2.rotation.x = -.38; g.add(p2);
+    const el = new THREE.Mesh(new THREE.SphereGeometry(.075, 10, 8), SN); el.position.set(-.96, 2.25, .94); g.add(el);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(.095, .075, .26, 10), SN); cap.rotation.x = Math.PI / 2; cap.position.set(-.96, 2.27, 1.04); g.add(cap);
+    b(.16, .05, .1, SN, -.96, 2.27, 1.18); b(.05, .08, .14, BLK, -.93, 1.55, 1.24); b(.05, .08, .14, BLK, -.93, 1.95, 1.08);   // rejilla y abrazaderas
+  }
   K.addWheels({ x: .82, zf: 1.65, zr: -1.55, r: .4, w: .28 }, 0xbfc3c7, .7, BLK);
   const flames = K.addFlames([.55], .45, -2.75, .8);              // un solo escape (turbo diésel)
   g.rotation.order = 'YXZ'; scene.add(g);
@@ -249,7 +257,7 @@ const CAR_DEFS = {
     stiff: 74, rest: .25, relax: 4.1, comp: 6.3, travel: .20, shapes: [[.9, .18, 2.22, 0, .04, 0], [.75, .18, .9, 0, .4, -.25]],
     engine: 15200, vmax: 60, turbo: { vmax: 74, k: 1.62 }, drive: 'rwd', gripF: 2.38, gripR: 2.12, hand: .58, brakeK: 1.12, downforce: .0030, roll: .045, rollFast: .035, rollFrom: 195, steer: .56, dmg: 1, len: 4.6, light: [.62, 2.25], flipK: 1.35 },
   // la tanque: 4x4, pesada, ruedas grandes y suspensión alta (cordones y rampas sin drama); turbo diésel; los choques la dañan menos
-  ranger: { name: 'Ford Ranger 2018', icon: '🛻', desc: 'La tanque: 4x4, pesada, ruedas grandes y suspensión alta; turbo diésel; los choques la dañan menos.', make: makeRanger, color: 0x4d5054, mass: 2100, chY: .95, conn: -.182, wheelR: .4, wx: .82, wzf: 1.65, wzr: -1.55,
+  ranger: { name: 'Ford Ranger 2018', icon: '🛻', desc: 'La tanque: 4x4, pesada, ruedas grandes y suspensión alta; turbo diésel; los choques la dañan menos. Con snorkel: cruza el arroyo.', snorkel: true, make: makeRanger, color: 0x4d5054, mass: 2100, chY: .95, conn: -.182, wheelR: .4, wx: .82, wzf: 1.65, wzr: -1.55,
     stiff: 32, rest: .45, relax: 2.6, comp: 4.4, travel: .4, shapes: [[.93, .31, 2.65, 0, 0, 0], [.9, .33, 1.05, 0, .65, .25], [.06, .2, 1.0, .87, .5, -1.55], [.06, .2, 1.0, -.87, .5, -1.55], [.9, .2, .05, 0, .5, -2.6]],
     engine: 11100, vmax: 49, turbo: { vmax: 57, k: 1.36 }, drive: 'awd', gripF: 2.15, gripR: 2.02, hand: .68, brakeK: 1.10, downforce: .0008, roll: .115, rollFast: .085, rollFrom: 125, steer: .56, dmg: .55, len: 5.4, light: [1.12, 2.7], flipK: 2.2 }
 };
@@ -382,7 +390,7 @@ world.addContactMaterial(cmCars);   // choques entre vehículos (locales y de ot
 const matRamp = new CANNON.Material('rampa');
 world.addContactMaterial(new CANNON.ContactMaterial(matRamp, matChassis, { friction: .02, restitution: 0 }));   // si la trompa roza la rampa al subir, resbala en vez de frenar
 // piso general (calles a ROAD_Y)
-{ const b = new CANNON.Body({ mass: 0, material: matGround }); b.addShape(new CANNON.Plane()); b.quaternion.setFromEuler(-Math.PI / 2, 0, 0); b.position.set(0, ROAD_Y, 0); b.kind = 'piso'; world.addBody(b); }
+const PLANE = new CANNON.Body({ mass: 0, material: matGround, collisionFilterGroup: 2 }); PLANE.addShape(new CANNON.Plane()); PLANE.quaternion.setFromEuler(-Math.PI / 2, 0, 0); PLANE.position.set(0, ROAD_Y, 0); PLANE.kind = 'piso'; world.addBody(PLANE);   // grupo 2: los autos que bajan al arroyo lo ignoran (usan el relieve del cauce)
 
 // Rampas para saltar: lomas de tierra con pendiente en los cuatro lados (sólidos convexos: sin caras contra las que trabarse).
 // Perfil a lo largo del +z local: sube en L metros hasta H, sigue plano T metros y baja en B; a los costados, desde el ancho W, baja en S.
@@ -493,17 +501,61 @@ function streamStatics(x, z, force = false, x2 = null, z2 = null){
     const keep = focuses.some(([fx, fz, R]) => Math.hypot(bx0 - fx, bz0 - fz) - rad <= R + 25);
     if (!keep){ world.removeBody(body); statics.delete(b); }
   }
-  // barrancas del Arroyo del Medio: los autos no se tiran al agua (se cruza por los puentes)
-  for (const w of RIVER_CAR_WALLS){
-    const near = focuses.some(([fx, fz, R]) => Math.abs(w.cx - fx) < R + 40 && Math.abs(w.cz - fz) < R + 40);
-    if (near && !riverBodies.has(w)){
-      const body = new CANNON.Body({ mass: 0, material: matGround });
-      body.addShape(new CANNON.Box(new CANNON.Vec3(w.hx, 1.1, w.hz))); body.position.set(w.cx, 1.1, w.cz);
-      body.quaternion.setFromAxisAngle(Y_AXIS, w.ry); body.kind = 'barranca'; world.addBody(body); riverBodies.set(w, body);
-    } else if (!near && riverBodies.has(w)){ world.removeBody(riverBodies.get(w)); riverBodies.delete(w); }
+}
+
+// ---- Autos en el Arroyo del Medio ----
+// Cerca del cauce cada auto tiene su propio relieve físico (Heightfield de 72 m con las barrancas, el lecho y los tableros de los puentes)
+// y deja de usar el piso plano general (grupo 2): así baja por la barranca y anda por el agua. En lo hondo el agua le ahoga el motor
+// (queda roto, sin humo: simplemente no arranca más), salvo la Ranger que tiene snorkel. Ayuda para subir las barrancas sin trabarse.
+const HF_SIZE = 72, HF_ES = 1.5, HF_N = Math.round(HF_SIZE / HF_ES) + 1;
+const _wfwd = new CANNON.Vec3();
+function buildRiverPatch(c, cx, cz){
+  if (c.hf) world.removeBody(c.hf);
+  const x0 = cx - HF_SIZE / 2, zTop = cz + HF_SIZE / 2, data = [];
+  for (let i = 0; i < HF_N; i++){ const col = []; for (let j = 0; j < HF_N; j++) col.push(carGroundY(x0 + i * HF_ES, zTop - j * HF_ES, ROAD_Y)); data.push(col); }
+  // pendiente máxima ~38° para los autos: se rellena el pie de las barrancas altas (como una rampa) para que suban y bajen sin trabarse
+  const D = HF_ES * .78, Dd = D * Math.SQRT2;
+  for (let pass = 0; pass < 2; pass++){
+    for (let i = 0; i < HF_N; i++) for (let j = 0; j < HF_N; j++){ let h = data[i][j];
+      if (i > 0) h = Math.max(h, data[i - 1][j] - D); if (j > 0) h = Math.max(h, data[i][j - 1] - D); if (i > 0 && j > 0) h = Math.max(h, data[i - 1][j - 1] - Dd); if (i > 0 && j < HF_N - 1) h = Math.max(h, data[i - 1][j + 1] - Dd); data[i][j] = h; }
+    for (let i = HF_N - 1; i >= 0; i--) for (let j = HF_N - 1; j >= 0; j--){ let h = data[i][j];
+      if (i < HF_N - 1) h = Math.max(h, data[i + 1][j] - D); if (j < HF_N - 1) h = Math.max(h, data[i][j + 1] - D); if (i < HF_N - 1 && j < HF_N - 1) h = Math.max(h, data[i + 1][j + 1] - Dd); if (i < HF_N - 1 && j > 0) h = Math.max(h, data[i + 1][j - 1] - Dd); data[i][j] = h; }
+  }
+  const hf = new CANNON.Body({ mass: 0, material: matGround });
+  hf.addShape(new CANNON.Heightfield(data, { elementSize: HF_ES }));
+  hf.quaternion.setFromEuler(-Math.PI / 2, 0, 0); hf.position.set(x0, 0, zTop);   // local (x, y, altura) → mundo (x, altura, -y)
+  hf.kind = 'piso'; world.addBody(hf); c.hf = hf; c.hfX = cx; c.hfZ = cz;
+}
+function riverCar(c, dt){
+  const ch = c.chassis, s = c.state, x = ch.position.x, z = ch.position.z;
+  if (!riverAt(x, z, 22)){
+    if (c.hf){ world.removeBody(c.hf); c.hf = null; }
+    if (c.riverMode){ c.riverMode = false; ch.collisionFilterMask = -1; }
+    c.wet = 0; return;
+  }
+  if (!c.hf || Math.hypot(x - c.hfX, z - c.hfZ) > 16) buildRiverPatch(c, x, z);
+  if (!c.riverMode){ c.riverMode = true; ch.collisionFilterMask = ~2; }
+  const rv = riverAt(x, z);
+  if (!rv){ c.wet = 0; return; }
+  const sub = rv.water - ch.position.y;          // cuánto está el centro del auto debajo del agua
+  c.wet = Math.max(0, Math.min(1, (sub + .7) / 1.1));
+  if (c.wet > 0){   // el agua frena (más cuanto más hondo)
+    const k = Math.exp(-(.35 + 1.6 * c.wet) * dt);
+    ch.velocity.x *= k; ch.velocity.z *= k; if (ch.velocity.y > 0) ch.velocity.y *= Math.exp(-.8 * c.wet * dt);
+  }
+  // motor ahogado: en lo más hondo se apaga y no arranca más (sin humo); la Ranger respira por el snorkel
+  if (!s.broken && sub > (c.def.snorkel ? 1.15 : .05) && !(ADMIN.on && ADMIN.inf)){
+    s.broken = true; s.drowned = true;
+    if (c === cur && driving) audio.playClick?.(3, .09, 90);
+  }
+  // ayuda para subir y bajar las barrancas: compensa casi toda la pendiente mientras acelerás (no se traba ni patina para atrás)
+  const thr = c.thr || 0, wheelsOn = c.vehicle.wheelInfos.filter(w => w.isInContact).length;
+  if (!s.broken && thr !== 0 && wheelsOn >= 2){
+    ch.quaternion.vmult(new CANNON.Vec3(0, 0, 1), _wfwd);
+    const up = thr > 0 ? _wfwd.y : -_wfwd.y;
+    if (up > .06){ const a = 9.82 * up * .92 * dt * Math.sign(thr); ch.velocity.x += _wfwd.x * a; ch.velocity.y += _wfwd.y * a; ch.velocity.z += _wfwd.z * a; }
   }
 }
-const riverBodies = new Map();
 
 // Cada auto es un cuerpo rígido (cajas de su carrocería, origen en el centro de masa) con 4 ruedas con suspensión (RaycastVehicle)
 function createCar(key, x, z, h){
@@ -517,6 +569,8 @@ function createCar(key, x, z, h){
     dampingRelaxation: d.relax, dampingCompression: d.comp, maxSuspensionForce: 1e6, rollInfluence: d.roll, axleLocal: new CANNON.Vec3(-1, 0, 0),
     chassisConnectionPointLocal: new CANNON.Vec3(wx, d.conn, wz), maxSuspensionTravel: d.travel, customSlidingRotationalSpeed: -30, useCustomSlidingRotationalSpeed: true });
   vh.addToWorld(world);
+  // en el arroyo las ruedas no ven el piso plano general (solo el relieve del cauce): se apaga su respuesta mientras se tiran los rayos de este auto
+  { const upd = vh.updateVehicle.bind(vh); vh.updateVehicle = t => { if (c.riverMode){ PLANE.collisionResponse = false; try { upd(t); } finally { PLANE.collisionResponse = true; } } else upd(t); }; }
   const c = { key, def: d, model, chassis: ch, vehicle: vh, hits: [], paintColor: PAINT_SAVED[key] || null,
     state: { x, z, h, y: ROAD_Y, vx: 0, vz: 0, speed: 0, slip: 0, steer: 0, fuel: .8, nitro: 1, nitroLock: false, turbo: false, hp: 100, broken: false, hitCd: 0, flip: 0, flipT: 0, flipInput: 0, flipping: 0, susPrev: null } };
   if (c.paintColor) c.model.bodyMat.color.set(c.paintColor);
@@ -941,7 +995,7 @@ function damageCar(d, target = cur){
 }
 function repairCar(target = cur){
   if (!target) return;
-  target.state.hp = 100; target.state.broken = false;
+  target.state.hp = 100; target.state.broken = false; target.state.drowned = false;
   if (target.state.flip) placeCar(target.state.x, Math.max(target.state.y, 0) + .4, target.state.z, target.state.h, target);
   refreshCarPaint(target);
 }
@@ -1096,7 +1150,7 @@ function afterStep(c, dt, me){
   }
 }
 function updateCar(dt){
-  for (const c of cars) controlCar(c, dt, c === cur && driving);
+  for (const c of cars){ controlCar(c, dt, c === cur && driving); riverCar(c, dt); }
   const hx2 = heli.spawned ? heliBody.position.x : null, hz2 = heli.spawned ? heliBody.position.z : null;
   if (flying) streamStatics(heliBody.position.x, heliBody.position.z, false, chassis ? chassis.position.x : null, chassis ? chassis.position.z : null);
   else if (chassis) streamStatics(chassis.position.x, chassis.position.z, false, hx2, hz2);
@@ -1788,7 +1842,7 @@ function update(dt){
     : flying
     ? (heli.broken ? 'El helicóptero está roto (reparalo desde el panel Admin)' : heli.flip ? 'El helicóptero volcó (reparalo o invocalo desde Vehículos en Admin)' : heli.hp < 25 ? '¡Turbina dañada! Aterrizá pronto' : '')
     : driving
-    ? (car.broken ? 'El auto está roto: no arranca (se repara desde el panel Admin)' : car.flip ? 'Volcaste: usá A / D para darlo vuelta' : car.hp < 20 ? '¡El motor está por romperse!' : nearPump() && Math.abs(car.speed) < 1.5 ? (car.fuel < .999 ? (keys.KeyF ? 'Cargando nafta...' : 'Mantené F para cargar nafta') : 'Tanque lleno')
+    ? (car.broken ? (car.drowned ? 'Se te ahogó el motor en el arroyo: no arranca más (se repara desde el panel Admin)' : 'El auto está roto: no arranca (se repara desde el panel Admin)') : car.flip ? 'Volcaste: usá A / D para darlo vuelta' : car.hp < 20 ? '¡El motor está por romperse!' : nearPump() && Math.abs(car.speed) < 1.5 ? (car.fuel < .999 ? (keys.KeyF ? 'Cargando nafta...' : 'Mantené F para cargar nafta') : 'Tanque lleno')
        : car.fuel <= 0 ? '¡Sin nafta! Andá despacio hasta la Shell' : car.fuel < .12 ? 'Queda poca nafta: cargá en la Shell' : '')
     : footPrompt();
   // Motor de sonido en tiempo real
@@ -3112,10 +3166,10 @@ races = createRaces({
     // lleva al jugador a la grilla con el auto de la carrera (se baja de lo que esté usando)
     takeCar: takeCarAt,
     setTempPaint: (c, hex) => { c.raceColor = hex || null; refreshCarPaint(c); },
-    heal: (c, pct) => { c.state.hp = Math.min(100, c.state.hp + pct); if (c.state.hp > 0) c.state.broken = false; refreshCarPaint(c); },
+    heal: (c, pct) => { c.state.hp = Math.min(100, c.state.hp + pct); if (c.state.hp > 0 && !c.state.drowned) c.state.broken = false; refreshCarPaint(c); },
     respawnCar: (c, x, z, h) => {
       placeCar(x, ROAD_Y, z, h, c);
-      if (c.state.broken){ c.state.broken = false; c.state.hp = Math.max(c.state.hp, 35); refreshCarPaint(c); }
+      if (c.state.broken){ c.state.broken = false; c.state.drowned = false; c.state.hp = Math.max(c.state.hp, 35); refreshCarPaint(c); }
       yaw = h + Math.PI; lastMouse = -10;
       mp.sendStateNow?.();
       audio.playSpawn();
