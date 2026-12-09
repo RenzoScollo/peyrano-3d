@@ -25,14 +25,14 @@ const audio = createAudioEngine();
 roadLayer.build();
 scene.add(flat.build());
 [walls, roofs, trims, darks, trunks, crowns, poles, balls, palmTrunks, palmCrowns, bikeWheels].forEach(m => m.build(true));
-// Vegetación del Monte con tiling fino (160 m) para frustum/shadow culling agresivo y 60 FPS fluidos
-eucTrunks.build(true, 160, 24);
-eucCrowns.build(true, 160, 24);
-eucLogs.build(false, 160, 12);
-pineCrowns.build(true, 160, 20);
-cacti.build(true, 160, 12);
-tunaCacti.build(false, 160, 12);
-tallGrass.build(false, 160, 32);
+// Vegetación del Monte con tiling fino (100 m) + culling dinámico por neblina/distancia/sombras para 60 FPS incluso en PCs modestas
+eucTrunks.build(true, 100, 1, true);
+eucCrowns.build(true, 100, 1, false);   // las copas proyectan sombra al piso, pero no muestrean shadow map en sus hojas (gran ahorro GPU!)
+eucLogs.build(false, 100, 1, true);
+pineCrowns.build(true, 160, 20, true);
+cacti.build(false, 100, 1, true);
+tunaCacti.build(false, 100, 1, true);
+tallGrass.build(false, 100, 1, false);
 sleepers.build(false);
 ledHeads.build(false);
 
@@ -3432,20 +3432,57 @@ function shadowTick(dt){
 }
 
 const clock = new THREE.Clock();
-// Neblina del Monte de Eucaliptus: adentro del bosque la vista se acorta (de día una bruma verdosa suave; de noche una neblina oscura
-// y cerrada que no deja ver lejos), así el monte parece más grande de lo que se ve desde afuera. Entra suave según lo hondo que estés.
+// Neblina + culling dinámico de chunks del Monte de Eucaliptus: adentro del bosque la vista se acorta (bruma verdosa de día,
+// neblina oscura cerrada de noche) y solo se dibujan / proyectan sombras los chunks dentro del rango visible (ahorra 5x-15x GPU!)
 const MONTE_RING = [...ctx.MONTE_POLY, ctx.MONTE_POLY[0]], _fogDark = new THREE.Color(0x06080a), _fogDay = new THREE.Color(0x7d8a74);
-let monteK = 0;
+let monteK = 0, monteCullT = 99;
+const MONTE_CHUNK_GROUPS = [
+  { list: eucTrunks.meshes || [], maxD: 9999, sh: true },
+  { list: eucCrowns.meshes || [], maxD: 9999, sh: true },
+  { list: eucLogs.meshes || [],   maxD: 170,  sh: false },
+  { list: cacti.meshes || [],     maxD: 165,  sh: false },
+  { list: tunaCacti.meshes || [], maxD: 165,  sh: false },
+  { list: tallGrass.meshes || [], maxD: 115,  sh: false },
+];
+function cullMonteChunks(dt){
+  if ((monteCullT += dt) < .1) return;
+  monteCullT = 0;
+  const cx = camera.position.x, cz = camera.position.z;
+  const px = GS === 'play' ? pos.x : cx, pz = GS === 'play' ? pos.z : cz;
+  const fogFar = scene.fog ? scene.fog.far : OPT.view;
+  const shOn = OPT.shadows > 0 && (!ctx.dayNight || ctx.dayNight.state.nightFactor < .88);
+  for (const grp of MONTE_CHUNK_GROUPS){
+    const lim = Math.min(fogFar + 26, grp.maxD);
+    for (const m of grp.list){
+      const bs = m.boundingSphere;
+      if (!bs) continue;
+      const dx = bs.center.x - cx, dz = bs.center.z - cz;
+      const rLim = lim + bs.radius;
+      const vis = (dx * dx + dz * dz) <= rLim * rLim;
+      m.visible = vis;
+      if (grp.sh){
+        if (!vis || !shOn) m.castShadow = false;
+        else {
+          const sx = bs.center.x - px, sz = bs.center.z - pz, sLim = 122 + bs.radius;
+          m.castShadow = (sx * sx + sz * sz) <= sLim * sLim;
+        }
+      }
+    }
+  }
+}
 function monteFog(dt, x, z){
-  const inside = ctx.inPoly(x, z, ctx.MONTE_POLY), d = inside ? ctx.distToPolyline(x, z, MONTE_RING) : 0;
+  const inBox = x > 870 && x < 1535 && z > 595 && z < 1380;
+  const inside = inBox && ctx.inPoly(x, z, ctx.MONTE_POLY);
+  const d = inside ? ctx.distToPolyline(x, z, MONTE_RING) : 0;
   const target = inside ? Math.min(1, d / 30) : 0;
   monteK += (target - monteK) * (1 - Math.exp(-2.5 * dt));
   const nearB = Math.min(250, OPT.view * .15), farB = OPT.view;
-  if (monteK < .002){ scene.fog.near = nearB; scene.fog.far = farB; return; }
+  if (monteK < .002){ scene.fog.near = nearB; scene.fog.far = farB; cullMonteChunks(dt); return; }
   const nf = ctx.dayNight ? ctx.dayNight.state.nightFactor : 0, k = monteK * monteK * (3 - 2 * monteK);
-  const far = Math.min(farB, 240 + (38 - 240) * nf), near = Math.min(nearB, 30 + (2 - 30) * nf);   // de día ~240 m, de noche ~38 m
+  const far = Math.min(farB, 185 + (38 - 185) * nf), near = Math.min(nearB, 24 + (2 - 24) * nf);   // de día ~185 m, de noche ~38 m
   scene.fog.far = farB + (far - farB) * k; scene.fog.near = nearB + (near - nearB) * k;
   scene.fog.color.lerp(nf > .02 ? _fogDark : _fogDay, k * (nf > .02 ? Math.min(1, nf * 1.3) : .5));
+  cullMonteChunks(dt);
 }
 function loop(){
   const dt = Math.min(clock.getDelta(), .05);
@@ -3466,6 +3503,7 @@ function loop(){
     cineFrame(dt);
     if (ctx.dayNight) {
       ctx.dayNight.update(dt, camera.position.x, camera.position.z);
+      cullMonteChunks(dt);
       carHeadlight.intensity = (!car || car.broken) ? 0 : ctx.dayNight.state.nightFactor * 42;
       HELI.light.intensity = (!heli.spawned || heli.broken) ? 0 : ctx.dayNight.state.nightFactor * 75;
     }

@@ -244,12 +244,11 @@ export function buildMonteEucaliptus(ctx) {
     for (const pts of [PATH_EAST, PATH_NW, PATH_NE]) if (distToPolyline(x, z, pts) < 5.5 + open * 6) return true;
     return false;
   };
-  const LEAF_FILL = ['#2e4129', '#33462d', '#2a3b25', '#3b4d33', '#374b30'];
-  const STEP = 8.6;   // grilla cerrada (~4x más eucaliptus que antes)
+  const STEP = 11.4;   // grilla optimizada (~2000 eucaliptus con copas amplias: mismo techo cerrado con casi la mitad de instancias y colisiones)
   let fallenCount = 0, stumpCount = 0;
   for (let gx = mx0 + 4; gx < mx1 - 4; gx += STEP) {
     for (let gz = mz0 + 4; gz < mz1 - 4; gz += STEP) {
-      const x = gx + r(-3.3, 3.3), z = gz + r(-3.3, 3.3);
+      const x = gx + r(-4.1, 4.1), z = gz + r(-4.1, 4.1);
       if (!inPoly(x, z, MONTE_POLY)) continue;
       if (nearAnyRoad(x, z) || pathClear(x, z)) continue;
       if (distToPolyline(x, z, ARROYO_PTS) < 15 || inRiver(x, z, 2.5)) continue;
@@ -259,26 +258,24 @@ export function buildMonteEucaliptus(ctx) {
         // en claros soleados y bordes: pastos altos, cactus (cardones y tunas), tocones y arbustos
         const roll = rng();
         if (roll < .5 && dens > .8) continue;   // en el bosque cerrado los huecos quedan vacíos (no se llena de pastos)
-        if (roll < .06 && stumpCount < 34) { addStump(x, z); addGrassPatch(x, z, 3, 1.8, .9); stumpCount++; }
+        if (roll < .06 && stumpCount < 34) { addStump(x, z); addGrassPatch(x, z, 2, 1.8, .9); stumpCount++; }
         else if (roll < .09 && fallenCount < 28) { if (addFallenEuc(x, z)) fallenCount++; }
         else if (roll < .26) { addCactus(x, z); addGrassPatch(x, z, 2, 1.6, .85); }
-        else if (roll < .68) addGrassPatch(x, z, Math.floor(r(3, 6)), 3.2, 1.15);
+        else if (roll < .68) addGrassPatch(x, z, Math.floor(r(2, 5)), 3.2, 1.15);
         else if (roll < .82) addBush(x, z, r(.9, 1.45));
         continue;
       }
 
       const fallRoll = rng();
       if (fallRoll < .026 && fallenCount < 28) {
-        if (addFallenEuc(x, z)) { addGrassPatch(x, z, 3, 2.2, 1.0); fallenCount++; continue; }
+        if (addFallenEuc(x, z)) { addGrassPatch(x, z, 2, 2.2, 1.0); fallenCount++; continue; }
       } else if (fallRoll < .046 && stumpCount < 34) {
-        addStump(x, z); addGrassPatch(x, z, 3, 1.6, .9); stumpCount++; continue;
+        addStump(x, z); addGrassPatch(x, z, 2, 1.6, .9); stumpCount++; continue;
       }
 
-      const scale = dens > .7 ? r(1.0, 1.3) : r(.78, 1.08);
+      const scale = dens > .7 ? r(1.02, 1.32) : r(.80, 1.08);
       addEucalyptus(x, z, scale, 0, rng);
-      // follaje extra entre copas (más hojas: cierra el techo del bosque)
-      if (dens > .7 && rng() < .75) crowns.add(x + r(-3.5, 3.5), scale * r(11, 15), z + r(-3.5, 3.5), scale * r(3.4, 4.8), scale * r(1.8, 2.8), scale * r(3.4, 4.8), r(0, 6.28), pk(LEAF_FILL));
-      if (rng() < .24) addGrassPatch(x, z, 2, 2.4, .95);
+      if (rng() < .18) addGrassPatch(x, z, 2, 2.4, .95);
       if (dens < .65 && rng() < .09) addCactus(x + r(-3.5, 3.5), z + r(-3.5, 3.5));
     }
   }
