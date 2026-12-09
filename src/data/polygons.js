@@ -68,6 +68,7 @@ const CENT_E_RIOJA_CAT_POLY = [[13.0, 57.5], [45.0, 57.5], [45.0, 82.0], [50.0, 
 const CENT_O_RIOJA_CAT_POLY = [[-43.0, 57.5], [-13.0, 57.5], [-13.0, 140.5], [-43.0, 140.5]];   // Av. Centenario lado oeste, de La Rioja hasta Catamarca + vueltas por La Rioja y Catamarca (armado a mano)
 const BV_FC_CAT_POLY = [[-55.0, 82.0], [-38.0, 82.0], [-38.0, 141.0], [-65.0, 141.0], [-52.0, 95.0]];   // resto de la manzana Catamarca + Bv. Ferrocarril (SE VENDE, baldío, casa rosa, CCA, casa blanca, casona con balaustrada y tapial premoldeado)
 const LA_RIOJA_ESTACION_POLY = [[-93.5, 57.0], [-40.0, 57.0], [-40.0, 85.0], [-60.0, 85.0], [-93.5, 73.5]];   // La Rioja sur (x = -41..-93) + curva norte Bv. Ferrocarril + vieja estación de servicio y gomería (esquina La Rioja / Córdoba / Bv. FC)
+const MANZANA_BRUNET_RIOJA_POLY = [[-89.6, -39.6], [-13.4, -39.6], [-13.4, 42.5], [-89.6, 42.5]];   // manzana completa Dr. Brunet / Av. Centenario / La Rioja / Córdoba (armada a mano)
 const BRUNET_N_POLY =[[-89.6, -80], [-26, -80], [-26, -55.4], [-89.6, -55.4]];   // Dr. Brunet lado norte, de la Ferretti a la esquina de Córdoba (casas armadas a mano)
 const MANZANA_BRUNET_POLY = [[-89.6, -137], [-13.5, -137], [-13.5, -55.4], [-89.6, -55.4]];   // manzana completa Dr. Brunet / Av. Centenario / Jujuy / Córdoba (frentes e interior armados a mano)
 const JUJUY_N_POLY =[[-60.8, -137], [-13.5, -137], [-13.5, -118], [-60.8, -118]];   // Jujuy lado norte, del Banco Macro a la esquina de Av. Centenario (casas armadas a mano)
@@ -97,6 +98,8 @@ const CAR_OPEN = [[8.8, -624.5, 13.7, -586],
   [-31, -44.5, -13.5, -38.5], [-14, -39.5, -8.5, -14.0],
   // entradas vehiculares de Av. Centenario oeste (Lo del Ariga -> La Rioja) y portón de madera sobre La Rioja
   [-14, -14.0, -8.5, -11.2], [-14, -7.8, -8.5, -1.6], [-14, 6.2, -8.5, 9.4], [-14, 20.4, -8.5, 23.4], [-14, 31.8, -8.5, 34.4], [-26.2, 41.5, -21.3, 46.0],
+  // entradas vehiculares de La Rioja norte (x = -42..-89.5) y Córdoba este (z = 34.5..-19.5): garaje terracota, portón blanco galpón, portón galpón parabólico, cochera blanca
+  [-52.2, 41.5, -48.2, 46.0], [-72.2, 41.5, -68.8, 46.0], [-94.2, -1.2, -88.5, 4.2], [-94.2, -19.2, -88.5, -16.0],
   // entradas vehiculares de Av. Centenario este (Dr. Brunet -> La Rioja) y (La Rioja -> Catamarca), y oeste (La Rioja -> Catamarca)
   [8.5, -33.4, 14.2, -23.0], [8.5, -10.2, 14.2, -7.2], [8.5, 3.6, 14.2, 14.8], [8.5, 17.0, 14.2, 20.4],
   [8.5, 93.8, 14.2, 101.2], [8.5, 113.5, 14.2, 117.2],
@@ -187,6 +190,7 @@ export {
   CENT_O_RIOJA_CAT_POLY,
   BV_FC_CAT_POLY,
   LA_RIOJA_ESTACION_POLY,
+  MANZANA_BRUNET_RIOJA_POLY,
   BRUNET_N_POLY,
   MANZANA_BRUNET_POLY,
   JUJUY_N_POLY,
