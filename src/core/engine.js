@@ -671,10 +671,10 @@ const tunaCacti = new Inst((() => {
   }
   return mergeGeometries(parts.map(p => p.index ? p.toNonIndexed() : p));
 })(), lam({ flatShading: true }));
-// Copa cónica frondosa de pino / ciprés que arranca bien desde abajo (~50 cm del piso, 5 capas low-poly = 60 tris)
+// Copa cónica frondosa de pino / ciprés que arranca bien desde abajo (~50 cm del piso, estilizada y low-poly = 60 tris)
 const pineCrowns = new Inst((() => {
   const parts = [];
-  for (const [r, h, y] of [[1.32, .30, .15], [1.14, .30, .33], [.92, .30, .51], [.68, .28, .69], [.42, .26, .86]]) {
+  for (const [r, h, y] of [[.94, .30, .15], [.82, .30, .33], [.66, .30, .51], [.48, .28, .69], [.28, .26, .86]]) {
     parts.push(new THREE.ConeGeometry(r, h, 6).translate(0, y, 0));
   }
   return mergeGeometries(parts.map(p => p.index ? p.toNonIndexed() : p));
@@ -684,10 +684,10 @@ function addPine(x, z, s = 1, y0 = 0, rngFn = rnd){
   const r = (a, b) => a + rngFn() * (b - a);
   const pk = arr => arr[Math.floor(rngFn() * arr.length)];
   const h = r(10.5, 14.5) * s, ry = r(0, Math.PI * 2);
-  trunks.add(x, y0, z, .46 * s, h * .28, .46 * s, ry, '#5c4633');
-  const cw = r(2.35, 3.1) * s;
-  pineCrowns.add(x, y0 + h * .035, z, cw, h * .97, cw, ry, pk(PINE_COLS));
-  addCol(x - .36 * s, z - .36 * s, x + .36 * s, z + .36 * s);
+  trunks.add(x, y0, z, .42 * s, h * .28, .42 * s, ry, '#5c4633');
+  const cw = r(2.0, 2.55) * s;
+  pineCrowns.add(x, y0 + h * .04, z, cw, h * .96, cw, ry, pk(PINE_COLS));
+  addCol(x - .34 * s, z - .34 * s, x + .34 * s, z + .34 * s);
 }
 const EUC_BARK = ['#b4ab98', '#a39a88', '#c0b6a2', '#948b7c', '#aba08e'];
 const EUC_LEAF = ['#374b30', '#415536', '#2e4129', '#4a5c3b', '#33462d', '#51603f', '#3b4d33', '#495e3a', '#556641'];

@@ -68,25 +68,30 @@ export function buildAccesoPosta(ctx) {
     // Banquina de pasto cuidado alrededor del santuario (sin z-fighting bajo ROAD_Y)
     flat.rect(50.5, -1289.0, 68.5, -1269.0, -.045, '#5a7e39');
 
-    // Serie de 5 escalones amplios de lajas grises con contrahuella de ladrillo rojo subiendo desde la banquina (+z) hasta la plataforma de la Virgen (y = 0.50)
-    const STEPS = [
-      { z: 5.2, d: 1.35, w: 3.1, h: .10 },
-      { z: 3.9, d: 1.35, w: 3.3, h: .20 },
-      { z: 2.6, d: 1.35, w: 3.5, h: .30 },
-      { z: 1.3, d: 1.35, w: 3.6, h: .40 },
-      { z: 0.0, d: 1.75, w: 3.6, h: .50 },   // plataforma superior donde apoya la Virgen y las 4 columnas
-    ];
-    for (const st of STEPS) {
-      bx(vg, 0, 0, st.z, st.w, st.h, st.d, BRK);
-      bx(vg, 0, st.h - .03, st.z, st.w - .14, .035, st.d - .10, LAJA);
-      // juntas irregulares sutiles sobre las lajas
-      bx(vg, -st.w * .22, st.h + .005, st.z - .05, st.w * .34, .008, st.d * .62, '#6d6b68');
-      bx(vg,  st.w * .24, st.h + .005, st.z + .06, st.w * .32, .008, st.d * .58, '#8a8680');
-      const [wx, wz] = toWorld(0, st.z);
-      addFloorOBB(wx, wz, st.w / 2, st.d / 2, VANG, st.h);
-    }
+    // Plataforma superior de la Virgen + escalones en diagonal frente a cada ala de bancos (con borde de ladrillo rojo y lajas grises)
+    const addDiagStep = (lx, lz, w, d, h, ry = 0) => {
+      const sg = new THREE.Group(); sg.position.set(lx, 0, lz); sg.rotation.y = ry; vg.add(sg);
+      bx(sg, 0, 0, 0, w, h, d, BRK);
+      bx(sg, 0, h - .03, 0, w - .12, .035, d - .10, LAJA);
+      bx(sg, -w * .22, h + .004, -.04, w * .34, .008, d * .58, '#6d6b68');
+      bx(sg,  w * .22, h + .004,  .05, w * .32, .008, d * .54, '#8a8680');
+      const [wx, wz] = toWorld(lx, lz);
+      addFloorOBB(wx, wz, w / 2, d / 2, VANG + ry, h);
+    };
+    // Plataforma central donde apoya la Virgen (y = 0.44) + descanso delantero (y = 0.34)
+    addDiagStep(0, 0.0, 3.4, 1.85, .44, 0);
+    addDiagStep(0, 1.45, 3.1, 1.35, .32, 0);
+    addDiagStep(0, 2.55, 2.7, 1.15, .18, 0);
+    // Escalones en diagonal frente a los 3 bancos izquierdos (paralelos al ángulo +0.46 de los bancos!)
+    addDiagStep(-2.15, 2.15, 1.85, 1.45, .28,  .46);
+    addDiagStep(-3.60, 2.92, 1.85, 1.45, .18,  .46);
+    addDiagStep(-5.05, 3.68, 1.85, 1.45, .09,  .46);
+    // Escalones en diagonal frente a los 3 bancos derechos (paralelos al ángulo -0.46 de los bancos!)
+    addDiagStep( 2.15, 2.15, 1.85, 1.45, .28, -.46);
+    addDiagStep( 3.60, 2.92, 1.85, 1.45, .18, -.46);
+    addDiagStep( 5.05, 3.68, 1.85, 1.45, .09, -.46);
 
-    const PY = .50;   // altura de la plataforma superior del santuario
+    const PY = .44;   // altura de la plataforma superior del santuario
     // 4 columnas cilíndricas blancas sosteniendo el techo curvo/abovedado de hormigón (fotos 6, 10, 11 y Street View)
     for (const sx of [-1.05, 1.05]) for (const sz of [-.38, .40]) {
       cylIn(vg, sx, PY + 1.56, sz, .105, 3.12, WHT);
@@ -165,20 +170,19 @@ export function buildAccesoPosta(ctx) {
     benchDiag( 3.55, 1.88, .14, -.46);
     benchDiag( 5.00, 2.66, .02, -.46);
 
-    // Cantero bajo de ladrillo rojo + mata gris-verdosa (lavanda/romero) delante a la izquierda de los escalones (Street View!)
-    bx(vg, -2.8, 0, 3.85, 2.1, .22, 1.25, BRK);
-    bx(vg, -2.8, .18, 3.85, 1.86, .06, 1.02, '#587c38');
-    { const [bx2, bz2] = toWorld(-2.4, 3.8); crowns.add(bx2, .52, bz2, 1.25, .62, .95, .4, '#8fa396'); }
+    // Cantero bajo de ladrillo rojo + mata gris-verdosa (lavanda/romero) delante a la izquierda (libre de los escalones diagonales!)
+    bx(vg, -3.2, 0, 5.1, 2.0, .20, 1.15, BRK);
+    bx(vg, -3.2, .16, 5.1, 1.76, .06, .92, '#587c38');
+    { const [bx2, bz2] = toWorld(-2.9, 5.05); crowns.add(bx2, .48, bz2, 1.15, .56, .88, .4, '#8fa396'); }
 
-    // Pinos grandes y frondosos desde abajo pegados atrás-derecha del santuario (exacto a Street View!) + árbol y arbusto a la izquierda
-    { const [p1x, p1z] = toWorld(2.2, -3.2), [p2x, p2z] = toWorld(5.2, -1.6), [p3x, p3z] = toWorld(6.6, 1.2);
-      addPine(p1x, p1z, 1.38, 0, rng);
-      addPine(p2x, p2z, 1.22, 0, rng);
-      addPine(p3x, p3z, 1.02, 0, rng); }
-    { const [t1x, t1z] = toWorld(-9.5, 2.2), [b1x, b1z] = toWorld(-6.6, 2.8), [b2x, b2z] = toWorld(6.2, 3.6);
+    // Pinos bien ubicados DETRÁS del santuario (sin tapar nunca los bancos ni el frente!) + árbol y arbusto a la izquierda
+    { const [p1x, p1z] = toWorld(3.0, -5.2), [p2x, p2z] = toWorld(6.4, -4.4);
+      addPine(p1x, p1z, .95, 0, rng);
+      addPine(p2x, p2z, .88, 0, rng); }
+    { const [t1x, t1z] = toWorld(-9.5, 2.2), [b1x, b1z] = toWorld(-6.8, 3.0), [b2x, b2z] = toWorld(6.8, 3.4);
       addTree(t1x, t1z, 1.25, false, ['#6f7c46', '#7c864e', '#5a6e38']);
-      addBush(b1x, b1z, 1.45);
-      addBush(b2x, b2z, 1.25); }
+      addBush(b1x, b1z, 1.35);
+      addBush(b2x, b2z, 1.15); }
 
     // Mojón de piedra/hormigón entre la Virgen y el camino a La Posta + poste de madera con cables (foto 9)
     const MX2 = 63.5, MZ2 = -1317.8, mg = group(MX2, MZ2, 0);
