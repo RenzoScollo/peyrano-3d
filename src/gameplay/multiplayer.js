@@ -12,6 +12,9 @@ const TRYSTERO_URLS = [
 const ICE_SERVERS = [
   { urls: 'stun:stun.l.google.com:19302' },
   { urls: 'stun:stun1.l.google.com:19302' },
+  { urls: 'stun:stun2.l.google.com:19302' },
+  { urls: 'stun:stun3.l.google.com:19302' },
+  { urls: 'stun:stun4.l.google.com:19302' },
   { urls: 'stun:stun.cloudflare.com:3478' },
 ];
 const SHIRT_COLORS = ['#2f6fb5', '#d9483b', '#2e9a55', '#e6a817', '#8b5cf6', '#ec4899'];
@@ -59,14 +62,33 @@ export function createMultiplayer(env) {
 
   const peers = new Map();
   const hitCdByPeer = new Map();
+  // ---- Puente P2P automático (Mesh Relay): si A↔B y B↔C conectan pero A↔C falla por NAT simétrico o señalización,
+  // B reenvía el estado y eventos entre A y C de forma transparente (hasta 2 saltos, sin bucles ni duplicados) ----
+  const directPeers = new Set();        // peers con conexión WebRTC directa
+  const relayedPeers = new Map();       // peerId -> { via, hp, lastSeen } (solo alcanzables por puente)
+  const meshCapable = new Set();        // peers directos que soportan el protocolo de puente
+  const peerDirect = new Map();         // directPeerId -> Set<peerId> (sus conexiones directas)
+  const peerKnown = new Map();          // directPeerId -> Set<peerId> (todos los que conoce)
+  const peerMeshAt = new Map();         // directPeerId -> última vez que mandó 'mesh'
+  const rawStates = new Map();          // peerId -> { d, via, hp, ts, lk, pk, seq }
+  const sentToTarget = new Map();       // targetDirectId -> Map<sourceId, { seq, lk, pk }>
+  const seenMsgs = new Map();           // msgId -> timestamp (antiduplicado de eventos)
+  let evSeq = 0, stSeq = 0, relayAcc = 0, meshAcc = 0, pruneAcc = 0;
   let sendAcc = 0, chatOpen = false;
   let pkSig = '', pkT = 0;   // último envío de la lista de autos estacionados
   let myLook = '', lkT = -1e9;   // mi personaje (avatar.js): va en el estado cuando cambia y cada 2 s para los que recién entran
-  const SEND_HZ = 30;
-  // con la pestaña en segundo plano el navegador frena el loop del juego: igual se sigue mandando el estado (5 por segundo)
-  // para que los demás no te vean congelado ni te saquen de la carrera por falta de datos
+  const SEND_HZ = 30, RELAY_HZ = 15, MESH_SEC = 1.2;
+  // con la pestaña en segundo plano o en pausa el navegador frena el loop: igual seguimos mandando estado y puenteando (5 Hz)
+  // para que los demás no te vean congelado ni pierdan el puente si estabas conectando a otros dos jugadores
   let lastUpd = 0;
-  setInterval(() => { if (connected && (document.hidden || performance.now() - lastUpd > 400)) { try { sendStateNow(); } catch (e) {} } }, 200);
+  setInterval(() => {
+    if (!connected || (!document.hidden && performance.now() - lastUpd <= 400)) return;
+    const now = performance.now();
+    try { sendStateNow(); } catch (e) {}
+    try { flushRelays(now); } catch (e) {}
+    if ((meshAcc += .2) >= MESH_SEC) { meshAcc = 0; sendMesh(); }
+    if ((pruneAcc += .2) >= 1) { pruneAcc = 0; prunePeers(now); }
+  }, 200);
 
   // ---- Helpers 3D para avatares y nametags remotos ----
   // personaje personalizable (avatar.js): arranca con la pinta por defecto y la remera de su color, hasta que llega su look
@@ -187,7 +209,7 @@ export function createMultiplayer(env) {
       e.preventDefault();
       const txt = inEl.value.trim();
       if (txt && sendEvt) {
-        sendEvt({ t: 'chat', n: playerName, c: playerColor, m: txt });
+        emitEvt({ t: 'chat', n: playerName, c: playerColor, m: txt });
         pushChat(playerName, txt, playerColor);
       }
       closeChat(true);
@@ -341,17 +363,28 @@ export function createMultiplayer(env) {
       vx: 0, vy: 0, vz: 0, extrapT: 0,
       q: new THREE.Quaternion(), tgtQ: new THREE.Quaternion(),
       facing: 0, tgtFacing: 0, speed: 0, steer: 0, turbo: false, rpm: 0,
-      onGround: true, phase: 0, hasState: false, lastSeen: performance.now(),
+      onGround: true, phase: 0, hasState: false, greeted: false, lastSeen: performance.now(),
     };
+    p.avatar.g.visible = false;
+    p.tag.sp.visible = false;
     peers.set(id, p);
     refreshHud();
     return p;
   }
 
-  function removePeer(id) {
+  function removePeer(id, quiet = false) {
     const p = peers.get(id);
+    directPeers.delete(id);
+    relayedPeers.delete(id);
+    meshCapable.delete(id);
+    peerDirect.delete(id);
+    peerKnown.delete(id);
+    peerMeshAt.delete(id);
+    rawStates.delete(id);
+    sentToTarget.delete(id);
+    for (const m of sentToTarget.values()) m.delete(id);
     if (!p) return;
-    pushChat('', `${p.name} salió de la sala`);
+    if (!quiet && p.greeted) pushChat('', `${p.name} salió de la sala`);
     destroyPeerVehicle(p);
     clearParked(p);
     scene.remove(p.avatar.g);
@@ -361,6 +394,136 @@ export function createMultiplayer(env) {
     peers.delete(id);
     hitCdByPeer.delete(id);
     refreshHud();
+  }
+
+  // ---- Helpers del puente P2P (Mesh Relay) ----
+  function safeSendEvt(o, to) {
+    if (!connected || !sendEvt) return;
+    try { if (to) sendEvt(o, to); else sendEvt(o); } catch (e) {}
+  }
+  function safeSendState(o, to) {
+    if (!connected || !sendState) return;
+    try { if (to) sendState(o, to); else sendState(o); } catch (e) {}
+  }
+  function markSeen(msgId) {
+    if (!msgId) return true;
+    if (seenMsgs.has(msgId)) return false;
+    seenMsgs.set(msgId, performance.now());
+    if (seenMsgs.size > 320) {
+      const oldest = seenMsgs.keys().next().value;
+      seenMsgs.delete(oldest);
+    }
+    return true;
+  }
+  function sendMesh(to) {
+    if (!connected || !sendEvt || directPeers.size === 0) return;
+    safeSendEvt({ t: 'mesh', d: [...directPeers], r: [...relayedPeers.keys()] }, to);
+  }
+  function shouldRelayState(sourceId, entry, targetId, now) {
+    if (targetId === sourceId || targetId === entry.via || entry.hp >= 2) return false;
+    if (now - entry.ts > 4000) return false;
+    if (peerDirect.get(targetId)?.has(sourceId)) return false;
+    // Elección determinista de puente único: si otro vecino directo con ID menor también conecta a ambos, cede el paso
+    for (const other of meshCapable) {
+      if (other === targetId || other === sourceId || other >= selfId) continue;
+      if (now - (peerMeshAt.get(other) || 0) > 4500) continue;
+      const od = peerDirect.get(other);
+      if (!od || !od.has(targetId)) continue;
+      if (od.has(sourceId)) return false;
+      if (entry.hp >= 1 && peerKnown.get(other)?.has(sourceId)) return false;
+    }
+    return true;
+  }
+  function flushRelays(now) {
+    if (!connected || !sendEvt || !meshCapable.size || !rawStates.size) return;
+    for (const targetId of meshCapable) {
+      if (!directPeers.has(targetId)) continue;
+      let sent = sentToTarget.get(targetId);
+      if (!sent) { sent = new Map(); sentToTarget.set(targetId, sent); }
+      const batch = [];
+      for (const [sourceId, entry] of rawStates) {
+        if (!shouldRelayState(sourceId, entry, targetId, now)) continue;
+        const prev = sent.get(sourceId);
+        if (prev && prev.seq === entry.seq) continue;
+        const needLk = !!(entry.lk && (!prev || prev.lk !== entry.lk));
+        const needPk = !!(entry.pk && (!prev || prev.pk !== entry.pk));
+        const d = (needLk || needPk)
+          ? { ...entry.d, ...(needLk ? { lk: entry.lk } : {}), ...(needPk ? { pk: entry.pk } : {}) }
+          : entry.d;
+        batch.push([sourceId, entry.hp + 1, d]);
+        sent.set(sourceId, { seq: entry.seq, lk: entry.lk || (prev?.lk || ''), pk: entry.pk || (prev?.pk || null) });
+        if (batch.length >= 24) break;
+      }
+      if (batch.length) safeSendEvt({ t: 'rst', l: batch }, targetId);
+    }
+  }
+  function emitEvt(o, to) {
+    if (!connected || !sendEvt) return;
+    const m = selfId.slice(0, 5) + ':' + (++evSeq);
+    markSeen(m);
+    if (to) {
+      if (directPeers.has(to)) {
+        safeSendEvt({ ...o, _m: m, _to: to }, to);
+      } else {
+        const rel = relayedPeers.get(to);
+        if (rel && rel.via && directPeers.has(rel.via) && meshCapable.has(rel.via)) {
+          safeSendEvt({ t: 'rev', f: selfId, to, m, hp: 1, e: o }, rel.via);
+        }
+      }
+    } else if (directPeers.size > 0) {
+      safeSendEvt({ ...o, _m: m });
+    }
+  }
+  function forwardEvt(inner, originId, msgId, hp, fromDirectId, to) {
+    if (hp >= 2 || !meshCapable.size) return;
+    if (to) {
+      if (directPeers.has(to) && to !== fromDirectId && meshCapable.has(to)) {
+        safeSendEvt({ t: 'rev', f: originId, to, m: msgId, hp: hp + 1, e: inner }, to);
+      } else {
+        const rel = relayedPeers.get(to);
+        if (rel && rel.via && rel.via !== fromDirectId && directPeers.has(rel.via) && meshCapable.has(rel.via)) {
+          safeSendEvt({ t: 'rev', f: originId, to, m: msgId, hp: hp + 1, e: inner }, rel.via);
+        }
+      }
+      return;
+    }
+    for (const targetId of meshCapable) {
+      if (targetId === fromDirectId || targetId === originId || !directPeers.has(targetId)) continue;
+      if (peerDirect.get(targetId)?.has(originId)) continue;
+      safeSendEvt({ t: 'rev', f: originId, m: msgId, hp: hp + 1, e: inner }, targetId);
+    }
+  }
+  function otherNeighborKnows(id) {
+    for (const dId of directPeers) {
+      if (dId === id) continue;
+      if (peerDirect.get(dId)?.has(id) || peerKnown.get(dId)?.has(id)) return true;
+    }
+    return false;
+  }
+  function prunePeers(now) {
+    for (const [id, p] of [...peers]) {
+      const age = now - p.lastSeen;
+      if (directPeers.has(id)) {
+        // Canal WebRTC directo zombi (se cortó sin disparar onPeerLeave): pasamos a puente o limpiamos
+        if (age > 12000) {
+          directPeers.delete(id);
+          meshCapable.delete(id);
+          peerDirect.delete(id);
+          peerKnown.delete(id);
+          peerMeshAt.delete(id);
+          sentToTarget.delete(id);
+          sendMesh();
+          if (otherNeighborKnows(id)) {
+            relayedPeers.set(id, { via: '', hp: 2, lastSeen: now - 1500 });
+            p.lastSeen = now - 1500;
+          } else {
+            removePeer(id);
+          }
+        }
+      } else {
+        if (age > 5000) removePeer(id);
+      }
+    }
   }
 
   // ---- Conteo de asientos ocupados y detección de vehículos remotos cercanos ----
@@ -422,20 +585,47 @@ export function createMultiplayer(env) {
       const mod = await loadTrystero();
       selfId = mod.selfId;
       roomCode = cleanCode;
-      room = mod.joinRoom({ appId: 'peyrano-3d-v1', rtcConfig: { iceServers: ICE_SERVERS } }, cleanCode);
+      room = mod.joinRoom({
+        appId: 'peyrano-3d-v1',
+        relayRedundancy: 3,
+        rtcConfig: { iceServers: ICE_SERVERS, iceCandidatePoolSize: 4 },
+      }, cleanCode);
 
       const [stSend, onState] = room.makeAction('st');
       const [evSend, onEvt] = room.makeAction('ev');
       sendState = stSend;
       sendEvt = evSend;
 
-      onState((d, id) => {
+      const applyPeerState = (id, d, via, hp) => {
+        if (!d || typeof id !== 'string' || !id || id.length > 64 || id === selfId) return;
+        const now = performance.now();
+        if (hp > 0) {
+          if (directPeers.has(id)) return;   // la conexión directa siempre gana al puente
+          const curR = relayedPeers.get(id);
+          if (curR && curR.via && curR.via !== via && hp > curR.hp && (now - curR.lastSeen) < 900) return;
+          relayedPeers.set(id, { via, hp, lastSeen: now });
+        } else {
+          const upgraded = relayedPeers.has(id) || !directPeers.has(id);
+          directPeers.add(id);
+          relayedPeers.delete(id);
+          if (upgraded) sendMesh();
+        }
+        const prevRaw = rawStates.get(id);
+        const lk = (typeof d.lk === 'string' && d.lk.length < 3000) ? d.lk : (prevRaw?.lk || '');
+        const pk = Array.isArray(d.pk) ? d.pk : (prevRaw?.pk || null);
+        rawStates.set(id, { d, via, hp, ts: now, lk, pk, seq: ++stSeq });
+
         const p = ensurePeer(id);
-        p.lastSeen = performance.now();
+        p.lastSeen = now;
         if (d.n && (d.n !== p.name || d.c !== p.color)) {
           p.name = String(d.n).slice(0, 18);
           if (d.c) { p.color = d.c; if (!p.lookSig) p.avatar.shirtMat.color.set(d.c); }
           p.tag.update(p.name, p.color);
+          refreshHud();
+        }
+        if (!p.greeted && d.n) {
+          p.greeted = true;
+          pushChat('', `${p.name} entró a Peyrano`);
           refreshHud();
         }
         p.mode = d.m || 'foot';
@@ -461,20 +651,26 @@ export function createMultiplayer(env) {
           p.q.copy(p.tgtQ);
           p.facing = p.tgtFacing;
           p.hasState = true;
+          refreshHud();
         }
         setPeerVehicle(p, p.mode, p.carKey);
         if (Array.isArray(d.pk)) syncParked(p, d.pk);
         if (typeof d.lk === 'string' && d.lk !== p.lookSig && d.lk.length < 3000) { p.lookSig = d.lk; applyLook(THREE, lam, p.avatar, decodeLook(d.lk)); }   // su personaje
         if (p.veh && p.veh.bodyMat && p.vehColor) p.veh.bodyMat.color.set(p.vehColor);
-      });
+      };
 
-      onEvt((e, id) => {
+      const handleEvt = (e, id) => {
+        if (!e || typeof id !== 'string' || !id || id === selfId) return;
         const p = ensurePeer(id);
+        p.lastSeen = performance.now();
         if (e.t === 'hi') {
           if (e.n) p.name = String(e.n).slice(0, 18);
           if (e.c) { p.color = e.c; if (!p.lookSig) p.avatar.shirtMat.color.set(e.c); }
           p.tag.update(p.name, p.color);
-          pushChat('', `${p.name} entró a Peyrano`);
+          if (!p.greeted) {
+            p.greeted = true;
+            pushChat('', `${p.name} entró a Peyrano`);
+          }
           refreshHud();
         } else if (e.t === 'chat' && e.m) {
           pushChat(e.n || p.name, e.m, e.c || p.color);
@@ -523,20 +719,109 @@ export function createMultiplayer(env) {
             }
           }
         }
+      };
+
+      onState((d, id) => applyPeerState(id, d, id, 0));
+
+      onEvt((e, id) => {
+        if (!e || typeof id !== 'string') return;
+        directPeers.add(id);
+        relayedPeers.delete(id);
+        const now = performance.now();
+        const dp = peers.get(id);
+        if (dp) dp.lastSeen = now;
+        // 1) Topología del puente P2P
+        if (e.t === 'mesh') {
+          meshCapable.add(id);
+          peerMeshAt.set(id, now);
+          const dSet = new Set(Array.isArray(e.d) ? e.d.filter(x => typeof x === 'string' && x.length <= 64) : []);
+          const kSet = new Set(dSet);
+          if (Array.isArray(e.r)) for (const x of e.r) if (typeof x === 'string' && x.length <= 64) kSet.add(x);
+          peerDirect.set(id, dSet);
+          peerKnown.set(id, kSet);
+          return;
+        }
+        // 2) Lote de estados reenviados por un vecino puente
+        if (e.t === 'rst' && Array.isArray(e.l)) {
+          meshCapable.add(id);
+          for (let i = 0; i < e.l.length && i < 32; i++) {
+            const item = e.l[i];
+            if (!Array.isArray(item) || item.length < 3) continue;
+            const hp = Math.max(1, Math.min(2, item[1] | 0));
+            applyPeerState(item[0], item[2], id, hp);
+          }
+          return;
+        }
+        // 3) Evento reenviado (dirigido o broadcast)
+        if (e.t === 'rev' && e.e && typeof e.f === 'string' && e.f !== selfId) {
+          meshCapable.add(id);
+          const hp = Math.max(1, Math.min(2, e.hp | 0));
+          if (!markSeen(e.m)) return;
+          if (e.to) {
+            if (e.to === selfId) handleEvt(e.e, e.f);
+            else forwardEvt(e.e, e.f, e.m, hp, id, e.to);
+          } else {
+            handleEvt(e.e, e.f);
+            forwardEvt(e.e, e.f, e.m, hp, id, '');
+          }
+          return;
+        }
+        // 4) Aviso de desconexión de un peer puenteado
+        if (e.t === 'rbye' && typeof e.id === 'string') {
+          const rel = relayedPeers.get(e.id);
+          if (rel && rel.via === id) {
+            const rp = peers.get(e.id);
+            if (rp) rp.lastSeen = Math.min(rp.lastSeen, now - 3600);   // deja 1.4 s por si otro puente toma la posta
+          }
+          return;
+        }
+        // 5) Evento directo normal: procesar y reenviar a los que no tienen conexión directa con `id` (solo si era broadcast, no dirigido)
+        const msgId = typeof e._m === 'string' ? e._m : '';
+        if (msgId && !markSeen(msgId)) return;
+        handleEvt(e, id);
+        if (msgId && !e._to && e.t !== 'hi' && e.t !== 'hit') {
+          forwardEvt(e, id, msgId, 0, id, '');
+        }
       });
 
       room.onPeerJoin(id => {
+        directPeers.add(id);
+        relayedPeers.delete(id);
         ensurePeer(id);
-        sendEvt({ t: 'hi', n: playerName, c: playerColor }, id);
+        safeSendEvt({ t: 'hi', n: playerName, c: playerColor }, id);
+        sendMesh();
+        sendStateNow(id);
         const allIds = [selfId, ...peers.keys()].sort();
         if (allIds[0] === selfId && getLocalTime) {
           const tm = getLocalTime();
-          sendEvt({ t: 'time', h: tm.hour, p: tm.paused }, id);
+          safeSendEvt({ t: 'time', h: tm.hour, p: tm.paused }, id);
         }
         refreshHud();
       });
 
-      room.onPeerLeave(id => removePeer(id));
+      room.onPeerLeave(id => {
+        directPeers.delete(id);
+        meshCapable.delete(id);
+        peerDirect.delete(id);
+        peerKnown.delete(id);
+        peerMeshAt.delete(id);
+        sentToTarget.delete(id);
+        sendMesh();
+        // Si otro vecino directo todavía ve a `id`, no lo sacamos: el puente toma la posta sin parpadeo
+        if (otherNeighborKnows(id)) {
+          const now = performance.now();
+          relayedPeers.set(id, { via: '', hp: 2, lastSeen: now });
+          const p = peers.get(id);
+          if (p) p.lastSeen = now;
+          return;
+        }
+        for (const tId of meshCapable) {
+          if (directPeers.has(tId) && !peerDirect.get(tId)?.has(id)) {
+            safeSendEvt({ t: 'rbye', id }, tId);
+          }
+        }
+        removePeer(id);
+      });
 
       connected = true;
       connecting = false;
@@ -553,30 +838,34 @@ export function createMultiplayer(env) {
 
   function leave(silent = false) {
     closeChat(false);
+    connected = false; connecting = false;
     if (room) {
       try { room.leave(); } catch (e) {}
       room = null; sendState = null; sendEvt = null;
     }
-    for (const id of [...peers.keys()]) removePeer(id);
-    connected = false; connecting = false; roomCode = '';
+    for (const id of [...peers.keys()]) removePeer(id, true);
+    directPeers.clear(); relayedPeers.clear(); meshCapable.clear();
+    peerDirect.clear(); peerKnown.clear(); peerMeshAt.clear();
+    rawStates.clear(); sentToTarget.clear(); seenMsgs.clear();
+    roomCode = '';
     if (!silent) refreshHud();
   }
 
   function broadcastTime(hour, paused) {
-    if (connected && sendEvt) sendEvt({ t: 'time', h: hour, p: !!paused });
+    emitEvt({ t: 'time', h: hour, p: !!paused });
   }
 
   function broadcastSfx(kind, x, z, val = 1, y = 1) {
-    if (connected && sendEvt) sendEvt({ t: 'sfx', k: kind, x: +x.toFixed(1), y: +y.toFixed(1), z: +z.toFixed(1), v: val });
+    emitEvt({ t: 'sfx', k: kind, x: +x.toFixed(1), y: +y.toFixed(1), z: +z.toFixed(1), v: val });
   }
 
   // eventos de las carreras (círculo, largada, aros, llegada); sin destino van a toda la sala
   function sendRace(o, to) {
-    if (connected && sendEvt) { if (to) sendEvt(o, to); else sendEvt(o); }
+    emitEvt(o, to);
   }
 
   function broadcastRide(hostId, joined, label) {
-    if (connected && sendEvt) sendEvt({ t: 'ride', h: hostId, j: joined ? 1 : 0, l: label, n: playerName });
+    emitEvt({ t: 'ride', h: hostId, j: joined ? 1 : 0, l: label, n: playerName });
   }
 
   function sendVehicleHit(targetPeerId, h) {
@@ -584,7 +873,7 @@ export function createMultiplayer(env) {
     const now = performance.now();
     if ((hitCdByPeer.get(targetPeerId) || 0) > now) return;
     hitCdByPeer.set(targetPeerId, now + 220);
-    sendEvt({
+    emitEvt({
       t: 'hit',
       vx: +h.vx.toFixed(2), vy: +h.vy.toFixed(2), vz: +h.vz.toFixed(2),
       px: +h.px.toFixed(2), py: +h.py.toFixed(2), pz: +h.pz.toFixed(2),
@@ -616,20 +905,22 @@ export function createMultiplayer(env) {
     });
   }
 
-  function sendStateNow() {
-    if (!connected || !sendState || peers.size === 0) return;
-    sendAcc = 0;
+  function sendStateNow(to) {
+    if (!connected || !sendState) return;
+    if (!to && directPeers.size === 0) return;
+    if (!to) sendAcc = 0;
     const s = getLocalState();
-    // mi personaje: cada 2 s (y apenas cambia, porque setLook pone lkT en 0)
+    const now = performance.now();
+    // mi personaje: cada 2 s (y siempre en el primer envío directo a alguien que recién entra)
     let lk;
-    if (myLook && performance.now() - lkT > 2000) { lk = myLook; lkT = performance.now(); }
-    // autos estacionados: van cuando cambian y, igual, una vez por segundo (para los que recién entran a la sala)
+    if (myLook && (to || now - lkT > 2000)) { lk = myLook; if (!to) lkT = now; }
+    // autos estacionados: van cuando cambian, una vez por segundo y al entrar alguien nuevo
     let pk;
     if (getParked) {
-      const list = getParked(), sig = JSON.stringify(list), now = performance.now();
-      if (sig !== pkSig || now - pkT > 1000) { pk = list; pkSig = sig; pkT = now; }
+      const list = getParked(), sig = JSON.stringify(list);
+      if (to || sig !== pkSig || now - pkT > 1000) { pk = list; if (!to) { pkSig = sig; pkT = now; } }
     }
-    sendState({
+    safeSendState({
       ...(pk ? { pk } : {}),
       ...(lk ? { lk } : {}),
       n: playerName, c: playerColor,
@@ -646,16 +937,23 @@ export function createMultiplayer(env) {
       r: +(s.rpm || 0).toFixed(2),
       g: s.onGround ? 1 : 0,
       ...(s.weapon ? { w: s.weapon, ap: +(s.ap || 0).toFixed(2) } : {}),
-    });
+    }, to);
   }
 
   function update(dt, elapsed) {
     if (!connected) return;
-    lastUpd = performance.now();
+    const now = performance.now();
+    lastUpd = now;
 
-    // 1) Enviar estado local a 30 Hz
+    // 1) Enviar estado local a 30 Hz + puenteo a 15 Hz + topología cada 1.2 s + limpieza de desconexiones silenciosas
     sendAcc += dt;
-    if (sendAcc >= 1 / SEND_HZ && sendState && peers.size > 0) sendStateNow();
+    if (sendAcc >= 1 / SEND_HZ && sendState && directPeers.size > 0) sendStateNow();
+    relayAcc += dt;
+    if (relayAcc >= 1 / RELAY_HZ) { relayAcc = 0; flushRelays(now); }
+    meshAcc += dt;
+    if (meshAcc >= MESH_SEC) { meshAcc = 0; sendMesh(); }
+    pruneAcc += dt;
+    if (pruneAcc >= 1) { pruneAcc = 0; prunePeers(now); }
 
     // 2) Interpolar con predicción de velocidad (dead-reckoning) para que viajar de acompañante sea fluido a 60+ FPS
     const kPos = 1 - Math.exp(-18 * dt);
@@ -823,21 +1121,22 @@ export function createMultiplayer(env) {
     get playerColor() { return playerColor; },
     get chatOpen() { return chatOpen; },
     get peerCount() { return peers.size; },
-    getPeers: () => [...peers.values()].map(p => ({ id: p.id, name: p.name, color: p.color, mode: p.mode || 'foot' })),
+    getPeers: () => [...peers.values()].map(p => ({ id: p.id, name: p.name, color: p.color, mode: p.mode || 'foot', relayed: !directPeers.has(p.id) })),
     getPeer: id => peers.get(id) || null,
     setPeerHidden: (id, on) => { const p = peers.get(id); if (p) p.hidden = !!on; },
     unhideAll: () => { for (const p of peers.values()) p.hidden = false; },
-    sendEmote: k => { if (connected && sendEvt) sendEvt({ t: 'emo', k }); },
+    sendEmote: k => emitEvt({ t: 'emo', k }),
     setLook: s => { myLook = s; lkT = -1e9; },
-    sendPunch: (to, dx, dz, d = 12) => { if (connected && sendEvt) sendEvt({ t: 'pch', to: to || '', dx: +dx.toFixed(3), dz: +dz.toFixed(3), d: Math.round(d) }); },
-    sendShot: e => { if (connected && sendEvt) sendEvt({ t: 'sh', ...e }); },
-    sendRocket: (x, y, z, vx, vy, vz, g = 0) => { if (connected && sendEvt) sendEvt({ t: 'rk', p: [x, y, z].map(n => +n.toFixed(2)), v: [vx, vy, vz].map(n => +n.toFixed(2)), ...(g ? { g: 1 } : {}) }); },
+    sendPunch: (to, dx, dz, d = 12) => emitEvt({ t: 'pch', to: to || '', dx: +dx.toFixed(3), dz: +dz.toFixed(3), d: Math.round(d) }),
+    sendShot: e => emitEvt({ t: 'sh', ...e }),
+    sendRocket: (x, y, z, vx, vy, vz, g = 0) => emitEvt({ t: 'rk', p: [x, y, z].map(n => +n.toFixed(2)), v: [vx, vy, vz].map(n => +n.toFixed(2)), ...(g ? { g: 1 } : {}) }),
     setPeerSit: (id, on) => { const p = peers.get(id); if (p) p.sit = !!on; },
     setPeerPose: (id, lean, arms) => { const p = peers.get(id); if (p) { p.lean = lean || 0; p.armsUp = !!arms; } },
     countSeats,
     nearRemoteVehicle,
     getRemoteVehicles,
     join,
+    reconnect: () => roomCode ? join(roomCode, playerName, playerColor) : Promise.resolve({ ok: false }),
     leave,
     update,
     openChat,

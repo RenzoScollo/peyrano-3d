@@ -3077,8 +3077,8 @@ function renderRosterHtml(withCopy = false){
   const total = 1 + peers.length;
   const myMode = flying ? 'heli' : driving ? 'car' : rag.active ? 'rag' : 'foot';
   const rows = [{ name: `${mp.playerName} (vos)`, color: mp.playerColor, mode: myMode }, ...peers];
-  return `<div class="ro-head"><span>🟢 Sala: ${escHtml(mp.roomCode)}</span><small>${total} ${total === 1 ? 'conectado' : 'conectados'}</small>${withCopy ? '<button type="button" class="ro-copy" id="roCopy">🔗 Link</button>' : ''}</div>
-    <div class="ro-list">${rows.map(p => `<div class="ro-row"><span class="ro-dot" style="background:${p.color};color:${p.color}"></span><span class="ro-name">${escHtml(p.name)}</span><span class="ro-tag">${modeLabel(p.mode)}</span></div>`).join('')}</div>`;
+  return `<div class="ro-head"><span>🟢 ${escHtml(mp.roomCode)}</span><small style="white-space:nowrap">${total} ${total === 1 ? 'online' : 'online'}</small>${withCopy ? '<button type="button" class="ro-copy" id="roReconn" style="white-space:nowrap;flex:none" title="Refrescar conexiones de la sala">🔄</button><button type="button" class="ro-copy" id="roCopy" style="white-space:nowrap;flex:none">🔗 Link</button>' : ''}</div>
+    <div class="ro-list">${rows.map(p => `<div class="ro-row"><span class="ro-dot" style="background:${p.color};color:${p.color}"></span><span class="ro-name">${escHtml(p.name)}</span><span class="ro-tag">${modeLabel(p.mode)}${p.relayed ? ' · 🔗' : ''}</span></div>`).join('')}</div>`;
 }
 let tabRosterOpen = false;
 function refreshRosters(){
@@ -3088,6 +3088,8 @@ function refreshRosters(){
     pauseRosterEl.innerHTML = renderRosterHtml(true);
     const btn = pauseRosterEl.querySelector('#roCopy');
     if (btn) btn.onclick = () => mp.copyInviteLink(btn);
+    const rbtn = pauseRosterEl.querySelector('#roReconn');
+    if (rbtn) rbtn.onclick = async () => { rbtn.disabled = true; rbtn.textContent = '⏳'; await mp.reconnect(); refreshRosters(); };
   }
 }
 function setTabRoster(on){
