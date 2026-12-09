@@ -1293,9 +1293,11 @@ streamStatics(pos.x, pos.z, true, heli.x, heli.z);
 // Altura del suelo caminable bajo (x, z): calles (ROAD_Y = 0.015), veredas y edificios/manzanas al mismo nivel (0.095), escaleras con step-up automático
 function groundY(x, z, curY = 0){
   let gy;
-  if (pointOnRoad && pointOnRoad(x, z)) gy = ROAD_Y;
+  const rv = riverAt(x, z);   // adentro del Arroyo del Medio manda el cauce (aunque pase una calle o la vía): los puentes tienen su propio piso caminable
+  if (rv) gy = Math.max(rv.ground + .03, rv.water - 1.32);   // se baja por la barranca y en lo hondo se nada
+  else if (pointOnRoad && pointOnRoad(x, z)) gy = ROAD_Y;
   else if (inTownBox(x, z, 15) && !inRailZone(x, z)) gy = .095;
-  else { const rv = riverAt(x, z); gy = rv ? Math.max(rv.ground + .03, rv.water - 1.32) : .04; }   // adentro del Arroyo del Medio: se baja por la barranca y en lo hondo se nada
+  else gy = .04;
   const maxStep = curY + .55;
   const pad = .22;
   const ci = Math.floor(x / CELL), cj = Math.floor(z / CELL);
@@ -1352,7 +1354,7 @@ function pushOut(pos, r, H = hash){
       for (const b of l){
         // Si el jugador está volando o saltando por encima de la altura real de esta caja, no se traba en el aire
         if (py >= (b.maxY || 7.5)) continue;
-        if (b.minY !== undefined && py + 1.75 < b.minY) continue;   // por debajo (ej.: nadando abajo del puente de fierro)
+        if (b.minY !== undefined && py + 1.5 < b.minY) continue;   // por debajo (ej.: nadando abajo del puente de fierro)
         if (b.obb){
           // Resolver en espacio local de la caja orientada (OBB 2D)
           const dx = pos.x - b.cx, dz = pos.z - b.cz;

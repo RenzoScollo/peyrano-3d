@@ -650,7 +650,7 @@ diffuseColor.a = max(mix(.88, .6, aw * aw), foam);`)
     // colisiones: costados del reticulado (solo a la altura del puente: por abajo se pasa nadando), piso caminable y estribos
     const toW = (lx, lz) => [rail.x + lx * cs + lz * sn, rail.z - lx * sn + lz * cs];
     for (const zs of [-ZT, ZT]){ const [wx, wz] = toW(0, zs); const b = addColOBB(wx, wz, L / 2 + .3, .3, ang, H + .5); if (b) b.minY = BOT - .1; }
-    addFloorOBB(rail.x, rail.z, L / 2 + 1.5, 1.4, ang, .3);
+    addFloorOBB(rail.x, rail.z, rail.half - .6, 1.08, ang, .3);   // solo el ancho de los durmientes (con el margen de los pies queda ~1,3 m por lado), hasta el borde de la barranca
     for (const sg of [-1, 1]) for (const zs of [-1, 1]){ const [wx, wz] = toW(sg * (L / 2 + .6), zs * (ZT + 1.25)); addColOBB(wx, wz, 1.3, .6, ang, 1.2); }
     mapLabels.push([rail.x, rail.z + 14, 'Puente de fierro']);
   }
