@@ -1,9 +1,11 @@
 // Easter egg: La Llorona. Entre las 3:33 y las 5:00, si andás a pie por el Monte de Eucaliptus, aparece cerca tuyo, de espaldas y llorando
 // con la cara entre las manos. El llanto viene de donde está ella (monte_audio.js). Si te acercás se calla, baja las manos y se da vuelta;
-// si seguís, screamer y 50 de vida menos. Después desaparece y al rato vuelve a llorar en otro lado.
+// si seguís, se queda mirándote unos segundos y recién ahí screamer y 50 de vida menos (te salvás solo si salís corriendo). Después desaparece y al rato vuelve a llorar en otro lado.
 export const LLORONA_H0 = 3 + 33 / 60, LLORONA_H1 = 5;
 export const horaLlorona = h => h >= LLORONA_H0 && h < LLORONA_H1;
-const D_CALLA = 9, D_GRITO = 4.2, D_LEJOS = 48;
+const D_CALLA = 9, D_GRITO = 4.2, D_LEJOS = 48, D_ESCAPE = 26;
+// suspenso (segundos): quieta de espaldas → se da vuelta despacio → te mira fijo → grito. Desde que entrás a D_GRITO pasan al menos T_MIN
+const T_QUIETA = 1.3, T_GIRO = 3.9, T_GRITO = 5.2, T_MIN = 2.6;
 
 export function createLlorona({ THREE, scene, enMonte, hondo, libre, groundY, onScream }){
   const R = (a, b) => a + Math.random() * (b - a), sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -85,8 +87,8 @@ export function createLlorona({ THREE, scene, enMonte, hondo, libre, groundY, on
   };
 
   // ---------- por cuadro ----------
-  const st = { on: false, d: 999, az: 0, cry: 0 };   // lo lee monte_audio.js
-  let t = 0, espera = 5, vis = 0, gira = 0, yendose = false;
+  const st = { on: false, d: 999, az: 0, cry: 0, sus: 0 };   // lo lee monte_audio.js
+  let t = 0, espera = 5, vis = 0, gira = 0, yendose = false, sus = 0, marcado = 0;
   const lugar = pl => {   // cerca tuyo, adentro del Monte, sin pisar troncos ni el arroyo
     for (let k = 0; k < 60; k++){
       const a = R(0, Math.PI * 2), d = R(17, 26), x = pl.x + Math.sin(a) * d, z = pl.z + Math.cos(a) * d;
@@ -94,7 +96,7 @@ export function createLlorona({ THREE, scene, enMonte, hondo, libre, groundY, on
     }
     return null;
   };
-  const quitar = e => { st.on = false; st.cry = 0; st.d = 999; g.visible = false; vis = gira = 0; yendose = false; espera = e; };
+  const quitar = e => { st.on = false; st.cry = st.sus = 0; st.d = 999; sus = marcado = 0; g.visible = false; vis = gira = 0; yendose = false; espera = e; };
   function hide(){ if (st.on) quitar(6); if (gritoT > 0){ gritoT = 0; pant.style.display = 'none'; } }
   // aPie: caminando (no en vehículo, volando ni desmayado)
   function update(dt, pl, hora, aPie){
@@ -112,11 +114,14 @@ export function createLlorona({ THREE, scene, enMonte, hondo, libre, groundY, on
     st.d = d; st.az = Math.atan2(-dx, -dz);
     if (!activa || d > D_LEJOS) yendose = true;                     // amaneció, te fuiste del Monte o te alejaste mucho
     vis += ((yendose ? 0 : 1) - vis) * (1 - Math.exp(-(yendose ? 3 : 1.1) * dt));
-    if (yendose){ st.cry = 0; if (vis < .03){ quitar(6); return; } }
+    if (yendose){ st.cry = st.sus = 0; if (vis < .03){ quitar(6); return; } }
     else {
-      const cerca = d < D_CALLA; st.cry = cerca ? 0 : 1;
-      gira = Math.max(0, Math.min(1, gira + (cerca ? dt / 1.1 : -dt / 2.5)));
-      if (d < D_GRITO){
+      if (marcado || d < D_GRITO) marcado += dt;                      // ya te vio: no hay vuelta atrás, salvo correr
+      const cerca = marcado > 0 || d < D_CALLA;
+      sus = cerca ? Math.min(T_GRITO, sus + dt) : Math.max(0, sus - dt * 1.5);
+      st.cry = cerca || sus > T_QUIETA ? 0 : 1; st.sus = cerca ? sus / T_GRITO : 0; gira = sstep(T_QUIETA, T_GIRO, sus);
+      if (marcado && d > D_ESCAPE) yendose = true;
+      else if (marcado >= T_MIN && sus >= T_GRITO){
         const n = d || 1; quitar(R(35, 55));
         gritoT = DUR; pant.style.opacity = '1'; pant.style.display = 'block'; animarGrito(1e-3);
         onScream(dx / n, dz / n); return;

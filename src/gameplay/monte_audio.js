@@ -188,7 +188,7 @@ export function createMonteAudio(ac, out, noiseBuf, brownBuf, fuerte = out){   /
     },
   };
   const ORDEN = ['misHijos', 'sollozos', 'lamento', 'sollozos', 'sollozos', 'lamento'];
-  let lloT = 0, lloN = 0;
+  let lloT = 0, lloN = 0, latT = 0;
   const llorona = (dt, L) => {
     const t = ac.currentTime, hay = L && L.on;
     lloG.gain.setTargetAtTime(hay && L.cry ? .1 + .75 / (1 + (L.d / 10) * (L.d / 10)) : 0, t, hay && !L.cry ? .07 : .25);
@@ -197,6 +197,8 @@ export function createMonteAudio(ac, out, noiseBuf, brownBuf, fuerte = out){   /
     lloF.frequency.setTargetAtTime((9500 - 5200 * behind(L.az)) * (1 - Math.min(.45, L.d / 90)), t, .08); lloW.gain.setTargetAtTime(.15 + Math.min(.6, L.d / 45), t, .2);
     calla = Math.max(calla, 1.5);                                  // no canta ni un grillo
     if (L.cry && (lloT -= dt) <= 0) lloT = LLANTOS[ORDEN[lloN++ % ORDEN.length]]() + R(.25, .9);
+    // suspenso: tu corazón, cada vez más rápido y más fuerte hasta el grito
+    if (!(L.sus > 0)) latT = .5; else if ((latT -= dt) <= 0){ latT = 1.05 - .6 * L.sus; latido(.3 + .5 * L.sus); }
     return true;
   };
   const grito = () => {   // screamer: directo, sin paneo
