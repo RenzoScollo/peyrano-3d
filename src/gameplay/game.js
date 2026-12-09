@@ -1080,7 +1080,7 @@ function afterStep(c, dt, me){
   if (me){
     // ---- golpes: chispas, sacudón, sonido y daño (mutuo si chocan dos autos) ----
     let worst = null, worstRemote = null;
-    if (c.keepRemoteHits) for (const h of c.hits) if (h.peerId) c.rHits.push({ peerId: h.peerId, x: h.x, y: h.y, z: h.z, imp: h.imp });   // derby: quién me pegó y dónde
+    if (c.keepRemoteHits) for (const h of c.hits) if (h.peerId) c.rHits.push({ peerId: h.peerId, x: h.x, y: h.y, z: h.z, imp: h.imp, mvx: s.vx, mvz: s.vz });   // derby: quién me pegó, dónde y velocidad pre-choque
     for (const h of c.hits){
       if (!worst || h.imp > worst.imp) worst = h;
       if (h.peerId && (!worstRemote || h.imp > worstRemote.imp)) worstRemote = h;

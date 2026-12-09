@@ -7,6 +7,74 @@ const fmtT = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}
 const fmtMs = ms => { const t = Math.max(0, ms) / 1000, m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s < 10 ? '0' : ''}${s.toFixed(2)}`; };
 function rng(seed){ let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
+// Evalúa un choque del Derby entre mi auto (`me`) y el de otro jugador (`peer`) en el punto `h`.
+// · Si choco el costado o la parte trasera del otro auto -> se daña el otro (y yo no).
+// · Si el otro choca mi costado o parte trasera -> me daño yo (y el otro no).
+// · Si dos autos se chocan de frente -> se dañan ambos según qué tan rápido va cada uno.
+export function evalDerbyHit(me, peer, h, W = .82, L = 2.15){
+  const mfx = Math.sin(me.h), mfz = Math.cos(me.h), mrx = mfz, mrz = -mfx;
+  const pfx = Math.sin(peer.h), pfz = Math.cos(peer.h), prx = pfz, prz = -pfx;
+  const mlz = (h.x - me.x) * mfx + (h.z - me.z) * mfz;
+  const mlx = (h.x - me.x) * mrx + (h.z - me.z) * mrz;
+  const plz = (h.x - peer.x) * pfx + (h.z - peer.z) * pfz;
+  const plx = (h.x - peer.x) * prx + (h.z - peer.z) * prz;
+  const mnz = mlz / L, mnx = Math.abs(mlx) / W;
+  const pnz = plz / L, pnx = Math.abs(plx) / W;
+  const faceDot = mfx * pfx + mfz * pfz;   // -1 frente a frente, 0 perpendicular, +1 mismo sentido
+
+  const dx = peer.x - me.x, dz = peer.z - me.z, dl = Math.hypot(dx, dz) || 1;
+  const ux = dx / dl, uz = dz / dl;
+  const meAim = ux * mfx + uz * mfz;
+  const peerAim = (-ux) * pfx + (-uz) * pfz;
+
+  const meZone = (mnz > .60 && mnz >= mnx * .78) ? 'front' : (mnz < -.60 && -mnz >= mnx * .78) ? 'rear' : 'side';
+  const peerZone = (pnz > .60 && pnz >= pnx * .78) ? 'front' : (pnz < -.60 && -pnz >= pnx * .78) ? 'rear' : 'side';
+
+  const meInto = Math.max(0, (me.vx || 0) * ux + (me.vz || 0) * uz);
+  const peerInto = Math.max(0, -((peer.vx || 0) * ux + (peer.vz || 0) * uz));
+  const meFwd = Math.max(0, (me.vx || 0) * mfx + (me.vz || 0) * mfz);
+  const peerFwd = Math.max(0, (peer.vx || 0) * pfx + (peer.vz || 0) * pfz);
+  const relVec = Math.hypot((me.vx || 0) - (peer.vx || 0), (me.vz || 0) - (peer.vz || 0));
+  const closeKmh = Math.max(h.imp || 0, meInto + peerInto, relVec * .75) * 3.6;
+
+  const calcDmg = kmh => kmh < 9 ? 0 : Math.min(60, Math.round((kmh - 7) * .85));
+
+  const headOn = (meZone === 'front' && peerZone === 'front') || (faceDot < -.45 && mnz > .35 && pnz > .35);
+  if (headOn){
+    let sMe = Math.max(meInto, meFwd * .85) * 3.6;
+    let sPeer = Math.max(peerInto, peerFwd * .85) * 3.6;
+    const sum = sMe + sPeer;
+    if (sum < closeKmh){
+      if (sum > 1){ const sc = closeKmh / sum; sMe *= sc; sPeer *= sc; }
+      else { sMe = closeKmh * .5; sPeer = closeKmh * .5; }
+    }
+    // De frente: ambos reciben daño proporcional a qué tan rápido venía el otro + el impacto propio contra el paragolpes
+    const dmgMe = calcDmg(sPeer * .80 + sMe * .35);
+    const dmgPeer = calcDmg(sMe * .80 + sPeer * .35);
+    return { kind: 'headon', dmgMe, dmgPeer, meZone: 'front', peerZone: 'front' };
+  }
+
+  const meRamming = meZone === 'front' || (mnz > .25 && meAim > .45 && peerZone !== 'front');
+  const peerRamming = peerZone === 'front' || (pnz > .25 && peerAim > .45 && meZone !== 'front');
+
+  if (meRamming && !peerRamming){
+    const dmgPeer = (meInto * 3.6 >= 5 || (h.imp || 0) * 3.6 >= 9) ? calcDmg(closeKmh) : 0;
+    return { kind: peerZone === 'rear' ? 'rear' : 'side', dmgMe: 0, dmgPeer, meZone, peerZone };
+  }
+  if (peerRamming && !meRamming){
+    const dmgMe = (peerInto * 3.6 >= 5 || (h.imp || 0) * 3.6 >= 9) ? calcDmg(closeKmh) : 0;
+    return { kind: meZone === 'rear' ? 'rear' : 'side', dmgMe, dmgPeer: 0, meZone, peerZone };
+  }
+  // Golpe fuerte marcha atrás contra costado o parte trasera
+  if (meZone === 'rear' && (peerZone === 'side' || peerZone === 'rear') && meInto * 3.6 >= 12 && meInto > peerInto + 1.5){
+    return { kind: peerZone, dmgMe: 0, dmgPeer: Math.round(calcDmg(closeKmh) * .7), meZone, peerZone };
+  }
+  if (peerZone === 'rear' && (meZone === 'side' || meZone === 'rear') && peerInto * 3.6 >= 12 && peerInto > meInto + 1.5){
+    return { kind: meZone, dmgMe: Math.round(calcDmg(closeKmh) * .7), dmgPeer: 0, meZone, peerZone };
+  }
+  return { kind: 'none', dmgMe: 0, dmgPeer: 0, meZone, peerZone };
+}
+
 export function createJuegos(env) {
   const { THREE, CANNON, scene, lam, world, matChassis, matGround, mp, api } = env;
   const selfId = () => (mp.connected && mp.selfId) || 'yo';
@@ -275,9 +343,10 @@ export function createJuegos(env) {
     } else if (!on && tires){ scene.remove(tires); tires = null; }
   }
   const TEAMC = ['#d62828', '#1d63dc', '#f2c40f', '#2e9a55', '#f76b1c', '#7c3aed', '#f2f4f7', '#181a1e', '#ec4899', '#14b8a6', '#a16207', '#64748b'];
-  // Paragolpes "Mad Max": chapa negra con pinches en la trompa. Es lo ÚNICO que saca vida: si tu trompa le pega a otro auto, se
-  // daña el otro (vos no); si chocan trompa contra trompa, se dañan los dos; los golpes de costado, de atrás o contra las cubiertas no dañan.
-  // Cada compu calcula solo el daño de SU auto: mira dónde le pegaron y si ese punto está en la trompa del que pegó.
+  // Paragolpes "Mad Max": chapa negra con pinches en la trompa.
+  // · Si chocás el costado o la parte trasera de otro auto, se daña el otro (vos no).
+  // · Si chocan de frente, se dañan ambos según qué tan rápido va cada uno.
+  // · Cada compu evalúa sus choques con velocidad pre-impacto y avisa al otro por red (con cooldown compartido para no duplicar daño).
   function makeBumper(def){
     const g = new THREE.Group(), W = def.wx + .34, z = def.len / 2 + .12;
     const dark = lam({ color: '#2a2c2f' }), rust = lam({ color: '#7a4a24' }), steel = lam({ color: '#b9c0c7' });
@@ -308,7 +377,7 @@ export function createJuegos(env) {
   }
   DEFS.push({
     id: 'derby', name: 'Derby de demolición', icon: '💥', color: '#f76b1c', spot: [-358.9, 72.7], min: 2, max: 12, blockE: true,
-    desc: 'Todos con un Renault 12 con paragolpes de Mad Max en el descampado. Solo saca vida pegar con la trompa: si le das con la trompa a otro, se daña él; trompa contra trompa, los dos. Gana el último con el auto andando',
+    desc: 'Todos con un Renault 12 con paragolpes de Mad Max en el descampado. Si chocás el costado o la parte trasera de otro, se daña él; si chocan de frente, se dañan los dos según qué tan rápido va cada uno. Gana el último con el auto andando',
     start(G){
       const i = G.pl.findIndex(p => p[0] === selfId()), a = i / G.pl.length * Math.PI * 2;
       const x = DERBY_C[0] + Math.cos(a) * 22, z = DERBY_C[1] + Math.sin(a) * 22;
@@ -316,7 +385,7 @@ export function createJuegos(env) {
       api.repairCar(c); api.setTempPaint(c, TEAMC[i % TEAMC.length]);
       c.keepRemoteHits = true; c.rHits = [];
       setBumper(selfId(), c.model.g, api.carDef('r12'));
-      G.d = { car: c, alive: new Set(G.pl.map(p => p[0])), hp: {}, outT: 0, hpT: 0, dur: 240, dead: false, cd: {}, lockT: 4 };
+      G.d = { car: c, alive: new Set(G.pl.map(p => p[0])), hp: {}, outT: 0, hpT: 0, dur: 240, dead: false, cd: {}, sendCd: {}, lockT: 4 };
       api.setLock(true); api.setDmg(0); showTires(true);
     },
     watch(G, on){ showTires(on); if (!on) clearBumpers(); },
@@ -326,27 +395,39 @@ export function createJuegos(env) {
       derbyBumpers(G);
       // largada: misma cuenta para todos (G.t corre con el reloj, no con los cuadros)
       if (G.t < D.lockT){ api.setLock(true); c.rHits.length = 0; if (Math.ceil(D.lockT - G.t) !== D.cnt){ D.cnt = Math.ceil(D.lockT - G.t); big(String(D.cnt), '', .8); api.sfx('count'); } return; }
-      if (!D.go){ D.go = true; api.setLock(false); big('¡A ROMPER!', 'Solo daña la trompa', 1.2); api.sfx('go'); }
+      if (!D.go){ D.go = true; api.setLock(false); big('¡A ROMPER!', 'Pegá de costado o atrás · de frente se dañan los dos', 1.4); api.sfx('go'); }
       if (!D.dead){
-        // ¿quién me pegó con la trompa?
-        const L = api.carDef('r12').len / 2;
+        // Agrupar contactos por rival quedándonos con el golpe más fuerte del paso de física
+        const def = api.carDef('r12'), W = (def.shapes?.[0]?.[0] || .82), L = (def.shapes?.[0]?.[2] || def.len / 2);
+        const byPeer = new Map();
         for (const h of c.rHits){
-          const p = mp.getPeer?.(h.peerId); if (!p || !D.alive.has(h.peerId)) continue;
-          const f = p.facing || 0, fx = Math.sin(f), fz = Math.cos(f), lz = (h.x - p.pos.x) * fx + (h.z - p.pos.z) * fz;
-          if (lz < L * .45) continue;   // no fue con su trompa
-          // y su trompa me tiene que estar apuntando (yo adelante suyo): si YO le pego en el costado cerca de su trompa,
-          // el punto del choque también cae en su parte de adelante, pero yo estoy al costado → el que se daña es él, no yo.
-          // De frente los dos se apuntan, así que se dañan los dos.
-          const ox = c.state.x - p.pos.x, oz = c.state.z - p.pos.z, ol = Math.hypot(ox, oz) || 1;
-          if ((ox * fx + oz * fz) / ol < .55) continue;
-          const rel = Math.max(h.imp, Math.hypot((p.vx || 0) - c.state.vx, (p.vz || 0) - c.state.vz) * .8), kmh = rel * 3.6;
-          if (kmh < 8 || (D.cd[h.peerId] || 0) > G.t) continue;
-          D.cd[h.peerId] = G.t + .6;
-          const dmg = Math.min(60, (kmh - 6) * .85);
-          api.hurtCar(c, dmg);
-          big(`💥 -${Math.round(dmg)} %`, `Te dio con la trompa ${G.name(h.peerId)}`, 1);
+          if (!D.alive.has(h.peerId)) continue;
+          const prev = byPeer.get(h.peerId);
+          if (!prev || h.imp > prev.imp) byPeer.set(h.peerId, h);
         }
         c.rHits.length = 0;
+        for (const [peerId, h] of byPeer){
+          const p = mp.getPeer?.(peerId); if (!p) continue;
+          const me = { x: c.state.x, z: c.state.z, h: c.state.h, vx: h.mvx ?? c.state.vx, vz: h.mvz ?? c.state.vz };
+          const peer = { x: p.pos.x, z: p.pos.z, h: p.facing || 0, vx: p.vx || 0, vz: p.vz || 0 };
+          const res = evalDerbyHit(me, peer, h, W, L);
+          if (res.dmgMe > 0 && (D.cd[peerId] || 0) <= G.t){
+            D.cd[peerId] = G.t + .65;
+            api.hurtCar(c, res.dmgMe);
+            const sub = res.kind === 'headon'
+              ? `Choque de frente con ${G.name(peerId)}`
+              : `${G.name(peerId)} te chocó ${res.kind === 'rear' ? 'de atrás' : 'de costado'}`;
+            big(`💥 -${res.dmgMe} %`, sub, 1.1);
+          }
+          if (res.dmgPeer > 0 && (D.sendCd[peerId] || 0) <= G.t){
+            D.sendCd[peerId] = G.t + .65;
+            G.send({ k: 'hit', to: peerId, dmg: res.dmgPeer, z: res.kind });
+            if (res.dmgMe <= 0){
+              big(`💥 ¡IMPACTO! -${res.dmgPeer} %`, `Le diste ${res.kind === 'rear' ? 'de atrás' : 'de costado'} a ${G.name(peerId)}`, 1.0);
+              api.sfx('bump');
+            }
+          }
+        }
         const far = Math.hypot(c.state.x - DERBY_C[0], c.state.z - DERBY_C[1]) > DERBY_R + 4;
         D.outT = far ? D.outT + dt : 0;
         if (far){ warnEl.style.display = 'block'; warnEl.textContent = `¡Volvé adentro de las cubiertas! ${Math.max(0, 4 - D.outT).toFixed(1)} s`; } else warnEl.style.display = 'none';
@@ -361,11 +442,22 @@ export function createJuegos(env) {
     onEv(G, e, from){
       if (e.k === 'out' && G.d.alive.has(from)){ G.d.alive.delete(from); big(from === selfId() ? '¡QUEDASTE AFUERA!' : `${G.name(from)} quedó afuera`, `Quedan ${G.d.alive.size}`, 1.8); api.sfx('miss'); }
       else if (e.k === 'hp') G.d.hp[from] = e.hp;
+      else if (e.k === 'hit' && e.to === selfId() && !G.d.dead && G.d.alive.has(from)){
+        const dmg = Math.min(60, Math.max(0, Math.round(+e.dmg || 0)));
+        if (dmg > 0 && (G.d.cd[from] || 0) <= G.t){
+          G.d.cd[from] = G.t + .65;
+          api.hurtCar(G.d.car, dmg);
+          const sub = e.z === 'headon'
+            ? `Choque de frente con ${G.name(from)}`
+            : `${G.name(from)} te chocó ${e.z === 'rear' ? 'de atrás' : 'de costado'}`;
+          big(`💥 -${dmg} %`, sub, 1.1);
+        }
+      }
     },
     onQuit(G, id){ G.d.alive.delete(id); },
     hud(G){
       const D = G.d, rows = G.pl.map(([id, n]) => `<tr><td>${D.alive.has(id) ? '🚗' : '💀'} ${esc(n)}</td><td>${Math.round(id === selfId() ? D.car.state.hp : (D.hp[id] ?? 100))} %</td></tr>`).join('');
-      return `<div class="jb">${G.t < D.lockT ? 'Preparados…' : fmtT(D.dur + D.lockT - G.t)}</div>Quedan <b>${D.alive.size}</b> de ${G.pl.length}${D.dead ? ' · <b>estás afuera</b>' : ''} · solo daña la trompa<table>${rows}</table>`;
+      return `<div class="jb">${G.t < D.lockT ? 'Preparados…' : fmtT(D.dur + D.lockT - G.t)}</div>Quedan <b>${D.alive.size}</b> de ${G.pl.length}${D.dead ? ' · <b>estás afuera</b>' : ''} · pegá de costado o atrás (de frente se dañan los dos)<table>${rows}</table>`;
     },
     cleanup(G){ showTires(false); clearBumpers(); const c = G.d.car; c.keepRemoteHits = false; c.rHits = []; api.setTempPaint(c, null); api.repairCar(c); warnEl.style.display = 'none'; },
   });

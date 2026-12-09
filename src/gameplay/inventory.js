@@ -45,7 +45,7 @@ export function createInventory(env) {
     if (fpId !== id) {
       if (fp) { camera.remove(fp); fp.traverse(o => o.geometry?.dispose?.()); }
       fp = id ? buildWeaponMesh(THREE, lam, id) : null; fpId = id;
-      if (fp) { fp.rotation.y = Math.PI; fp.scale.setScalar(.85); fp.visible = false; camera.add(fp); fp.traverse(o => { o.castShadow = false; }); }
+      if (fp) { fp.rotation.y = Math.PI; fp.scale.setScalar(.72); fp.visible = false; camera.add(fp); fp.traverse(o => { o.castShadow = false; }); }
     }
   }
 
@@ -365,9 +365,46 @@ export function createInventory(env) {
     _cp.set(p.x - _origin.x, p.y + 1.4 - _origin.y, p.z - _origin.z);
     return Math.max(0, _cp.dot(_dir));
   }
+  function syncWeaponPose(ok, isFp, wid, d, c, scoped) {
+    ensureMeshes(ok ? wid : '');
+    const a = Math.max(-1.2, Math.min(1.2, -api.pitch()));   // ángulo de apuntado (arriba +)
+    if (tp) {
+      const par = tp.userData.hold === 'shoulder' ? P.g : P.armR;
+      if (tp.parent !== par) par.add(tp);
+      tp.visible = ok && !isFp;
+      if (ok) {
+        poseArms(P, tp.userData.hold, tp.userData.two, a - recoilT * .08);
+        if (tp.userData.hold === 'shoulder') tp.rotation.x = Math.max(-.7, Math.min(.9, -a)) - recoilT * .1;
+        if (tp.userData.warhead) tp.userData.warhead.visible = c.ammo > 0 && reloadT <= 0;
+      }
+    }
+    if (fp) {
+      fp.visible = ok && isFp && !scoped;
+      if (ok && isFp) {
+        // En 1ra persona el arma queda abajo a la derecha (sin tapar la mira al apuntar ni meterse en el near plane)
+        const isLong = !!d.two;
+        const hip = d.hold === 'shoulder' ? [.32, -.24, -.64] : d.type === 'melee' ? [.28, -.28, -.46] : d.type === 'throw' ? [.24, -.24, -.42] : isLong ? [.26, -.24, -.54] : [.23, -.21, -.44];
+        const ads = d.hold === 'shoulder' ? [.21, -.20, -.60] : d.type === 'throw' ? [.18, -.20, -.42] : isLong ? [.13, -.215, -.52] : [.11, -.175, -.42];
+        const k = adsT, rl = reloadT > 0 ? Math.sin(Math.min(1, 1 - reloadT / reloadDur) * Math.PI) : 0;
+        fp.position.set(hip[0] + (ads[0] - hip[0]) * k, hip[1] + (ads[1] - hip[1]) * k + recoilT * .014 - rl * .12, hip[2] + (ads[2] - hip[2]) * k + recoilT * .055);
+        fp.rotation.set(recoilT * .09 - rl * .55, Math.PI, k * (d.hold === 'shoulder' ? .02 : .06) + rl * .35);
+        if (d.type === 'melee' && api.punchT?.() < .32) fp.rotation.x = -Math.sin(Math.min(1, api.punchT() / .32) * Math.PI) * 1.2;
+        if (fp.userData.warhead) fp.userData.warhead.visible = c.ammo > 0 && reloadT <= 0;
+      }
+    }
+  }
   function muzzleWorld(out) {
-    const m = (fp && fp.visible ? fp : tp)?.userData.muzzle;
-    if (m) m.getWorldPosition(out); else { const p = api.pos(); out.set(p.x, p.y + 1.4, p.z); }
+    const ok = usable(), isFp = !!api.isFirstPerson?.(), c = cur(), d = c.d, wid = d.type === 'fists' ? '' : d.id;
+    const scoped = ok && d.scope && adsT > .6;
+    syncWeaponPose(ok, isFp, wid, d, c, scoped);
+    if (isFp) {
+      camera.updateMatrixWorld(true);
+      if (scoped || !fp?.userData.muzzle) return out.set(0, -.07, -.55).applyMatrix4(camera.matrixWorld);
+      return fp.userData.muzzle.getWorldPosition(out);
+    }
+    P.g.updateMatrixWorld(true);
+    const m = tp?.userData.muzzle;
+    if (m) m.getWorldPosition(out); else { const p = api.pos(); out.set(p.x, p.y + 1.45, p.z); }
     return out;
   }
   function aimPoint(range, out) {
@@ -585,33 +622,12 @@ export function createInventory(env) {
     if (cd > 0) cd = Math.max(0, cd - dt);
     bloom = Math.max(0, bloom - dt * (d.auto ? 2.2 : 3));
     if (recoilT > 0) recoilT = Math.max(0, recoilT - dt * 6);
-    if (ranged && d.auto && trig && cd <= 0) shoot();
-
-    // modelos del arma
-    ensureMeshes(ok ? wid : '');
-    const a = Math.max(-1.2, Math.min(1.2, -api.pitch()));   // ángulo de apuntado (arriba +)
-    if (tp) {
-      const par = tp.userData.hold === 'shoulder' ? P.g : P.armR;
-      if (tp.parent !== par) par.add(tp);
-      tp.visible = ok && !isFp;
-      if (tp.visible) {
-        poseArms(P, tp.userData.hold, tp.userData.two, a - recoilT * .08);
-        if (tp.userData.hold === 'shoulder') tp.rotation.x = Math.max(-.7, Math.min(.9, -a)) - recoilT * .1;
-        if (tp.userData.warhead) tp.userData.warhead.visible = c.ammo > 0 && reloadT <= 0;
-      }
-    }
-    const scoped = ok && d.scope && adsT > .85;
-    if (fp) {
-      fp.visible = ok && isFp && !scoped;
-      if (fp.visible) {
-        const hip = d.hold === 'shoulder' ? [.3, -.24, -.55] : d.type === 'melee' ? [.26, -.3, -.42] : d.type === 'throw' ? [.24, -.26, -.4] : [.2, -.2, -.42];
-        const ads = d.hold === 'shoulder' ? [.06, -.13, -.5] : [0, -(d.sightY || .08) * .85, -.34];
-        const k = adsT, rl = reloadT > 0 ? Math.sin(Math.min(1, 1 - reloadT / reloadDur) * Math.PI) : 0;
-        fp.position.set(hip[0] + (ads[0] - hip[0]) * k, hip[1] + (ads[1] - hip[1]) * k + recoilT * .015 - rl * .12, hip[2] + (ads[2] - hip[2]) * k + recoilT * .06);
-        fp.rotation.set(-recoilT * .1 + rl * .6, Math.PI, rl * .4);
-        if (d.type === 'melee' && api.punchT?.() < .32) fp.rotation.x = -Math.sin(Math.min(1, api.punchT() / .32) * Math.PI) * 1.2;
-        if (fp.userData.warhead) fp.userData.warhead.visible = c.ammo > 0 && reloadT <= 0;
-      }
+    const scoped = ok && d.scope && adsT > .6;
+    // modelos del arma ANTES de disparar (evita que en ráfaga automática el brazo quede abajo y las balas salgan del pie)
+    syncWeaponPose(ok, isFp, wid, d, c, scoped);
+    if (ranged && d.auto && trig && cd <= 0) {
+      shoot();
+      syncWeaponPose(ok, isFp, wid, d, c, scoped);
     }
     // mira, marcador de impacto y mira telescópica
     const showAim = ok && !modalOpen && d.type !== 'fists' && !scoped;

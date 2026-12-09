@@ -737,7 +737,7 @@ export function createMultiplayer(env) {
             p.rpg.visible = true;
             const a = p.ap || 0;
             if (hold === 'shoulder') { p.avatar.armR.rotation.x = -1.35; p.rpg.rotation.x = Math.max(-.7, Math.min(.9, -a)); }
-            else if (hold === 'hand') { p.avatar.armR.rotation.x = -Math.PI / 2 - a; if (p.rpg.userData.two) { p.avatar.armL.rotation.x = -Math.PI / 2 - a + .12; p.avatar.armL.rotation.z = .55; } }
+            else if (hold === 'hand') { p.avatar.armR.rotation.x = -Math.PI / 2 - a; if (p.rpg.userData.two) { p.avatar.armL.rotation.x = -Math.PI / 2 - a + .12; p.avatar.armL.rotation.z = -.55; } }
           }
         } else if (p.rpg) p.rpg.visible = false;
         // piña
