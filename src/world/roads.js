@@ -534,7 +534,7 @@ for (const [a0, b0, a1, b1] of [[-1500,429,0,429],[0,BMAX,0,1500]]){   // (la sa
         lastTree = [px, pz, Math.atan2(tx, -tz)];
         for (const s of [-1, 1]) if (rnd() < .93){
           // dejar despejadas en el lado SE las entradas a la Virgen de Luján y al camino de tierra de La Posta
-          if (s > 0 && ((pz > -1309 && pz < -1294) || (pz > -1337 && pz < -1319))) continue;
+          if (s > 0 && ((pz > -1289 && pz < -1269) || (pz > -1337 && pz < -1319))) continue;
           const off = s * R(8.6, 10), j = R(-1.2, 1.2);
           addTree(px + nx * off + tx * j, pz + nz * off + tz * j, R(1.15, 1.5), false, TREE, '#77726a');
         }

@@ -789,8 +789,8 @@ for (const [x, z, s] of ruralTreeSpots) if (!nearRuralRoad(x, z) && !inRiver(x, 
       }
       let bayIdx = 0;
       const idOff = side < 0 ? 90001 : 95001;
-      // En el lado SE (side === 1) dejar dos pasos limpios: la Virgen de Luján (-1308..-1294) y el camino de tierra a La Posta (-1336..-1319)
-      const accGap = (x, z) => side > 0 && ((z > -1308 && z < -1294) || (z > -1336 && z < -1319));
+      // En el lado SE (side === 1) dejar dos pasos limpios: la Virgen de Luján (-1288..-1270) y el camino de tierra a La Posta (-1336..-1319)
+      const accGap = (x, z) => side > 0 && ((z > -1288 && z < -1270) || (z > -1336 && z < -1319));
       for (let i = 0; i < pts.length - 1; i++) {
         const [ax, az] = pts[i], [bx2, bz2] = pts[i + 1];
         const dx = bx2 - ax, dz = bz2 - az, L = Math.hypot(dx, dz);

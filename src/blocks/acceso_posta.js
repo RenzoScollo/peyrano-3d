@@ -8,14 +8,14 @@
 export function buildAccesoPosta(ctx) {
   const {
     THREE, group, bx, boxIn, cylIn, gableIn, poleIn, flat, fillPoly, roadLayer, lam, signIn,
-    addCol, addColOBB, addTree, addPine, addPalm, addEucalyptus, addBush,
+    addCol, addColOBB, addFloor, addFloorOBB, addTree, addPine, addPalm, addEucalyptus, addBush,
     crowns, poles, trims, tallGrass,
     mapRoads, mapLabels, mapRects, ruralExcl,
     ACC_PTS, ST,
   } = ctx;
 
   // Excluir casas/árboles/alambrados rurales genéricos dentro del sector Virgen de Luján + La Posta
-  ruralExcl.push([44, -1370, 225, -1280]);
+  ruralExcl.push([42, -1370, 225, -1265]);
 
   let seed = 0x7a41c92b;
   const rng = () => {
@@ -40,8 +40,8 @@ export function buildAccesoPosta(ctx) {
       for (; acc < l; acc += 6.2) {
         const d = passed + acc;
         const px = x0 + tx * acc, pz = z0 + tz * acc;
-        // desde el inicio del pueblo (Iriondo, z ≈ -648) hasta la Virgen de Luján (z ≈ -1294)
-        if (d > 12 && pz < -648 && pz > -1294) {
+        // desde el inicio del pueblo (Iriondo, z ≈ -648) hasta la Virgen de Luján (z ≈ -1272)
+        if (d > 12 && pz < -648 && pz > -1272) {
           const off = r(16.2, 17.8), jitter = r(-1.0, 1.0);
           addPine(px + nx * off + tx * jitter, pz + nz * off + tz * jitter, r(.88, 1.18), 0, rng);
         }
@@ -51,58 +51,74 @@ export function buildAccesoPosta(ctx) {
   }
 
   // =========================================================================
-  // 2) SANTUARIO VIRGEN DE LUJÁN (lado SE del Acceso, z = -1301.5, x = 65.8, mirando al Acceso -X)
+  // 2) SANTUARIO VIRGEN DE LUJÁN (posición exacta de Street View: [60.8, -1279.0], mirando al Acceso -X)
+  // · Escalones amplios de lajas con frente de ladrillo rojo subiendo hasta la plataforma de la Virgen
+  // · 3 bancos de mampostería crema en diagonal a la izquierda + 3 bancos en diagonal a la derecha (forma en V abierta)
+  // · Techo a dos aguas suave/curvo sobre 4 columnas blancas, pedestal escalonado, vitrina de vidrio con la Virgen y pinos densos detrás
   // =========================================================================
   {
-    const VX = 65.8, VZ = -1301.5;
-    const vg = group(VX, VZ, -Math.PI / 2);   // local: +z mira hacia el Acceso (-X), +x mira hacia el sur (+Z, lado derecho en fotos)
+    const VX = 60.8, VZ = -1279.0, VANG = -Math.PI / 2 - .18;   // perpendicular a la curva del Acceso en [-1272.7 -> -1290.6]
+    const vg = group(VX, VZ, VANG);   // local: +z mira hacia el Acceso (NO), +x = derecha (SO), -x = izquierda (NE)
+    const toWorld = (lx, lz) => {
+      const c = Math.cos(VANG), s = Math.sin(VANG);
+      return [VX + lx * c + lz * s, VZ - lx * s + lz * c];
+    };
     const CRM = '#e8dfc4', CRM2 = '#d7ceb2', WHT = '#f2f1ec', BRK = '#a84b36', LAJA = '#7d7a76';
 
-    // Banquina de pasto limpio + explanada de tierra/pasto hasta el asfalto del Acceso
-    flat.rect(55.5, -1308.5, 70.5, -1294.0, -.045, '#5a7e39');
-    flat.rect(56.0, -1304.5, 62.5, -1298.5, -.035, '#9d927c');   // entrada desde la banquina
+    // Banquina de pasto cuidado alrededor del santuario (sin z-fighting bajo ROAD_Y)
+    flat.rect(50.5, -1289.0, 68.5, -1269.0, -.045, '#5a7e39');
 
-    // 2 plataformas escalonadas de lajas grises con borde de ladrillo rojo (fotos 10 y 11)
-    bx(vg, 0, 0, 1.9, 3.6, .12, 2.3, BRK);
-    bx(vg, 0, .01, 1.9, 3.42, .12, 2.12, LAJA);
-    bx(vg, 0, 0, 4.1, 3.2, .08, 2.1, BRK);
-    bx(vg, 0, .01, 4.1, 3.02, .08, 1.92, '#87837e');
-    // Juntas irregulares sutiles sobre las lajas
-    for (const [lx, lz, w, d] of [[-.8, 1.6, 1.1, .8], [.6, 2.1, 1.2, .9], [-.5, 3.8, 1.2, .9], [.7, 4.2, 1.0, .8]]) {
-      bx(vg, lx, .13, lz, w, .012, d, '#6d6b68');
+    // Serie de 5 escalones amplios de lajas grises con contrahuella de ladrillo rojo subiendo desde la banquina (+z) hasta la plataforma de la Virgen (y = 0.50)
+    const STEPS = [
+      { z: 5.2, d: 1.35, w: 3.1, h: .10 },
+      { z: 3.9, d: 1.35, w: 3.3, h: .20 },
+      { z: 2.6, d: 1.35, w: 3.5, h: .30 },
+      { z: 1.3, d: 1.35, w: 3.6, h: .40 },
+      { z: 0.0, d: 1.75, w: 3.6, h: .50 },   // plataforma superior donde apoya la Virgen y las 4 columnas
+    ];
+    for (const st of STEPS) {
+      bx(vg, 0, 0, st.z, st.w, st.h, st.d, BRK);
+      bx(vg, 0, st.h - .03, st.z, st.w - .14, .035, st.d - .10, LAJA);
+      // juntas irregulares sutiles sobre las lajas
+      bx(vg, -st.w * .22, st.h + .005, st.z - .05, st.w * .34, .008, st.d * .62, '#6d6b68');
+      bx(vg,  st.w * .24, st.h + .005, st.z + .06, st.w * .32, .008, st.d * .58, '#8a8680');
+      const [wx, wz] = toWorld(0, st.z);
+      addFloorOBB(wx, wz, st.w / 2, st.d / 2, VANG, st.h);
     }
 
-    // 4 columnas cilíndricas blancas sosteniendo el techo curvo de hormigón (fotos 6, 10, 11)
-    for (const sx of [-1.05, 1.05]) for (const sz of [-.35, .42]) {
-      cylIn(vg, sx, 1.62, sz, .11, 3.24, WHT);
+    const PY = .50;   // altura de la plataforma superior del santuario
+    // 4 columnas cilíndricas blancas sosteniendo el techo curvo/abovedado de hormigón (fotos 6, 10, 11 y Street View)
+    for (const sx of [-1.05, 1.05]) for (const sz of [-.38, .40]) {
+      cylIn(vg, sx, PY + 1.56, sz, .105, 3.12, WHT);
     }
-    // Techo curvo / abovedado de hormigón crema (ExtrudeGeometry)
+    // Techo curvo / a dos aguas suave de hormigón crema (ExtrudeGeometry)
     {
       const sh = new THREE.Shape();
-      sh.moveTo(-1.55, 0);
-      sh.quadraticCurveTo(0, .58, 1.55, 0);
-      sh.lineTo(1.55, -.16);
-      sh.quadraticCurveTo(0, .40, -1.55, -.16);
+      sh.moveTo(-1.58, 0);
+      sh.quadraticCurveTo(0, .58, 1.58, 0);
+      sh.lineTo(1.58, -.16);
+      sh.quadraticCurveTo(0, .40, -1.58, -.16);
       sh.closePath();
       const rg = new THREE.ExtrudeGeometry(sh, { depth: 1.85, bevelEnabled: false });
       const rm = new THREE.Mesh(rg, lam({ color: 0xe3dac0 }));
-      rm.position.set(0, 3.22, -.88); rm.castShadow = rm.receiveShadow = true; vg.add(rm);
+      rm.position.set(0, PY + 3.10, -.88); rm.castShadow = rm.receiveShadow = true; vg.add(rm);
     }
-    // Base / pedestal escalonado crema en 2 cuerpos
-    bx(vg, 0, 0, 0, 1.28, .92, 1.12, CRM);          // cuerpo inferior ancho
-    bx(vg, 0, .92, 0, 1.02, .74, .88, CRM2);        // cuerpo medio
-    // Macetero metálico gris semicircular con flores rosadas, corales y blancas en el frente inferior (foto 6)
-    bx(vg, 0, .28, .60, .88, .18, .18, '#7a7e82');
+
+    // Pedestal escalonado crema en 2 cuerpos sobre la plataforma superior
+    bx(vg, 0, PY, 0, 1.28, .92, 1.12, CRM);
+    bx(vg, 0, PY + .92, 0, 1.02, .74, .88, CRM2);
+    // Macetero metálico gris con flores rosadas, corales y blancas en el frente inferior
+    bx(vg, 0, PY + .28, .60, .88, .18, .18, '#7a7e82');
     for (const [fx, fy, col] of [[-.32, .44, '#f5f5f2'], [-.16, .46, '#e85d7a'], [0, .48, '#f0748e'], [.16, .46, '#e86878'], [.32, .44, '#f5f5f2']]) {
-      bx(vg, fx, fy, .62, .16, .16, .16, col);
+      bx(vg, fx, PY + fy, .62, .16, .16, .16, col);
     }
-    // Placa de bronce oscura en el frente medio + virgencita chica sobre base verde agua escalonada (foto 6)
-    bx(vg, 0, 1.24, .45, .56, .34, .03, '#4c4f4d');
-    bx(vg, 0, .92, .52, .26, .08, .22, '#6cb8a4');
-    bx(vg, 0, 1.00, .52, .12, .22, .10, '#f2f0ea');
-    bx(vg, 0, 1.16, .52, .16, .12, .05, '#d9b53b');   // coronita/aureola dorada
-    // Vitrina de vidrio con marco blanco arriba del pedestal (y = 1.66..2.62)
-    const VY = 1.66, VH = .96, VW = .86, VD = .74;
+    // Placa de bronce oscura + virgencita chica sobre base verde agua escalonada
+    bx(vg, 0, PY + 1.24, .45, .56, .34, .03, '#4c4f4d');
+    bx(vg, 0, PY + .92, .52, .26, .08, .22, '#6cb8a4');
+    bx(vg, 0, PY + 1.00, .52, .12, .22, .10, '#f2f0ea');
+    bx(vg, 0, PY + 1.16, .52, .16, .12, .05, '#d9b53b');
+    // Vitrina de vidrio con marco blanco arriba del pedestal
+    const VY = PY + 1.66, VH = .96, VW = .86, VD = .74;
     for (const sx of [-VW / 2, VW / 2]) for (const sz of [-VD / 2, VD / 2]) bx(vg, sx, VY, sz, .05, VH, .05, WHT);
     for (const sy of [VY, VY + VH - .04]) {
       bx(vg, 0, sy, VD / 2, VW, .05, .05, WHT);
@@ -110,9 +126,8 @@ export function buildAccesoPosta(ctx) {
       bx(vg, -VW / 2, sy, 0, .05, .05, VD, WHT);
       bx(vg, VW / 2, sy, 0, .05, .05, VD, WHT);
     }
-    bx(vg, 0, VY, -VD / 2 + .02, VW - .04, VH - .04, .03, '#c8bfa4');   // fondo interior crema envejecido
-    bx(vg, 0, VY + VH, 0, VW + .08, .05, VD + .08, '#967652');          // techito de chapa de la vitrina
-    // Paneles de vidrio traslúcido
+    bx(vg, 0, VY, -VD / 2 + .02, VW - .04, VH - .04, .03, '#c8bfa4');
+    bx(vg, 0, VY + VH, 0, VW + .08, .05, VD + .08, '#967652');
     const glassMat = lam({ color: 0xd8eef8, transparent: true, opacity: .28, side: THREE.DoubleSide, depthWrite: false });
     const gFront = new THREE.Mesh(new THREE.PlaneGeometry(VW - .08, VH - .08), glassMat);
     gFront.position.set(0, VY + VH / 2, VD / 2); vg.add(gFront);
@@ -120,58 +135,62 @@ export function buildAccesoPosta(ctx) {
       const gSide = new THREE.Mesh(new THREE.PlaneGeometry(VD - .08, VH - .08), glassMat);
       gSide.position.set(sx, VY + VH / 2, 0); gSide.rotation.y = Math.PI / 2; vg.add(gSide);
     }
-    // Estatua de la Virgen de Luján adentro de la vitrina (manto celeste/azul, vestido blanco, aureola dorada) + flores a los lados
-    bx(vg, 0, VY + .04, -.04, .32, .48, .22, '#3d6ea8');   // manto celeste-azul
-    bx(vg, 0, VY + .08, .04, .18, .44, .10, '#f4f2ec');    // túnica blanca
-    bx(vg, 0, VY + .52, -.02, .12, .14, .12, '#e8cbb4');   // rostro
-    bx(vg, 0, VY + .64, -.04, .22, .10, .04, '#e5b822');   // corona / aureola
+    // Estatua de la Virgen de Luján adentro de la vitrina + flores a los lados
+    bx(vg, 0, VY + .04, -.04, .32, .48, .22, '#3d6ea8');
+    bx(vg, 0, VY + .08, .04, .18, .44, .10, '#f4f2ec');
+    bx(vg, 0, VY + .52, -.02, .12, .14, .12, '#e8cbb4');
+    bx(vg, 0, VY + .64, -.04, .22, .10, .04, '#e5b822');
     for (const [fx, fy, col] of [[-.26, VY + .28, '#f0d8a8'], [.26, VY + .32, '#e05882'], [-.24, VY + .12, '#5a94c8'], [.24, VY + .16, '#f2b8c6']]) {
       bx(vg, fx, fy, .06, .14, .20, .14, col);
     }
-    // Cruz / imagen chiquita arriba de la vitrina (foto 10)
     bx(vg, 0, VY + VH + .05, .04, .10, .24, .08, WHT);
-    addCol(VX - 1.2, VZ - 1.4, VX + 1.2, VZ + 1.4, 3.6);
+    addColOBB(VX, VZ, 1.15, 1.05, VANG, 4.0);
 
-    // 5 bancos de mampostería crema con apoyabrazos (3 en fila del lado izquierdo -X local, 2 del lado derecho +X local, fotos 10 y 11)
-    const benchMamp = (lx, lz, ry) => {
-      const bg = new THREE.Group(); bg.position.set(lx, 0, lz); bg.rotation.y = ry; vg.add(bg);
-      bx(bg, 0, 0, -.32, 1.55, .94, .22, CRM2);     // respaldo de ladrillo pintado crema
+    // 6 bancos de mampostería crema EN DIAGONAL a cada costado (3 a la izquierda + 3 a la derecha en V abierta, igual a Street View!)
+    const benchDiag = (lx, lz, y0, ry, withDome = false) => {
+      const bg = new THREE.Group(); bg.position.set(lx, y0, lz); bg.rotation.y = ry; vg.add(bg);
+      bx(bg, 0, 0, -.32, 1.55, .94, .22, CRM2);
       for (const sx of [-.68, .68]) bx(bg, sx, 0, 0, .22, .94, .82, CRM2);
-      bx(bg, 0, .42, .02, 1.20, .10, .58, '#c6bfb0'); // asiento de hormigón
+      bx(bg, 0, .42, .02, 1.20, .10, .58, '#c6bfb0');
+      if (withDome) bx(bg, -.68, .94, .05, .42, .18, .38, '#d6d4cc');
+      const [wx, wz] = toWorld(lx, lz);
+      addColOBB(wx, wz, .82, .46, VANG + ry, y0 + 1.05);
     };
-    benchMamp(-1.65, 1.25, .10);
-    benchMamp(-3.35, 1.35, .10);
-    benchMamp(-5.05, 1.45, .10);
-    benchMamp(1.55, 1.25, -Math.PI / 2);
-    benchMamp(1.55, 3.15, -Math.PI / 2);
-    // Pequeño farol / bocha blanca apoyada sobre el apoyabrazos derecho (foto 10)
-    bx(vg, 1.55, .95, .52, .42, .18, .38, '#d6d4cc');
-    // Cantero rectangular bajo de ladrillo rojo delante a la izquierda (foto 11)
-    bx(vg, -3.5, 0, 3.8, 2.2, .22, 1.3, BRK);
-    bx(vg, -3.5, .18, 3.8, 1.96, .06, 1.06, '#587c38');
-    // Colisiones simples para las filas de bancos
-    addCol(VX - 2.2, VZ - 6.0, VX - .8, VZ - .8, 1.1);
-    addCol(VX - 4.2, VZ + .9, VX - .8, VZ + 2.2, 1.1);
+    // Ala izquierda (-X local, en diagonal abriendo hacia el Acceso): 3 bancos escalonados
+    benchDiag(-2.10, 1.10, .26,  .46);
+    benchDiag(-3.55, 1.88, .14,  .46);
+    benchDiag(-5.00, 2.66, .02,  .46);
+    // Ala derecha (+X local, en diagonal abriendo simétrica hacia el Acceso): 3 bancos escalonados
+    benchDiag( 2.10, 1.10, .26, -.46, true);
+    benchDiag( 3.55, 1.88, .14, -.46);
+    benchDiag( 5.00, 2.66, .02, -.46);
 
-    // Pino enorme pegado atrás-derecha del santuario (fotos 10 y 11) + árbol frondoso a la izquierda y arbustos
-    addPine(VX + 2.8, VZ + 2.8, 1.35, 0, rng);
-    addPine(VX + 4.4, VZ + 6.5, 1.18, 0, rng);
-    addTree(VX - 2.0, VZ - 8.2, 1.25, false, ['#588435', '#4c752d', '#67933e']);
-    addBush(VX + 1.4, VZ + 5.0, 1.35);
-    addBush(VX - 1.5, VZ - 7.0, 1.45);
+    // Cantero bajo de ladrillo rojo + mata gris-verdosa (lavanda/romero) delante a la izquierda de los escalones (Street View!)
+    bx(vg, -2.8, 0, 3.85, 2.1, .22, 1.25, BRK);
+    bx(vg, -2.8, .18, 3.85, 1.86, .06, 1.02, '#587c38');
+    { const [bx2, bz2] = toWorld(-2.4, 3.8); crowns.add(bx2, .52, bz2, 1.25, .62, .95, .4, '#8fa396'); }
 
-    // Mojón de piedra/hormigón junto al Acceso entre la Virgen y el camino a La Posta + poste de madera con cables (foto 9)
+    // Pinos grandes y frondosos desde abajo pegados atrás-derecha del santuario (exacto a Street View!) + árbol y arbusto a la izquierda
+    { const [p1x, p1z] = toWorld(2.2, -3.2), [p2x, p2z] = toWorld(5.2, -1.6), [p3x, p3z] = toWorld(6.6, 1.2);
+      addPine(p1x, p1z, 1.38, 0, rng);
+      addPine(p2x, p2z, 1.22, 0, rng);
+      addPine(p3x, p3z, 1.02, 0, rng); }
+    { const [t1x, t1z] = toWorld(-9.5, 2.2), [b1x, b1z] = toWorld(-6.6, 2.8), [b2x, b2z] = toWorld(6.2, 3.6);
+      addTree(t1x, t1z, 1.25, false, ['#6f7c46', '#7c864e', '#5a6e38']);
+      addBush(b1x, b1z, 1.45);
+      addBush(b2x, b2z, 1.25); }
+
+    // Mojón de piedra/hormigón entre la Virgen y el camino a La Posta + poste de madera con cables (foto 9)
     const MX2 = 63.5, MZ2 = -1317.8, mg = group(MX2, MZ2, 0);
     bx(mg, 0, 0, 0, .92, .30, .72, '#b9b4a8');
     bx(mg, 0, .30, 0, .74, 1.35, .54, '#cec9be');
     bx(mg, 0, 1.15, -.28, .58, .36, .03, '#a8a398');
     addCol(MX2 - .5, MZ2 - .4, MX2 + .5, MZ2 + .4, 1.7);
-    // Poste de madera rústico detrás del mojón
     poles.add(64.8, 0, -1319.4, .22, 7.6, .22, 0, '#5a4532');
     bx(group(64.8, -1319.4, 0), 0, 6.7, 0, .14, .14, 1.5, '#5a4532');
     addCol(64.6, -1319.6, 65.0, -1319.2, 7.6);
 
-    mapLabels.push([VX - 4, VZ, 'Virgen de Luján']);
+    mapLabels.push([VX - 5, VZ, 'Virgen de Luján']);
   }
 
   // =========================================================================
