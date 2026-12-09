@@ -106,7 +106,7 @@ export function buildWeaponMesh(THREE, lam, id) {
 export function mountWeapon(THREE, lam, id) {
   const g = buildWeaponMesh(THREE, lam, id);
   const h = g.userData.hold;
-  if (h === 'shoulder') g.position.set(.43, 1.54, .14);
+  if (h === 'shoulder') g.position.set(-.43, 1.54, .14);
   else if (h === 'melee') { g.position.set(0, -.66, .02); g.rotation.x = Math.PI / 2 - .5; }
   else { g.position.set(0, -.64, .0); g.rotation.x = Math.PI / 2; }
   return g;
@@ -115,25 +115,28 @@ export function mountWeapon(THREE, lam, id) {
 export function poseArms(av, hold, two, a) {
   if (hold === 'hand') {
     av.armR.rotation.set(-Math.PI / 2 - a, 0, 0);
-    if (two) av.armL.rotation.set(-Math.PI / 2 - a + .12, 0, .55);   // la mano izquierda va hacia el centro, abajo del caño
+    if (two) av.armL.rotation.set(-Math.PI / 2 - a + .12, 0, -.55);   // la mano izquierda va hacia el centro, abajo del caño
   } else if (hold === 'shoulder') av.armR.rotation.x = -1.42;
 }
 
-// ---------- armería en el patio de la Comisaría (a la derecha del edificio, mirándolo desde Jujuy) ----------
+// ---------- armería en el patio trasero de la Comisaría (espacio amplio detrás del edificio, z = -171.2) ----------
 export const ARMORY_RACK = ['pistola', 'revolver', 'uzi', 'escopeta', 'fusil', 'ametralladora', 'sniper', 'taser', 'rpg', 'granada', 'bate', 'cuchillo'];
 export function buildArmory(THREE, lam, scene, addCol, groundY) {
-  const X = -41.35, Z0 = -154.4, DZ = .72, N = ARMORY_RACK.length, Z1 = Z0 - (N - 1) * DZ;
-  const y0 = groundY(X, (Z0 + Z1) / 2, 1);
+  const Z = -171.15, X0 = -54.0, DX = .72, N = ARMORY_RACK.length, X1 = X0 + (N - 1) * DX;
+  const xc = (X0 + X1) / 2, len = X1 - X0 + .9;
+  const y0 = groundY(xc, Z, 1);
   const root = new THREE.Group(); root.position.set(0, y0, 0); scene.add(root);
   const bx = (w, h, d, c, x, y, z, emis) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lam(emis ? { color: c, emissive: emis } : { color: c })); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; root.add(m); return m; };
-  // mesada larga de chapa con patas, panel de herramientas atrás y cartel
-  const zc = (Z0 + Z1) / 2, len = Z0 - Z1 + .8;
-  bx(.62, .06, len, 0x3a3f45, X, .92, zc); bx(.58, .7, len - .1, 0x2b2f34, X, .55, zc);
-  for (const z of [Z0 + .35, zc, Z1 - .35]) bx(.06, .9, .06, 0x1d2024, X - .27, .45, z);
-  bx(.06, 1.5, len, 0x4b5560, X + .34, 1.7, zc);   // panel perforado
-  for (let i = 0; i < 18; i++) bx(.01, .02, len - .1, 0x3c444d, X + .305, 1.05 + i * .075, zc);
-  addCol(X - .32, Z1 - .45, X + .4, Z0 + .45);
-  // cartel ARMERÍA
+  // tinglado policial abierto cubriendo la mesada y el puesto de armas
+  bx(len + 1.8, .08, 3.0, 0x6f7780, xc, 3.12, Z + .85);
+  for (const sx of [X0 - .85, X1 + .85]) for (const sz of [Z - .45, Z + 2.15]) bx(.1, 3.1, .1, 0x30363d, sx, 1.55, sz);
+  // mesada larga de chapa orientada este-oeste contra la medianera norte, mirando hacia +Z (la Comisaría)
+  bx(len, .06, .62, 0x3a3f45, xc, .92, Z); bx(len - .1, .7, .58, 0x2b2f34, xc, .55, Z);
+  for (const x of [X0 - .35, xc, X1 + .35]) bx(.06, .9, .06, 0x1d2024, x, .45, Z + .27);
+  bx(len, 1.5, .06, 0x4b5560, xc, 1.7, Z - .34);   // panel perforado trasero
+  for (let i = 0; i < 18; i++) bx(len - .1, .02, .01, 0x3c444d, xc, 1.05 + i * .075, Z - .305);
+  addCol(X0 - .45, Z - .4, X1 + .45, Z + .32);
+  // cartel ARMERÍA mirando hacia la entrada del patio (+Z)
   if (typeof document !== 'undefined') {
     const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128;
     const c = cv.getContext('2d');
@@ -141,23 +144,23 @@ export function buildArmory(THREE, lam, scene, addCol, groundY) {
     c.fillStyle = IC; c.font = '900 64px Arial Black, Impact, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('🔫 ARMERÍA', 256, 58);
     c.fillStyle = '#cfd6de'; c.font = '700 22px Arial, sans-serif'; c.fillText('E: AGARRAR · CAJA: MUNICIÓN', 256, 104);
     const tex = new THREE.CanvasTexture(cv); if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.4, .6), new THREE.MeshBasicMaterial({ map: tex }));
-    sign.position.set(X + .29, 2.75, zc); sign.rotation.y = -Math.PI / 2; root.add(sign);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.6, .65), new THREE.MeshBasicMaterial({ map: tex }));
+    sign.position.set(xc, 2.75, Z - .29); root.add(sign);
   }
   // cada arma flota y gira sobre un aro que brilla
   const stands = [];
   const ring = new THREE.TorusGeometry(.22, .025, 6, 20);
   ARMORY_RACK.forEach((id, i) => {
-    const z = Z0 - i * DZ;
-    const r = new THREE.Mesh(ring, new THREE.MeshBasicMaterial({ color: IC })); r.rotation.x = Math.PI / 2; r.position.set(X, .97, z); root.add(r);
+    const x = X0 + i * DX;
+    const r = new THREE.Mesh(ring, new THREE.MeshBasicMaterial({ color: IC })); r.rotation.x = Math.PI / 2; r.position.set(x, .97, Z); root.add(r);
     const m = buildWeaponMesh(THREE, lam, id);
-    const piv = new THREE.Group(); piv.position.set(X, 1.28, z); root.add(piv);
+    const piv = new THREE.Group(); piv.position.set(x, 1.28, Z); root.add(piv);
     m.position.z -= (id === 'rpg' ? .1 : id === 'escopeta' || id === 'fusil' || id === 'ametralladora' || id === 'sniper' ? .35 : .12);
     m.scale.setScalar(1.25); piv.add(m);
-    stands.push({ id, x: X, z, y: y0, piv, ph: i * .7 });
+    stands.push({ id, x, z: Z, y: y0, piv, ph: i * .7 });
   });
-  // caja de munición (recarga todo)
-  const ammo = { x: -43.45, z: -155.2, y: y0 };
+  // caja de munición al costado este de la mesada (recarga todo)
+  const ammo = { x: -44.2, z: -170.5, y: y0 };
   bx(.8, .5, .5, 0x3f4a2e, ammo.x, .25, ammo.z); bx(.82, .06, .52, 0x2f3824, ammo.x, .5, ammo.z);
   bx(.3, .12, .02, IC, ammo.x, .3, ammo.z + .26); for (let k = 0; k < 5; k++) bx(.035, .1, .035, 0xc9a04a, ammo.x - .2 + k * .1, .58, ammo.z);
   addCol(ammo.x - .42, ammo.z - .27, ammo.x + .42, ammo.z + .27);

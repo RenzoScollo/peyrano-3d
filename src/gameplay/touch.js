@@ -15,7 +15,7 @@ export function isTouchDevice(){
 export const isRot90 = () => !!document.body?.classList.contains('rot90');
 export const viewSize = () => isRot90() ? [innerHeight, innerWidth] : [innerWidth, innerHeight];
 
-export function createTouch({ canvas, look, zoom, pause, state }){
+export function createTouch({ canvas, look, zoom, pause, toggleFP, state }){
   document.body.classList.add('touch');
   const css = document.createElement('style');
   css.textContent = `
@@ -23,24 +23,25 @@ export function createTouch({ canvas, look, zoom, pause, state }){
   body.touch canvas#game{touch-action:none}
   body.touch #menu{overflow-y:auto;align-items:flex-start;padding-top:12px;padding-bottom:12px}
   body.touch #hud{display:none !important}
-  body.touch #mini{top:8px;right:8px;bottom:auto;width:104px;height:104px}
-  body.touch #carhud,body.touch #helihud{top:60px;bottom:auto;left:8px;transform:scale(.78);transform-origin:top left}
-  body.touch #mpHud{top:60px;transform:scale(.85);transform-origin:top left}
-  body.touch #mpChat{bottom:auto;top:110px}
-  body.touch #prompt{pointer-events:auto;cursor:pointer;bottom:18px;font-size:14px;max-width:46vw;text-align:center}
+  body.touch #mini{top:8px;right:8px;bottom:auto;width:90px;height:90px}
+  body.touch #carhud,body.touch #helihud{top:56px;bottom:auto;left:8px;transform:scale(.72);transform-origin:top left}
+  body.touch #mpHud{display:none !important}
+  body.touch #mpChat{bottom:auto;top:62px}
+  body.touch #prompt{pointer-events:auto;cursor:pointer;bottom:84px;font-size:13px;max-width:46vw;text-align:center}
   #tc{position:fixed;inset:0;pointer-events:none;z-index:30;display:none;font-family:system-ui,Segoe UI,sans-serif}
   #tc.on{display:block}
   #tcJoy{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.45);display:none}
   #tcJoy i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:rgba(255,255,255,.55);box-shadow:0 2px 8px rgba(0,0,0,.4)}
   #tcHint{position:absolute;left:28px;bottom:28px;width:110px;height:110px;border-radius:50%;border:2px dashed rgba(255,255,255,.35);color:rgba(255,255,255,.6);font-size:12px;display:flex;align-items:center;justify-content:center;text-align:center}
-  #tcBtns{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));display:flex;flex-direction:row-reverse;flex-wrap:wrap-reverse;width:236px;gap:10px;align-items:center;justify-content:flex-start}
-  #tcTop{position:absolute;left:max(12px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));display:flex;gap:8px;z-index:35}
-  #tc button{pointer-events:auto;border:2px solid rgba(255,255,255,.55);background:rgba(14,20,28,.55);color:#fff;font-weight:800;border-radius:50%;width:62px;height:62px;font-size:13px;line-height:1.05;padding:0;touch-action:none;-webkit-tap-highlight-color:transparent;text-shadow:0 1px 2px #000}
-  #tc button.big{width:82px;height:82px;font-size:15px;background:rgba(40,120,60,.55)}
+  #tcBtns{position:absolute;right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));display:flex;flex-direction:row-reverse;flex-wrap:wrap-reverse;width:210px;gap:8px;align-items:center;justify-content:flex-start}
+  #tcTop{position:absolute;left:max(10px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));display:flex;gap:6px;z-index:35}
+  #tc button{pointer-events:auto;border:2px solid rgba(255,255,255,.55);background:rgba(14,20,28,.55);color:#fff;font-weight:800;border-radius:50%;width:54px;height:54px;font-size:12px;line-height:1.05;padding:0;touch-action:none;-webkit-tap-highlight-color:transparent;text-shadow:0 1px 2px #000}
+  #tc button.big{width:72px;height:72px;font-size:14px;background:rgba(40,120,60,.55)}
   #tc button.red{background:rgba(150,40,35,.6)}
   #tc button.down{background:rgba(255,225,74,.75);color:#111;text-shadow:none}
   #tc button.on{background:rgba(63,209,106,.7);color:#111;text-shadow:none}
-  #tcTop button{width:44px;height:44px;border-radius:10px;font-size:18px}
+  #tcTop button{width:40px;height:40px;border-radius:10px;font-size:16px}
+  #tcTop button.fp{width:auto;padding:0 10px;font-size:12px;letter-spacing:.3px}
   #tcTop button.q{width:auto;padding:0 12px;font-size:13px;background:rgba(150,40,35,.7)}
   #tcEmo{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:190px;display:none;gap:8px}
   #tcEmo.on{display:flex}
@@ -160,7 +161,7 @@ export function createTouch({ canvas, look, zoom, pause, state }){
     return b;
   }
   function topFor(s){
-    const b = [['pause', '⏸', 'pause'], ['KeyM', '🗺', 'tap']];
+    const b = [['pause', '⏸', 'pause'], ['KeyM', '🗺', 'tap'], ['fp', s.fp ? '👁 1P' : '👁 3P', 'fp', s.fp ? 'fp on' : 'fp']];
     if (s.connected) b.push(['KeyT', '💬', 'tap']);
     if (s.game || s.social) b.push(['KeyQ', '✖ Salir', 'tap', 'q']);
     return b;
@@ -184,6 +185,7 @@ export function createTouch({ canvas, look, zoom, pause, state }){
         });
       } else if (kind === 'tap'){ b.classList.add('down'); tap(code); setTimeout(() => b.classList.remove('down'), 120); }
       else if (kind === 'pause'){ b.classList.add('down'); setTimeout(() => b.classList.remove('down'), 120); if (pause) pause(); else tap('Escape'); }
+      else if (kind === 'fp'){ b.classList.add('down'); setTimeout(() => b.classList.remove('down'), 120); toggleFP?.(); }
       else if (kind === 'run'){
         running = !running;
         hold('run', 'ShiftLeft', running);
@@ -221,7 +223,7 @@ export function createTouch({ canvas, look, zoom, pause, state }){
     checkRot();
     if (!show){ if (key){ releaseAll(); key = ''; joy = null; joyEl.style.display = 'none'; looks.clear(); emoEl.classList.remove('on'); } return; }
     const newMode = s.flying ? 'heli' : s.driving ? 'car' : s.riding ? 'ride' : 'foot';
-    const k = [newMode, s.map, s.racing, s.riding, s.social, s.pen, s.game, s.connected, s.armed, s.holding, s.rag].join('|');
+    const k = [newMode, s.map, s.racing, s.riding, s.social, s.pen, s.game, s.connected, s.armed, s.holding, s.rag, s.fp].join('|');
     if (k === key) return;
     // cambió lo que estás haciendo: se sueltan las teclas y se arman los botones de nuevo
     releaseAll(); mode = newMode; key = k; applyJoy();

@@ -58,12 +58,19 @@ export function buildCentroOesteBrunet(ctx) {
   { const cx = XC + 4.6, cz = ZF + 2.8, cg = group(cx, cz); poleIn(cg, [0, 0, 0], [0, .6, 0], .03, '#2a2a2a'); bx(cg, 0, .6, 0, .7, .8, .55, '#2f3236'); addCol(cx - .1, cz - .1, cx + .1, cz + .1); }
   // patio lateral hacia la plaza: murito de ladrillo blanqueado, tinglado con techo de chapa, piso de lajas y cedros
   { const pg = group(0, 0), PX0 = X1, PX1 = -40.75;
-    bx(pg, (PX0 + PX1) / 2 - .4, 0, ZF - .15, PX1 - PX0 - .8, 1.0, .28, '#e4e0d8'); addCol(PX0, ZF - .3, PX1 - .8, ZF);
+    bx(pg, (PX0 + PX1 - 1.35) / 2, 0, ZF - .15, PX1 - PX0 - 1.35, 1.0, .28, '#e4e0d8'); addCol(PX0, ZF - .3, PX1 - 1.35, ZF);
+    signIn(pg, '🔫 ARMERÍA →', PX0 + .06, 2.25, ZF - 1.4, 1.25, .28, '#14181d', '#f2c21b', Math.PI / 2);
     // (el costado hacia la plaza lo cierra la pared de murales de la Plaza Malvinas)
     flat.rect(PX0, ZF - 12, PX1, ZF, .055, '#b8b2a6');
     boxIn(pg, (PX0 + PX1) / 2, 2.55, ZF - 5, PX1 - PX0 + .3, .06, 5.5, '#a9adb0', .06); for (const [x, z] of [[PX1 - .3, ZF - 2.4], [PX1 - .3, ZF - 7.6]]) bx(pg, x, 0, z, .1, 2.5, .1, '#6a6e72');
-    bx(pg, PX0 + 1.2, 0, ZF - 6.5, .8, .9, .8, '#3f8a5a');                                    // tacho verde
-    for (const [x, z, s] of [[PX1 - 1.4, ZF - 9.5, 1.7], [PX0 + 1.6, ZF - 11.5, 1.5]]) addTree(x, z, s, false, ['#2c4a26', '#34552b', '#2f5a24']); }
+    bx(pg, PX0 + .55, 0, ZF - 6.5, .75, .9, .75, '#3f8a5a');                                    // tacho verde contra la pared
+    // paso libre hacia el patio trasero donde está la Armería; cedros corridos a los rincones
+    addTree(PX1 - .9, ZF - 9.2, 1.35, false, ['#2c4a26', '#34552b', '#2f5a24']);
+    addTree(-55.7, -165.4, 1.45, false, ['#2c4a26', '#34552b', '#2f5a24']);
+    // puerta trasera y ventana con reja en la contrafachada de la Comisaría (z = -164)
+    bx(pg, -47.2, 0, -164.04, 1.15, 2.2, .08, '#4e555c');
+    bx(pg, -51.4, 1.1, -164.04, 1.5, 1.2, .08, '#364047');
+    for (let rx = -52.0; rx <= -50.8; rx += .2) bx(pg, rx, 1.1, -164.08, .03, 1.2, .03, '#c8cdd2'); }
   // patrullero negro con "POLICÍA" estacionado sobre Jujuy
   { const pc = makeCar(0x1d2127); pc.g.position.set(XC + .5, 0, ZF + 4.7); pc.g.rotation.y = Math.PI / 2;
     const lb = new THREE.Mesh(new THREE.BoxGeometry(1.1, .15, .3), lam({ color: 0x2255ff, emissive: 0x112266 })); lb.position.set(0, 1.52, -.3); pc.g.add(lb);
@@ -194,6 +201,95 @@ export function buildCentroOesteBrunet(ctx) {
     const x0 = g.position.x + Math.min(lx0, lx1), x1 = g.position.x + Math.max(lx0, lx1), z0 = g.position.z + Math.min(lz0, lz1), z1 = g.position.z + Math.max(lz0, lz1);
     flat.rect(x0, z0, x1, z1, .06, col);
   }
+}
+
+// =========================================================================
+// INTERIOR COMPLETO DE LA MANZANA DE LA COMISARÍA / JUJUY / PLAZA MALVINAS / CORREO
+// (complementa el pulmón norte de sanluis_sur_oeste.js: patio trasero policial con la Armería,
+//  polígono/corralón norte, patios de las 4 casas de Jujuy y patios traseros del Correo y la antena)
+// =========================================================================
+{
+  const g = group(0, 0);
+  const med = (x0, z0, x1, z1, h = 2.15, col = '#cfc7b8') => {
+    bx(g, (x0 + x1) / 2, 0, (z0 + z1) / 2, x1 - x0, h, z1 - z0, col);
+    addCol(x0, z0, x1, z1, h);
+  };
+  const shed = (x0, z0, x1, z1, h, wCol, rCol) => {
+    bx(g, (x0 + x1) / 2, 0, (z0 + z1) / 2, x1 - x0, h, z1 - z0, wCol);
+    bx(g, (x0 + x1) / 2, h, (z0 + z1) / 2, x1 - x0 + .24, .14, z1 - z0 + .24, rCol);
+    addCol(x0, z0, x1, z1, h + .3);
+    mapRects.push([x0, z0, x1, z1, rCol]);
+  };
+  const COPA = ['#3f6b2a', '#4b7a30', '#335924', '#557f35'];
+
+  // 1) Patio trasero amplio de la Comisaría (donde está la Armería) + corralón/polígono norte hasta z = -183
+  flat.rect(-56.7, -172.0, -40.75, -164.0, .052, '#b6b0a4');   // playón de hormigón/lajas detrás de la Comisaría
+  flat.rect(-48.0, -183.0, -40.75, -172.0, .050, '#a8a296');   // patio policial norte (acceso abierto desde la Armería)
+  med(-56.82, -172.0, -56.58, -164.0, 2.25, '#c8c2b6');        // medianera oeste de la Comisaría
+  med(-40.82, -183.0, -40.58, -168.5, 2.25, '#d6d2c8');        // medianera este (continúa la pared de Plaza Malvinas)
+  // Blancos de tiro en la pared norte del patio policial (para probar las 12 armas de la Armería)
+  for (const tx of [-46.2, -44.4, -42.6]) {
+    poleIn(g, [tx, 0, -182.2], [tx, 1.55, -182.2], .045, '#5a4532');
+    bx(g, tx, 1.15, -182.16, .68, .82, .05, '#ece8de');
+    bx(g, tx, 1.32, -182.12, .44, .44, .03, '#d93829');
+    bx(g, tx, 1.44, -182.10, .20, .20, .03, '#f5f5f2');
+    bx(g, tx, 1.50, -182.08, .08, .08, .03, '#d93829');
+    addCol(tx - .35, -182.3, tx + .35, -182.1, 1.9);
+  }
+  // Tambores / cubiertas de práctica y torre chica de agua del patio policial
+  for (const [bx2, bz2, col] of [[-47.2, -175.4, '#365880'], [-47.2, -176.2, '#8c3b32'], [-41.6, -178.4, '#4e555c']]) {
+    cylIn(g, bx2, .46, bz2, .30, .92, col);
+    addCol(bx2 - .32, bz2 - .32, bx2 + .32, bz2 + .32, .95);
+  }
+  for (const sx of [-47.4, -46.2]) for (const sz of [-179.4, -178.2]) poleIn(g, [sx, 0, sz], [sx, 3.2, sz], .06, '#6a7076');
+  bx(g, -46.8, 3.15, -178.8, 1.4, .12, 1.4, '#5a6066');
+  cylIn(g, -46.8, 3.9, -178.8, .55, 1.3, '#c8ced4');
+  addCol(-47.5, -179.5, -46.1, -178.1, 4.6);
+
+  // 2) Patios traseros de las 4 casas de Jujuy (x = -89.5 .. -56.7, z = -172.0 .. -165.0)
+  flat.rect(-89.5, -172.0, -56.7, -164.8, .042, '#5e883d');
+  med(-89.6, -172.0, -89.36, -164.0, 2.1, '#c9c2b4');          // cierre sobre Córdoba
+  med(-82.32, -172.0, -82.08, -164.8, 2.1, '#d2cbc0');         // divisoria casas 4 / 3
+  med(-76.32, -172.0, -76.08, -164.8, 2.1, '#ccc5b8');         // divisoria casas 3 / 2
+  med(-67.32, -172.0, -67.08, -165.0, 2.1, '#d5cec2');         // divisoria casas 2 / 1
+  // Lote 1 (-67.2..-56.7): patio de baldosas, parrilla de ladrillo, mesita y limonero
+  flat.rect(-66.6, -168.4, -57.4, -165.4, .052, '#c8c1b4');
+  bx(g, -58.2, 0, -171.3, 1.6, 1.05, .85, '#9e4c36'); bx(g, -58.2, 1.05, -171.3, 1.7, .10, .92, '#c8c0b4');
+  bx(g, -58.2, 1.15, -171.55, 1.4, 1.1, .35, '#9e4c36'); bx(g, -58.2, 2.25, -171.55, .45, .85, .35, '#8c422f');
+  addCol(-59.1, -171.8, -57.3, -170.8, 3.0);
+  bx(g, -62.2, .72, -167.2, 1.6, .08, .9, '#8c623d'); for (const sx of [-.65, .65]) bx(g, -62.2 + sx, 0, -167.2, .1, .72, .7, '#5c3f28');
+  addTree(-64.8, -170.0, .95, false, COPA); addBush(-60.4, -170.6, .75);
+  // Lote 2 (-76.2..-67.2): galponcito/lavadero trasero, tendedero y jardín
+  shed(-75.4, -171.6, -71.2, -168.6, 2.6, '#e6e0d4', '#7a7f84');
+  for (const tx of [-70.2, -68.0]) poleIn(g, [tx, 0, -169.8], [tx, 1.9, -169.8], .035, '#8a8e94');
+  addTree(-69.2, -170.6, .9, false, COPA); addBush(-74.6, -167.2, .7);
+  // Lote 3 (-82.2..-76.2): patio con veredín, pérgola de madera y árbol
+  flat.rect(-81.2, -169.4, -77.2, -165.4, .052, '#cfc8bb');
+  for (const sx of [-81.0, -77.4]) for (const sz of [-169.2, -166.2]) poleIn(g, [sx, 0, sz], [sx, 2.4, sz], .06, '#6e4c32');
+  for (let pz = -169.2; pz <= -166.2; pz += .6) bx(g, -79.2, 2.42, pz, 3.7, .08, .1, '#7c563a');
+  addTree(-79.2, -170.6, .95, false, COPA);
+  // Lote 4 (-89.5..-82.2): depósito trasero de ladrillo y arboleda
+  shed(-86.2, -171.6, -82.6, -168.6, 2.65, '#c49678', '#8d4d3a');
+  addTree(-87.8, -169.8, 1.05, false, COPA); addBush(-87.6, -166.8, .85);
+
+  // 3) Patio trasero del Correo y sector detrás de Plaza Malvinas (x = -40.6 .. -30.6, z = -183.0 .. -168.8)
+  flat.rect(-40.6, -183.0, -30.6, -168.8, .044, '#608a40');
+  flat.rect(-34.6, -182.6, -30.6, -172.0, .050, '#c4beb2');   // patio de servicio del Correo
+  shed(-39.8, -182.5, -35.2, -178.4, 2.75, '#e2ddd2', '#70767c');   // depósito trasero del Correo
+  addTree(-38.2, -172.2, 1.2, false, COPA);
+  addTree(-33.5, -170.6, 1.05, false, COPA);
+  addBush(-37.8, -176.2, .9);
+
+  // 4) Entorno de la antena de comunicaciones y patios traseros de Av. Centenario norte del Correo (-35.2..-26.8, -215.5..-188.2)
+  flat.rect(-35.2, -215.5, -26.8, -188.2, .040, '#628a41');
+  flat.rect(-34.5, -197.5, -27.5, -189.5, .048, '#bdb7ab');   // playón de la torre de comunicaciones
+  shed(-34.6, -200.2, -31.2, -197.2, 2.7, '#d8dad8', '#686e74');    // casilla de equipos de la antena
+  med(-35.2, -201.5, -26.8, -201.26, 2.1, '#c8c2b4');          // medianera al norte del predio de la antena
+  med(-35.2, -208.5, -26.8, -208.26, 2.1, '#cfc8bc');          // divisoria de lotes sobre Av. Centenario
+  addTree(-32.2, -204.8, 1.15, false, COPA);
+  addTree(-31.4, -212.2, 1.2, false, COPA);
+  addBush(-29.0, -203.2, .85);
+  plazaRects.push([-56.7, -183.0, -30.6, -164.0], [-35.2, -215.5, -26.8, -188.2]);
 }
 
 // =========================================================================
@@ -2389,6 +2485,93 @@ export function buildCentroOesteBrunet(ctx) {
   for (const [tx2, tz2, s, col] of [
     [-31.5, 106.5, 1.40, '#3a6128'], [-34.0, 112.0, 1.50, '#4c7532'], [-32.0, 120.5, 1.30, '#355a24'], [-38.2, 78.2, 1.22, '#466c2e']
   ]) { trunks.add(tx2, 0, tz2, .22 * s, 2.8 * s, .22 * s, 0, '#5a4634'); crowns.add(tx2, 2.8 * s + 1.5 * s, tz2, 2.3 * s, 2.0 * s, 2.3 * s, tx2, col); }
+
+  // =========================================================================
+  // 6B) PATIOS CENTRALES DE LA MANZANA (La Rioja / Catamarca / Av. Centenario / Bv. Ferrocarril)
+  // Medianeras, piletas, quinchos/parrillas, pérgola, aljibe, galponcitos y jardines internos
+  // =========================================================================
+  {
+    const med = (x0, z0, x1, z1, h = 2.15, col = '#cfc7b8') => {
+      bx(g, (x0 + x1) / 2, 0, (z0 + z1) / 2, x1 - x0, h, z1 - z0, col);
+      addCol(x0, z0, x1, z1, h);
+    };
+    const quincho = (x0, z0, x1, z1, h, wCol, rCol) => {
+      bx(g, (x0 + x1) / 2, 0, (z0 + z1) / 2, x1 - x0, h, z1 - z0, wCol);
+      bx(g, (x0 + x1) / 2, h, (z0 + z1) / 2, x1 - x0 + .28, .15, z1 - z0 + .28, rCol);
+      addCol(x0, z0, x1, z1, h + .3);
+      mapRects.push([x0, z0, x1, z1, rCol]);
+    };
+    const parrilla = (x, z, ry = 0) => {
+      const pg = group(x, z, ry);
+      bx(pg, 0, 0, 0, 1.7, 1.0, .85, '#9d4d37');
+      bx(pg, 0, 1.0, 0, 1.8, .10, .92, '#cbc4b6');
+      bx(pg, 0, 1.1, -.25, 1.5, 1.15, .36, '#9d4d37');
+      bx(pg, 0, 2.25, -.25, .48, .95, .38, '#87412e');
+      addCol(x - .95, z - .6, x + .95, z + .6, 3.0);
+    };
+
+    // A) Patio Norte detrás de Av. Centenario casa 2 y al este de la casita crema (x = -34.8 .. -26.5, z = 76.5 .. 91.2)
+    flat.rect(-34.8, 76.5, -26.5, 91.2, .070, '#5e883e');
+    med(-34.8, 76.42, -26.5, 76.66, 2.15, '#c9c2b5');         // medianera norte contra casa esquina La Rioja
+    med(-34.92, 76.5, -34.68, 82.2, 2.15, '#d2cbc0');         // cierre oeste hasta la casita crema
+    flat.rect(-28.4, 77.2, -26.6, 90.6, .076, '#cfc7ba');     // galería / patio de baldosas trasero
+    // Pileta rectangular turquesa + solárium crema (libre de la palmera en [-32.5, 86.0])
+    flat.rect(-33.6, 78.2, -29.0, 84.4, .080, '#e5dfd2');     // veredín crema
+    flat.rect(-33.1, 78.7, -29.5, 83.9, .088, '#36a2d6');     // agua turquesa
+    addCol(-33.2, 78.6, -29.4, 84.0, .45);
+    mapRects.push([-33.2, 78.6, -29.4, 84.0, '#36a2d6']);
+    quincho(-34.2, 87.6, -29.4, 91.0, 2.75, '#e6dfd2', '#6a7076');
+    parrilla(-28.0, 90.4, 0);
+    addBush(-33.8, 85.8, .75); addBush(-29.2, 86.4, .7);
+
+    // B) Patio de la Casa Vintage (x = -38.4 .. -26.5, z = 98.4 .. 104.5)
+    flat.rect(-38.4, 98.4, -26.5, 104.5, .070, '#638c41');
+    med(-38.4, 104.38, -22.5, 104.62, 2.15, '#ccc5b8');       // medianera sur (separa del patio del tapial gris)
+    med(-38.52, 98.4, -38.28, 104.5, 2.15, '#d1cac0');        // cierre oeste
+    flat.rect(-31.8, 99.0, -26.6, 103.8, .076, '#cbc3b6');    // patio embaldosado
+    for (const sx of [-31.4, -27.4]) for (const sz of [99.4, 103.4]) poleIn(g, [sx, 0, sz], [sx, 2.55, sz], .065, '#6d4a30');
+    for (let pz = 99.4; pz <= 103.4; pz += .55) bx(g, -29.4, 2.58, pz, 4.1, .08, .10, '#7c5638');
+    for (const [cx, cz] of [[-30.6, 100.4], [-28.4, 101.6], [-29.8, 102.6]]) crowns.add(cx, 2.75, cz, 1.35, .42, 1.25, cx, '#4e7a30');
+    parrilla(-34.6, 103.7, 0);
+    addBush(-36.8, 99.8, .85);
+
+    // C) Gran Patio Este detrás del Tapial Gris y la Casita Rústica (x = -33.5 .. -22.5, z = 104.5 .. 118.5)
+    flat.rect(-33.5, 104.5, -22.5, 118.5, .070, '#5a833b');
+    med(-33.62, 104.5, -33.38, 118.5, 2.15, '#c8c1b4');       // divisoria central N-S con el patio de la Casona
+    med(-39.6, 118.38, -25.8, 118.62, 2.15, '#d0c9bc');       // medianera sur contra el Chalet y el lote alambrado
+    flat.rect(-27.6, 106.0, -23.0, 112.0, .080, '#e6e0d4');   // veredín crema
+    flat.rect(-27.1, 106.5, -23.5, 111.5, .088, '#36a2d6');   // pileta turquesa
+    addCol(-27.2, 106.4, -23.4, 111.6, .45);
+    mapRects.push([-27.2, 106.4, -23.4, 111.6, '#36a2d6']);
+    quincho(-31.8, 114.6, -26.2, 118.2, 2.8, '#e8e2d6', '#7a4536');  // quincho con techo terracota (libre de palmera -34.5)
+    bx(g, -24.8, .72, 115.6, 1.7, .08, .95, '#8a603c');       // mesa de jardín
+    for (const sx of [-.65, .65]) bx(g, -24.8 + sx, 0, 115.6, .1, .72, .75, '#5a3d26');
+    addCol(-25.8, 115.0, -23.8, 116.2, .9);
+
+    // D) Patio trasero histórico de la Casona Colonial (x = -39.5 .. -33.5, z = 104.5 .. 118.5)
+    flat.rect(-39.5, 104.5, -33.5, 118.5, .070, '#628a42');
+    flat.rect(-38.8, 106.5, -34.6, 113.2, .076, '#b8ae9e');   // patio empedrado viejo
+    // Aljibe clásico de ladrillo revocado con arco metálico
+    cylIn(g, -36.6, .48, 109.6, .78, .96, '#d9d0be');
+    cylIn(g, -36.6, .98, 109.6, .66, .04, '#243038');
+    for (const sx of [-.65, .65]) poleIn(g, [-36.6 + sx, .95, 109.6], [-36.6 + sx, 2.25, 109.6], .04, '#3a3e42');
+    bx(g, -36.6, 2.25, 109.6, 1.38, .06, .06, '#3a3e42');
+    addCol(-37.4, 108.8, -35.8, 110.4, 2.3);
+    quincho(-39.2, 113.8, -35.6, 117.6, 2.6, '#d8d0c0', '#84503c');  // galponcito trasero de la casona
+    addBush(-34.8, 105.8, .8);
+
+    // E) Patios traseros del Chalet de Tejas Rojas, Casa "SE VENDE", Lote Alambrado y Casa Rosa (z = 118.5 .. 131.5)
+    med(-32.52, 118.5, -32.28, 128.0, 2.1, '#ccc5b8');        // medianera entre Chalet/SE VENDE y el Lote Alambrado
+    med(-41.92, 118.5, -41.68, 131.8, 2.1, '#c8c0b4');        // medianera entre Lote Alambrado y Casa Rosa
+    flat.rect(-31.8, 123.0, -26.0, 127.6, .076, '#d0c8b8');
+    quincho(-30.2, 119.0, -26.2, 122.4, 2.75, '#f0ece2', '#a8543d'); // quincho del chalet (libre del árbol en [-32.0, 120.5])
+    parrilla(-27.2, 126.8, Math.PI);
+    flat.rect(-41.5, 118.6, -32.6, 125.5, .072, '#6c8844');
+    for (const [bx2, bz2, s] of [[-35.0, 123.6, .95], [-40.2, 120.4, 1.05], [-34.2, 120.2, .8]]) addBush(bx2, bz2, s);
+    flat.rect(-46.5, 125.5, -42.0, 131.5, .076, '#c8c2b4');
+    quincho(-45.8, 128.2, -42.2, 131.4, 2.55, '#ede7dc', '#747a80'); // lavadero trasero Casa Rosa
+    for (const tx of [-45.4, -42.8]) poleIn(g, [tx, 0, 126.2], [tx, 1.85, 126.2], .035, '#8a8e94');
+  }
 
   // =========================================================================
   // 7) PLÁTANOS OTOÑALES DE BV. FERROCARRIL, ÁRBOLES DE CATAMARCA Y MOBILIARIO URBANO (bf1..bf9)

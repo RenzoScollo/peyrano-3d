@@ -185,10 +185,25 @@ export function createInventory(env) {
   #invModal .im-stats{margin-top:4px;font-size:11px;color:#93c5fd;font-weight:700}
   #invModal .im-foot{margin-top:10px;font-size:11px;opacity:.72;text-align:center}
   body.nohud #phud,body.nohud #invAim,body.inveh #phud,body.inveh #invAim,body.inpen #phud,body.inpen #invAim{display:none !important}
-  body.touch #phud{right:auto;left:50%;bottom:6px;transform:translateX(-50%) scale(.72);transform-origin:bottom center}
+  body.touch #phud{right:auto;left:50%;bottom:4px;transform:translateX(-50%);width:214px;padding:5px 7px 6px;border-radius:10px;background:rgba(12,18,28,.74)}
+  body.touch #phud .ph-top{gap:6px;margin-bottom:4px}
+  body.touch #phud .ph-wic{width:26px;height:26px;border-radius:6px;font-size:15px}
+  body.touch #phud .ph-wn b{font-size:11px;letter-spacing:.3px}
+  body.touch #phud .ph-wn small{display:none}
+  body.touch #phud .ph-ammo .a1{font-size:16px}
+  body.touch #phud .ph-ammo .a2{font-size:10px}
+  body.touch #phud .ph-ammo small{display:none}
+  body.touch #phud .ph-slots{gap:3px;margin-bottom:4px}
+  body.touch #phud .ph-s{height:28px;border-radius:6px;font-size:15px}
+  body.touch #phud .ph-s b{font-size:7px;left:2px;top:1px}
   body.touch #phud .ph-bag{display:none}
+  body.touch #phud .ph-bars{display:flex;gap:6px}
+  body.touch #phud .ph-bar{flex:1;gap:4px;margin-top:0;font-size:10px}
+  body.touch #phud .ph-bar i{width:11px;font-size:10px}
+  body.touch #phud .ph-bar .tr{height:6px}
+  body.touch #phud .ph-bar span{width:22px;font-size:9px}
   #prompt{bottom:40px}
-  body.touch #prompt{bottom:150px}`;
+  body.touch #prompt{bottom:84px}`;
   document.head.appendChild(css);
 
   const hudEl = document.createElement('div'); hudEl.id = 'phud';
@@ -196,8 +211,10 @@ export function createInventory(env) {
     <div class="ph-top"><div class="ph-wic" id="phIc">👊</div><div class="ph-wn"><b id="phName">Puños</b><small id="phKey">CLICK / F: PEGAR</small></div>
       <div class="ph-ammo" id="phAmmo"></div></div>
     <div class="ph-slots" id="phSlots"></div>
-    <div class="ph-bar ph-hp ok" id="phHp"><i>❤</i><div class="tr"><div class="fl"></div></div><span>100</span></div>
-    <div class="ph-bar ph-st" id="phSt"><i>⚡</i><div class="tr"><div class="fl"></div></div><span>100</span></div>`;
+    <div class="ph-bars">
+      <div class="ph-bar ph-hp ok" id="phHp"><i>❤</i><div class="tr"><div class="fl"></div></div><span>100</span></div>
+      <div class="ph-bar ph-st" id="phSt"><i>⚡</i><div class="tr"><div class="fl"></div></div><span>100</span></div>
+    </div>`;
   const aimEl = document.createElement('div'); aimEl.id = 'invAim'; aimEl.innerHTML = '<i class="u"></i><i class="d"></i><i class="l"></i><i class="r"></i><i class="c"></i>';
   const hitEl = document.createElement('div'); hitEl.id = 'invHit';
   const scopeEl = document.createElement('div'); scopeEl.id = 'invScope'; scopeEl.innerHTML = '<i></i>';
@@ -208,7 +225,7 @@ export function createInventory(env) {
     <div class="im-top"><h3>🎒 INVENTARIO</h3><button class="im-close" id="imClose">✕</button></div>
     <div class="im-grid" id="imGrid"></div>
     <div class="im-info" id="imInfo"></div>
-    <div class="im-foot"><b>1-5</b>: elegir · <b>0</b> o el mismo número: puños · <b>Tab / X</b>: cambio rápido · <b>Click / F</b>: usar · <b>Click derecho</b>: apuntar · <b>R</b>: recargar · <b>I</b>: cerrar<br>Más armas en la <b>armería del patio de la Comisaría</b></div>
+    <div class="im-foot"><b>1-5</b>: elegir · <b>0</b> o el mismo número: puños · <b>X</b>: cambio rápido · <b>Click / F</b>: usar · <b>Click derecho</b>: apuntar · <b>R</b>: recargar · <b>I</b>: cerrar<br>Más armas en la <b>armería detrás de la Comisaría</b></div>
   </div>`;
   document.body.append(hudEl, aimEl, hitEl, scopeEl, dmgEl, relEl, modalEl);
   const relBar = relEl.querySelector('b');
@@ -523,7 +540,7 @@ export function createInventory(env) {
   function nearArmory() {
     if (!armory || !api.canUseWeapon()) return null;
     const p = api.pos();
-    if (Math.abs(p.x - armory.ammo.x) > 8 || Math.abs(p.z - armory.ammo.z) > 14) return null;
+    if (Math.abs(p.x - armory.ammo.x) > 14 || Math.abs(p.z - armory.ammo.z) > 14) return null;
     let best = null, bd = 1.25;
     for (const s of armory.stands) { const d = Math.hypot(p.x - s.x, p.z - s.z); if (d < bd) { bd = d; best = s; } }
     if (best) return best;

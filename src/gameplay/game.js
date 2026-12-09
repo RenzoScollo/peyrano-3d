@@ -924,15 +924,15 @@ function triggerRagdoll(ivx, ivy, ivz, spin = 7, tilt = 0){
   };
   const hc = 1.47 + .16 * D.hs;   // centro de la cabeza
   const headG = piece(ra.head, 0, hc);
-  const armLG = piece(ra.armL, -D.ax, 1.06), armRG = piece(ra.armR, D.ax, 1.06);
-  const legLG = piece(ra.legL, -D.lx, .4), legRG = piece(ra.legR, D.lx, .4);
+  const armRG = piece(ra.armR, -D.ax, 1.06), armLG = piece(ra.armL, D.ax, 1.06);
+  const legRG = piece(ra.legR, -D.lx, .4), legLG = piece(ra.legL, D.lx, .4);
   const torsoG = piece(ra.body, 0, 1.08);   // lo que queda: torso, cuello, espalda y cintura
   const torso = mkPart(D.tw, .74, D.td, 32, 0, 1.08, 0, torsoG);
   const head = mkPart(.3 * D.hs, .34 * D.hs, .3 * D.hs, 6, 0, hc, 0, headG);
-  const armL = mkPart(D.armT, .7, D.armT + .03, 5, -D.ax, 1.06, 0, armLG);
-  const armR = mkPart(D.armT, .7, D.armT + .03, 5,  D.ax, 1.06, 0, armRG);
-  const legL = mkPart(D.legW, .8, D.legW + .02, 11, -D.lx, .4, 0, legLG);
-  const legR = mkPart(D.legW, .8, D.legW + .02, 11,  D.lx, .4, 0, legRG);
+  const armR = mkPart(D.armT, .7, D.armT + .03, 5, -D.ax, 1.06, 0, armRG);
+  const armL = mkPart(D.armT, .7, D.armT + .03, 5,  D.ax, 1.06, 0, armLG);
+  const legR = mkPart(D.legW, .8, D.legW + .02, 11, -D.lx, .4, 0, legRG);
+  const legL = mkPart(D.legW, .8, D.legW + .02, 11,  D.lx, .4, 0, legLG);
   const join = (bA, pA, bB, pB) => {
     const ct = new CANNON.ConeTwistConstraint(bA, bB, {
       pivotA: new CANNON.Vec3(pA[0] * sc, pA[1] * sc, pA[2] * sc),
@@ -944,10 +944,10 @@ function triggerRagdoll(ivx, ivy, ivz, spin = 7, tilt = 0){
     rag.constraints.push(ct);
   };
   join(torso, [0, .39, 0], head, [0, 1.47 - hc, 0]);
-  join(torso, [-D.ax, .32, 0], armL, [0, .34, 0]);
-  join(torso, [ D.ax, .32, 0], armR, [0, .34, 0]);
-  join(torso, [-D.lx, -.28, 0], legL, [0, .4, 0]);
-  join(torso, [ D.lx, -.28, 0], legR, [0, .4, 0]);
+  join(torso, [-D.ax, .32, 0], armR, [0, .34, 0]);
+  join(torso, [ D.ax, .32, 0], armL, [0, .34, 0]);
+  join(torso, [-D.lx, -.28, 0], legR, [0, .4, 0]);
+  join(torso, [ D.lx, -.28, 0], legL, [0, .4, 0]);
   rag.torso = torso; rag.active = true; rag.t = 0; rag.stillT = 0; rag.landed = false; rag.landT = 0;
   audio.playCrash(Math.min(.9, Math.hypot(ivx, ivz) / 22 + .25), false);
   camShake = Math.min(1.2, camShake + .55);
@@ -1543,7 +1543,8 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyT' && !e.repeat && mp.connected){ e.preventDefault(); mp.openChat(); return; }
   if (e.code === 'KeyC' && !e.repeat && (driving || flying) && !races?.racing){ e.preventDefault(); openPaintMenu(); return; }
   if (e.code === 'KeyI' && !e.repeat && !bigOpen){ e.preventDefault(); inv?.toggleModal(); return; }
-  if ((e.code === 'Tab' || e.code === 'KeyX') && !e.repeat && !bigOpen){ e.preventDefault(); inv?.quickToggle(); return; }
+  if (e.code === 'Tab'){ e.preventDefault(); if (!e.repeat && !bigOpen) setTabRoster(true); return; }
+  if (e.code === 'KeyX' && !e.repeat && !bigOpen){ e.preventDefault(); inv?.quickToggle(); return; }
   if (e.code === 'KeyF' && !e.repeat && !driving && !flying && !riding && inv?.triggerDown()) return;   // piña, golpe o disparo (mantener: automáticas)
   if (e.code === 'KeyR' && !e.repeat && !driving && !flying && !riding){ inv?.reload(); }
   if (e.code === 'KeyZ' && !e.repeat && !driving && !flying && !riding){ inv?.toggleAim(); return; }   // apuntar sin mouse (botón del celular)
@@ -1564,8 +1565,8 @@ addEventListener('keydown', e => {
   // bocina que escuchan todos
   if (e.code === 'KeyH' && !e.repeat && driving && cur && !car.broken) mp.broadcastSfx?.('horn', pos.x, pos.z);
   if (e.code === 'Space'){ e.preventDefault(); if (!e.repeat) jumpBuf = .18; } });
-addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyF') inv?.triggerUp(); });
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; jumpBuf = 0; touch?.releaseAll(); });
+addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyF') inv?.triggerUp(); if (e.code === 'Tab') setTabRoster(false); });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; jumpBuf = 0; setTabRoster(false); touch?.releaseAll(); });
 let jumpBuf = 0;
 let dragging = false;
 canvas.addEventListener('mousedown', e => {
@@ -2949,8 +2950,40 @@ function cineFrame(dt){
   camera.lookAt(s.T[0], s.T[1], s.T[2]);
   updateSun(s.T[0], s.T[2]);
 }
+const tabRosterEl = document.getElementById('tabRoster');
+const pauseRosterEl = document.getElementById('pauseRoster');
+const escHtml = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const modeLabel = m => m === 'car' ? '🚗 En auto' : m === 'heli' ? '🚁 En heli' : m === 'rag' ? '💫 Caído' : '🚶 A pie';
+function renderRosterHtml(withCopy = false){
+  if (!mp.connected){
+    return `<div class="ro-head"><span>👥 JUGADORES</span><small>Sin conexión</small></div><div class="ro-empty">Modo un jugador · Entrá a Multijugador para jugar online</div>`;
+  }
+  const peers = mp.getPeers?.() || [];
+  const total = 1 + peers.length;
+  const myMode = flying ? 'heli' : driving ? 'car' : rag.active ? 'rag' : 'foot';
+  const rows = [{ name: `${mp.playerName} (vos)`, color: mp.playerColor, mode: myMode }, ...peers];
+  return `<div class="ro-head"><span>🟢 Sala: ${escHtml(mp.roomCode)}</span><small>${total} ${total === 1 ? 'conectado' : 'conectados'}</small>${withCopy ? '<button type="button" class="ro-copy" id="roCopy">🔗 Link</button>' : ''}</div>
+    <div class="ro-list">${rows.map(p => `<div class="ro-row"><span class="ro-dot" style="background:${p.color};color:${p.color}"></span><span class="ro-name">${escHtml(p.name)}</span><span class="ro-tag">${modeLabel(p.mode)}</span></div>`).join('')}</div>`;
+}
+let tabRosterOpen = false;
+function refreshRosters(){
+  if (tabRosterOpen && tabRosterEl) tabRosterEl.innerHTML = renderRosterHtml(false);
+  if (GS === 'pause' && pauseRosterEl){
+    pauseRosterEl.style.display = 'block';
+    pauseRosterEl.innerHTML = renderRosterHtml(true);
+    const btn = pauseRosterEl.querySelector('#roCopy');
+    if (btn) btn.onclick = () => mp.copyInviteLink(btn);
+  }
+}
+function setTabRoster(on){
+  tabRosterOpen = !!on && GS === 'play';
+  if (!tabRosterEl) return;
+  if (tabRosterOpen){ tabRosterEl.innerHTML = renderRosterHtml(false); tabRosterEl.style.display = 'block'; }
+  else tabRosterEl.style.display = 'none';
+}
 function showMenu(mode){
   GS = mode;
+  setTabRoster(false);
   closeVehMenu();
   inv?.closeModal(false);
   mp.closeChat(false);
@@ -2959,6 +2992,10 @@ function showMenu(mode){
   mainCard.style.display = 'block'; optsEl.style.display = 'none';
   const mpCardEl = document.getElementById('mpCard'); if (mpCardEl) mpCardEl.style.display = 'none';
   mPlay.textContent = mode === 'pause' ? 'REANUDAR' : 'JUGAR';
+  if (pauseRosterEl){
+    if (mode === 'pause') refreshRosters();
+    else pauseRosterEl.style.display = 'none';
+  }
   document.body.classList.add('nohud'); bhopHud.style.display = 'none';
   for (const k in keys) keys[k] = false;
   jumpBuf = 0;
@@ -3042,6 +3079,7 @@ document.getElementById('byeBack').onclick = () => { byeEl.style.display = 'none
     else if (ing) stEl.textContent = 'Conectando a la sala "' + (st.roomCode || roomIn.value) + '"...';
     else if (conn) stEl.textContent = `🟢 Conectado a "${mp.roomCode}" (${1 + mp.peerCount} en sala)`;
     else stEl.textContent = 'Elegí un código de sala igual que tus amigos.';
+    refreshRosters();
   };
   mpStatusCb = syncMpUi;
   const openMpPanel = () => {
@@ -3349,13 +3387,14 @@ const touch = isTouchDevice() ? createTouch({
   canvas: renderer.domElement,
   look: (dx, dy) => {
     if (GS !== 'play' || vehMenuOpen || paintOpen || inv?.modalOpen || mp.chatOpen || bigOpen) return;
-    const k = .0055 * OPT.sens;
+    const k = .0055 * OPT.sens * (inv?.zoom || 1);
     yaw -= dx * k; lastMouse = performance.now() / 1000;
     pitch = Math.min(1.35, Math.max(-1.35, pitch + dy * k * (OPT.invY ? -1 : 1)));
   },
   zoom: f => { if (GS === 'play') dist = Math.min((flying || (riding && riding.mode === 'heli')) ? 26 : 15, Math.max(.8, dist * f)); },
   pause: openPause,
-  state: () => ({ gs: GS, driving, flying, riding: !!riding, game: !!(juegos?.playing || pen?.playing), pen: !!pen?.playing, social: !!social?.busy, racing: !!races?.racing, connected: !!mp.connected, map: bigOpen, menu: vehMenuOpen || paintOpen || !!inv?.modalOpen || !!mp.chatOpen, hasRpg: !!inv?.hasRpg, armed: !!inv?.armed, holding: !!inv?.holding, wheel: !!emoWheel?.isOpen, rag: rag.active }),
+  toggleFP: () => { if (GS === 'play') dist = dist < 1.35 ? 5.2 : .8; },
+  state: () => ({ gs: GS, driving, flying, riding: !!riding, game: !!(juegos?.playing || pen?.playing), pen: !!pen?.playing, social: !!social?.busy, racing: !!races?.racing, connected: !!mp.connected, map: bigOpen, menu: vehMenuOpen || paintOpen || !!inv?.modalOpen || !!mp.chatOpen, hasRpg: !!inv?.hasRpg, armed: !!inv?.armed, holding: !!inv?.holding, wheel: !!emoWheel?.isOpen, rag: rag.active, fp: isFirstPerson() }),
 }) : null;
 
 /* =========================================================

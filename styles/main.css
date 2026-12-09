@@ -77,6 +77,19 @@
   #mpHud #mphCopy:hover{background:#f2c21b;color:#141b24;border-color:#f2c21b}
   #mpHud .mph-peers{margin-top:4px;opacity:.9;font-size:11px}
   #mpHud .mph-hint{margin-top:4px;opacity:.68;font-size:10px}
+  /* Lista de jugadores conectados (Tab en partida + bloque en el menú de pausa) */
+  #tabRoster{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:none;min-width:290px;max-width:min(420px,calc(100vw - 32px));background:rgba(12,18,28,.88);border:1.5px solid rgba(242,194,27,.7);border-radius:14px;padding:14px 16px;color:#fff;font-family:system-ui,Segoe UI,sans-serif;z-index:48;box-shadow:0 16px 44px rgba(0,0,0,.55);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);pointer-events:none}
+  #pauseRoster{margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,.16);text-align:left;font-size:12px}
+  .ro-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font-weight:800;font-size:13px;color:#f2c21b;letter-spacing:.5px}
+  .ro-head small{font-weight:600;color:#cbd5e1;opacity:.85;font-size:11px}
+  .ro-copy{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.28);border-radius:6px;padding:2px 7px;font-size:11px;cursor:pointer;font-weight:700}
+  .ro-copy:hover{background:#f2c21b;color:#141b24;border-color:#f2c21b}
+  .ro-list{display:flex;flex-direction:column;gap:4px;max-height:170px;overflow-y:auto}
+  .ro-row{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.06);border-radius:7px;padding:5px 8px;font-size:12px}
+  .ro-dot{width:9px;height:9px;border-radius:50%;flex:none;box-shadow:0 0 5px currentColor}
+  .ro-name{font-weight:700;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ro-tag{font-size:10px;opacity:.75;white-space:nowrap}
+  .ro-empty{font-size:11px;opacity:.72;text-align:center;padding:4px 0}
   #mpChat{position:fixed;left:12px;bottom:16px;display:none;flex-direction:column;gap:4px;width:300px;max-width:calc(100vw - 24px);z-index:25;pointer-events:none;transition:bottom .18s ease}
   body.inveh #mpChat{bottom:225px}
   #mpLog{display:flex;flex-direction:column;gap:3px}

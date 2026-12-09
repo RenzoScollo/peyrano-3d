@@ -21,10 +21,10 @@ export const EMOTES = { 1: ['👋', 'saluda', 'Saludo'], 2: ['🎉', 'festeja', 
 // pisa la animación de caminar mientras dura el gesto (t = segundos desde que empezó)
 export function applyEmote(av, k, t, g = av.g){
   const s = Math.sin(t * 9);
-  if (k == 1){ av.armR.rotation.x = -2.7; av.armR.rotation.z = .35 + s * .35; }
-  else if (k == 2){ av.armL.rotation.x = av.armR.rotation.x = -2.9 + s * .15; av.armL.rotation.z = -.3; av.armR.rotation.z = .3; if (g) g.position.y += Math.abs(Math.sin(t * 6)) * .35; }
+  if (k == 1){ av.armR.rotation.x = -2.7; av.armR.rotation.z = -.35 - s * .35; }
+  else if (k == 2){ av.armL.rotation.x = av.armR.rotation.x = -2.9 + s * .15; av.armL.rotation.z = .3; av.armR.rotation.z = -.3; if (g) g.position.y += Math.abs(Math.sin(t * 6)) * .35; }
   else if (k == 3){ av.armR.rotation.x = -1.55; av.armR.rotation.z = 0; }
-  else if (k == 4){ const cl = .12 + .36 * (.5 + .5 * Math.sin(t * 14)); av.armL.rotation.x = av.armR.rotation.x = -1.42; av.armL.rotation.y = cl; av.armR.rotation.y = -cl; av.armL.rotation.z = av.armR.rotation.z = 0; }
+  else if (k == 4){ const cl = .26 + .24 * (.5 + .5 * Math.sin(t * 14)); av.armL.rotation.x = av.armR.rotation.x = -1.42; av.armL.rotation.y = av.armR.rotation.y = 0; av.armL.rotation.z = -cl; av.armR.rotation.z = cl; }
   else if (k == 5){ av.armL.rotation.x = av.armR.rotation.x = -.6; if (g) g.rotation.z = Math.sin(t * 14) * .08; }
   else if (k == 6 && t < .75){ av.armL.rotation.x = av.armR.rotation.x = -2.8; av.legL.rotation.x = av.legR.rotation.x = -.9; }   // backflip: brazos arriba y rodillas encogidas
 }
@@ -134,14 +134,11 @@ export function createMultiplayer(env) {
   }
 
   function refreshHud() {
-    if (!connected) { hudEl.style.display = 'none'; chatWrap.style.display = 'none'; return; }
-    hudEl.style.display = 'block';
+    if (!connected) { hudEl.style.display = 'none'; chatWrap.style.display = 'none'; onStatusChange?.({ connected, connecting, roomCode, count: 1 }); return; }
+    // La lista de jugadores ahora se muestra con Tab o al pausar el juego (sin tapar la pantalla)
+    hudEl.style.display = 'none';
     chatWrap.style.display = 'flex';
     const count = 1 + peers.size;
-    hudEl.querySelector('#mphTitle').textContent = `Sala: ${roomCode} · ${count} ${count === 1 ? 'jugador' : 'jugadores'}`;
-    const list = [`<span style="color:${playerColor}">●</span> ${esc(playerName)} (vos)`];
-    for (const p of peers.values()) list.push(`<span style="color:${p.color}">●</span> ${esc(p.name)}`);
-    hudEl.querySelector('#mphPeers').innerHTML = list.join('<br>');
     onStatusChange?.({ connected, connecting, roomCode, count });
   }
 
@@ -826,6 +823,7 @@ export function createMultiplayer(env) {
     get playerColor() { return playerColor; },
     get chatOpen() { return chatOpen; },
     get peerCount() { return peers.size; },
+    getPeers: () => [...peers.values()].map(p => ({ id: p.id, name: p.name, color: p.color, mode: p.mode || 'foot' })),
     getPeer: id => peers.get(id) || null,
     setPeerHidden: (id, on) => { const p = peers.get(id); if (p) p.hidden = !!on; },
     unhideAll: () => { for (const p of peers.values()) p.hidden = false; },

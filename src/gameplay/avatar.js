@@ -301,11 +301,11 @@ export function applyLook(THREE, lam, av, look, shadows = true) {
   if (Ht === 'orejas') { hb(.34, .03, .05, hat, 0, .33, 0); for (const s of [-1, 1]) { hb(.09, .1, .04, hat, s * .1, .39, 0, 0, 0, s * .3); hb(.05, .06, .05, '#f4a7b9', s * .1, .39, 0, 0, 0, s * .3); } }
   if (Ht === 'vincha') hb(.34, .05, .34, hat, 0, .27, 0);
 
-  // ---------- brazos ----------
+  // ---------- brazos (el personaje mira a +Z: -X es su DERECHA y +X es su IZQUIERDA) ----------
   const sleeve = T === 'musculosa' ? 0 : ['remera', 'camiseta', 'chomba', 'hawaiana', 'delantal'].includes(T) ? 1 : 2;   // 0 sin manga · 1 corta · 2 larga
   const sleeveMat = T === 'chaleco' ? top2 : shirtMat, fat = T === 'inflable' ? .04 : 0;
   const limb = (x, y) => { const p = new THREE.Group(); p.position.set(x, y, 0); body.add(p); return p; };
-  const armL = limb(-ax - fat / 2, 1.4), armR = limb(ax + fat / 2, 1.4);
+  const armR = limb(-ax - fat / 2, 1.4), armL = limb(ax + fat / 2, 1.4);
   const TT = L.tattoo, GL = L.gloves, gc = L.gloveCol;
   for (const [A, side] of [[armL, -1], [armR, 1]]) {
     const up = sleeve === 0 ? skin : sleeveMat, low = sleeve === 2 ? sleeveMat : skin;
@@ -334,9 +334,9 @@ export function applyLook(THREE, lam, av, look, shadows = true) {
   if (HD === 'linterna') { box(.05, .2, .05, BLACK, 0, -.66, .09, armL, Math.PI / 2, 0, 0); box(.07, .04, .07, '#ffe066', 0, -.66, .2, armL, Math.PI / 2, 0, 0); }
   if (HD === 'paraguas') { box(.02, 1.1, .02, BLACK, 0, -.12, .1, armL); box(.9, .05, .9, L.accCol, 0, .45, .1, armL); box(.6, .06, .6, L.accCol, 0, .5, .1, armL); }
 
-  // ---------- piernas ----------
-  const legL = limb(-lx, .8), legR = limb(lx, .8);
-  for (const [Lg, side] of [[legL, -1], [legR, 1]]) {
+  // ---------- piernas (-X = derecha, +X = izquierda; side marca el costado externo) ----------
+  const legR = limb(-lx, .8), legL = limb(lx, .8);
+  for (const [Lg, side] of [[legL, 1], [legR, -1]]) {
     const upC = P === 'pollera' ? skin : pants, lowC = (P === 'short' || P === 'pollera') ? skin : pants;
     const ld = legW + .02;
     if (T === 'guardapolvo') box(legT, .36, legT + .02, upC, 0, -.18, 0, Lg);   // el guardapolvo tapa la cadera

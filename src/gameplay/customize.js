@@ -129,7 +129,7 @@ export function createCustomizer({ THREE, lam, getLook, onSave }) {
     if (dragX == null && idleT > 2.5) yawV += .004;   // gira solo si no lo tocás
     av.g.rotation.y = yawV;
     const s = Math.sin(t / 700);
-    av.armL.rotation.x = s * .06; av.armR.rotation.x = -s * .06; av.armL.rotation.z = -.06; av.armR.rotation.z = .06;   // respira
+    av.armL.rotation.x = s * .06; av.armR.rotation.x = -s * .06; av.armL.rotation.z = .06; av.armR.rotation.z = -.06;   // respira
     const dist = 4.6 * zoom, ty = .95 + (1 - zoom) * .7;
     camera.position.set(0, ty + .25, dist); camera.lookAt(0, ty, 0);
     renderer.render(scene, camera);
