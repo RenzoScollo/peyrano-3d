@@ -61,7 +61,7 @@ Juego web de exploración 3D de **Peyrano, Santa Fe, Argentina**, hecho con [Thr
 
 ### Monte de Eucaliptus: maleza, sonidos y Sendero del Arroyo
 - **Maleza cerrada** (`src/world/maleza.js`): matorrales, renovales y helechos en zonas de 50 m que solo se dibujan cerca de la cámara. Se mueven con el viento y se aplastan entre la cámara y el jugador.
-- **Telón de bosque** (`src/gameplay/monte_fx.js`): siluetas pintadas que se estiran hasta el borde real del Monte y tapan el campo. Aparece de a poco recién al pasar los caminos que rodean el Monte, o el alambrado donde no hay camino (`BOSQUE` en `sendero.js`). Ahí adentro el **minimapa se queda sin señal**. También maneja la bruma y las apariciones de noche.
+- **Telón de bosque** (`src/gameplay/monte_fx.js`): siluetas pintadas que se estiran hasta el borde real del Monte y tapan el campo. Aparece de a poco recién al pasar los caminos que rodean el Monte, o el alambrado donde no hay camino (`BOSQUE` en `sendero.js`). Ahí adentro el **minimapa se queda sin señal** y en el mapa grande (`M`) no aparece tu posición. También maneja la bruma y las apariciones de noche.
 - **Sonidos** (`src/gameplay/monte_audio.js`, sintetizados, volumen "Ambiente"): de día viento en las hojas, chicharras y pájaros; de noche grillos que se callan, pasos que te siguen, ramas que se quiebran, silbidos, susurros y más.
 - **Sendero del Arroyo** (`src/world/sendero.js` traza y relieve, `src/blocks/monte_sendero.js` dibujo): huella de tierra de ~920 m por el borde de la barranca, desde Av. 9 de Julio hasta la punta sur del Monte. Todos los caminos internos del Monte usan el mismo estilo, y los pozos y lomos se sienten a pie y en auto.
 

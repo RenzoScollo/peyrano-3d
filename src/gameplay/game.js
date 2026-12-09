@@ -2341,7 +2341,8 @@ function drawBig(){
   races?.drawMarkers(bc, (x, z) => [x / OSC, z / OSC], 1 / k);
   for (const [x, z, col] of juegos?.mapDots() || []){ bc.fillStyle = col; bc.strokeStyle = '#000'; bc.lineWidth = 2 / k; bc.beginPath(); bc.arc(x / OSC, z / OSC, 10 / k, 0, Math.PI * 2); bc.fill(); bc.stroke(); }
   races?.editor.draw(bc, (x, z) => [x / OSC, z / OSC], 1 / k);
-  drawArrow(bc, pos.x / OSC, pos.z / OSC, 10 / k);
+  const perdido = monteFx.state.signal < .5;   // adentro del bosque el mapa se ve, pero no dónde estás vos
+  if (!perdido) drawArrow(bc, pos.x / OSC, pos.z / OSC, 10 / k);
   const M = bc.getTransform(); bigM = M;
   bc.restore();
   bc.font = 'bold 10px system-ui, sans-serif'; bc.textAlign = 'center'; bc.textBaseline = 'middle';
@@ -2376,6 +2377,10 @@ function drawBig(){
   const hw = bc.measureText(hint).width + 18;
   bc.fillStyle = 'rgba(0,0,0,.62)'; bc.fillRect(s/2 - hw/2, 10, hw, 24);
   bc.fillStyle = '#fff'; bc.fillText(hint, s/2, 22);
+  if (perdido){
+    const t = 'SIN SEÑAL: no se puede ubicar tu posición'; bc.font = 'bold 13px system-ui, sans-serif';
+    const w = bc.measureText(t).width + 22; bc.fillStyle = 'rgba(150,28,22,.88)'; bc.fillRect(s/2 - w/2, 40, w, 26); bc.fillStyle = '#fff'; bc.fillText(t, s/2, 53);
+  }
 }
 
 /* =========================================================
