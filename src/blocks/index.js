@@ -14,6 +14,7 @@ import { buildSemilleroMaipu } from './semillero_maipu.js';
 import { buildParqueEstacion } from './parque_estacion.js';
 import { buildMonteEucaliptus } from './monte_eucaliptus.js';
 import { buildAccesoPosta } from './acceso_posta.js';
+import { buildCorrientes25Mayo } from './corrientes_25mayo.js';
 
 export function buildAllBlocks(ctx) {
   buildNorteIriondoShell(ctx);
@@ -31,4 +32,5 @@ export function buildAllBlocks(ctx) {
   buildParqueEstacion(ctx);
   buildMonteEucaliptus(ctx);
   buildAccesoPosta(ctx);
+  buildCorrientes25Mayo(ctx);
 }
