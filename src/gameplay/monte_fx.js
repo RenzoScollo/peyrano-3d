@@ -7,6 +7,7 @@
 // · De noche: ojos que brillan entre los yuyos y, muy de vez en cuando, alguien parado a lo lejos
 import { RIVER } from '../world/arroyo.js';
 import { BOSQUE } from '../world/sendero.js';
+import { ruralReliefY } from '../world/terrain.js';
 
 export function createMonteFx({ THREE, scene, MONTE_POLY, inPoly, distToPolyline, maleza, onEvent = () => {} }){
   const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -20,7 +21,7 @@ export function createMonteFx({ THREE, scene, MONTE_POLY, inPoly, distToPolyline
   const hondo = (x, z) => inPoly(x, z, BOSQUE) ? distToPolyline(x, z, RING) : 0;
 
   // ---------- textura del telón (2048 × 512, se repite sin costura) ----------
-  const TW = 2048, TH = 512, HM = 34, Y0 = -3, pxm = TH / HM;   // 34 m de alto, desde 3 m bajo el piso
+  const TW = 2048, TH = 512, HM = 38, Y0 = -6, pxm = TH / HM;   // 38 m de alto, desde 6 m bajo el piso (cubre lomas sin hueco)
   const cv = document.createElement('canvas'); cv.width = TW; cv.height = TH;
   {
     const c = cv.getContext('2d'), R = (a, b) => a + Math.random() * (b - a), Y = m => TH - (m - Y0) * pxm;
@@ -134,7 +135,7 @@ export function createMonteFx({ THREE, scene, MONTE_POLY, inPoly, distToPolyline
         if (e.t > 0) continue;
         e.t = 5 + Math.random() * 12;
         const p = active ? spotNear(cam, yaw, 13, 27, 2.2) : null;
-        if (p){ e.on = true; e.t = 4 + Math.random() * 6; e.bl = 1 + Math.random() * 2; e.g.position.set(p[0], .5 + Math.random() * 1.3, p[1]); }
+        if (p){ e.on = true; e.t = 4 + Math.random() * 6; e.bl = 1 + Math.random() * 2; e.g.position.set(p[0], ruralReliefY(p[0], p[1]) + .5 + Math.random() * 1.3, p[1]); }
         continue;
       }
       e.bl -= dt; if (e.bl < -.14) e.bl = .8 + Math.random() * 3;   // parpadeo
@@ -144,7 +145,7 @@ export function createMonteFx({ THREE, scene, MONTE_POLY, inPoly, distToPolyline
     if (!fig.visible){
       if (active && !st.llorona && (figT -= dt) <= 0){
         const p = spotNear(cam, yaw, 15, 21, 1.1); figT = 8;
-        if (p){ fig.position.set(p[0], 0, p[1]); fig.visible = true; figSeen = 0; figLife = 14; figT = 75 + Math.random() * 110; }
+        if (p){ fig.position.set(p[0], ruralReliefY(p[0], p[1]), p[1]); fig.visible = true; figSeen = 0; figLife = 14; figT = 75 + Math.random() * 110; }
       }
       return;
     }
@@ -161,12 +162,13 @@ export function createMonteFx({ THREE, scene, MONTE_POLY, inPoly, distToPolyline
   function hide(){ wall.visible = wallZ.visible = fig.visible = false; for (const e of eyes){ e.on = false; e.g.visible = false; } st.k = wallK = 0; }
   function update(dt, cam, pl, yaw, nf, view){
     const x = cam.x, z = cam.z, box = x > 820 && x < 1590 && z > 545 && z < 1450;
-    const alt = 1 - sstep(15, 30, cam.y);   // volando por arriba del Monte no hay bruma ni telón
+    const camGy = ruralReliefY(x, z), plGy = ruralReliefY(pl.x, pl.z);
+    const alt = 1 - sstep(15, 30, cam.y - camGy);   // volando por arriba del Monte no hay bruma ni telón
     const inside = box && inPoly(x, z, FOG_POLY), dF = box ? distToPolyline(x, z, field) : 999, dW = box ? distToPolyline(x, z, mid) : 999;
     const ease = 1 - Math.exp(-2.5 * dt), dep = box ? hondo(x, z) : 0;
     st.k += (Math.max(0, Math.min(1, (dep - 8) / 37)) * alt - st.k) * ease;
     // señal del minimapa: se va cortando al entrar al bosque y vuelve al salir a los caminos de alrededor (o volando por arriba)
-    st.signal = 1 - sstep(3, 24, box ? hondo(pl.x, pl.z) : 0) * (1 - sstep(14, 28, pl.y));
+    st.signal = 1 - sstep(3, 24, box ? hondo(pl.x, pl.z) : 0) * (1 - sstep(14, 28, pl.y - plGy));
     st.aud += ((inside ? 1 : Math.max(0, 1 - Math.min(dF, dW) / 45)) * alt - st.aud) * ease;
     st.water = Math.max(0, 1 - dW / 48) * alt;
     st.time += dt;
@@ -199,7 +201,7 @@ export function createMonteFx({ THREE, scene, MONTE_POLY, inPoly, distToPolyline
         aA[i * 2] = aA[i * 2 + 1] = alp[j];
       }
       geo.attributes.position.needsUpdate = true; geo.attributes.aA.needsUpdate = true;
-      wall.position.set(x, 0, z); wallZ.position.set(x, 0, z);
+      wall.position.set(x, camGy, z); wallZ.position.set(x, camGy, z);
       uni.uK.value = wallK; uni.uFog.value.copy(fog.color); uni.uLeaf.value.copy(leafDay).lerp(leafNight, nf); uni.uC.value = .62 - .2 * nf;
     }
     night(dt, cam, pl, yaw, nf > .75 && st.aud > .9);

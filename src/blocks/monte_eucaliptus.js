@@ -7,6 +7,7 @@
 // · Sotobosque cerrado (matorrales, renovales y helechos: world/maleza.js) y Sendero del Arroyo (blocks/monte_sendero.js)
 import { createMaleza } from '../world/maleza.js';
 import { TRAIL } from '../world/sendero.js';
+import { ruralReliefY } from '../world/terrain.js';
 import { buildMonteSendero } from './monte_sendero.js';
 export function buildMonteEucaliptus(ctx) {
   const {
@@ -126,8 +127,15 @@ export function buildMonteEucaliptus(ctx) {
       if (Math.abs(t * nPosts - Math.round(t * nPosts)) < .18) continue;
       poles.add(x0 + dx * t, .08, z0 + dz * t, .065, 1.18, .065, 0, '#7c654d');
     }
-    // 4 hilos de alambre galvanizado
-    for (const wy of WIRE_YS) trims.add(mx, wy, mz, len, .024, .024, ry, '#a5aeb5');
+    // 4 hilos de alambre galvanizado divididos en tramos de <= 14 m siguiendo la pendiente del terreno
+    const nW = Math.max(1, Math.ceil(len / 14)), wStep = len / nW;
+    for (let k = 0; k < nW; k++) {
+      const t0 = k / nW, t1 = (k + 1) / nW, tm = (t0 + t1) / 2;
+      const wx0 = x0 + dx * t0, wz0 = z0 + dz * t0, wx1 = x0 + dx * t1, wz1 = z0 + dz * t1;
+      const wmx = x0 + dx * tm, wmz = z0 + dz * tm;
+      const rz = Math.atan2(ruralReliefY(wx1, wz1) - ruralReliefY(wx0, wz0), wStep);
+      for (const wy of WIRE_YS) trims.add(wmx, wy, wmz, wStep + .04, .024, .024, ry, '#a5aeb5', 0, rz);
+    }
     // colisión orientada fina a lo largo del tramo (sin paredes invisibles en diagonal)
     addColOBB(mx, mz, len / 2, .14, ry, 1.45);
   };

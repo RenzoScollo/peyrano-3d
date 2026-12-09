@@ -2,6 +2,7 @@
 // Red: eventos 'so' por la misma vía que los minijuegos (mp.sendRace). El truco se juega con la misma secuencia de acciones en las
 // dos compus (mismo mazo mezclado con la misma semilla), así las dos llegan al mismo estado sin mandar las cartas.
 import { EMOTES, applyEmote, resetEmote, makeBubble } from './multiplayer.js';
+import { ruralReliefY } from '../world/terrain.js';
 
 const fmtMs = ms => { const t = Math.max(0, ms) / 1000, m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s < 10 ? '0' : ''}${s.toFixed(2)}`; };
 function rng(seed){ let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -36,7 +37,7 @@ export function createSocial(env) {
   const BOARD = [20, -326], boardCv = document.createElement('canvas'); boardCv.width = 1024; boardCv.height = 640;
   const boardTex = new THREE.CanvasTexture(boardCv); boardTex.colorSpace = THREE.SRGBColorSpace;
   {
-    const g = new THREE.Group(); g.position.set(BOARD[0], 0, BOARD[1]); g.rotation.y = Math.atan2(-20, -14);
+    const g = new THREE.Group(); g.position.set(BOARD[0], ruralReliefY(BOARD[0], BOARD[1]), BOARD[1]); g.rotation.y = Math.atan2(-20, -14);
     const post = lam({ color: '#3a3f45' });
     for (const x of [-2.4, 2.4]){ const p = new THREE.Mesh(new THREE.BoxGeometry(.14, 4.2, .14), post); p.position.set(x, 2.1, 0); p.castShadow = true; g.add(p); }
     const frame = new THREE.Mesh(new THREE.BoxGeometry(5.2, 3.3, .12), lam({ color: '#1f3d2b' })); frame.position.set(0, 2.6, 0); g.add(frame);
@@ -79,11 +80,11 @@ export function createSocial(env) {
   // RONDA DE MATE: mesa con 6 banquitos. El cebador (el primero que se sentó) va pasando el mate en ronda.
   // E: devolver el mate · Q: levantarse
   // =====================================================================
-  const MATE = [56, -310], SEATS = 6, SEAT_R = 1.55;
+  const MATE = [56, -310], MATE_Y = ruralReliefY(MATE[0], MATE[1]), SEATS = 6, SEAT_R = 1.55;
   const seatPos = i => { const a = i / SEATS * Math.PI * 2; return [MATE[0] + Math.cos(a) * SEAT_R, MATE[1] + Math.sin(a) * SEAT_R, a]; };
   const mateTerm = new THREE.Group();
   {
-    const g = new THREE.Group(); g.position.set(MATE[0], 0, MATE[1]);
+    const g = new THREE.Group(); g.position.set(MATE[0], MATE_Y, MATE[1]);
     const wood = lam({ color: '#8a5a33' }), metal = lam({ color: '#9aa2aa' });
     const top = new THREE.Mesh(new THREE.CylinderGeometry(.85, .85, .08, 20), wood); top.position.y = .74; top.castShadow = true; g.add(top);
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(.09, .12, .72, 8), metal); leg.position.y = .36; g.add(leg);
@@ -94,12 +95,12 @@ export function createSocial(env) {
     const gourd = new THREE.Mesh(new THREE.SphereGeometry(.07, 12, 10), lam({ color: '#6b3f1f' })); gourd.scale.y = 1.15; mateTerm.add(gourd);
     const yerba = new THREE.Mesh(new THREE.CircleGeometry(.05, 10).rotateX(-Math.PI / 2), lam({ color: '#6f8a2a' })); yerba.position.y = .07; mateTerm.add(yerba);
     const bomb = new THREE.Mesh(new THREE.CylinderGeometry(.006, .006, .2, 6), lam({ color: '#d9d9d9' })); bomb.position.set(.02, .1, 0); bomb.rotation.z = -.25; mateTerm.add(bomb);
-    mateTerm.position.set(MATE[0] - .1, .85, MATE[1]); scene.add(mateTerm);
+    mateTerm.position.set(MATE[0] - .1, MATE_Y + .85, MATE[1]); scene.add(mateTerm);
   }
   const mateLabel = (() => { const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d');
     x.fillStyle = 'rgba(12,18,26,.82)'; x.beginPath(); x.roundRect(8, 14, 496, 100, 30); x.fill(); x.strokeStyle = '#6f8a2a'; x.lineWidth = 6; x.stroke();
     x.fillStyle = '#fff'; x.font = 'bold 40px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('🧉 RONDA DE MATE', 256, 66);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); sp.scale.set(3.6, .9, 1); sp.position.set(MATE[0], 2.7, MATE[1]); scene.add(sp); return sp; })();
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); sp.scale.set(3.6, .9, 1); sp.position.set(MATE[0], MATE_Y + 2.7, MATE[1]); scene.add(sp); return sp; })();
   const seats = new Map();   // asiento -> { id, name, t }
   let mySeat = -1, holder = '', holdT = 0, cebT = 0, cebIdx = 0, mateHi = 0;
   const seatOf = id => { for (const [s, v] of seats) if (v.id === id) return s; return -1; };
@@ -136,7 +137,7 @@ export function createSocial(env) {
     }
     // asientos de gente que se fue de la sala
     for (const [s, v] of seats) if (v.id !== selfId() && mp.connected && !mp.getPeer?.(v.id)){ seats.delete(s); if (holder === v.id) holder = cebador(); }
-    if (!seats.size){ holder = ''; mateTerm.position.set(MATE[0] - .1, .85, MATE[1]); return; }
+    if (!seats.size){ holder = ''; mateTerm.position.set(MATE[0] - .1, MATE_Y + .85, MATE[1]); return; }
     if (!holder || seatOf(holder) < 0) holder = cebador();
     holdT += dt;
     // el cebador lo va pasando solo: si alguien lo tiene más de 9 s, se lo devuelve
@@ -147,15 +148,15 @@ export function createSocial(env) {
       }
     }
     const s = seatOf(holder);
-    if (s >= 0){ const [x, z] = seatPos(s), k = .72; mateTerm.position.set(MATE[0] + (x - MATE[0]) * k, 1.12, MATE[1] + (z - MATE[1]) * k); }
+    if (s >= 0){ const [x, z] = seatPos(s), k = .72; mateTerm.position.set(MATE[0] + (x - MATE[0]) * k, MATE_Y + 1.12, MATE[1] + (z - MATE[1]) * k); }
   }
 
   // =====================================================================
   // TRUCO 1 contra 1 (a 15). Envido / Real envido / Falta envido; Truco / Retruco / Vale cuatro; Me voy al mazo.
   // =====================================================================
-  const TRUCO = [56, -296];
+  const TRUCO = [56, -296], TRUCO_Y = ruralReliefY(TRUCO[0], TRUCO[1]);
   {
-    const g = new THREE.Group(); g.position.set(TRUCO[0], 0, TRUCO[1]);
+    const g = new THREE.Group(); g.position.set(TRUCO[0], TRUCO_Y, TRUCO[1]);
     const wood = lam({ color: '#6e4a2e' }), felt = lam({ color: '#1f6b3a' });
     const top = new THREE.Mesh(new THREE.BoxGeometry(1.4, .08, .9), wood); top.position.y = .74; g.add(top);
     const fl = new THREE.Mesh(new THREE.BoxGeometry(1.25, .01, .75), felt); fl.position.y = .785; g.add(fl);
@@ -165,7 +166,7 @@ export function createSocial(env) {
     const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d');
     x.fillStyle = 'rgba(12,18,26,.82)'; x.beginPath(); x.roundRect(8, 14, 496, 100, 30); x.fill(); x.strokeStyle = '#d9b44a'; x.lineWidth = 6; x.stroke();
     x.fillStyle = '#fff'; x.font = 'bold 40px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('🃏 TRUCO', 256, 66);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); sp.scale.set(3, .75, 1); sp.position.set(TRUCO[0], 2.5, TRUCO[1]); scene.add(sp);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); sp.scale.set(3, .75, 1); sp.position.set(TRUCO[0], TRUCO_Y + 2.5, TRUCO[1]); scene.add(sp);
   }
   const SUITS = ['espada', 'basto', 'oro', 'copa'];
   // palos dibujados a mano (los emojis no existen en todas las compus: en Windows 10 el basto salía como un cuadradito)

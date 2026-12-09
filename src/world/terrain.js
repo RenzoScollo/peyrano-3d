@@ -1,61 +1,14 @@
-// Relieve real de las afueras y del entorno del Arroyo del Medio (Copernicus/SRTM DEM 30 m filtrado con mediana 3x3).
-// · El casco urbano de Peyrano, el Monte de Eucaliptus, el Cementerio, La Posta, las vías y todas las rutas rurales
-//   se mantienen a cota 0 con transiciones suaves (smoothstep) para evitar cualquier z-fighting o descalce con calles y puentes.
-// · En los campos rurales y valles exteriores del arroyo emerge el relieve real suave de la pampa santafesina (-7 m a +12 m).
+// Relieve real continuo de todo Peyrano y sus afueras (Copernicus/SRTM DEM 30 m filtrado con mediana 3x3).
+// · Combina la superficie única triangulada cada 24 m (drapePoly + reliefNormal: cero descalce entre pasto, campos, calles y veredas)
+//   con el relieve real dentro del pueblo (~+3 m en el norte bajando suave hasta -4 m en el sur).
+// · Solo el Interior de la Comuna (x > 7000, z > 7000) y el cauce/puentes del Arroyo del Medio quedan a cota 0.
 import { ELEV_HALF, ELEV_STEP, ELEV_N, ELEV_DM } from '../data/elevation.js';
-import { REAL_BUILDINGS } from '../data/overture.js';
-import {
-  RP20S_PTS, RP26S_PTS, RP10S_E, IRIONDO_TIERRA,
-  ACC_PTS, R18_PTS, ACC_RAMP_S, ACC_RAMP_N, CHACABUCO_EXT,
-} from '../data/polygons.js';
 
 const S = 2.5, CA = 195, CB = 253, AMAX = 390, BMAX = 507;
 const TX0 = -CA * S, TZ0 = -CB * S, TX1 = (AMAX - CA) * S, TZ1 = (BMAX - CB) * S;
 
-const RAIL = [[-2234,-2965],[-1845.6,-2382.6],[-1814.6,-2336.1],[-1639.6,-2075],[-1593.4,-2009.0],[-1086.5,-1258.3],[-850,-904.0],[-679.9,-654.9],[-454.4,-320.1],[-111.9,188.1],[-100.2,204.2],[-89.6,216.8],[-78.1,229.4],[-68,238.4],[-61.4,243.7],[-53.7,248.7],[-44.8,253.8],[-36.1,257.4],[-23.6,261.7],[-10.6,267.6],[5.8,272.8],[162.4,323.8],[205.6,337.9],[216.9,341.6],[233.4,349.2],[502.1,436.9],[532.6,449.7],[551.9,458.6],[602.5,487.3],[616.6,496.7],[661.8,532.2],[681.9,550.9],[711.3,581.5],[748.8,629.1],[773.8,668.8],[796.0,709.3],[810.7,746.1],[825.0,787.9],[1052,1450]];
-function railB(a){
-  if (a <= RAIL[0][0]) return RAIL[0][1];
-  const last = RAIL[RAIL.length - 1];
-  if (a >= last[0]) return last[1];
-  for (let i = 1; i < RAIL.length; i++){
-    if (a <= RAIL[i][0]){
-      const [a0, b0] = RAIL[i - 1], [a1, b1] = RAIL[i];
-      return b0 + (b1 - b0) * (a - a0) / (a1 - a0);
-    }
-  }
-  return last[1];
-}
-
 const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const segDist = (x, z, ax, az, bx, bz) => {
-  const dx = bx - ax, dz = bz - az, d2 = dx * dx + dz * dz;
-  const t = d2 < 1e-9 ? 0 : Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / d2));
-  return Math.hypot(x - ax - dx * t, z - az - dz * t);
-};
-const distPoly = (x, z, pts) => {
-  let b = 1e9;
-  for (let i = 0; i < pts.length - 1; i++) b = Math.min(b, segDist(x, z, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]));
-  return b;
-};
 const distRect = (x, z, x0, z0, x1, z1) => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1));
-
-// Zonas rurales modeladas a mano (permanecen planas con rampa suave alrededor)
-const FLAT_ZONES = [
-  [815, 545, 1615, 1445],      // Monte de Eucaliptus + entorno
-  [35, -1380, 420, -1000],     // Virgen de Luján + La Posta (con todo el predio de atrás: galpón, jineteada, baños y arboleda)
-  [-920, -85, -755, 65],       // Cementerio de Peyrano
-  [180, -710, 505, -530],      // Predios rurales sobre Acceso/Norte
-  [-540, 65, -480, 140],       // Chacra esquina 25 de Mayo / RP 26-S
-];
-const RURAL_ROADS = [RP20S_PTS, RP26S_PTS, RP10S_E, IRIONDO_TIERRA, ACC_PTS, R18_PTS, ACC_RAMP_S, ACC_RAMP_N, CHACABUCO_EXT];
-
-// Casas y galpones reales de las afueras: se arman a cota 0, así que el terreno se aplana alrededor (si no, la loma los tapaba)
-const CASAS = [];
-for (const [, , , p] of REAL_BUILDINGS){
-  let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
-  for (let i = 0; i < p.length; i += 2){ x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); z0 = Math.min(z0, p[i + 1]); z1 = Math.max(z1, p[i + 1]); }
-  if (distRect((x0 + x1) / 2, (z0 + z1) / 2, TX0, TZ0, TX1, TZ1) > 30) CASAS.push([x0, z0, x1, z1]);
-}
 
 let riverDistFn = null;
 export function registerRiverMask(fn) { riverDistFn = fn; }
@@ -73,84 +26,52 @@ export function rawElevM(x, z) {
   return (v0 * (1 - tz) + v1 * tz) * 0.1;
 }
 
-// Relieve real suavizado para las afueras rurales (0 exacto en pueblo, rutas, vías, Monte y labio del arroyo).
-// Solo se usa para llenar la grilla de abajo: el resto del juego consulta ruralReliefY
-function reliefExact(x, z) {
-  // Corte rápido dentro del casco urbano (el 100% del pueblo es plano a cota 0)
-  const dTown = distRect(x, z, TX0, TZ0, TX1, TZ1);
-  if (dTown <= 55) return 0;
+const isRiverFlat = (x, z) => (riverDistFn ? riverDistFn(x, z) <= 16 : false) || Math.max(Math.abs(x), Math.abs(z)) >= 3500;
 
-  let m = sstep(55, 225, dTown) * (1 - sstep(3250, 3500, Math.max(Math.abs(x), Math.abs(z))));   // en el borde del mapa vuelve a cero
+// Relieve real continuo para pueblo + afueras (0 solo en Interior de Comuna, borde del mapa y labio del Arroyo del Medio).
+// Solo se usa para llenar la grilla de 24 m de abajo: el resto del juego consulta ruralReliefY.
+function reliefExact(x, z) {
+  if (x > 7000 && z > 7000) return 0;   // Interior de la Comuna
+
+  let m = 1 - sstep(3250, 3500, Math.max(Math.abs(x), Math.abs(z)));   // en el borde del mapa vuelve a cero
   if (m <= 1e-4) return 0;
 
-  // Zonas rurales modeladas a mano
-  for (let i = 0; i < FLAT_ZONES.length; i++) {
-    const r = FLAT_ZONES[i];
-    const d = distRect(x, z, r[0], r[1], r[2], r[3]);
-    if (d <= 25) return 0;
-    if (d < 130) m *= sstep(25, 130, d);
-  }
-
-  // Casas sueltas (solo la más cercana: varias juntas no suman)
-  let dCasa = 1e9;
-  for (let i = 0; i < CASAS.length; i++) { const r = CASAS[i]; dCasa = Math.min(dCasa, distRect(x, z, r[0], r[1], r[2], r[3])); }
-  if (dCasa <= 18) return 0;
-  if (dCasa < 100) m *= sstep(18, 100, dCasa);
-
-  // Vías del ferrocarril + caminos auxiliares
-  const a = x / S + CA, b = z / S + CB;
-  const dRail = Math.abs(b - railB(a)) * S;
-  if (dRail <= 24) return 0;
-  if (dRail < 120) m *= sstep(24, 120, dRail);
-  if (a < 0) {
-    const d429 = Math.abs(b - 429) * S;
-    if (d429 <= 22) return 0;
-    if (d429 < 105) m *= sstep(22, 105, d429);
-  }
-  if (b > BMAX) {
-    const dA0 = Math.abs(a) * S;
-    if (dA0 <= 22) return 0;
-    if (dA0 < 105) m *= sstep(22, 105, dA0);
-  }
-
-  // Rutas y caminos rurales pavimentados / de tierra
-  for (let i = 0; i < RURAL_ROADS.length; i++) {
-    const d = distPoly(x, z, RURAL_ROADS[i]);
-    if (d <= 26) return 0;
-    if (d < 135) m *= sstep(26, 135, d);
-  }
-
-  // Labio del Arroyo del Medio (0 en el borde del recorte de profundidad, sube suave hacia las barrancas exteriores y el valle)
+  // Labio del Arroyo del Medio (0 en el borde del recorte de profundidad, sube suave hacia las barrancas exteriores y el pueblo)
   if (riverDistFn) {
     const dRiv = riverDistFn(x, z);
     if (dRiv <= 16) return 0;
     if (dRiv < 145) m *= sstep(16, 145, dRiv);
   }
-
   if (m <= 1e-4) return 0;
-  // Escala natural suave del relieve real pampeano (tope [-6.5, +12.5] m)
-  const h = rawElevM(x, z) * 1.15;
+
+  // Escala real 1.0x dentro del pueblo (~+3 m Norte a -4 m Sur) y rampa suave a 1.15x en campo abierto
+  const dTown = distRect(x, z, TX0, TZ0, TX1, TZ1);
+  const scale = dTown <= 120 ? 1.0 : (1.0 + 0.15 * sstep(120, 350, dTown));
+  const h = rawElevM(x, z) * scale;
   return Math.max(-6.5, Math.min(12.5, h)) * m;
 }
 
 // ---------- Superficie única del terreno ----------
-// Una grilla de 24 m partida en triángulos. La usan TODOS: los campos, el pasto, los caminos y zanjas (se apoyan con drapePoly),
-// los árboles, los alambrados, el jugador y los autos. Así ninguna capa atraviesa a otra: antes cada una redondeaba el relieve a su manera.
+// Una grilla de 24 m partida en triángulos. La usan TODOS: los campos, el pasto, las calles/veredas (Flat.build con drapePoly),
+// los árboles, los alambrados, las casas, el jugador y los vehículos. Así ninguna capa atraviesa a otra.
 const LC = 24, LH = 3600, LN = 2 * LH / LC + 1;
-const exV = new Float32Array(LN * LN).fill(NaN), exC = new Float32Array(LN * LN).fill(NaN), lat = new Float32Array(LN * LN).fill(NaN);
+const exV = new Float32Array(LN * LN).fill(NaN), lat = new Float32Array(LN * LN).fill(NaN);
 const inG = (i, j) => i >= 0 && j >= 0 && i < LN && j < LN;
 const vAt = (i, j) => { if (!inG(i, j)) return 0; const k = j * LN + i; return Number.isNaN(exV[k]) ? (exV[k] = reliefExact(i * LC - LH, j * LC - LH)) : exV[k]; };
-const cAt = (i, j) => { if (!inG(i, j)) return 0; const k = j * LN + i; return Number.isNaN(exC[k]) ? (exC[k] = reliefExact((i + .5) * LC - LH, (j + .5) * LC - LH)) : exC[k]; };
-// altura de un nudo: cero si toca una zona plana (los triángulos que pisan rutas, vías, predios u orillas quedan planos de verdad)
+// altura de un nudo: 0 exacto solo si la celda toca el labio del Arroyo del Medio o el borde del mapa
 function node(i, j) {
   if (!inG(i, j)) return 0;
   const k = j * LN + i;
   if (!Number.isNaN(lat[k])) return lat[k];
-  const z = v => Math.abs(v) < .02, v = vAt(i, j);
-  const flat = z(v) || z(vAt(i - 1, j)) || z(vAt(i + 1, j)) || z(vAt(i, j - 1)) || z(vAt(i, j + 1)) || z(cAt(i, j)) || z(cAt(i - 1, j)) || z(cAt(i, j - 1)) || z(cAt(i - 1, j - 1));
-  return lat[k] = flat ? 0 : v;
+  const x = i * LC - LH, z = j * LC - LH;
+  const flat = isRiverFlat(x, z)
+    || isRiverFlat(x - LC, z) || isRiverFlat(x + LC, z) || isRiverFlat(x, z - LC) || isRiverFlat(x, z + LC)
+    || isRiverFlat(x + LC * .5, z + LC * .5) || isRiverFlat(x - LC * .5, z + LC * .5)
+    || isRiverFlat(x + LC * .5, z - LC * .5) || isRiverFlat(x - LC * .5, z - LC * .5);
+  return lat[k] = flat ? 0 : vAt(i, j);
 }
 export function ruralReliefY(x, z) {
+  if (x > 7000 && z > 7000) return 0;
   const fx = (x + LH) / LC, fz = (z + LH) / LC, i = Math.floor(fx), j = Math.floor(fz);
   if (i < 0 || j < 0 || i >= LN - 1 || j >= LN - 1) return 0;
   const tx = fx - i, tz = fz - j, a = node(i, j), d = node(i + 1, j + 1);
@@ -194,4 +115,124 @@ export function drapePoly(P, emit) {
     }
   }
   return true;
+}
+
+// Adapta al relieve real todas las mallas estáticas (casas modeladas a mano, civic, plazas, senderos del Monte, carteles, luces cálidas)
+// mediante cizalla vertical por vértice: las paredes quedan 100% aplomadas, las ventanas/carteles/medianeras
+// siguen pegados a 0 mm y los frentes/tapiales largos se subdividen para abrazar la pendiente sin flotar ni enterrarse.
+export function applyWorldRelief(ctx) {
+  const { THREE, scene, ground, sun, hemi } = ctx;
+  scene.updateMatrixWorld(true);
+
+  const box3 = new THREE.Box3(), size = new THREE.Vector3(), ctr = new THREE.Vector3();
+  const invM = new THREE.Matrix4(), v = new THREE.Vector3();
+
+  const geoUsers = new Map();
+  scene.traverse(o => {
+    if (o.isMesh && !o.isInstancedMesh && o.geometry) {
+      geoUsers.set(o.geometry, (geoUsers.get(o.geometry) || 0) + 1);
+    }
+  });
+
+  const isWavingFlag = o => o.isMesh && o.geometry && o.geometry.type === 'PlaneGeometry'
+    && o.geometry.parameters && (o.geometry.parameters.widthSegments > 2 || o.geometry.parameters.heightSegments > 2);
+
+  const hasAnimatableSmallGroup = obj => {
+    if (!obj.isGroup || obj.userData.noRelief) return false;
+    let blocked = false;
+    obj.traverse(ch => { if (ch.userData && ch.userData.noRelief) blocked = true; });
+    if (blocked) return false;
+    box3.setFromObject(obj);
+    if (box3.isEmpty()) return false;
+    box3.getSize(size);
+    return Math.max(size.x, size.z) <= 4.8 && size.y < 24;
+  };
+
+  const shiftMeshVerts = o => {
+    if (!o.geometry || !o.geometry.attributes || !o.geometry.attributes.position) return;
+    box3.setFromObject(o);
+    if (box3.isEmpty()) return;
+    box3.getCenter(ctr);
+    if (ctr.x > 7000 && ctr.z > 7000) return;
+
+    if (isWavingFlag(o)) {
+      const dy = ruralReliefY(ctr.x, ctr.z);
+      if (Math.abs(dy) > 1e-4) o.position.y += dy;
+      return;
+    }
+
+    box3.getSize(size);
+    let geo = o.geometry;
+
+    // Cajas muy largas (> 16 m en X o Z, ej. tapiales o veredas largas): subdividir antes de adaptar al relieve
+    if (geo.type === 'BoxGeometry' && geo.parameters && Math.max(size.x, size.z) > 16) {
+      const p = geo.parameters;
+      const sx = Math.abs(o.scale.x || 1) * (o.parent ? Math.abs(o.parent.scale.x || 1) : 1);
+      const sz = Math.abs(o.scale.z || 1) * (o.parent ? Math.abs(o.parent.scale.z || 1) : 1);
+      const ws = Math.max(1, Math.min(24, Math.ceil((p.width * sx) / 12)));
+      const ds = Math.max(1, Math.min(24, Math.ceil((p.depth * sz) / 12)));
+      if (ws > 1 || ds > 1) {
+        if (!geo.boundingBox) geo.computeBoundingBox();
+        const gc = geo.boundingBox.getCenter(new THREE.Vector3());
+        const ng = new THREE.BoxGeometry(p.width, p.height, p.depth, ws, 1, ds);
+        if (Math.abs(gc.x) > 1e-4 || Math.abs(gc.y) > 1e-4 || Math.abs(gc.z) > 1e-4) ng.translate(gc.x, gc.y, gc.z);
+        o.geometry = geo = ng;
+      }
+    }
+
+    if ((geoUsers.get(geo) || 0) > 1) {
+      geo = geo.clone();
+      o.geometry = geo;
+    }
+
+    const pos = geo.attributes.position;
+    const matW = o.matrixWorld;
+    if (Math.abs(matW.determinant()) < 1e-10) return;
+    invM.copy(matW).invert();
+
+    let changed = false;
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(matW);
+      const dy = ruralReliefY(v.x, v.z);
+      if (Math.abs(dy) > 1e-5) {
+        v.y += dy;
+        v.applyMatrix4(invM);
+        pos.setXYZ(i, v.x, v.y, v.z);
+        changed = true;
+      }
+    }
+    if (changed) {
+      pos.needsUpdate = true;
+      geo.computeBoundingBox();
+      geo.computeBoundingSphere();
+      if (o.boundingSphere) o.boundingSphere = geo.boundingSphere;
+    }
+  };
+
+  const walk = obj => {
+    if (!obj || obj === ground || obj === sun || obj === hemi || (obj.userData && obj.userData.noRelief)) return;
+    if (obj.isInstancedMesh) return;
+    if (obj.isPointLight) {
+      obj.getWorldPosition(ctr);
+      if (ctr.x > 7000 && ctr.z > 7000) return;
+      const dy = ruralReliefY(ctr.x, ctr.z);
+      if (Math.abs(dy) > 1e-4) obj.position.y += dy;
+      return;
+    }
+    if (obj.isGroup && hasAnimatableSmallGroup(obj)) {
+      box3.getCenter(ctr);
+      if (ctr.x > 7000 && ctr.z > 7000) return;
+      const dy = ruralReliefY(ctr.x, ctr.z);
+      if (Math.abs(dy) > 1e-4) obj.position.y += dy;
+      return;
+    }
+    if (obj.isMesh) {
+      shiftMeshVerts(obj);
+    }
+    const ch = obj.children;
+    for (let i = 0; i < ch.length; i++) walk(ch[i]);
+  };
+
+  for (let i = 0; i < scene.children.length; i++) walk(scene.children[i]);
+  scene.updateMatrixWorld(true);
 }

@@ -7,6 +7,7 @@ import { buildAllBlocks } from './blocks/index.js';
 import { buildAutofill } from './world/autofill.js';
 import { buildArroyo, inRiver } from './world/arroyo.js';
 import { buildMissingCollisions } from './world/collisions.js';
+import { applyWorldRelief } from './world/terrain.js';
 import { initDayNight } from './world/daynight.js';
 import { startGame } from './gameplay/game.js';
 
@@ -27,6 +28,9 @@ buildAutofill(ctx);
 
 // 4. Auditoría y generación de colisiones faltantes (AABB + OBB rotadas) antes de fusionar mallas
 buildMissingCollisions(ctx);
+
+// 4b. Adaptar todas las construcciones, plazas, senderos del Monte y carteles al relieve real Copernicus
+applyWorldRelief(ctx);
 
 // 5. Ciclo Día / Tarde / Noche (cielo, sol/luna, estrellas, faroles)
 initDayNight(ctx);

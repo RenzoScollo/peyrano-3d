@@ -188,6 +188,7 @@ const ptAt = (sm, side, u) => { const sg = side === 0 ? 1 : -1; return [sm.x + s
 export function buildArroyo(ctx){
   const { THREE, scene, lam, anims, mapRoads, mapLabels, addColOBB, addFloorOBB, addCol, inTownBox, inPoly, tallGrass, eucLogs, W, railB } = ctx;
   if (!N) return;
+  const _arroyoStart = scene.children.length;
   const C = new THREE.Color();
   let seed = 0x2a77e1d3;
   const rng = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -690,4 +691,8 @@ diffuseColor.a = max(mix(.88, .6, aw * aw), foam);`)
   }
 
   if (!misc.empty){ const m = new THREE.Mesh(misc.geo(), lam({ vertexColors: true })); m.castShadow = true; m.receiveShadow = true; scene.add(m); }
+  // Todo lo del Arroyo del Medio (cauce, marca stencil, tapa, agua, puentes, muelle, bote, sauces, toscas) queda fijo a cota 0 del canal
+  for (let i = _arroyoStart; i < scene.children.length; i++){
+    scene.children[i].traverse(o => { o.userData.noRelief = true; });
+  }
 }

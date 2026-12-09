@@ -1,4 +1,5 @@
 import { horaLlorona } from '../gameplay/llorona.js';
+import { ruralReliefY } from './terrain.js';
 // Ciclo Día / Tarde / Noche dinámico: cielo, niebla, sol/luna, estrellas, faroles callejeros y faros del auto
 export function initDayNight(ctx) {
   const { THREE, scene, sun, hemi, setSunDir, balls, ledHeads, lampSpots } = ctx;
@@ -177,7 +178,8 @@ export function initDayNight(ctx) {
     for (let i = 0; i < LAMP_N; i++) {
       if (i < best.length) {
         const dbl = best[i][3];
-        lampLights[i].position.set(best[i][1], dbl ? 7.0 : 6.3, best[i][2]);
+        const ly = ruralReliefY(best[i][1], best[i][2]);
+        lampLights[i].position.set(best[i][1], (dbl ? 7.0 : 6.3) + ly, best[i][2]);
         lampLights[i].intensity = dbl ? baseInt * 1.25 : baseInt;
       } else {
         lampLights[i].intensity = 0;

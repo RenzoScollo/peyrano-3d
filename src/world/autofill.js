@@ -129,16 +129,17 @@ const USE_REAL_BUILDINGS = REAL_BUILDINGS.length > 0;
     const { pts, bo, area, x0, z0, x1, z1, cx, cz, shed, h, wall, style } = b;
     const isFlatRoof = style === 'modern' || style === 'chorizo' || style === 'comercio' || (style === 'galpon' && pts.length !== 4);
     const parapetH = isFlatRoof && !shed ? .36 : 0;
+    const by = ruralReliefY(cx, cz);   // cota real del edificio (con faldón subterráneo -0.55 m para que jamás flote en pendiente)
 
     // paredes principales (+ parapeto sutil en techos planos para romper el look de caja cruda)
-    const wallH = h + parapetH;
+    const wallH = h + parapetH, wallBot = by - .55, wallTop = by + wallH;
     for (let i = 0; i < pts.length; i++){
-      const p = pts[i], q = pts[(i + 1) % pts.length], A = [p[0], 0, p[1]], B = [q[0], 0, q[1]], C = [q[0], wallH, q[1]], D = [p[0], wallH, p[1]];
+      const p = pts[i], q = pts[(i + 1) % pts.length], A = [p[0], wallBot, p[1]], B = [q[0], wallBot, q[1]], C = [q[0], wallTop, q[1]], D = [p[0], wallTop, p[1]];
       tri(wp, wc, A, B, C, wall); tri(wp, wc, A, C, D, wall);
     }
 
     // techo según estilo
-    const tileCol = pick(RB_TILE);
+    const tileCol = pick(RB_TILE), roofY = by + h;
     if ((style === 'chalet' || (style === 'galpon' && pts.length === 4)) && bo){
       const ux = Math.cos(bo.ang), uz = Math.sin(bo.ang), vx = -uz, vz = ux;
       const ov = style === 'galpon' ? .18 : .34;
@@ -146,14 +147,14 @@ const USE_REAL_BUILDINGS = REAL_BUILDINGS.length > 0;
       const rh = Math.min(bo.len, bo.wid) * (style === 'galpon' ? R(.14, .20) : R(.28, .38));
       const tc = style === 'galpon' ? pick(RB_SHED) : tileCol;
       const c = (su, sv, y) => [bo.cx + ux * su * hl + vx * sv * hw, y, bo.cz + uz * su * hl + vz * sv * hw];
-      const r0 = [bo.cx - ux * hl, h + rh, bo.cz - uz * hl], r1 = [bo.cx + ux * hl, h + rh, bo.cz + uz * hl];
-      tri(rp, rc, c(-1, -1, h), c(1, -1, h), r1, tc); tri(rp, rc, c(-1, -1, h), r1, r0, tc);
-      tri(rp, rc, c(-1, 1, h), r0, r1, tc); tri(rp, rc, c(-1, 1, h), r1, c(1, 1, h), tc);
-      tri(rp, rc, c(-1, -1, h), r0, c(-1, 1, h), wall); tri(rp, rc, c(1, -1, h), c(1, 1, h), r1, wall);
+      const r0 = [bo.cx - ux * hl, roofY + rh, bo.cz - uz * hl], r1 = [bo.cx + ux * hl, roofY + rh, bo.cz + uz * hl];
+      tri(rp, rc, c(-1, -1, roofY), c(1, -1, roofY), r1, tc); tri(rp, rc, c(-1, -1, roofY), r1, r0, tc);
+      tri(rp, rc, c(-1, 1, roofY), r0, r1, tc); tri(rp, rc, c(-1, 1, roofY), r1, c(1, 1, roofY), tc);
+      tri(rp, rc, c(-1, -1, roofY), r0, c(-1, 1, roofY), wall); tri(rp, rc, c(1, -1, roofY), c(1, 1, roofY), r1, wall);
     } else {
       const rcol = shed ? pick(RB_SHED) : pick(RB_FLAT);
       for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(pts.map(p => new THREE.Vector2(p[0], p[1])), [])) {
-        tri(rp, rc, [pts[i][0], h, pts[i][1]], [pts[j][0], h, pts[j][1]], [pts[k][0], h, pts[k][1]], rcol);
+        tri(rp, rc, [pts[i][0], roofY, pts[i][1]], [pts[j][0], roofY, pts[j][1]], [pts[k][0], roofY, pts[k][1]], rcol);
       }
     }
 
@@ -175,14 +176,19 @@ const USE_REAL_BUILDINGS = REAL_BUILDINGS.length > 0;
     const primary = streetEdges[0] || edges.sort((a, b) => a.dMid - b.dMid)[0] || null;
     const secondary = streetEdges[1] || null;   // casas en esquina: detallan ambos frentes a la calle
 
+    // Alinear aberturas/molduras (instanciadas) exactamente a la cota `by` del edificio
+    const yAt = (px, pz, y) => y + by - ruralReliefY(px, pz);
+    const addT = (px, y, pz, sx, sy, sz, ry, col) => trims.add(px, yAt(px, pz, y), pz, sx, sy, sz, ry, col);
+    const addD = (px, y, pz, sx, sy, sz, ry, col) => darks.add(px, yAt(px, pz, y), pz, sx, sy, sz, ry, col);
+
     const trimCol = pick(RB_TRIM), zocCol = pick(RB_ZOC), awnCol = pick(RB_AWN);
     const addFramedWin = (e, t, y, ww, hh, sill = false) => {
       const ry = Math.atan2(-e.dz, e.dx);
       const fx = e.p[0] + e.dx * t + e.nx * .05, fz = e.p[1] + e.dz * t + e.nz * .05;
       const gx = e.p[0] + e.dx * t + e.nx * .09, gz = e.p[1] + e.dz * t + e.nz * .09;
-      trims.add(fx, y - .07, fz, ww + .16, hh + .14, .08, ry, trimCol);
-      darks.add(gx, y, gz, ww, hh, .08, ry, '#283340');
-      if (sill) trims.add(e.p[0] + e.dx * t + e.nx * .11, y - .12, e.p[1] + e.dz * t + e.nz * .11, ww + .28, .09, .14, ry, trimCol);
+      addT(fx, y - .07, fz, ww + .16, hh + .14, .08, ry, trimCol);
+      addD(gx, y, gz, ww, hh, .08, ry, '#283340');
+      if (sill) addT(e.p[0] + e.dx * t + e.nx * .11, y - .12, e.p[1] + e.dz * t + e.nz * .11, ww + .28, .09, .14, ry, trimCol);
     };
 
     const decorateFace = (e, isMain) => {
@@ -194,38 +200,38 @@ const USE_REAL_BUILDINGS = REAL_BUILDINGS.length > 0;
         if (isMain && L >= 6){
           const [gx, gz] = at(.5, .07);
           const gw = Math.min(4.4, L * .36), gh = Math.min(3.4, h - .9);
-          trims.add(gx, 0, gz, gw + .22, gh + .14, .08, ry, '#697178');
-          darks.add(e.p[0] + e.dx * .5 + e.nx * .10, 0, e.p[1] + e.dz * .5 + e.nz * .10, gw, gh, .08, ry, '#454c54');
+          addT(gx, 0, gz, gw + .22, gh + .14, .08, ry, '#697178');
+          addD(e.p[0] + e.dx * .5 + e.nx * .10, 0, e.p[1] + e.dz * .5 + e.nz * .10, gw, gh, .08, ry, '#454c54');
         }
         // banderolas altas de galpón
         for (let t = .18; t <= .85; t += Math.max(3.6 / L, .24)){
           const [wx, wz] = at(t, .07);
-          darks.add(wx, h - 1.15, wz, 1.5, .55, .08, ry, '#2d3742');
+          addD(wx, h - 1.15, wz, 1.5, .55, .08, ry, '#2d3742');
         }
         return;
       }
 
       // Zócalo inferior en frentes a la calle (modern, chalet, chorizo)
       if (e.isStreet && style !== 'comercio'){
-        trims.add(e.mx + e.nx * .035, 0, e.mz + e.nz * .035, L - .06, .58, .06, ry, zocCol);
+        addT(e.mx + e.nx * .035, -.35, e.mz + e.nz * .035, L - .06, .93, .06, ry, zocCol);
       }
       // Cornisa / moldura superior en techos planos
       if (isFlatRoof && e.isStreet){
-        trims.add(e.mx + e.nx * .065, wallH - .22, e.mz + e.nz * .065, L + .04, .20, .12, ry, trimCol);
+        addT(e.mx + e.nx * .065, wallH - .22, e.mz + e.nz * .065, L + .04, .20, .12, ry, trimCol);
       }
 
       if (style === 'comercio' && isMain && e.isStreet && L >= 5.2){
         // Comercio de pueblo: puerta + vidriera ancha + toldo/alero + franja cartel
         const doorT = .22, vidT = .60, vidW = Math.min(3.2, L * .42);
         const [dx0, dz0] = at(doorT, .08);
-        trims.add(e.p[0] + e.dx * doorT + e.nx * .05, 0, e.p[1] + e.dz * doorT + e.nz * .05, 1.32, 2.36, .08, ry, trimCol);
-        darks.add(dx0, 0, dz0, 1.1, 2.25, .08, ry, '#3a2c22');
+        addT(e.p[0] + e.dx * doorT + e.nx * .05, 0, e.p[1] + e.dz * doorT + e.nz * .05, 1.32, 2.36, .08, ry, trimCol);
+        addD(dx0, 0, dz0, 1.1, 2.25, .08, ry, '#3a2c22');
         addFramedWin(e, vidT, .62, vidW, 1.72, false);
         // Toldo comercial sobre puerta y vidriera
         const awnW = Math.min(L - .6, vidW + 2.4), awnT = (doorT + vidT) * .5;
         const [ax, az] = at(awnT, .44);
-        trims.add(ax, 2.58, az, awnW, .18, .82, ry, awnCol);
-        trims.add(e.p[0] + e.dx * awnT + e.nx * .06, 2.86, e.p[1] + e.dz * awnT + e.nz * .06, awnW, .46, .09, ry, trimCol);
+        addT(ax, 2.58, az, awnW, .18, .82, ry, awnCol);
+        addT(e.p[0] + e.dx * awnT + e.nx * .06, 2.86, e.p[1] + e.dz * awnT + e.nz * .06, awnW, .46, .09, ry, trimCol);
         if (h > 5.4){
           for (let t = .22; t < .85; t += 2.8 / L) addFramedWin(e, t, 4.15, 1.25, 1.2, true);
         }
@@ -239,16 +245,16 @@ const USE_REAL_BUILDINGS = REAL_BUILDINGS.length > 0;
         doorT = hasGar ? .26 : R(.30, .70);
         if (hasGar) garT = .74;
         const dw = style === 'chorizo' ? 1.2 : 1.08, dh = style === 'chorizo' ? 2.32 : 2.18;
-        trims.add(e.p[0] + e.dx * doorT + e.nx * .05, 0, e.p[1] + e.dz * doorT + e.nz * .05, dw + .18, dh + .12, .08, ry, trimCol);
-        darks.add(e.p[0] + e.dx * doorT + e.nx * .09, 0, e.p[1] + e.dz * doorT + e.nz * .09, dw, dh, .08, ry, style === 'modern' ? '#2e3338' : '#5c3c24');
+        addT(e.p[0] + e.dx * doorT + e.nx * .05, 0, e.p[1] + e.dz * doorT + e.nz * .05, dw + .18, dh + .12, .08, ry, trimCol);
+        addD(e.p[0] + e.dx * doorT + e.nx * .09, 0, e.p[1] + e.dz * doorT + e.nz * .09, dw, dh, .08, ry, style === 'modern' ? '#2e3338' : '#5c3c24');
         // Alero de entrada en chalets y casas modernas
         if (e.isStreet && (style === 'chalet' || style === 'modern')){
           const [ax, az] = at(doorT, .38);
-          trims.add(ax, dh + .18, az, dw + .85, .13, .72, ry, style === 'chalet' ? tileCol : trimCol);
+          addT(ax, dh + .18, az, dw + .85, .13, .72, ry, style === 'chalet' ? tileCol : trimCol);
         }
         if (garT > 0){
-          trims.add(e.p[0] + e.dx * garT + e.nx * .05, 0, e.p[1] + e.dz * garT + e.nz * .05, 2.75, 2.26, .08, ry, trimCol);
-          darks.add(e.p[0] + e.dx * garT + e.nx * .09, 0, e.p[1] + e.dz * garT + e.nz * .09, 2.55, 2.15, .08, ry, '#4e545b');
+          addT(e.p[0] + e.dx * garT + e.nx * .05, 0, e.p[1] + e.dz * garT + e.nz * .05, 2.75, 2.26, .08, ry, trimCol);
+          addD(e.p[0] + e.dx * garT + e.nx * .09, 0, e.p[1] + e.dz * garT + e.nz * .09, 2.55, 2.15, .08, ry, '#4e545b');
         }
       }
       const winW = style === 'chorizo' ? .94 : style === 'modern' ? 1.48 : 1.28;
@@ -272,7 +278,7 @@ const USE_REAL_BUILDINGS = REAL_BUILDINGS.length > 0;
   }
   const mk = (P, C) => {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals();
-    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.castShadow = m.receiveShadow = true; scene.add(m);
+    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.castShadow = m.receiveShadow = true; m.userData.noRelief = true; scene.add(m);
   };
   const kept = keptBldgs.length;
   if (kept){ mk(wp, wc); mk(rp, rc); }
@@ -856,10 +862,10 @@ for (const [x, z, s] of ruralTreeSpots){
   console.log(`[canopy Meta/WRI] árboles reales colocados: ${nTownCanopy} pueblo + ${nRuralCanopy} rurales`);
 }
 
-// Relieve real Copernicus en el suelo exterior + campos rurales subdivididos con surcos y cultivos pampeanos orientados a cada parcela (5 llamadas de dibujo totales)
+// Relieve real Copernicus en el suelo exterior + parcelas rurales lisas sobre la misma grilla triangulada (sin surcos)
 {
   // 1) El plano base queda plano y sin profundidad (fondo lejano). Donde hay lomas, el pasto entre lotes se arma sobre la misma
-  //    superficie que los campos: antes el plano tenía triángulos de 94 m que no coincidían y se veía a través de las lomas
+  //    superficie única (drapePoly) que los campos y el pueblo, así ninguna capa atraviesa a otra.
   {
     const P = [], Nn = [], I = [];
     for (const [x0, z0, x1, z1] of mapFields.pasto || []) drapePoly([[x0, z0], [x0, z1], [x1, z1], [x1, z0]], (poly, plano) => {
@@ -871,98 +877,42 @@ for (const [x, z, s] of ruralTreeSpots){
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3)); geo.setIndex(I);
     const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0x6f8c48 }));
-    mesh.receiveShadow = true; mesh.renderOrder = -9; mesh.userData.noMerge = true; scene.add(mesh);
+    mesh.receiveShadow = true; mesh.renderOrder = -9; mesh.userData.noMerge = true; mesh.userData.noRelief = true; scene.add(mesh);
   }
 
-  // 2) Texturas procedurales de cultivos pampeanos con surcos marcados: 0 soja, 1 maíz, 2 trigo, 3 tierra arada/rastrojo, 4 pastura
-  const makeCropTex = kind => {
-    const cv = document.createElement('canvas'); cv.width = cv.height = 256;
-    const c = cv.getContext('2d');
-    const cfg = [
-      { bg: '#4f7631', hi: '#679140', lo: '#3a5223', rows: 16, noise: 18, track: false }, // 0 soja
-      { bg: '#466a2b', hi: '#6d9442', lo: '#2f451c', rows: 12, noise: 22, track: false }, // 1 maíz
-      { bg: '#c5a552', hi: '#d9bc6b', lo: '#9e803a', rows: 22, noise: 16, track: true  }, // 2 trigo/cebada
-      { bg: '#6c543c', hi: '#856a4d', lo: '#4e3b29', rows: 24, noise: 20, track: false }, // 3 tierra arada / rastrojo
-      { bg: '#658840', hi: '#789c4e', lo: '#547434', rows: 8,  noise: 24, track: false }, // 4 pastura / alfalfa
-    ][kind];
-    c.fillStyle = cfg.bg; c.fillRect(0, 0, 256, 256);
-    const step = 256 / cfg.rows;
-    // Surcos paralelos a lo largo de U (eje horizontal del canvas)
-    for (let r = 0; r < cfg.rows; r++){
-      const y = r * step;
-      c.fillStyle = cfg.lo; c.fillRect(0, y, 256, Math.max(1.5, step * .28));
-      c.fillStyle = cfg.hi; c.fillRect(0, y + step * .34, 256, Math.max(2, step * .42));
-    }
-    if (cfg.track){
-      c.fillStyle = 'rgba(110,86,44,.32)';
-      c.fillRect(0, 54, 256, 5); c.fillRect(0, 74, 256, 5);
-      c.fillRect(0, 182, 256, 5); c.fillRect(0, 202, 256, 5);
-    }
-    // Grano orgánico determinista (sin patrones repetitivos feos)
-    const img = c.getImageData(0, 0, 256, 256), d = img.data;
-    let s = (kind + 1) * 918731;
-    for (let i = 0; i < d.length; i += 4){
-      s = (s * 1664525 + 1013904223) >>> 0;
-      const n = ((s >>> 24) / 255 - .5) * cfg.noise;
-      d[i] = Math.max(0, Math.min(255, d[i] + n));
-      d[i + 1] = Math.max(0, Math.min(255, d[i + 1] + n));
-      d[i + 2] = Math.max(0, Math.min(255, d[i + 2] + n * .7));
-    }
-    c.putImageData(img, 0, 0);
-    const tex = new THREE.CanvasTexture(cv);
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
-  };
-
-  // 3) Construir 5 mallas fusionadas subdivididas (una por cultivo) adaptadas al relieve real y con UVs rotadas según cada parcela
-  const buckets = Array.from({ length: 5 }, () => ({ P: [], N: [], U: [], C: [], I: [] }));
+  // 2) Construir 1 sola malla fusionada con colores lisos por parcela rural, recortada sobre la misma superficie triangulada
+  const P = [], Nn = [], C = [], I = [];
   const colTmp = new THREE.Color();
-  const TILE_M = 18;   // 1 repetición de textura cada 18 m -> surcos nítidos desde el auto y el helicóptero
   for (let fi = 0; fi < mapFields.length; fi++){
-    const f = mapFields[fi];
-    const [x0, z0, x1, z1] = f;
-    const w = x1 - x0, d = z1 - z0;
-    if (w < 8 || d < 8) continue;
-    const crop = typeof f[5] === 'number' ? f[5] : (fi % 5);
-    const ang = typeof f[6] === 'number' ? f[6] : 0;
-    const ca = Math.cos(ang), sa = Math.sin(ang);
-    const b = buckets[crop];
-    // Leve variación de tono por parcela para que dos lotes pegados del mismo cultivo se distingan entre sí
-    const h = Math.sin(fi * 127.1 + 311.7) * 43758.5453;
-    const frac = h - Math.floor(h);
-    const tint = .90 + frac * .18;
-    colTmp.setRGB(tint, tint * (.97 + frac * .06), tint * .95);
-    // recortado justo sobre los triángulos del terreno (los vértices repetidos se comparten)
+    const [x0, z0, x1, z1, col] = mapFields[fi];
+    if (x1 - x0 < 8 || z1 - z0 < 8) continue;
+    colTmp.set(col || '#7a9a4a');
     const seen = new Map();
     const vert = (vx, vz) => {
       const key = Math.round(vx * 100) + ',' + Math.round(vz * 100); let id = seen.get(key);
       if (id === undefined){
-        seen.set(key, id = b.P.length / 3);
-        const rx = vx - x0, rz = vz - z0;
-        b.P.push(vx, -.11 + ruralReliefY(vx, vz), vz); b.N.push(...reliefNormal(vx, vz));
-        b.U.push((rx * ca + rz * sa) / TILE_M, (-rx * sa + rz * ca) / TILE_M); b.C.push(colTmp.r, colTmp.g, colTmp.b);
+        seen.set(key, id = P.length / 3);
+        P.push(vx, -.11 + ruralReliefY(vx, vz), vz);
+        Nn.push(...reliefNormal(vx, vz));
+        C.push(colTmp.r, colTmp.g, colTmp.b);
       }
       return id;
     };
-    const emit = poly => { const id = poly.map(p => vert(p[0], p[1])); for (let k = 1; k < id.length - 1; k++) b.I.push(id[0], id[k], id[k + 1]); };
+    const emit = poly => { const id = poly.map(p => vert(p[0], p[1])); for (let k = 1; k < id.length - 1; k++) I.push(id[0], id[k], id[k + 1]); };
     const rect = [[x0, z0], [x0, z1], [x1, z1], [x1, z0]];
     if (!drapePoly(rect, emit)) emit(rect);
   }
-  for (let k = 0; k < 5; k++){
-    const b = buckets[k];
-    if (!b.I.length) continue;
+  if (I.length){
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(b.P, 3));
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute(b.U, 2));
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(b.C, 3));
-    geo.setAttribute('normal', new THREE.Float32BufferAttribute(b.N, 3));
-    geo.setIndex(b.I);
-    const mat = new THREE.MeshLambertMaterial({ map: makeCropTex(k), vertexColors: true });
-    const mesh = new THREE.Mesh(geo, mat);
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+    geo.setIndex(I);
+    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
     mesh.receiveShadow = true;
     mesh.renderOrder = -9;   // se dibuja antes de la tapa invisible (-8) del Arroyo del Medio
     mesh.userData.noMerge = true;
+    mesh.userData.noRelief = true;
     scene.add(mesh);
   }
 }
@@ -1222,16 +1172,17 @@ for (const [x, z, s] of ruralTreeSpots){
 {
   let nDbl = 0, nSng = 0;
   const addLedCol = (x, z, dbl, ang) => {
-    const dx = Math.cos(ang), dz = Math.sin(ang), ry = -ang;
+    const dx = Math.cos(ang), dz = Math.sin(ang), ry = -ang, by = ruralReliefY(x, z);
+    const dyAt = (px, pz) => by - ruralReliefY(px, pz);
     if (dbl) {
       // Columna doble LED en cantero central (h = 7.6 m, brazos simétricos a ambos carriles)
       trims.add(x, .11, z, .34, .32, .34, ry, '#4b5058');
       poles.add(x, .11, z, .20, 7.5, .20, 0, '#5d636b');
       trims.add(x, 7.46, z, 3.7, .13, .15, ry, '#5d636b');
       for (const s of [-1, 1]) {
-        const lx = x + s * dx * 1.72, lz = z + s * dz * 1.72;
-        trims.add(lx, 7.43, lz, .84, .11, .34, ry, '#363c44');
-        ledHeads.add(lx, 7.36, lz, .72, .06, .26, ry, '#f0f8ff');
+        const lx = x + s * dx * 1.72, lz = z + s * dz * 1.72, d = dyAt(lx, lz);
+        trims.add(lx, 7.43 + d, lz, .84, .11, .34, ry, '#363c44');
+        ledHeads.add(lx, 7.36 + d, lz, .72, .06, .26, ry, '#f0f8ff');
       }
       lampSpots.push([x, z, 1, dx, dz]);
       nDbl++;
@@ -1239,10 +1190,11 @@ for (const [x, z, s] of ruralTreeSpots){
       // Columna simple LED en la manzana/vereda cercana a la calle (h = 6.8 m, brazo volado hacia la calzada)
       trims.add(x, .09, z, .26, .26, .26, ry, '#50565e');
       poles.add(x, .09, z, .16, 6.72, .16, 0, '#646b73');
-      trims.add(x + dx * .86, 6.70, z + dz * .86, 1.76, .11, .13, ry, '#646b73');
-      const lx = x + dx * 1.68, lz = z + dz * 1.68;
-      trims.add(lx, 6.67, lz, .74, .10, .30, ry, '#363c44');
-      ledHeads.add(lx, 6.61, lz, .62, .06, .22, ry, '#f0f8ff');
+      const ax = x + dx * .86, az = z + dz * .86;
+      trims.add(ax, 6.70 + dyAt(ax, az), az, 1.76, .11, .13, ry, '#646b73');
+      const lx = x + dx * 1.68, lz = z + dz * 1.68, d = dyAt(lx, lz);
+      trims.add(lx, 6.67 + d, lz, .74, .10, .30, ry, '#363c44');
+      ledHeads.add(lx, 6.61 + d, lz, .62, .06, .22, ry, '#f0f8ff');
       lampSpots.push([lx, lz, 0, dx, dz]);
       nSng++;
     }

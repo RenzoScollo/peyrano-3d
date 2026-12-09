@@ -36,7 +36,7 @@ const llorona = createLlorona({
     }
     return true;
   },
-  groundY: (x, z) => Math.max(0, senderoY(x, z)),
+  groundY: (x, z) => groundY(x, z),
   onScream: (kx, kz) => {
     audio.monteEvent('grito'); navigator.vibrate?.([300, 60, 500]);
     camShake = 1.2; inv?.flashDamage(1.5); hurtPlayer(50, kx, kz);
@@ -67,7 +67,7 @@ let savedLook = null; try { const s = localStorage.getItem(LOOK_KEY); if (s) sav
 const P = buildAvatar(THREE, lam, savedLook || LOOK_DEFAULT);
 scene.add(P.g);
 P.g.rotation.order = 'YXZ';   // backflip: primero hacia dónde mira, después la vuelta
-const pos = new THREE.Vector3(SPAWN[0], 0, SPAWN[1]);
+const pos = new THREE.Vector3(SPAWN[0], ruralReliefY(SPAWN[0], SPAWN[1]) + .095, SPAWN[1]);
 const vel = new THREE.Vector2();
 let vy = 0, onGround = true, facing = SPAWN[2], phase = 0;
 // vida y stamina a pie (HUD de abajo a la derecha): correr gasta stamina; las piñas, explosiones y atropellos sacan vida
@@ -316,7 +316,8 @@ function exitCar(){
   for (const f of CAR.flames) f.visible = false;
   const side = cur.def.wx + 1.4;
   const bailSpd = Math.hypot(car.vx, car.vz);
-  pos.set(car.x + Math.cos(car.h) * side, Math.max(0, car.y), car.z - Math.sin(car.h) * side);
+  const ex = car.x + Math.cos(car.h) * side, ez = car.z - Math.sin(car.h) * side;
+  pos.set(ex, Math.max(groundY(ex, ez, car.y), car.y), ez);
   vel.set(car.vx * .55, car.vz * .55);
   if (Math.abs(car.speed) > 8){ vy = 2.6; onGround = false; }
   facing = car.h; collide();
@@ -327,7 +328,8 @@ function exitCar(){
 function exitHeli(silent = false){
   closePaintMenu(false);
   flying = false; P.g.visible = true;
-  pos.set(heli.x + Math.cos(heli.h) * 2.6, Math.max(0, heli.y), heli.z - Math.sin(heli.h) * 2.6);
+  const ex = heli.x + Math.cos(heli.h) * 2.6, ez = heli.z - Math.sin(heli.h) * 2.6;
+  pos.set(ex, Math.max(groundY(ex, ez, heli.y), heli.y), ez);
   vel.set((heli.vx || 0) * .45, (heli.vz || 0) * .45);
   vy = Math.max(-2, Math.min(2, (heli.vy || 0) * .4));
   if (pos.y > groundY(pos.x, pos.z, pos.y) + .25) onGround = false;
@@ -351,7 +353,8 @@ function exitPassenger(silent = false){
   let bailVx = 0, bailVz = 0, bailSpd = 0;
   if (hp){
     const sign = seat % 2 === 1 ? -1 : 1, side = hp.mode === 'heli' ? 2.8 : 2.3;
-    pos.set(hp.pos.x + Math.cos(hp.facing) * side * sign, Math.max(0, hp.pos.y), hp.pos.z - Math.sin(hp.facing) * side * sign);
+    const ex = hp.pos.x + Math.cos(hp.facing) * side * sign, ez = hp.pos.z - Math.sin(hp.facing) * side * sign;
+    pos.set(ex, Math.max(groundY(ex, ez, hp.pos.y), hp.pos.y), ez);
     bailVx = hp.vx || 0; bailVz = hp.vz || 0; bailSpd = Math.hypot(bailVx, bailVz);
     vel.set(bailVx * .5, bailVz * .5);
     if (Math.abs(hp.speed || 0) > 8){ vy = 2.4; onGround = false; }
@@ -445,40 +448,42 @@ function rampH(r, u, v){
 }
 function rampY(x, z){
   let y = -1e9;   // sin rampa no limita (antes -1 hacía de piso invisible y no dejaba bajar al cauce del arroyo)
-  for (const r of RAMPS){ const [u, v] = rampLocal(r, x, z); const h = rampH(r, u, v); if (h > 0) y = Math.max(y, h); }
-  for (const r of SPEED_BUMPS){ const [u, v] = rampLocal(r, x, z); const h = rampH(r, u, v); if (h > 0) y = Math.max(y, ROAD_Y + h); }
+  for (const r of RAMPS){ const [u, v] = rampLocal(r, x, z); const h = rampH(r, u, v); if (h > 0) y = Math.max(y, (r.y0 || 0) + h); }
+  for (const r of SPEED_BUMPS){ const [u, v] = rampLocal(r, x, z); const h = rampH(r, u, v); if (h > 0) y = Math.max(y, (r.y0 || 0) + ROAD_Y + h); }
   return y;
 }
 for (const r of RAMPS){
+  r.y0 = ruralReliefY(r.x, r.z);
   const U = r.L + r.T + r.B, Bw = r.W / 2 + r.S, w = r.W / 2, LT = r.L + r.T;
   const V = [[-Bw, 0, 0], [Bw, 0, 0], [Bw, 0, U], [-Bw, 0, U], [-w, r.H, r.L], [w, r.H, r.L], [w, r.H, LT], [-w, r.H, LT]];
   const F = [[0, 1, 2, 3], [4, 7, 6, 5], [0, 4, 5, 1], [2, 6, 7, 3], [1, 5, 6, 2], [0, 3, 7, 4]];   // caras con la normal hacia afuera
   const body = new CANNON.Body({ mass: 0, material: matRamp });
   body.addShape(new CANNON.ConvexPolyhedron({ vertices: V.map(p => new CANNON.Vec3(...p)), faces: F }));
-  body.position.set(r.x, 0, r.z); body.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), r.ry); body.kind = 'rampa'; world.addBody(body);
+  body.position.set(r.x, r.y0, r.z); body.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), r.ry); body.kind = 'rampa'; world.addBody(body);
   // malla visible con la misma forma
   const pos = [], cols = [];
   F.forEach((f, fi) => { if (fi === 0) return; const k = fi === 1 ? 1 : fi < 4 ? .85 : .72;
     for (const t of [[f[0], f[1], f[2]], [f[0], f[2], f[3]]]) for (const i of t){ pos.push(...V[i]); if (r.piedra) cols.push(.36 * k, .345 * k, .32 * k); else if (r.tierra) cols.push(...(fi === 1 ? [.4 * k, .44 * k, .22 * k] : [.45 * k, .33 * k, .2 * k])); else cols.push(.3 * k, .19 * k, .1 * k); } });
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.computeVertexNormals();
   const m = new THREE.Mesh(geo, lam({ vertexColors: true, flatShading: true, side: THREE.DoubleSide })); m.castShadow = m.receiveShadow = true;
-  const g = group(r.x, r.z, r.ry); g.add(m);
+  const g = group(r.x, r.z, r.ry); g.position.y = r.y0; g.add(m);
   if (!r.piedra && !r.tierra) for (let k = 0; k < 10; k++) bx(g, -w + (k + .5) * r.W / 10, r.H, r.L + .05, r.W / 10, .05, .3, k % 2 ? '#f2c21b' : '#1e1e1e');   // borde de salto pintado
   const ex = Math.max(U, 2 * Bw) / 2 + 1; mapRects.push([r.x - ex, r.z - ex, r.x + ex, r.z + ex, '#8a6a48']);
 }
 for (const r of SPEED_BUMPS){
+  r.y0 = ruralReliefY(r.x, r.z);
   const U = r.L + r.T + r.B, Bw = r.W / 2 + r.S, w = r.W / 2, LT = r.L + r.T;
   const V = [[-Bw, 0, 0], [Bw, 0, 0], [Bw, 0, U], [-Bw, 0, U], [-w, r.H, r.L], [w, r.H, r.L], [w, r.H, LT], [-w, r.H, LT]];
   const F = [[0, 1, 2, 3], [4, 7, 6, 5], [0, 4, 5, 1], [2, 6, 7, 3], [1, 5, 6, 2], [0, 3, 7, 4]];
   const body = new CANNON.Body({ mass: 0, material: matRamp });
   body.addShape(new CANNON.ConvexPolyhedron({ vertices: V.map(p => new CANNON.Vec3(...p)), faces: F }));
-  body.position.set(r.x, ROAD_Y, r.z); body.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), r.ry); body.kind = 'rampa'; world.addBody(body);
+  body.position.set(r.x, r.y0 + ROAD_Y, r.z); body.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), r.ry); body.kind = 'rampa'; world.addBody(body);
   const pos = [], cols = [];
   F.forEach((f, fi) => { if (fi === 0) return; const k = fi === 1 ? .34 : fi < 4 ? .29 : .24;
     for (const t of [[f[0], f[1], f[2]], [f[0], f[2], f[3]]]) for (const i of t){ pos.push(...V[i]); cols.push(k, k + .005, k + .015); } });
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.computeVertexNormals();
   const m = new THREE.Mesh(geo, lam({ vertexColors: true, flatShading: true, side: THREE.DoubleSide })); m.receiveShadow = true;
-  const g = group(r.x, r.z, r.ry); m.position.y = ROAD_Y; g.add(m);
+  const g = group(r.x, r.z, r.ry); g.position.y = r.y0; m.position.y = ROAD_Y; g.add(m);
   // franjas amarillas y negras pintadas sobre toda la cresta y rampas del lomo de burro
   const stripes = 10, sw = r.W / stripes;
   const angUp = Math.atan2(r.H, r.L), lenUp = Math.hypot(r.L, r.H);
@@ -501,9 +506,13 @@ mapLabels.push([516, -175, 'Lomas de la cava'], [-115, 668, 'Lomadas']);
 const statics = new Map();
 const Y_AXIS = new CANNON.Vec3(0, 1, 0);
 function staticBody(b, top, kind){
-  const h = Math.max(.04, top) / 2, body = new CANNON.Body({ mass: 0, material: matGround });
-  if (b.obb){ body.addShape(new CANNON.Box(new CANNON.Vec3(b.hx, h, b.hz))); body.position.set(b.cx, h, b.cz); body.quaternion.setFromAxisAngle(Y_AXIS, Math.atan2(b.s, b.c)); }
-  else { body.addShape(new CANNON.Box(new CANNON.Vec3((b.x1 - b.x0) / 2, h, (b.z1 - b.z0) / 2))); body.position.set((b.x0 + b.x1) / 2, h, (b.z0 + b.z1) / 2); }
+  const [cx, cz] = centerOf(b), by = ruralReliefY(cx, cz);
+  const bot = kind === 'pared' ? (by - 1.5) : (by - .25);
+  const topY = by + Math.max(.04, top) + (kind === 'pared' ? .5 : 0);
+  const h = (topY - bot) / 2, cy = (topY + bot) / 2;
+  const body = new CANNON.Body({ mass: 0, material: matGround });
+  if (b.obb){ body.addShape(new CANNON.Box(new CANNON.Vec3(b.hx, h, b.hz))); body.position.set(b.cx, cy, b.cz); body.quaternion.setFromAxisAngle(Y_AXIS, Math.atan2(b.s, b.c)); }
+  else { body.addShape(new CANNON.Box(new CANNON.Vec3((b.x1 - b.x0) / 2, h, (b.z1 - b.z0) / 2))); body.position.set(cx, cy, cz); }
   body.kind = kind; world.addBody(body); return body;
 }
 const centerOf = b => b.obb ? [b.cx, b.cz] : [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2];
@@ -523,7 +532,13 @@ function streamStatics(x, z, force = false, x2 = null, z2 = null){
           if (seen.has(b)) continue; seen.add(b);
           const [bx0, bz0] = centerOf(b); if (Math.hypot(bx0 - fx, bz0 - fz) - radiusOf(b) > R) continue;
           if (statics.has(b) || b.off) continue;
-          if (kind === 'vereda'){ if (b.topY <= ROAD_Y + .02 || b.topY > 1.5) continue; statics.set(b, staticBody(b, b.topY, 'vereda')); }
+          if (kind === 'vereda'){
+            if (b.topY <= ROAD_Y + .02 || b.topY > 1.5) continue;
+            // En pendientes, una vereda rígida horizontal > 12 m sobresale en el extremo bajo: solo crear caja física para escalones/tarimas chicas
+            const span = b.obb ? Math.max(b.hx * 2, b.hz * 2) : Math.max(b.x1 - b.x0, b.z1 - b.z0);
+            if (b.topY <= .16 && span > 12) continue;
+            statics.set(b, staticBody(b, b.topY, 'vereda'));
+          }
           else statics.set(b, staticBody(b, b.maxY || 7.5, 'pared'));
         }
       }
@@ -536,16 +551,15 @@ function streamStatics(x, z, force = false, x2 = null, z2 = null){
   }
 }
 
-// ---- Autos en el Arroyo del Medio ----
-// Cerca del cauce cada auto tiene su propio relieve físico (Heightfield de 72 m con las barrancas, el lecho y los tableros de los puentes)
-// y deja de usar el piso plano general (grupo 2): así baja por la barranca y anda por el agua. En lo hondo el agua le ahoga el motor
-// (queda roto, sin humo: simplemente no arranca más), salvo la Ranger que tiene snorkel. Ayuda para subir las barrancas sin trabarse.
+// ---- Relieve físico dinámico (Heightfield de 72 m) para autos, helicóptero, ragdoll, huellas del Monte y Arroyo del Medio ----
+// Mantiene parches mínimos no redundantes alrededor de los vehículos activos y el ragdoll: si varios autos están juntos
+// (playón de la Shell, grilla de largada) comparten el mismo parche. Todos ignoran PLANE (grupo 2) y usan el relieve real.
 const HF_SIZE = 72, HF_ES = 1.5, HF_N = Math.round(HF_SIZE / HF_ES) + 1;
 const _wfwd = new CANNON.Vec3();
-function buildRiverPatch(c, cx, cz){
-  if (c.hf) world.removeBody(c.hf);
+const terrainPatches = [];   // [{ hf, x, z, used }]
+function createTerrainPatch(cx, cz){
   const x0 = cx - HF_SIZE / 2, zTop = cz + HF_SIZE / 2, data = [];
-  for (let i = 0; i < HF_N; i++){ const col = []; for (let j = 0; j < HF_N; j++) { const X = x0 + i * HF_ES, Z = zTop - j * HF_ES; col.push(Math.max(carGroundY(X, Z, ROAD_Y), nearTrail(X, Z) && !riverAt(X, Z) ? senderoY(X, Z) : -99)); } data.push(col); }
+  for (let i = 0; i < HF_N; i++){ const col = []; for (let j = 0; j < HF_N; j++){ const X = x0 + i * HF_ES, Z = zTop - j * HF_ES; const sy = nearTrail(X, Z) && !riverAt(X, Z) ? senderoY(X, Z) : -1; col.push(Math.max(carGroundY(X, Z, ROAD_Y), sy > -.03 ? ruralReliefY(X, Z) + sy : -99)); } data.push(col); }
   // pendiente máxima ~38° para los autos: se rellena el pie de las barrancas altas (como una rampa) para que suban y bajen sin trabarse
   const D = HF_ES * .78, Dd = D * Math.SQRT2;
   for (let pass = 0; pass < 2; pass++){
@@ -557,18 +571,30 @@ function buildRiverPatch(c, cx, cz){
   const hf = new CANNON.Body({ mass: 0, material: matGround });
   hf.addShape(new CANNON.Heightfield(data, { elementSize: HF_ES }));
   hf.quaternion.setFromEuler(-Math.PI / 2, 0, 0); hf.position.set(x0, 0, zTop);   // local (x, y, altura) → mundo (x, altura, -y)
-  hf.kind = 'piso'; world.addBody(hf); c.hf = hf; c.hfX = cx; c.hfZ = cz;
+  hf.kind = 'piso'; world.addBody(hf);
+  const patch = { hf, x: cx, z: cz, used: true };
+  terrainPatches.push(patch);
+  return patch;
+}
+function ensureTerrainAt(cx, cz){
+  if (cx > 7000 && cz > 7000) return;
+  for (let i = 0; i < terrainPatches.length; i++){
+    const p = terrainPatches[i];
+    if (Math.hypot(cx - p.x, cz - p.z) <= 16){ p.used = true; return; }
+  }
+  createTerrainPatch(cx, cz);
+}
+function syncAllTerrainPatches(){
+  for (let i = 0; i < terrainPatches.length; i++) terrainPatches[i].used = false;
+  for (const c of cars) ensureTerrainAt(c.chassis.position.x, c.chassis.position.z);
+  if (typeof heli !== 'undefined' && heli.spawned) ensureTerrainAt(heliBody.position.x, heliBody.position.z);
+  if (typeof rag !== 'undefined' && rag.active && rag.torso) ensureTerrainAt(rag.torso.position.x, rag.torso.position.z);
+  for (let i = terrainPatches.length - 1; i >= 0; i--){
+    if (!terrainPatches[i].used){ world.removeBody(terrainPatches[i].hf); terrainPatches.splice(i, 1); }
+  }
 }
 function riverCar(c, dt){
   const ch = c.chassis, s = c.state, x = ch.position.x, z = ch.position.z;
-  const nearHill = Math.abs(ruralReliefY(x, z)) > .05 || Math.abs(ruralReliefY(x + 18, z)) > .05 || Math.abs(ruralReliefY(x - 18, z)) > .05 || Math.abs(ruralReliefY(x, z + 18)) > .05 || Math.abs(ruralReliefY(x, z - 18)) > .05;
-  if (!riverAt(x, z, 22) && !nearHill && !nearTrail(x, z)){
-    if (c.hf){ world.removeBody(c.hf); c.hf = null; }
-    if (c.riverMode){ c.riverMode = false; ch.collisionFilterMask = -1; }
-    c.wet = 0; return;
-  }
-  if (!c.hf || Math.hypot(x - c.hfX, z - c.hfZ) > 16) buildRiverPatch(c, x, z);
-  if (!c.riverMode){ c.riverMode = true; ch.collisionFilterMask = ~2; }
   const rv = riverAt(x, z);
   if (!rv){ c.wet = 0; return; }
   const sub = rv.water - ch.position.y;          // cuánto está el centro del auto debajo del agua
@@ -597,16 +623,18 @@ function createCar(key, x, z, h){
   const ch = new CANNON.Body({ mass: d.mass, material: matChassis, angularDamping: .3, linearDamping: .015 });
   for (const [hx, hy, hz, ox, oy, oz] of d.shapes) ch.addShape(new CANNON.Box(new CANNON.Vec3(hx, hy, hz)), new CANNON.Vec3(ox, oy, oz));
   ch.kind = 'auto';
+  ch.collisionFilterMask = ~2;   // usa el Heightfield del relieve real en vez del plano fijo a cota 0
   const vh = new CANNON.RaycastVehicle({ chassisBody: ch, indexRightAxis: 0, indexUpAxis: 1, indexForwardAxis: 2 });
   for (const [wx, wz] of [[d.wx, d.wzf], [-d.wx, d.wzf], [d.wx, d.wzr], [-d.wx, d.wzr]]) vh.addWheel({
     radius: d.wheelR, directionLocal: new CANNON.Vec3(0, -1, 0), suspensionStiffness: d.stiff, suspensionRestLength: d.rest, frictionSlip: d.gripF,
     dampingRelaxation: d.relax, dampingCompression: d.comp, maxSuspensionForce: 1e6, rollInfluence: d.roll, axleLocal: new CANNON.Vec3(-1, 0, 0),
     chassisConnectionPointLocal: new CANNON.Vec3(wx, d.conn, wz), maxSuspensionTravel: d.travel, customSlidingRotationalSpeed: -30, useCustomSlidingRotationalSpeed: true });
   vh.addToWorld(world);
-  // en el arroyo las ruedas no ven el piso plano general (solo el relieve del cauce): se apaga su respuesta mientras se tiran los rayos de este auto
-  { const upd = vh.updateVehicle.bind(vh); vh.updateVehicle = t => { if (c.riverMode){ PLANE.collisionResponse = false; try { upd(t); } finally { PLANE.collisionResponse = true; } } else upd(t); }; }
+  // las ruedas siempre usan el Heightfield del relieve real (se desactiva el plano fijo PLANE durante el raycast)
+  { const upd = vh.updateVehicle.bind(vh); vh.updateVehicle = t => { PLANE.collisionResponse = false; try { upd(t); } finally { PLANE.collisionResponse = true; } }; }
+  const yInit = ROAD_Y + ruralReliefY(x, z);
   const c = { key, def: d, model, chassis: ch, vehicle: vh, hits: [], paintColor: PAINT_SAVED[key] || null,
-    state: { x, z, h, y: ROAD_Y, vx: 0, vz: 0, speed: 0, slip: 0, steer: 0, fuel: .8, nitro: 1, nitroLock: false, turbo: false, hp: 100, broken: false, hitCd: 0, flip: 0, flipT: 0, flipInput: 0, flipping: 0, susPrev: null } };
+    state: { x, z, h, y: yInit, vx: 0, vz: 0, speed: 0, slip: 0, steer: 0, fuel: .8, nitro: 1, nitroLock: false, turbo: false, hp: 100, broken: false, hitCd: 0, flip: 0, flipT: 0, flipInput: 0, flipping: 0, susPrev: null } };
   if (c.paintColor) c.model.bodyMat.color.set(c.paintColor);
   // golpes de la carrocería: chispas, sacudón y daño según la velocidad real del impacto
   ch.addEventListener('collide', e => {
@@ -615,7 +643,7 @@ function createCar(key, x, z, h){
     const n = e.contact.ni, s = bi ? -1 : 1;
     c.hits.push({ imp, kind: o.kind, peerId: o.peerId || null, otherBody: o, x: base.x + r.x, y: base.y + r.y, z: base.z + r.z, nx: n.x * s, nz: n.z * s });
   });
-  cars.push(c); placeCar(x, ROAD_Y, z, h, c);
+  cars.push(c); placeCar(x, yInit, z, h, c);
   return c;
 }
 // en el aire el auto "pesa" menos y responde a W/S/A/D (estilo GTA V); en tierra: asistencias arcade (estabilidad, agarre lateral, giro ágil y anti-vuelco)
@@ -676,12 +704,15 @@ world.addEventListener('preStep', () => {
 });
 function placeCar(x, y, z, h, c = cur){
   if (!c) return;
+  const g0 = ROAD_Y + ruralReliefY(x, z);
+  const py = Math.max(y, g0);
+  ensureTerrainAt(x, z);
   const ch = c.chassis, s = c.state, d = c.def, M = c.model;
-  ch.position.set(x, y + d.chY + .15, z); ch.quaternion.setFromAxisAngle(Y_AXIS, h);
+  ch.position.set(x, py + d.chY + .15, z); ch.quaternion.setFromAxisAngle(Y_AXIS, h);
   ch.velocity.setZero(); ch.angularVelocity.setZero(); ch.wakeUp();
   if (c.hits) c.hits.length = 0;
   for (let i = 0; i < 4; i++){ c.vehicle.setBrake(0, i); c.vehicle.applyEngineForce(0, i); }
-  s.x = x; s.z = z; s.y = y; s.vx = 0; s.vz = 0; s.speed = 0; s.h = h; s.flip = 0; s.flipT = 0; s.susPrev = null;
+  s.x = x; s.z = z; s.y = py; s.vx = 0; s.vz = 0; s.speed = 0; s.h = h; s.flip = 0; s.flipT = 0; s.susPrev = null;
   if (M?.g){
     _q.set(ch.quaternion.x, ch.quaternion.y, ch.quaternion.z, ch.quaternion.w);
     M.g.quaternion.copy(_q);
@@ -693,7 +724,7 @@ function placeCar(x, y, z, h, c = cur){
 function getOrSpawnCar(key, x, z, h){
   let c = cars.find(v => v.key === key);
   if (!c) c = createCar(key, x, z, h);
-  else placeCar(x, ROAD_Y, z, h, c);
+  else placeCar(x, ROAD_Y + ruralReliefY(x, z), z, h, c);
   setCurrent(c);
   repairCar();
   return c;
@@ -803,7 +834,8 @@ function updateFx(dt){
       const d = ex.debris[k];
       d.vy -= 14 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt;
       d.ax += d.rx * dt; d.ay += d.ry * dt;
-      if (d.y < ROAD_Y + .1){ d.y = ROAD_Y + .1; d.vy *= -.38; d.vx *= .68; d.vz *= .68; }
+      const debMinY = ROAD_Y + ruralReliefY(d.x, d.z) + .1;
+      if (d.y < debMinY){ d.y = debMinY; d.vy *= -.38; d.vx *= .68; d.vz *= .68; }
       _debObj.position.set(d.x, d.y, d.z);
       _debObj.rotation.set(d.ax, d.ay, 0);
       _debObj.scale.setScalar(sc);
@@ -859,7 +891,7 @@ function explodeAt(x, y, z, broadcast = true){
   ex.active = true; ex.t = 0; ex.x = x; ex.y = y; ex.z = z;
   ex.fire.position.set(x, y, z); ex.fire.scale.setScalar(.7); ex.fire.material.opacity = .9; ex.fire.visible = true;
   ex.core.position.set(x, y, z); ex.core.scale.setScalar(.4); ex.core.material.opacity = .95; ex.core.visible = true;
-  ex.ring.position.set(x, Math.max(ROAD_Y + .08, y - .5), z); ex.ring.scale.setScalar(1); ex.ring.material.opacity = .75; ex.ring.visible = true;
+  ex.ring.position.set(x, Math.max(ROAD_Y + ruralReliefY(x, z) + .08, y - .5), z); ex.ring.scale.setScalar(1); ex.ring.material.opacity = .75; ex.ring.visible = true;
   for (let k = 0; k < EXP_DEB; k++){
     const a = (k / EXP_DEB) * Math.PI * 2 + Math.random() * .4, sp = 5 + Math.random() * 11;
     const d = ex.debris[k];
@@ -906,7 +938,7 @@ function endRagdoll(){
   if (!rag.active) return;
   if (rag.torso){
     const tp = rag.torso.position;
-    pos.set(tp.x, Math.max(groundY(tp.x, tp.z, tp.y), ROAD_Y), tp.z);
+    pos.set(tp.x, Math.max(groundY(tp.x, tp.z, tp.y), ROAD_Y + ruralReliefY(tp.x, tp.z)), tp.z);
   }
   for (const ct of rag.constraints) world.removeConstraint(ct);
   for (const pt of rag.parts){
@@ -937,11 +969,13 @@ function triggerRagdoll(ivx, ivy, ivz, spin = 7, tilt = 0){
   rag.av = ra;
   const sc = ra.g.scale.x, D = ra.dims;
   const bx0 = pos.x, by0 = Math.max(pos.y, groundY(pos.x, pos.z, pos.y)) + .08, bz0 = pos.z;
+  ensureTerrainAt(bx0, bz0);
   const q0 = new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt, facing, 0, 'YXZ')), piv = tilt ? .9 : 0, _o = new THREE.Vector3();
   // saca una parte del personaje y la centra en su pedazo de física
   const piece = (obj, cx, cy) => { obj.parent?.remove(obj); obj.position.x -= cx; obj.position.y -= cy; const w = new THREE.Group(); w.add(obj); return w; };
   const mkPart = (w, h, d, mass, lx, ly, lz, mesh) => {
     const body = new CANNON.Body({ mass, material: matRag, linearDamping: .16, angularDamping: .32 });
+    body.collisionFilterMask = ~2;
     body.addShape(new CANNON.Box(new CANNON.Vec3(w * sc / 2, h * sc / 2, d * sc / 2)));
     _o.set(lx * sc, ly * sc - piv, lz * sc).applyQuaternion(q0);
     body.position.set(bx0 + _o.x, by0 + piv + _o.y, bz0 + _o.z);
@@ -994,7 +1028,7 @@ function updateRagdoll(dt){
     pt.mesh.quaternion.set(pt.body.quaternion.x, pt.body.quaternion.y, pt.body.quaternion.z, pt.body.quaternion.w);
   }
   const tp = rag.torso.position;
-  pos.set(tp.x, Math.max(0, tp.y - .7), tp.z);
+  pos.set(tp.x, Math.max(groundY(tp.x, tp.z, tp.y), tp.y - .7), tp.z);
   // sigue en ragdoll hasta tocar el piso (o un techo / un auto) y, desde ahí, a los 3 s te podés levantar con Espacio
   const spd = rag.torso.velocity.length();
   if (!rag.landed){
@@ -1030,7 +1064,7 @@ function damageCar(d, target = cur){
 function repairCar(target = cur){
   if (!target) return;
   target.state.hp = 100; target.state.broken = false; target.state.drowned = false;
-  if (target.state.flip) placeCar(target.state.x, Math.max(target.state.y, 0) + .4, target.state.z, target.state.h, target);
+  if (target.state.flip) placeCar(target.state.x, Math.max(target.state.y, ROAD_Y + ruralReliefY(target.state.x, target.state.z)) + .4, target.state.z, target.state.h, target);
   refreshCarPaint(target);
 }
 
@@ -1185,6 +1219,7 @@ function afterStep(c, dt, me){
 }
 function updateCar(dt){
   for (const c of cars){ controlCar(c, dt, c === cur && driving); riverCar(c, dt); }
+  syncAllTerrainPatches();
   const hx2 = heli.spawned ? heliBody.position.x : null, hz2 = heli.spawned ? heliBody.position.z : null;
   if (flying) streamStatics(heliBody.position.x, heliBody.position.z, false, chassis ? chassis.position.x : null, chassis ? chassis.position.z : null);
   else if (chassis) streamStatics(chassis.position.x, chassis.position.z, false, hx2, hz2);
@@ -1208,7 +1243,7 @@ scene.add(bayVisuals);
   const dotGeo = new THREE.CircleGeometry(.22, 16);
   for (const b of SHELL_BAYS){
     const bg = new THREE.Group();
-    bg.position.set(b.x, 0, b.z);
+    bg.position.set(b.x, ruralReliefY(b.x, b.z), b.z);
     // Líneas pintadas de la cochera (ancho 2.7 m × largo 5.4 m)
     for (const sx of [-1.35, 1.35]){
       const ln = new THREE.Mesh(new THREE.PlaneGeometry(.1, 5.4).rotateX(-Math.PI / 2), lineMat);
@@ -1276,6 +1311,7 @@ const {
   onBump: k => audio.playBump(k),
   onRemoteCollide: (peerId, hit) => mp.sendVehicleHit(peerId, hit),
   onExplode: (x, y, z) => explodeAt(x, y, z, true),
+  onPlaceHeli: (x, z) => ensureTerrainAt(x, z),
 });
 if (PAINT_SAVED.heli) setHeliColor(PAINT_SAVED.heli);
 function clearAllVehicles(){
@@ -1379,33 +1415,36 @@ mp.setLook?.(encodeLook(P.look));
 streamStatics(pos.x, pos.z, true, heli.x, heli.z);
 
 // Altura del suelo caminable bajo (x, z): calles (ROAD_Y = 0.015), veredas y edificios/manzanas al mismo nivel (0.095), escaleras con step-up automático
-function groundY(x, z, curY = 0){
+function groundY(x, z, curY){
+  if (x > 7000 && z > 7000) return 0;   // interior de la Comuna (plano en y = 0)
   let gy;
+  const ty = ruralReliefY(x, z);
   const rv = riverAt(x, z);   // adentro del Arroyo del Medio manda el cauce (aunque pase una calle o la vía): los puentes tienen su propio piso caminable
   if (rv) gy = Math.max(rv.ground + .03, rv.water - 1.32);   // se baja por la barranca y en lo hondo se nada
-  else if (pointOnRoad && pointOnRoad(x, z)) gy = ROAD_Y;
-  else if (inTownBox(x, z, 15) && !inRailZone(x, z)) gy = .095;
-  else gy = .04 + ruralReliefY(x, z);
-  if (!rv) gy = Math.max(gy, senderoY(x, z));   // lomos y pozos de las huellas del Monte
-  const maxStep = curY + .55;
+  else if (pointOnRoad && pointOnRoad(x, z)) gy = ROAD_Y + ty;
+  else if (inTownBox(x, z, 15) && !inRailZone(x, z)) gy = .095 + ty;
+  else gy = .04 + ty;
+  if (!rv){ const sy = senderoY(x, z); if (sy > -.03) gy = Math.max(gy, ty + sy); }   // lomos y pozos de las huellas del Monte sobre el relieve
+  const maxStep = (curY === undefined || curY === null ? gy : curY) + .55;
   const pad = .22;
   const ci = Math.floor(x / CELL), cj = Math.floor(z / CELL);
   for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++){
     const l = walkHash.get(hk(i, j)); if (!l) continue;
     for (let k = 0; k < l.length; k++){
-      const b = l[k];
-      if (b.topY <= gy || b.topY > maxStep) continue;
+      const b = l[k], bTop = b.topY + ty;
+      if (bTop <= gy || bTop > maxStep) continue;
       if (b.obb){
         const dx = x - b.cx, dz = z - b.cz;
         const lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c;
-        if (Math.abs(lx) <= b.hx + pad && Math.abs(lz) <= b.hz + pad) gy = b.topY;
+        if (Math.abs(lx) <= b.hx + pad && Math.abs(lz) <= b.hz + pad) gy = bTop;
       } else if (x >= b.x0 - pad && x <= b.x1 + pad && z >= b.z0 - pad && z <= b.z1 + pad){
-        gy = b.topY;
+        gy = bTop;
       }
     }
   }
   return Math.max(gy, rampY(x, z));   // también se puede caminar por arriba de las rampas
 }
+pos.y = groundY(pos.x, pos.z);
 
 function collide(){
   pushOut(pos, .35);
@@ -1435,15 +1474,15 @@ function insideCol(x, z){
 }
 function pushOut(pos, r, H = hash){
   let hit = false;
-  const py = pos.y || 0;
+  const py = pos.y || 0, ty = ruralReliefY(pos.x, pos.z);
   for (let iter = 0; iter < 3; iter++){
     const ci = Math.floor(pos.x / CELL), cj = Math.floor(pos.z / CELL);
     for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++){
       const l = H.get(hk(i, j)); if (!l) continue;
       for (const b of l){
         // Si el jugador está volando o saltando por encima de la altura real de esta caja, no se traba en el aire
-        if (py >= (b.maxY || 7.5)) continue;
-        if (b.minY !== undefined && py + 1.5 < b.minY) continue;   // por debajo (ej.: nadando abajo del puente de fierro)
+        if (py >= (b.maxY || 7.5) + ty) continue;
+        if (b.minY !== undefined && py + 1.5 < b.minY + ty) continue;   // por debajo (ej.: nadando abajo del puente de fierro)
         if (b.obb){
           // Resolver en espacio local de la caja orientada (OBB 2D)
           const dx = pos.x - b.cx, dz = pos.z - b.cz;
@@ -1942,7 +1981,7 @@ function update(dt){
     hHpEl.style.background = heli.hp > 55 ? '#4cc94c' : heli.hp > 25 ? '#e8b923' : '#e0453a';
   } else if (ridingHeli){
     hSpdEl.textContent = Math.round(Math.abs(ridePeer.speed) * 3.6);
-    hAltEl.textContent = Math.round(Math.max(0, ridePeer.pos.y));
+    hAltEl.textContent = Math.round(Math.max(0, ridePeer.pos.y - ruralReliefY(ridePeer.pos.x, ridePeer.pos.z)));
     hRpmEl.style.width = (Math.min(1, Math.max(0, ridePeer.rpm)) * 100).toFixed(1) + '%';
     hRpmEl.style.background = ridePeer.rpm > .7 ? '#38bdf8' : '#f2c21b';
     hHpEl.style.width = '100%'; hHpEl.style.background = '#4cc94c';
@@ -1982,14 +2021,14 @@ function update(dt){
     { let inn = null; for (const f of (ctx.interiors || [])){ const inside = !inn && f.test(pos.x, pos.z); if (inside) inn = f; if (f._in !== inside){ f._in = inside; f.setInside(inside); } } if (inn) cd = Math.min(cd, inn.cam); }
     for (let d = 1.5; d <= cd; d += .5){
       const x = tgt.x + dir.x * d, y = tgt.y + dir.y * d, z = tgt.z + dir.z * d;
-      if (!(ADMIN.on && ADMIN.noclip) && y < 7 && insideCol(x, z)){ cd = Math.max(1.2, d - .7); break; }
+      if (!(ADMIN.on && ADMIN.noclip) && y < 7 + ruralReliefY(x, z) && insideCol(x, z)){ cd = Math.max(1.2, d - .7); break; }
     }
     camDist += (cd - camDist) * (cd < camDist ? 1 : 1 - Math.exp(-4 * dt));
     camera.position.copy(tgt).addScaledVector(dir, camDist);
     if (camSide > .005) camera.position.add(new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)).multiplyScalar(camSide));   // a la derecha: el personaje queda a la izquierda de la mira
     // mirar para arriba: si la cámara toca el piso se queda ahí, pero sigue girando hacia arriba (no se traba mirando al personaje)
     const gy = groundY(camera.position.x, camera.position.z, camera.position.y + 1) + .35;
-    { const rvC = riverAt(camera.position.x, camera.position.z); const minY = rvC ? Math.max(gy, rvC.water + .3) : Math.max(.4, gy); if (camera.position.y < minY) camera.position.y = minY; }   // en el arroyo la cámara baja por la barranca pero no se mete abajo del agua
+    { const rvC = riverAt(camera.position.x, camera.position.z), baseY = ROAD_Y + ruralReliefY(camera.position.x, camera.position.z); const minY = rvC ? Math.max(gy, rvC.water + .3) : Math.max(baseY + .38, gy); if (camera.position.y < minY) camera.position.y = minY; }   // en el arroyo la cámara baja por la barranca pero no se mete abajo del agua
     if (isInsideComuna() && camera.position.y > 4.25) camera.position.y = 4.25;
     if (camShake > .01){ const k = camShake * .22; camera.position.x += (Math.random() - .5) * k; camera.position.y += (Math.random() - .5) * k; camera.position.z += (Math.random() - .5) * k; }   // sacudón de cordones, choques y caídas
     camera.lookAt(camera.position.x - dir.x * 30, camera.position.y - dir.y * 30, camera.position.z - dir.z * 30);
@@ -2035,7 +2074,8 @@ function toggleComuna(){
     return true;
   }
   if (nearComunaIn()){
-    pos.set(COMUNA_DOOR_OUT[0], 0, COMUNA_DOOR_OUT[1] + 1.5); vel.set(0, 0);
+    const ox = COMUNA_DOOR_OUT[0], oz = COMUNA_DOOR_OUT[1] + 1.5;
+    pos.set(ox, groundY(ox, oz), oz); vel.set(0, 0);
     facing = 0; yaw = Math.PI; pitch = .32; dist = 6; camDist = 6;
     streetT = 0;
     return true;
@@ -2236,6 +2276,7 @@ function toggleComuna(){
 
   // Indicador visual de puerta interactiva en el exterior de la Comuna
   const extG = group(COMUNA_DOOR_OUT[0], COMUNA_DOOR_OUT[1]);
+  extG.position.y = ruralReliefY(COMUNA_DOOR_OUT[0], COMUNA_DOOR_OUT[1]);
   bx(extG, 0, .06, .35, 1.8, .03, 1.0, '#1d4f8c');                  // felpudo azul exterior
 }
 const MAPROT = Math.atan2(0.667, 0.745);   // giro de la foto
@@ -2506,7 +2547,7 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
         if (driving && cur && cur.key !== key){ driving = false; car.turbo = false; for (const f of CAR.flames) f.visible = false; }
         const sx = mount ? pos.x : pos.x + Math.sin(facing) * 6;
         const sz = mount ? pos.z : pos.z + Math.cos(facing) * 6;
-        const y0 = Math.max(ROAD_Y, groundY(sx, sz, pos.y));
+        const y0 = Math.max(ROAD_Y + ruralReliefY(sx, sz), groundY(sx, sz, pos.y));
         const c = getOrSpawnCar(key, sx, sz, facing);
         placeCar(sx, y0, sz, facing, c);
         audio.playSpawn();
@@ -2528,13 +2569,13 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
         audio.playSpawn();
         const cx2 = chassis ? chassis.position.x : null, cz2 = chassis ? chassis.position.z : null;
         if (mount) {
-          const y0 = Math.max(ROAD_Y, pos.y);
-          placeHeli(pos.x, y0, pos.z, facing, y0 > 1.5 ? .92 : .72);
+          const gyH = ROAD_Y + ruralReliefY(pos.x, pos.z), y0 = Math.max(gyH, pos.y);
+          placeHeli(pos.x, y0, pos.z, facing, (y0 - gyH) > 1.5 ? .92 : .72);
           streamStatics(pos.x, pos.z, true, cx2, cz2);
           flying = true; P.g.visible = false; dist = Math.max(dist, 13.5); yaw = facing + Math.PI;
         } else {
           const sx = pos.x + Math.sin(facing) * 8.5, sz = pos.z + Math.cos(facing) * 8.5;
-          placeHeli(sx, Math.max(ROAD_Y, groundY(sx, sz, pos.y)), sz, facing, .35);
+          placeHeli(sx, Math.max(ROAD_Y + ruralReliefY(sx, sz), groundY(sx, sz, pos.y)), sz, facing, .35);
           streamStatics(sx, sz, true, cx2, cz2);
         }
       },
@@ -2596,9 +2637,10 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
   const fillTp = () => { $('adTp').innerHTML = places().map((p, i) => `<option value="${i}">${p[0]}</option>`).join(''); };
   const teleport = (x, z) => {
     if (riding) exitPassenger();
-    if (flying) { placeHeli(x, Math.max(pos.y, ROAD_Y + 2), z, heli.h, heli.rpm); streamStatics(x, z, true, chassis ? chassis.position.x : null, chassis ? chassis.position.z : null); }
-    else if (driving && cur) placeCar(x, 0, z, car.h);
-    else { pos.set(x, ADMIN.fly ? Math.max(pos.y, 0) : 0, z); vel.set(0, 0); }
+    const gy = groundY(x, z);
+    if (flying) { placeHeli(x, Math.max(pos.y, gy + 2), z, heli.h, heli.rpm); streamStatics(x, z, true, chassis ? chassis.position.x : null, chassis ? chassis.position.z : null); }
+    else if (driving && cur) placeCar(x, Math.max(ROAD_Y + ruralReliefY(x, z), gy), z, car.h);
+    else { pos.set(x, ADMIN.fly ? Math.max(pos.y, gy) : gy, z); vel.set(0, 0); }
   };
   // ---- Contraseña para abrir el panel (para que en el multijugador no lo use cualquiera) ----
   // Se guarda solo el SHA-256 de la clave; una vez que acertás queda desbloqueado mientras no cierres la pestaña.
@@ -2640,7 +2682,7 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
     if (!ADMIN.on && !adminOk){ if (!passOpen) openPass(); return; }
     ADMIN.on = !ADMIN.on; el.style.display = ADMIN.on ? 'flex' : 'none';
     if (ADMIN.on){ fillTp(); sync(); if (document.pointerLockElement) skipPause = true; document.exitPointerLock?.(); }   // soltar el mouse para el panel sin abrir la pausa
-    else { closeVehMenu(); if (!flying && !driving && !riding){ pos.y = 0; vy = 0; } }
+    else { closeVehMenu(); if (!flying && !driving && !riding){ pos.y = groundY(pos.x, pos.z); vy = 0; } }
   };
   $('adFly').onchange = e => { ADMIN.fly = e.target.checked; if (!ADMIN.fly) vy = 0; };
   $('adClip').onchange = e => { ADMIN.noclip = e.target.checked; };
@@ -2662,8 +2704,9 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
         for (const b of l){
           if (seen.has(b)) continue; seen.add(b);
           const m = new THREE.Mesh(colBoxGeo, mat);
-          if (b.obb){ m.position.set(b.cx, h / 2, b.cz); m.scale.set(b.hx * 2, h, b.hz * 2); m.rotation.y = Math.atan2(b.s, b.c); }
-          else { m.position.set((b.x0 + b.x1) / 2, h / 2, (b.z0 + b.z1) / 2); m.scale.set(Math.max(.08, b.x1 - b.x0), h, Math.max(.08, b.z1 - b.z0)); }
+          const cx = b.obb ? b.cx : (b.x0 + b.x1) / 2, cz = b.obb ? b.cz : (b.z0 + b.z1) / 2, ty = ruralReliefY(cx, cz);
+          if (b.obb){ m.position.set(cx, h / 2 + ty, cz); m.scale.set(b.hx * 2, h, b.hz * 2); m.rotation.y = Math.atan2(b.s, b.c); }
+          else { m.position.set(cx, h / 2 + ty, cz); m.scale.set(Math.max(.08, b.x1 - b.x0), h, Math.max(.08, b.z1 - b.z0)); }
           colGroup.add(m);
         }
       }
@@ -3018,8 +3061,8 @@ function cineFrame(dt){
   if (!cineFading && cineT > CINE_D - .75){ cineFading = true; fadeEl.style.opacity = 1; }
   if (cineT > CINE_D){ cineT = 0; cineFading = false; cineI = (cineI + 1) % CINE.length; cineCaption(); fadeEl.style.opacity = 0; }
   const s = CINE[cineI], u = cineT / CINE_D, e = u * u * (3 - 2 * u) * .6 + u * .4, C = s.path(e);
-  camera.position.set(C[0], C[1], C[2]);
-  camera.lookAt(s.T[0], s.T[1], s.T[2]);
+  camera.position.set(C[0], C[1] + ruralReliefY(C[0], C[2]), C[2]);
+  camera.lookAt(s.T[0], s.T[1] + ruralReliefY(s.T[0], s.T[2]), s.T[2]);
   updateSun(s.T[0], s.T[2]);
 }
 const tabRosterEl = document.getElementById('tabRoster');
@@ -3242,10 +3285,10 @@ function takeCarAt(key, x, z, h){
     if (other === c) continue;
     if (Math.hypot(other.state.x - x, other.state.z - z) < 18){
       const b = SHELL_BAYS.find(q => q.key === other.key);
-      if (b){ placeCar(b.x, ROAD_Y, b.z, b.h, other); other.state.flip = 0; }
+      if (b){ placeCar(b.x, ROAD_Y + ruralReliefY(b.x, b.z), b.z, b.h, other); other.state.flip = 0; }
     }
   }
-  placeCar(x, Math.max(ROAD_Y, groundY(x, z, 0)), z, h, c);
+  placeCar(x, Math.max(ROAD_Y + ruralReliefY(x, z), groundY(x, z)), z, h, c);
   if (!driving) enterCar(c);
   c.state.fuel = 1;
   yaw = h + Math.PI; lastMouse = -10;
@@ -3278,7 +3321,7 @@ races = createRaces({
     setTempPaint: (c, hex) => { c.raceColor = hex || null; refreshCarPaint(c); },
     heal: (c, pct) => { c.state.hp = Math.min(100, c.state.hp + pct); if (c.state.hp > 0 && !c.state.drowned) c.state.broken = false; refreshCarPaint(c); },
     respawnCar: (c, x, z, h) => {
-      placeCar(x, ROAD_Y, z, h, c);
+      placeCar(x, ROAD_Y + ruralReliefY(x, z), z, h, c);
       if (c.state.broken){ c.state.broken = false; c.state.drowned = false; c.state.hp = Math.max(c.state.hp, 35); refreshCarPaint(c); }
       yaw = h + Math.PI; lastMouse = -10;
       mp.sendStateNow?.();
@@ -3299,7 +3342,7 @@ races = createRaces({
 pen = createPenales({
   THREE, scene, lam, mp,
   api: {
-    groundY: (x, z) => groundY(x, z, 0),
+    groundY: (x, z) => groundY(x, z),
     state: () => ({ pos, onFoot: !driving && !flying && !riding && !rag.active }),
     canAct: () => GS === 'play' && !mp.chatOpen && !paintOpen && !vehMenuOpen && !juegos?.playing && !social?.busy,
     player: () => P,
@@ -3313,7 +3356,7 @@ pen = createPenales({
       if (driving && cur){ cur.chassis.velocity.setZero(); cur.chassis.angularVelocity.setZero(); car.vx = car.vz = car.speed = 0; exitCar(); }
       P.g.visible = true;
     },
-    place: (x, z, f, y) => { pos.set(x, y ?? groundY(x, z, 0), z); facing = f; vel.set(0, 0); vy = 0; onGround = true; },
+    place: (x, z, f, y) => { pos.set(x, y ?? groundY(x, z), z); facing = f; vel.set(0, 0); vy = 0; onGround = true; },
     view: (p, d, y) => { pitch = p; dist = d; yaw = y; lastMouse = -10; },
     sfx: k => {
       if (k === 'kick') audio.playBump(.6, false);
@@ -3330,7 +3373,7 @@ pen = createPenales({
 for (const f of pen.FIELDS) mapLabels.push([f.cx, f.cz, 'Penales']);
 
 // ---------- minijuegos (mancha, escondidas, derby, fútbol con autos, carrera a pie, rescate) y la plaza social ----------
-const placeAt = (x, z, f, y) => { pos.set(x, y ?? groundY(x, z, 0), z); facing = f; vel.set(0, 0); vy = 0; onGround = true; P.g.position.copy(pos); P.g.rotation.y = facing; };
+const placeAt = (x, z, f, y) => { pos.set(x, y ?? groundY(x, z), z); facing = f; vel.set(0, 0); vy = 0; onGround = true; P.g.position.copy(pos); P.g.rotation.y = facing; };
 const gameSfx = k => {
   if (k === 'count') audio.playBeep([[0, 520]], .18);
   else if (k === 'go') audio.playBeep([[0, 1040]], .45, .16);
@@ -3346,7 +3389,7 @@ const gameSfx = k => {
 juegos = createJuegos({
   THREE, CANNON, scene, lam, world, matChassis, matGround, mp,
   api: {
-    groundY: (x, z) => groundY(x, z, 0),
+    groundY: (x, z) => groundY(x, z),
     state: () => ({ pos, onFoot: !driving && !flying && !riding && !rag.active, driving, flying, heli, car: driving ? cur : null }),
     canAct: () => GS === 'play' && !mp.chatOpen && !paintOpen && !vehMenuOpen && !races?.racing && !pen?.playing && !social?.busy,
     otherGame: () => !!(races?.racing || pen?.playing || social?.busy),
@@ -3355,7 +3398,7 @@ juegos = createJuegos({
     takeCar: takeCarAt,
     repairCar: c => repairCar(c),
     setTempPaint: (c, hex) => { c.raceColor = hex || null; refreshCarPaint(c); },
-    placeCar: (c, x, z, h) => { placeCar(x, Math.max(ROAD_Y, groundY(x, z, 0)), z, h, c); c.state.flip = 0; if (c === cur){ yaw = h + Math.PI; lastMouse = -10; } mp.sendStateNow?.(); },
+    placeCar: (c, x, z, h) => { placeCar(x, Math.max(ROAD_Y + ruralReliefY(x, z), groundY(x, z)), z, h, c); c.state.flip = 0; if (c === cur){ yaw = h + Math.PI; lastMouse = -10; } mp.sendStateNow?.(); },
     setFoot: (mult, lock) => { footMult = mult; footLock = !!lock; },
     setDmg: m => { dmgMult = m; },
     setLock: v => { raceLock = !!v; },
@@ -3375,7 +3418,7 @@ juegos = createJuegos({
     },
     startHeli: (x, z, h) => {
       toFootNow(); repairHeli();
-      placeHeli(x, Math.max(ROAD_Y, groundY(x, z, 0)), z, h, .35);
+      placeHeli(x, Math.max(ROAD_Y + ruralReliefY(x, z), groundY(x, z)), z, h, .35);
       streamStatics(x, z, true, chassis ? chassis.position.x : null, chassis ? chassis.position.z : null);
       flying = true; P.g.visible = false; dist = Math.max(dist, 13.5); yaw = h + Math.PI; lastMouse = -10;
       mp.sendStateNow?.();

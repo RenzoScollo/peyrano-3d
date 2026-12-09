@@ -101,7 +101,7 @@ export function createLlorona({ THREE, scene, enMonte, hondo, libre, groundY, on
   // aPie: caminando (no en vehículo, volando ni desmayado)
   function update(dt, pl, hora, aPie){
     t += dt; animarGrito(dt);
-    const activa = horaLlorona(hora) && aPie && enMonte(pl.x, pl.z) && pl.y < 12;
+    const activa = horaLlorona(hora) && aPie && enMonte(pl.x, pl.z) && (pl.y - groundY(pl.x, pl.z)) < 12;
     if (!st.on){
       if (!activa){ if (!horaLlorona(hora)) espera = Math.min(espera, 5); return; }
       preparar();

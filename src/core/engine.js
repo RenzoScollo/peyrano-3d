@@ -201,7 +201,7 @@ const _sunC = new THREE.Vector3(), _sunT = new THREE.Vector3();
 function updateSun(cx, cz){
   const sc = sun.shadow.camera;
   const texel = (sc.right - sc.left) / Math.max(1, sun.shadow.mapSize.x);
-  _sunC.set(cx, 0, cz);
+  _sunC.set(cx, ruralReliefY(cx, cz), cz);
   const u = Math.round(_sunC.dot(SUN_U) / texel) * texel;
   const v = Math.round(_sunC.dot(SUN_V) / texel) * texel;
   const w = Math.round(_sunC.dot(SUN_L) / texel) * texel;
@@ -320,7 +320,7 @@ class Flat {
     for (const [i, n] of nrmL) nrm.set(n, i);
     g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
     const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }));
-    m.receiveShadow = true; m.renderOrder = -9; return m;   // el piso se dibuja antes que la tapa del cauce del arroyo (world/arroyo.js)
+    m.receiveShadow = true; m.renderOrder = -9; m.userData.noRelief = true; return m;   // el piso se dibuja antes que la tapa del cauce del arroyo (world/arroyo.js)
   }
 }
 const flat = new Flat();
@@ -501,7 +501,7 @@ const roadLayer = new RoadLayer();
 // Instancias (casas, árboles, etc.)
 class Inst {
   constructor(geo, mat){ this.geo = geo; this.mat = mat; this.list = []; }
-  add(x, y, z, sx, sy, sz, ry, color){ this.list.push([x,y,z,sx,sy,sz,ry,color]); }
+  add(x, y, z, sx, sy, sz, ry, color, rx = 0, rz = 0){ this.list.push([x,y,z,sx,sy,sz,ry,color,rx,rz]); }
   // Se arma una malla instanciada por zona de `tile` m (si hay muchas copias): así la cámara y las sombras solo dibujan
   // las zonas que ven, en vez de los miles de árboles / casas de todo el mapa cada vez.
   build(cast = true, tile = 200, min = 150, recv = true){
@@ -524,15 +524,22 @@ class Inst {
       }
     }
     const d = new THREE.Object3D(), c = new THREE.Color(), out = [];
+    d.rotation.order = 'YXZ';
+    const isWall = this === walls;
     for (const list of groups.values()){
       const m = new THREE.InstancedMesh(this.geo, this.mat, Math.max(list.length, 1));
       m.count = list.length;
       list.forEach((e, i) => {
-        d.position.set(e[0], e[1], e[2]); d.scale.set(e[3], e[4], e[5]); d.rotation.set(0, e[6], 0); d.updateMatrix();
+        const ty = (e[0] > 7000 && e[2] > 7000) ? 0 : ruralReliefY(e[0], e[2]);
+        const skirt = (isWall && e[1] <= .05) ? .45 : 0;
+        d.position.set(e[0], e[1] + ty - skirt, e[2]);
+        d.scale.set(e[3], e[4] + skirt, e[5]);
+        d.rotation.set(e[8] || 0, e[6], e[9] || 0);
+        d.updateMatrix();
         m.setMatrixAt(i, d.matrix); m.setColorAt(i, c.set(e[7]));
       });
       if (list.length) m.computeBoundingSphere();   // esfera de la zona (para descartar lo que no se ve)
-      m.castShadow = cast; m.receiveShadow = recv; scene.add(m); out.push(m);
+      m.castShadow = cast; m.receiveShadow = recv; m.userData.noRelief = true; scene.add(m); out.push(m);
     }
     this.meshes = out;
     return out[0];
@@ -1132,7 +1139,7 @@ function addTree(x, z, s, check, cols, tcol, y0){
     if (!regionRect(x - 1, z - 1, x + 1, z + 1, 13)) return;
     if (overlap(x - 1.6, z - 1.6, x + 1.6, z + 1.6) || inPlaza(x - 1, z - 1, x + 1, z + 1) || (inYard(x, z) && rnd() < .85)) return;
   }
-  const by = y0 !== undefined ? y0 : ruralReliefY(x, z);
+  const by = y0 !== undefined ? y0 : 0;
   const th = 2.4 * s;
   trunks.add(x, by, z, .45 * s, th, .45 * s, 0, tcol || '#5b4330');
   const cr = 2.4 * s * R(.85, 1.15);

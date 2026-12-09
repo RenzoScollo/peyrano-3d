@@ -2,6 +2,7 @@
 // Todos arrancan igual: un círculo de color en el piso → parado adentro (a pie) apretás E y juegan todos los que estén en el círculo.
 // Red: el que empieza es el anfitrión (decide el final y, si se va, lo reemplaza el primero de la lista); los demás avisan lo suyo
 // (tocar, encontrar, quedar afuera, pasar un control). Los que no juegan igual reciben el inicio y el final (para el cartel de la plaza).
+import { ruralReliefY } from '../world/terrain.js';
 
 const fmtT = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const fmtMs = ms => { const t = Math.max(0, ms) / 1000, m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s < 10 ? '0' : ''}${s.toFixed(2)}`; };
@@ -338,7 +339,7 @@ export function createJuegos(env) {
   function showTires(on){
     if (on && !tires){
       const n = Math.round(DERBY_R * 2 * Math.PI / 2.2), geo = new THREE.TorusGeometry(.42, .2, 6, 12).rotateX(Math.PI / 2), m = new THREE.InstancedMesh(geo, lam({ color: '#1c1c1c' }), n * 2), o = new THREE.Object3D();
-      for (let i = 0; i < n; i++) for (let k = 0; k < 2; k++){ const a = i / n * Math.PI * 2; o.position.set(DERBY_C[0] + Math.cos(a) * (DERBY_R + 2), .2 + k * .4, DERBY_C[1] + Math.sin(a) * (DERBY_R + 2)); o.updateMatrix(); m.setMatrixAt(i * 2 + k, o.matrix); }
+      for (let i = 0; i < n; i++) for (let k = 0; k < 2; k++){ const a = i / n * Math.PI * 2, tx = DERBY_C[0] + Math.cos(a) * (DERBY_R + 2), tz = DERBY_C[1] + Math.sin(a) * (DERBY_R + 2); o.position.set(tx, ruralReliefY(tx, tz) + .2 + k * .4, tz); o.updateMatrix(); m.setMatrixAt(i * 2 + k, o.matrix); }
       m.castShadow = true; scene.add(m); tires = m;
     } else if (!on && tires){ scene.remove(tires); tires = null; }
   }
@@ -480,30 +481,34 @@ export function createJuegos(env) {
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(BR, 28, 18), lam({ map: ballTex })); mesh.castShadow = true; scene.add(mesh);
     const goals = new THREE.Group(), white = lam({ color: '#ffffff' }), net = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .22, side: THREE.DoubleSide, depthWrite: false });
     for (const [x, s, col] of [[FX0, -1, '#e0453a'], [FX1, 1, '#3d8bfd']]){
-      for (const z of [FZC - GW, FZC + GW]){ const p = new THREE.Mesh(new THREE.CylinderGeometry(.18, .18, GH, 10), white); p.position.set(x, GH / 2, z); goals.add(p); }
-      const cb = new THREE.Mesh(new THREE.CylinderGeometry(.18, .18, GW * 2, 10).rotateX(Math.PI / 2), white); cb.position.set(x, GH, FZC); goals.add(cb);
-      const back = new THREE.Mesh(new THREE.PlaneGeometry(GW * 2, GH).rotateY(Math.PI / 2), net); back.position.set(x + s * GD, GH / 2, FZC); goals.add(back);
-      const top = new THREE.Mesh(new THREE.PlaneGeometry(GD, GW * 2).rotateX(Math.PI / 2), net); top.position.set(x + s * GD / 2, GH, FZC); goals.add(top);
-      for (const z of [FZC - GW, FZC + GW]){ const sd = new THREE.Mesh(new THREE.PlaneGeometry(GD, GH), net); sd.position.set(x + s * GD / 2, GH / 2, z); goals.add(sd); }
-      const band = new THREE.Mesh(new THREE.BoxGeometry(.3, .3, GW * 2), lam({ color: col })); band.position.set(x, GH + .3, FZC); goals.add(band);
+      const gy = ruralReliefY(x, FZC);
+      for (const z of [FZC - GW, FZC + GW]){ const p = new THREE.Mesh(new THREE.CylinderGeometry(.18, .18, GH, 10), white); p.position.set(x, gy + GH / 2, z); goals.add(p); }
+      const cb = new THREE.Mesh(new THREE.CylinderGeometry(.18, .18, GW * 2, 10).rotateX(Math.PI / 2), white); cb.position.set(x, gy + GH, FZC); goals.add(cb);
+      const back = new THREE.Mesh(new THREE.PlaneGeometry(GW * 2, GH).rotateY(Math.PI / 2), net); back.position.set(x + s * GD, gy + GH / 2, FZC); goals.add(back);
+      const top = new THREE.Mesh(new THREE.PlaneGeometry(GD, GW * 2).rotateX(Math.PI / 2), net); top.position.set(x + s * GD / 2, gy + GH, FZC); goals.add(top);
+      for (const z of [FZC - GW, FZC + GW]){ const sd = new THREE.Mesh(new THREE.PlaneGeometry(GD, GH), net); sd.position.set(x + s * GD / 2, gy + GH / 2, z); goals.add(sd); }
+      const band = new THREE.Mesh(new THREE.BoxGeometry(.3, .3, GW * 2), lam({ color: col })); band.position.set(x, gy + GH + .3, FZC); goals.add(band);
     }
     scene.add(goals);
-    fut = { b: { p: new THREE.Vector3((FX0 + FX1) / 2, 4, FZC), v: new THREE.Vector3() }, mesh, goals, sendT: 0, hold: 0, kickCd: 0, tgt: null };
+    const fcy = ruralReliefY((FX0 + FX1) / 2, FZC);
+    fut = { b: { p: new THREE.Vector3((FX0 + FX1) / 2, fcy + 4, FZC), v: new THREE.Vector3() }, mesh, goals, sendT: 0, hold: 0, kickCd: 0, tgt: null };
     api.setRivaGoals(false);
   }
   function futClear(){ if (!fut) return; scene.remove(fut.mesh); scene.remove(fut.goals); fut = null; api.setRivaGoals(true); }
-  const ballReset = () => { if (!fut) return; fut.b.p.set((FX0 + FX1) / 2, 4, FZC); fut.b.v.set(0, 0, 0); };
+  const ballReset = () => { if (!fut) return; fut.b.p.set((FX0 + FX1) / 2, ruralReliefY((FX0 + FX1) / 2, FZC) + 4, FZC); fut.b.v.set(0, 0, 0); };
   // física de la pelota de playa: liviana, cae despacio, rebota mucho y frena con el aire
   function ballStep(dt){
     const { p, v } = fut.b;
     v.y -= 8 * dt;
     const air = Math.exp(-.85 * dt); v.x *= air; v.z *= air;
     p.addScaledVector(v, dt);
-    if (p.y < BGY + BR){ p.y = BGY + BR; if (v.y < 0) v.y = -v.y * .4; if (Math.abs(v.y) < 1.3) v.y = 0; const roll = Math.exp(-.9 * dt); v.x *= roll; v.z *= roll; }
+    const floorY = BGY + ruralReliefY(p.x, p.z);
+    if (p.y < floorY + BR){ p.y = floorY + BR; if (v.y < 0) v.y = -v.y * .4; if (Math.abs(v.y) < 1.3) v.y = 0; const roll = Math.exp(-.9 * dt); v.x *= roll; v.z *= roll; }
     if (p.z < FZ0 + BR){ p.z = FZ0 + BR; v.z = Math.abs(v.z) * .6; }
     if (p.z > FZ1 - BR){ p.z = FZ1 - BR; v.z = -Math.abs(v.z) * .6; }
     for (const [x, s] of [[FX0, -1], [FX1, 1]]){
-      const mouth = Math.abs(p.z - FZC) < GW - BR * .6 && p.y < GH;
+      const gTop = ruralReliefY(x, FZC) + GH;
+      const mouth = Math.abs(p.z - FZC) < GW - BR * .6 && p.y < gTop;
       const past = s < 0 ? p.x < x + BR : p.x > x - BR;
       if (!past) continue;
       if (!mouth && (s < 0 ? p.x > x - BR : p.x < x + BR)){ p.x = x - s * BR; v.x = -s * Math.abs(v.x) * .78; continue; }   // pega en la línea de fondo / palo
@@ -511,10 +516,10 @@ export function createJuegos(env) {
       const xb = x + s * (GD - BR); if (s < 0 ? p.x < xb : p.x > xb){ p.x = xb; v.x = -s * Math.abs(v.x) * .25; }
       if (s < 0 ? p.x < x : p.x > x){
         if (p.z < FZC - GW + BR){ p.z = FZC - GW + BR; v.z = Math.abs(v.z) * .3; } if (p.z > FZC + GW - BR){ p.z = FZC + GW - BR; v.z = -Math.abs(v.z) * .3; }
-        if (p.y > GH - BR){ p.y = GH - BR; v.y = -Math.abs(v.y) * .3; }
+        if (p.y > gTop - BR){ p.y = gTop - BR; v.y = -Math.abs(v.y) * .3; }
       }
     }
-    if (p.y > 40) v.y = Math.min(v.y, 0);
+    if (p.y > floorY + 40) v.y = Math.min(v.y, 0);
   }
   // mi auto contra la pelota: abajo una caja en los ejes del auto y arriba un domo ovalado (techo redondeado), así la pelota
   // se resbala para los costados en vez de quedar picando arriba del techo. Empuje según la velocidad (el auto casi no lo siente)
@@ -577,7 +582,7 @@ export function createJuegos(env) {
     fut.hold -= dt;
     const T = fut.tgt; if (!T || fut.hold > 0) return;
     const age = Math.min(.3, (performance.now() - T.at) / 1000), k = 1 - Math.exp(-6 * dt), { p, v } = fut.b;
-    const tx = T.p[0] + T.v[0] * age, ty = Math.max(BGY + BR, T.p[1] + T.v[1] * age), tz = T.p[2] + T.v[2] * age;
+    const tx = T.p[0] + T.v[0] * age, tz = T.p[2] + T.v[2] * age, ty = Math.max(BGY + ruralReliefY(tx, tz) + BR, T.p[1] + T.v[1] * age);
     if (Math.hypot(tx - p.x, ty - p.y, tz - p.z) > 8){ p.set(tx, ty, tz); v.set(...T.v); return; }
     p.x += (tx - p.x) * k; p.y += (ty - p.y) * k; p.z += (tz - p.z) * k;
     v.x += (T.v[0] - v.x) * k; v.y += (T.v[1] - v.y) * k; v.z += (T.v[2] - v.z) * k;
@@ -612,7 +617,7 @@ export function createJuegos(env) {
         // el anfitrión manda la pelota y cuenta los goles
         if ((fut.sendT += dt) > .1){ fut.sendT = 0; G.send({ k: 'b', p: [b.p.x, b.p.y, b.p.z].map(v => +v.toFixed(2)), v: [b.v.x, b.v.y, b.v.z].map(v => +v.toFixed(2)) }); }
         if (D.goalT < 0){
-          const inMouth = Math.abs(b.p.z - FZC) < GW && b.p.y < GH;
+          const inMouth = Math.abs(b.p.z - FZC) < GW && b.p.y < ruralReliefY(b.p.x, FZC) + GH;
           if (inMouth && b.p.x < FX0 - BR) G.emit({ k: 'goal', team: 1 });
           else if (inMouth && b.p.x > FX1 + BR) G.emit({ k: 'goal', team: 0 });
         }
@@ -643,7 +648,7 @@ export function createJuegos(env) {
   function placeRing(m, k){
     if (k == null){ m.visible = false; return; }
     const a = PIE_CPS[k % PIE_CPS.length], b = PIE_CPS[(k + PIE_CPS.length - 1) % PIE_CPS.length];
-    m.visible = true; m.position.set(a[0], .1, a[1]); m.rotation.y = Math.atan2(a[0] - b[0], a[1] - b[1]);
+    m.visible = true; m.position.set(a[0], .1 + ruralReliefY(a[0], a[1]), a[1]); m.rotation.y = Math.atan2(a[0] - b[0], a[1] - b[1]);
     m.material.color.set(k === PIE_CPS.length * PIE_LAPS - 1 ? 0xffffff : (m === pieRings[0] ? 0x5ec8ff : 0xbfe8ff));
   }
   DEFS.push({
@@ -708,7 +713,7 @@ export function createJuegos(env) {
     update(G, dt){
       const D = G.d; if (D.done) return;
       const s = SPOTS[D.legs[D.i]], st = api.state(), h = st.heli, pick = D.i % 2 === 0;
-      beam.g.visible = true; beam.g.position.set(s[1], 0, s[2]); beam.m.color.set(pick ? 0xffe14a : 0x3fd16a); beam.r.material.color.set(pick ? 0xffe14a : 0x3fd16a);
+      beam.g.visible = true; beam.g.position.set(s[1], ruralReliefY(s[1], s[2]), s[2]); beam.m.color.set(pick ? 0xffe14a : 0x3fd16a); beam.r.material.color.set(pick ? 0xffe14a : 0x3fd16a);
       D.left -= dt;
       const d = Math.hypot(h.x - s[1], h.z - s[2]);
       if (st.flying && h.grounded && d < 14){ D.hold += dt; if (D.hold > 1.5){

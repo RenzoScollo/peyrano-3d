@@ -1,6 +1,7 @@
 // Carreras (SOLO en modo online): círculo brillante en el piso → HUD de la carrera (recorrido, tiempos, LISTO y color)
 // → largada en grilla → aros de control por las calles con flecha al próximo, meta a cuadros, R 3 s para volver al último aro.
 // Se sincroniza por los eventos del multijugador (mp.sendRace / onRace): cada uno corre su auto y avisa aros, llegada y abandono.
+import { ruralReliefY } from '../world/terrain.js';
 
 // ---------- ajustes de las carreras (tocar acá para cambiar cómo se sienten) ----------
 const CUENTA_S = 3;               // segundos de la cuenta regresiva de la largada
@@ -189,7 +190,7 @@ export function createRaces(env) {
   }
   const CIRCLE_R = 5.4;
   function setupCircle(r){
-    const g = new THREE.Group(); g.position.set(r.circle[0], .11, r.circle[1]);
+    const g = new THREE.Group(); g.position.set(r.circle[0], .11 + ruralReliefY(r.circle[0], r.circle[1]), r.circle[1]);
     const col = new THREE.Color(r.color);
     const ringM = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
     const ring = new THREE.Mesh(new THREE.RingGeometry(CIRCLE_R - .35, CIRCLE_R, 48).rotateX(-Math.PI / 2), ringM);
@@ -238,7 +239,8 @@ export function createRaces(env) {
   function setupChev(r){
     const g = new THREE.Group(); g.visible = false; scene.add(g); r.chevG = g;
     for (const c of r.chevrons) for (const l of c.lats){
-      const b = new THREE.Group(); b.position.set(c.x + c.rx * l, 0, c.z + c.rz * l); b.rotation.y = c.face;
+      const bx = c.x + c.rx * l, bz = c.z + c.rz * l;
+      const b = new THREE.Group(); b.position.set(bx, ruralReliefY(bx, bz), bz); b.rotation.y = c.face;
       const pl = new THREE.Mesh(chevGeo, chevMat[c.side]); pl.position.y = 1.35;
       const po = new THREE.Mesh(postGeo, postMat); po.position.y = .5;
       b.add(pl, po); g.add(b);
@@ -248,7 +250,7 @@ export function createRaces(env) {
   function showRing(slot, cp, kind){
     const r = ringPool[slot]; if (!cp){ r.g.visible = false; return; }
     const G2 = ringGeos(cp.R);
-    r.g.visible = true; r.g.position.set(cp.p[0], .02, cp.p[1]); r.g.rotation.y = Math.atan2(cp.d[0], cp.d[1]);
+    r.g.visible = true; r.g.position.set(cp.p[0], .02 + ruralReliefY(cp.p[0], cp.p[1]), cp.p[1]); r.g.rotation.y = Math.atan2(cp.d[0], cp.d[1]);
     r.fill.geometry = G2.fill;
     if (cp.finish){ r.mesh.geometry = G2.fin; r.mesh.material = finM; r.fill.material.color.set(0xffffff); }
     else { r.mesh.geometry = G2.arc; r.mesh.material = r.m; r.m.color.set(kind === 'next' ? 0x5ec8ff : 0xbfe8ff); r.fill.material.color.set(0x5ec8ff); }

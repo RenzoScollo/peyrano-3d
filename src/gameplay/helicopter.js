@@ -1,4 +1,6 @@
 // Helicóptero Comunal de Peyrano (modelo 3D Maverick/Bell 407 + física real cannon-es + controles estilo GTA)
+import { ruralReliefY } from '../world/terrain.js';
+
 export function buildHeliMesh({ THREE, lam, scene, logoTex, withLight = true }) {
   const g = new THREE.Group();
   const M = c => lam({ color: c });
@@ -128,7 +130,7 @@ export function buildHeliMesh({ THREE, lam, scene, logoTex, withLight = true }) 
 export function createHelicopter(env) {
   const {
     THREE, CANNON, lam, scene, world, matGround, matRamp, matChassis, ROAD_Y,
-    logoTex, emitSparks, emitSmoke, addCamShake, isAdminInf, onCrash, onBump, onRemoteCollide, onExplode,
+    logoTex, emitSparks, emitSmoke, addCamShake, isAdminInf, onCrash, onBump, onRemoteCollide, onExplode, onPlaceHeli,
   } = env;
 
   const HELI = buildHeliMesh({ THREE, lam, scene, logoTex, withLight: true });
@@ -149,11 +151,12 @@ export function createHelicopter(env) {
   heliBody.addShape(new CANNON.Box(new CANNON.Vec3(.86, .64, 1.80)), new CANNON.Vec3(0, .52, .15));    // cabina + turbina
   heliBody.addShape(new CANNON.Box(new CANNON.Vec3(.24, .34, 2.05)), new CANNON.Vec3(0, .32, -3.65));  // tubo de cola
   heliBody.kind = 'heli';
+  heliBody.collisionFilterMask = ~2;   // usa el Heightfield del relieve real en lugar del plano fijo a cota 0
   world.addBody(heliBody);
 
   // Estado público del helicóptero (arranca estacionado junto al playón de las rampas, listo para usar o invocar desde Admin)
   const heli = {
-    x: 92, y: ROAD_Y, z: -702, h: Math.PI,
+    x: 92, y: ROAD_Y + ruralReliefY(92, -702), z: -702, h: Math.PI,
     vx: 0, vy: 0, vz: 0, speed: 0, alt: 0,
     rpm: 0, hp: 100, broken: false, exploded: false, hitCd: 0,
     grounded: true, flip: 0, spawned: true, paintColor: '#f2f4f7',
@@ -194,7 +197,7 @@ export function createHelicopter(env) {
       new CANNON.Vec3((Math.random() - .5) * 3200, 4600, (Math.random() - .5) * 3200),
       new CANNON.Vec3((Math.random() - .5) * 1.1, -.2, (Math.random() - .5) * 1.1)
     );
-    onExplode?.(heli.x, Math.max(ROAD_Y + .6, heli.y + .9), heli.z);
+    onExplode?.(heli.x, Math.max(ROAD_Y + ruralReliefY(heli.x, heli.z) + .6, heli.y + .9), heli.z);
   }
 
   function damageHeli(d) {
@@ -210,7 +213,7 @@ export function createHelicopter(env) {
     heli.exploded = false;
     heli.flip = 0;
     HELI.bodyMat.color.copy(BODY_OK);
-    if (_hUp.y < .7) placeHeli(heli.x, Math.max(heli.y, ROAD_Y) + .4, heli.z, heli.h);
+    if (_hUp.y < .7) placeHeli(heli.x, Math.max(heli.y, ROAD_Y + ruralReliefY(heli.x, heli.z)) + .4, heli.z, heli.h);
   }
 
   function ensureHeli() {
@@ -234,12 +237,15 @@ export function createHelicopter(env) {
 
   function placeHeli(x, y, z, h, idleRpm = 0) {
     ensureHeli();
-    heliBody.position.set(x, Math.max(y, ROAD_Y) + HELI_CY + .06, z);
+    const g0 = ROAD_Y + ruralReliefY(x, z);
+    const py = Math.max(y, g0);
+    onPlaceHeli?.(x, z);
+    heliBody.position.set(x, py + HELI_CY + .06, z);
     heliBody.quaternion.setFromAxisAngle(W_UP, h);
     heliBody.velocity.setZero();
     heliBody.angularVelocity.setZero();
     heliBody.wakeUp();
-    heli.x = x; heli.y = Math.max(y, ROAD_Y); heli.z = z; heli.h = h;
+    heli.x = x; heli.y = py; heli.z = z; heli.h = h;
     heli.vx = heli.vy = heli.vz = heli.speed = 0;
     heli.flip = 0;
     if (idleRpm > 0) heli.rpm = Math.max(heli.rpm, idleRpm);
@@ -256,7 +262,8 @@ export function createHelicopter(env) {
 
     const mass = heliBody.mass;
     const mg = mass * 9.82;
-    const alt = Math.max(0, heliBody.position.y - HELI_CY - ROAD_Y);
+    const g0 = ROAD_Y + ruralReliefY(heliBody.position.x, heliBody.position.z);
+    const alt = Math.max(0, heliBody.position.y - HELI_CY - g0);
     const onGnd = alt < .38 && Math.abs(heliBody.velocity.y) < 1.2 && _hUp.y > .75;
     heli.grounded = onGnd;
 
@@ -388,7 +395,7 @@ export function createHelicopter(env) {
     }
     // Si vuelca de costado con las palas girando, las aspas rozan el suelo y puede explotar
     if (_hUp.y < .45 && heli.rpm > .35 && heli.alt < 2.2 && heli.hitCd <= 0) {
-      emitSparks(heli.x, Math.max(.3, heli.y + 1.2), heli.z, Math.random() - .5, Math.random() - .5, 8);
+      emitSparks(heli.x, Math.max(ROAD_Y + ruralReliefY(heli.x, heli.z) + .3, heli.y + 1.2), heli.z, Math.random() - .5, Math.random() - .5, 8);
       addCamShake(.6);
       onCrash?.(.85, true);
       damageHeli(28);
@@ -421,7 +428,7 @@ export function createHelicopter(env) {
     heli.x = p.x;
     heli.z = p.z;
     heli.y = p.y - HELI_CY;
-    heli.alt = Math.max(0, heli.y - ROAD_Y);
+    heli.alt = Math.max(0, heli.y - (ROAD_Y + ruralReliefY(heli.x, heli.z)));
     heli.vx = heliBody.velocity.x;
     heli.vy = heliBody.velocity.y;
     heli.vz = heliBody.velocity.z;
@@ -452,7 +459,7 @@ export function createHelicopter(env) {
     y: heli.y + .2,
   })) : [];
 
-  placeHeli(heli.x, ROAD_Y, heli.z, heli.h, 0);
+  placeHeli(heli.x, ROAD_Y + ruralReliefY(heli.x, heli.z), heli.z, heli.h, 0);
 
   return { HELI, heli, heliBody, placeHeli, despawnHeli, repairHeli, damageHeli, setHeliColor, updateHeli, nearHeli, heliCircles };
 }
