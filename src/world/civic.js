@@ -339,11 +339,12 @@ export function buildCivic(ctx) {
     // 2 ventanas con postigos crema + aire acondicionado blanco en la fachada retirada
     for (const wz of [-285.8, -281.4]) win(-81.2, 1.15, wz, 1.25, 2.15, 'W', true, '#e6dec8');
     bx(g, -81.36, 2.35, -279.6, .30, .48, .76, '#f0f0ec');                // aire acondicionado
-    // Jardín de pasto + murete crema con pilares + arbusto verde oscuro delante del cuerpo retirado
-    flat.rect(-88.5, -288.5, -81.2, -277.0, .068, '#5a8a38');
-    bx(g, -88.4, 0, -282.8, .22, .65, 11.2, '#ebe4cf');
-    for (const pz of [-288.2, -284.6, -281.0, -277.4]) bx(g, -88.4, 0, pz, .34, 1.15, .34, '#f0ead8');
-    for (const ry of [.82, 1.05]) poleIn(g, [-88.4, ry, -288.2], [-88.4, ry, -277.4], .025, '#555a60');
+    // Jardín de pasto + murete crema con pilares en línea municipal (-89.5) + arbusto verde oscuro delante del cuerpo retirado
+    flat.rect(-89.5, -288.5, -81.2, -277.0, .068, '#5a8a38');
+    bx(g, -89.5, 0, -282.8, .22, .65, 11.2, '#ebe4cf');
+    for (const pz of [-288.2, -284.6, -281.0, -277.4]) bx(g, -89.5, 0, pz, .34, 1.15, .34, '#f0ead8');
+    for (const ry of [.82, 1.05]) poleIn(g, [-89.5, ry, -288.2], [-89.5, ry, -277.4], .025, '#555a60');
+    addCol(-89.7, -288.4, -89.3, -277.2, 1.2);
     const sbJ = new THREE.Mesh(new THREE.IcosahedronGeometry(.85, 0), lam({ color: '#345e24', flatShading: true })); sbJ.position.set(-83.0, .82, -280.0); g.add(sbJ);
     // Pórtico de entrada principal adelantado (z = -277.0..-274.2, x = -86.5..-81.2) con Escudo Nacional oval celeste/blanco y puerta madera miel
     bx(g, -83.85, 3.35, -275.6, 5.3, 1.05, 2.8, '#f5f0df');               // dintel alto del pórtico
@@ -353,9 +354,9 @@ export function buildCivic(ctx) {
     bx(g, -81.30, 1.25, -275.6, .04, 1.10, 1.15, GLASS);
     cylIn(g, -86.54, 3.88, -275.6, .34, .08, '#5ea8df', Math.PI / 2);     // Escudo Nacional celeste/blanco
     cylIn(g, -86.57, 3.78, -275.6, .27, .06, '#f8f8f5', Math.PI / 2);
-    // Pasillo embaldosado de entrada saliendo al cordón amarillo
-    flat.rect(-89.8, -276.8, -81.2, -274.4, .082, '#cfc9bd');
-    for (const cz of [-276.85, -274.35]) bx(g, -89.4, 0, cz, .95, .20, .14, '#e5b822');
+    // Pasillo embaldosado de entrada saliendo hasta el cordón amarillo de Córdoba (-93.0)
+    flat.rect(-92.95, -276.8, -81.2, -274.4, .082, '#cfc9bd');
+    for (const cz of [-276.85, -274.35]) bx(g, -92.5, 0, cz, .95, .20, .14, '#e5b822');
   }
   // C) Ala Sur Principal sobre Córdoba (z = -274.2..-258.0, x = -86.4..-77.5, techo a cuatro aguas chapa galvanizada clarita, 5 ventanales con postigos abiertos)
   {
@@ -383,11 +384,11 @@ export function buildCivic(ctx) {
   wing(-77.5, -260.5, -65.5, -252.5, 4.5, 'hip', CREAM, '#c9bca0', '#75828c');
   // 7 ventanales altos sobre San Luis (desde esquina Córdoba hasta Escuela Taller) con celosías blancas
   for (let i = 0; i < 7; i++) win(-84.2 + i * 2.85, 1.15, -252.5, 1.20, 2.35, 'S', true);
-  // Murete bajo crema con pilares cuadrados y 2 caños metálicos horizontales a lo largo de San Luis (sin reja alta)
-  bx(g, -76.8, 0, -250.6, 22.8, .52, .22, '#ebe4cf');
-  for (let px = -88.0; px <= -65.6; px += 3.2) bx(g, px, 0, -250.6, .30, 1.05, .30, '#f0ead8');
-  for (const ry of [.72, .96]) poleIn(g, [-88.0, ry, -250.6], [-65.6, ry, -250.6], .028, '#4e5358');
-  addCol(-88.2, -250.8, -65.5, -250.4);
+  // Murete bajo crema con pilares cuadrados y 2 caños metálicos horizontales en línea municipal de San Luis (z = -249.8, cierra limpio con Córdoba en x = -89.5)
+  bx(g, -77.5, 0, -249.8, 24.0, .52, .22, '#ebe4cf');
+  for (let px = -89.5; px <= -65.5; px += 3.0) bx(g, px, 0, -249.8, .30, 1.05, .30, '#f0ead8');
+  for (const ry of [.72, .96]) poleIn(g, [-89.5, ry, -249.8], [-65.5, ry, -249.8], .028, '#4e5358');
+  addCol(-89.65, -250.0, -65.4, -249.6);
 
   // ---- 3) Anexo Este sobre San Luis: "ESCUELA TALLER DE EDUCACIÓN MANUAL N° 167" (x = -65.5..-55.7, z = -260.5..-250.8) — Street View 11 ----
   {
@@ -487,30 +488,31 @@ export function buildCivic(ctx) {
   flat.rect(-63.8, -268.0, -55.7, -260.5, .07, '#c8c3b8');
   plazaRects.push([-89.6, -300.0, -55.5, -250.5]);                               // sin casas ni árboles aleatorios adentro de la escuela
 
-  // ---- 6) Vereda embaldosada sobre Córdoba, murete bajo crema, baranda verde tubular de cordón, bicicleteros y lomo de burro ----
-  flat.rect(-89.5, -299.5, -86.4, -251.0, .065, '#cec8bc');              // vereda embaldosada frente a la escuela
-  // Murete bajo crema con zócalo de ladrillo y pilares a lo largo del ala sur sobre Córdoba (-274.2..-251.2)
-  bx(g, -87.4, 0, -262.7, .22, .68, 22.8, '#ebe4cf');
-  bx(g, -87.35, .68, -262.7, .26, .35, 22.8, '#a4553f');
-  for (let pz = -274.0; pz <= -251.5; pz += 3.8) bx(g, -87.4, 0, pz, .34, 1.15, .34, '#f0ead8');
+  // ---- 6) Vereda embaldosada sobre Córdoba (cordón en x = -93.0), murete en línea municipal (-89.5), baranda verde junto al cordón (-92.65) y bicicleteros ----
+  flat.rect(-92.95, -299.5, -86.4, -249.8, .065, '#cec8bc');             // vereda embaldosada completa desde el cordón de Córdoba hasta la escuela
+  // Murete bajo crema con zócalo de ladrillo y pilares en línea municipal (-89.5) a lo largo del ala sur sobre Córdoba (-274.2..-249.8)
+  bx(g, -89.5, 0, -262.0, .22, .68, 24.4, '#ebe4cf');
+  bx(g, -89.45, .68, -262.0, .26, .35, 24.4, '#a4553f');
+  for (let pz = -274.0; pz <= -249.8; pz += 3.45) bx(g, -89.5, 0, pz, .34, 1.15, .34, '#f0ead8');
+  addCol(-89.7, -274.2, -89.3, -249.8, 1.2);
+  // Baranda verde tubular pegada al cordón de Córdoba (x = -92.65), con paso abierto frente a la entrada principal
   const greenRail = (z0, z1) => {
     const n = Math.max(1, Math.round((z1 - z0) / 2.4));
-    for (let k = 0; k <= n; k++) poles.add(-89.45, 0, z0 + (z1 - z0) * k / n, .065, 1.05, .065, 0, '#2e9e4a');
-    for (const y of [.45, .95]) poleIn(g, [-89.45, y, z0], [-89.45, y, z1], .032, '#2e9e4a');
-    addCol(-89.6, z0, -89.25, z1);
+    for (let k = 0; k <= n; k++) poles.add(-92.65, 0, z0 + (z1 - z0) * k / n, .065, 1.05, .065, 0, '#2e9e4a');
+    for (const y of [.45, .95]) poleIn(g, [-92.65, y, z0], [-92.65, y, z1], .032, '#2e9e4a');
+    addCol(-92.8, z0, -92.45, z1);
   };
-  greenRail(-296.0, -277.0); greenRail(-274.2, -251.2);
-  // Bicicletas estacionadas junto a la baranda verde sobre Córdoba
+  greenRail(-296.0, -277.0); greenRail(-274.2, -250.2);
+  // Bicicletas estacionadas del lado interno de la baranda verde junto al cordón (x = -91.75)
   const BIKE = ['#2b6fd1', '#d13b2b', '#2e9a4a', '#e2b021', '#222222', '#8b5cc7', '#e86fa8'];
-  for (let z = -295; z < -252.5; z += 1.05) if ((z < -277.5 || z > -273.8) && rnd() < .52){
-    const c = pick(BIKE), x = -88.5;
+  for (let z = -295; z < -251.5; z += 1.05) if ((z < -277.5 || z > -273.8) && rnd() < .52){
+    const c = pick(BIKE), x = -91.75;
     for (const dx of [-.50, .50]) bikeWheels.add(x + dx, .34, z, 1, 1, 1, 0, '#1d1d1d');
     trims.add(x, .5, z, 1.0, .05, .05, 0, c); trims.add(x - .15, .42, z, .05, .38, .05, 0, c);
     trims.add(x - .2, .84, z, .24, .05, .1, 0, '#111111'); trims.add(x + .44, .54, z, .05, .44, .05, 0, c); trims.add(x + .44, .98, z, .05, .05, .52, 0, '#333333');
   }
-  // Lomo de burro amarillo y negro sobre calle Córdoba frente al ala norte (Street View -SbL)
-  for (let k = 0; k < 6; k++) flat.rect(-97.2 + k * 1.4, -296.2, -95.8 + k * 1.4, -295.0, ROAD_Y + .018, k % 2 ? '#1e2022' : '#f0c422');
-  for (const z of [-297.8, -289.2, -271.0, -255.0]) addTree(-89.4, z, .78, false, ['#967642', '#856638', '#a07e4a']);
+  // (el lomo de burro real de calle Córdoba ahora es físico + 3D en SPEED_BUMPS de game.js, ancho completo de calzada!)
+  for (const z of [-297.8, -289.2, -271.0, -255.0]) addTree(-92.15, z, .78, false, ['#967642', '#856638', '#a07e4a']);
   mapLabels.push([-75, -276, 'Escuela 186']);
 }
 

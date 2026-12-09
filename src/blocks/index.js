@@ -13,6 +13,7 @@ import { buildComedorFerroviario } from './comedor_ferroviario.js';
 import { buildSemilleroMaipu } from './semillero_maipu.js';
 import { buildParqueEstacion } from './parque_estacion.js';
 import { buildMonteEucaliptus } from './monte_eucaliptus.js';
+import { buildAccesoPosta } from './acceso_posta.js';
 
 export function buildAllBlocks(ctx) {
   buildNorteIriondoShell(ctx);
@@ -29,4 +30,5 @@ export function buildAllBlocks(ctx) {
   buildSemilleroMaipu(ctx);
   buildParqueEstacion(ctx);
   buildMonteEucaliptus(ctx);
+  buildAccesoPosta(ctx);
 }

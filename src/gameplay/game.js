@@ -16,7 +16,7 @@ import { createCustomizer } from './customize.js';
 import { createTouch, isTouchDevice, viewSize } from './touch.js';
 export function startGame(ctx) {
   const {
-    AB, AGUA_POLY, CELL, COMISARIA_POLY, G, MX, MZ, PLAZA_INM, PUMPS, REAL_BUILDINGS, ROAD_Y, S, SPAWN, THREE, TX0, TX1, TZ0, TZ1, W, abToLatLon, addCol, anims, balls, bikeWheels, boxIn, bx, camera, canvas, carHash, crowns, cylIn, darks, flat, group, hash, hk, inPlaza, inRailZone, inTownBox, lam, ledHeads, makeCar, mapFields, mapLabels, mapRects, mapRoads, mapStreetNames, palmCrowns, palmTrunks, eucTrunks, eucCrowns, eucLogs, tallGrass, cacti, tunaCacti, pointOnRoad, poleIn, poles, renderer, roadLayer, roofs, scene, segs, signIn, sleepers, streetAt, sun, trims, trunks, updateSun, walkHash, walls
+    AB, AGUA_POLY, CELL, COMISARIA_POLY, G, MX, MZ, PLAZA_INM, PUMPS, REAL_BUILDINGS, ROAD_Y, S, SPAWN, THREE, TX0, TX1, TZ0, TZ1, W, abToLatLon, addCol, anims, balls, bikeWheels, boxIn, bx, camera, canvas, carHash, crowns, cylIn, darks, flat, group, hash, hk, inPlaza, inRailZone, inTownBox, lam, ledHeads, makeCar, mapFields, mapLabels, mapRects, mapRoads, mapStreetNames, palmCrowns, palmTrunks, eucTrunks, eucCrowns, eucLogs, pineCrowns, tallGrass, cacti, tunaCacti, pointOnRoad, poleIn, poles, renderer, roadLayer, roofs, scene, segs, signIn, sleepers, streetAt, sun, trims, trunks, updateSun, walkHash, walls
   } = ctx;
 
 const audio = createAudioEngine();
@@ -29,6 +29,7 @@ scene.add(flat.build());
 eucTrunks.build(true, 160, 24);
 eucCrowns.build(true, 160, 24);
 eucLogs.build(false, 160, 12);
+pineCrowns.build(true, 160, 20);
 cacti.build(true, 160, 12);
 tunaCacti.build(false, 160, 12);
 tallGrass.build(false, 160, 32);
@@ -408,9 +409,11 @@ const RAMPS = [
   { x: -118, z: 668, ry: Math.PI / 2, L: 8, T: .8, B: 6, W: 6, S: 4, H: 2.0, tierra: true },
   { x: -70, z: 668, ry: Math.PI / 2, L: 9, T: 1, B: 9, W: 6, S: 4, H: 2.6, tierra: true },
 ];
-// Lomos de burro suaves (físicos + visuales sobre asfalto)
+// Lomos de burro suaves (físicos + visuales sobre asfalto, ancho completo de calzada)
 const SPEED_BUMPS = [
-  { x: -.35, z: -644.9, ry: Math.PI, L: .95, T: .3, B: .95, W: 7.4, S: .3, H: .13 } // lomo de burro a la altura del poste de luz más cercano a Iriondo (-4.8, -646)
+  { x: -.35, z: -644.9, ry: Math.PI, L: .95, T: .3, B: .95, W: 7.4, S: .3, H: .13 },    // Acceso a Peyrano junto a Iriondo (-4.8, -646)
+  { x: -97.5, z: -294.5, ry: Math.PI, L: .95, T: .4, B: .95, W: 8.4, S: .3, H: .13 },   // Córdoba frente a Escuela N° 186 (de cordón a cordón)
+  { x: 97.5, z: -300.4, ry: Math.PI, L: .95, T: .4, B: .95, W: 8.4, S: .3, H: .13 },    // Entre Ríos frente al Agua Potable (Entre Ríos 978)
 ];
 const rampLocal = (r, x, z) => { const dx = x - r.x, dz = z - r.z, s = Math.sin(r.ry), c = Math.cos(r.ry); return [dx * s + dz * c, dx * c - dz * s]; };
 function rampH(r, u, v){
@@ -454,10 +457,18 @@ for (const r of SPEED_BUMPS){
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.computeVertexNormals();
   const m = new THREE.Mesh(geo, lam({ vertexColors: true, flatShading: true, side: THREE.DoubleSide })); m.receiveShadow = true;
   const g = group(r.x, r.z, r.ry); m.position.y = ROAD_Y; g.add(m);
-  // franjas amarillas y negras pintadas sobre el lomo de burro
-  const stripes = 12, sw = r.W / stripes;
+  // franjas amarillas y negras pintadas sobre toda la cresta y rampas del lomo de burro
+  const stripes = 10, sw = r.W / stripes;
+  const angUp = Math.atan2(r.H, r.L), lenUp = Math.hypot(r.L, r.H);
+  const angDn = Math.atan2(r.H, r.B), lenDn = Math.hypot(r.B, r.H);
   for (let k = 0; k < stripes; k++){
-    if (k % 2 === 0) bx(g, -w + (k + .5) * sw, ROAD_Y + r.H + .004, r.L + r.T / 2, sw * .82, .012, r.T, '#e5b822');
+    if (k % 2 !== 0) continue;
+    const sx = -w + (k + .5) * sw;
+    bx(g, sx, ROAD_Y + r.H + .004, r.L + r.T / 2, sw * .86, .012, r.T + .04, '#f0c422');
+    const up = new THREE.Mesh(new THREE.BoxGeometry(sw * .86, .010, lenUp * .85), lam({ color: 0xf0c422 }));
+    up.position.set(sx, ROAD_Y + r.H * .54 + .004, r.L * .54); up.rotation.x = -angUp; g.add(up);
+    const dn = new THREE.Mesh(new THREE.BoxGeometry(sw * .86, .010, lenDn * .85), lam({ color: 0xf0c422 }));
+    dn.position.set(sx, ROAD_Y + r.H * .54 + .004, r.L + r.T + r.B * .46); dn.rotation.x = angDn; g.add(dn);
   }
 }
 mapLabels.push([118, -718, 'Rampas']);
@@ -2272,7 +2283,7 @@ addEventListener('keydown', e => {
   else { const d = /^Digit([1-4])$/.exec(e.code); if (d) races.editor.setCar(+d[1] - 1); }
 });
 const BIG_MAIN_STREETS = new Set(['Av. Centenario', 'Bv. Lavalle', 'Bv. Independencia', 'Bv. Gálvez', 'Bv. Ferrocarril', 'Chacabuco', 'Acceso a Peyrano']);
-const BIG_MAIN_PLACES = new Set(['Plaza Colón', 'Estación', 'Polideportivo', 'Club Rivadavia', 'Cementerio', 'Shell', 'Monte de Eucaliptus', 'Arroyo del Medio']);
+const BIG_MAIN_PLACES = new Set(['Plaza Colón', 'Estación', 'Polideportivo', 'Club Rivadavia', 'Cementerio', 'Shell', 'Monte de Eucaliptus', 'Arroyo del Medio', 'Virgen de Luján', 'La Posta']);
 function drawBig(){
   const s = Math.floor(Math.min(innerWidth, innerHeight) * .9);
   if (big.width !== s){ big.width = big.height = s; }

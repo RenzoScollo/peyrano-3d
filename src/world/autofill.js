@@ -789,23 +789,45 @@ for (const [x, z, s] of ruralTreeSpots) if (!nearRuralRoad(x, z) && !inRiver(x, 
       }
       let bayIdx = 0;
       const idOff = side < 0 ? 90001 : 95001;
+      // En el lado SE (side === 1) dejar dos pasos limpios: la Virgen de Luján (-1308..-1294) y el camino de tierra a La Posta (-1336..-1319)
+      const accGap = (x, z) => side > 0 && ((z > -1308 && z < -1294) || (z > -1336 && z < -1319));
       for (let i = 0; i < pts.length - 1; i++) {
         const [ax, az] = pts[i], [bx2, bz2] = pts[i + 1];
         const dx = bx2 - ax, dz = bz2 - az, L = Math.hypot(dx, dz);
         if (L < 2) continue;
         const ux = dx / L, uz = dz / L, ry = Math.atan2(-dz, dx);
-        addColOBB((ax + bx2) / 2, (az + bz2) / 2, L / 2, .16, ry, 1.35);
+        let runStart = -1;
+        const closeAccRun = endU => {
+          if (runStart < 0) return;
+          const rLen = endU - runStart;
+          if (rLen >= 2) {
+            const sx0 = ax + ux * runStart, sz0 = az + uz * runStart;
+            const ex0 = ax + ux * endU, ez0 = az + uz * endU;
+            addColOBB((sx0 + ex0) / 2, (sz0 + ez0) / 2, rLen / 2, .16, ry, 1.35);
+            pushStump(ex0, ez0, 1.05, 1.02, 0.8, 0, 0, STUMP_COLS[0]);
+          }
+          runStart = -1;
+        };
         for (let u = 0; u < L - .5; ) {
           const step = Math.min(BAY, L - u);
           const px = ax + ux * u, pz = az + uz * u;
-          const h = fh(idOff + bayIdx * 7.3);
-          pushBay(px, pz, step / BAY, .93 + h * .14, 1, ry);
-          if (u === 0 || (bayIdx > 0 && bayIdx % (h > .45 ? 3 : 2) === 0)) {
-            const h2 = fh(idOff + bayIdx * 19.1);
-            pushStump(px, pz, .95 + h2 * .30, .94 + h * .18, h2 * 6.28, (h - .5) * .06, (h2 - .5) * .06, STUMP_COLS[Math.floor(h2 * 4) % 4]);
+          const mx = ax + ux * (u + step * .5), mz = az + uz * (u + step * .5);
+          const qx = ax + ux * (u + step), qz = az + uz * (u + step);
+          if (accGap(px, pz) || accGap(mx, mz) || accGap(qx, qz)) {
+            closeAccRun(u);
+          } else {
+            const h = fh(idOff + bayIdx * 7.3);
+            const isStart = runStart < 0;
+            if (isStart) runStart = u;
+            pushBay(px, pz, step / BAY, .93 + h * .14, 1, ry);
+            if (isStart || (bayIdx > 0 && bayIdx % (h > .45 ? 3 : 2) === 0)) {
+              const h2 = fh(idOff + bayIdx * 19.1);
+              pushStump(px, pz, .95 + h2 * .30, .94 + h * .18, h2 * 6.28, (h - .5) * .06, (h2 - .5) * .06, STUMP_COLS[Math.floor(h2 * 4) % 4]);
+            }
           }
           u += step; bayIdx++;
         }
+        closeAccRun(L);
       }
       if (pts.length) {
         const [ex, ez] = pts[pts.length - 1];
