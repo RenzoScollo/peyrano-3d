@@ -159,11 +159,11 @@ export function buildMonteEucaliptus(ctx) {
       for (const [cx, cz, cr] of CLUMPS) {
         if (Math.hypot(x - cx, z - cz) < cr) return .78;
       }
-      return .10 + wave * .08;
+      return .14 + wave * .10;
     }
-    if (inPoly(x, z, CLARO_NW)) return .22 + wave * .12;
-    if (z < 710) return .58 + wave * .24;
-    return .78 + wave * .20;
+    if (inPoly(x, z, CLARO_NW)) return .30 + wave * .14;
+    if (z < 710) return .86 + wave * .10;
+    return .95 + wave * .05;   // bosque cerrado: desde arriba casi no se ve el piso
   };
 
   const nearAnyRoad = (x, z, extra = 0) => {
@@ -211,7 +211,7 @@ export function buildMonteEucaliptus(ctx) {
     return true;
   };
 
-  // Muestreo en grilla optimizado (~820 eucaliptus low-poly + árboles caídos + tocones + pastos altos + cactus)
+  // Muestreo en grilla cerrada (~3500 eucaliptus low-poly + árboles caídos + tocones + pastos altos + cactus)
   const GRASS_COLS = ['#6b863c', '#7c9345', '#8d994c', '#a19d55', '#5a7533', '#738c40'];
   const CACTUS_COLS = ['#3f6c35', '#4b7a3d', '#37612f', '#528043'];
   const addGrassPatch = (cx, cz, count = 4, spread = 2.6, tall = 1) => {
@@ -235,19 +235,30 @@ export function buildMonteEucaliptus(ctx) {
     }
   };
 
-  const STEP = 17.4;
+  // claros sobre los caminos: el del medio (avenida central) casi sin árboles a los costados; los otros, a ratos abiertos y a ratos tapados por las copas
+  const pathClear = (x, z) => {
+    const ds = distToPolyline(x, z, PATH_SPINE);
+    if (ds < 11 || (ds < 24 && rng() < .55)) return true;
+    if (distToPolyline(x, z, PATH_CROSS) < 9.5) return true;
+    const open = .5 + .5 * Math.sin(x * .045 + z * .031);
+    for (const pts of [PATH_EAST, PATH_NW, PATH_NE]) if (distToPolyline(x, z, pts) < 5.5 + open * 6) return true;
+    return false;
+  };
+  const LEAF_FILL = ['#2e4129', '#33462d', '#2a3b25', '#3b4d33', '#374b30'];
+  const STEP = 8.6;   // grilla cerrada (~4x más eucaliptus que antes)
   let fallenCount = 0, stumpCount = 0;
   for (let gx = mx0 + 4; gx < mx1 - 4; gx += STEP) {
     for (let gz = mz0 + 4; gz < mz1 - 4; gz += STEP) {
-      const x = gx + r(-6.8, 6.8), z = gz + r(-6.8, 6.8);
+      const x = gx + r(-3.3, 3.3), z = gz + r(-3.3, 3.3);
       if (!inPoly(x, z, MONTE_POLY)) continue;
-      if (nearAnyRoad(x, z)) continue;
+      if (nearAnyRoad(x, z) || pathClear(x, z)) continue;
       if (distToPolyline(x, z, ARROYO_PTS) < 15 || inRiver(x, z, 2.5)) continue;
 
       const dens = densityAt(x, z);
       if (rng() > dens) {
         // en claros soleados y bordes: pastos altos, cactus (cardones y tunas), tocones y arbustos
         const roll = rng();
+        if (roll < .5 && dens > .8) continue;   // en el bosque cerrado los huecos quedan vacíos (no se llena de pastos)
         if (roll < .06 && stumpCount < 34) { addStump(x, z); addGrassPatch(x, z, 3, 1.8, .9); stumpCount++; }
         else if (roll < .09 && fallenCount < 28) { if (addFallenEuc(x, z)) fallenCount++; }
         else if (roll < .26) { addCactus(x, z); addGrassPatch(x, z, 2, 1.6, .85); }
@@ -263,17 +274,12 @@ export function buildMonteEucaliptus(ctx) {
         addStump(x, z); addGrassPatch(x, z, 3, 1.6, .9); stumpCount++; continue;
       }
 
-      const scale = dens > .7 ? r(.92, 1.24) : r(.74, 1.05);
+      const scale = dens > .7 ? r(1.0, 1.3) : r(.78, 1.08);
       addEucalyptus(x, z, scale, 0, rng);
+      // follaje extra entre copas (más hojas: cierra el techo del bosque)
+      if (dens > .7 && rng() < .75) crowns.add(x + r(-3.5, 3.5), scale * r(11, 15), z + r(-3.5, 3.5), scale * r(3.4, 4.8), scale * r(1.8, 2.8), scale * r(3.4, 4.8), r(0, 6.28), pk(LEAF_FILL));
       if (rng() < .24) addGrassPatch(x, z, 2, 2.4, .95);
       if (dens < .65 && rng() < .09) addCactus(x + r(-3.5, 3.5), z + r(-3.5, 3.5));
-
-      if (dens > .87 && rng() < .22) {
-        const x2 = x + r(-6.8, 6.8), z2 = z + r(-6.8, 6.8);
-        if (inPoly(x2, z2, MONTE_POLY) && !nearAnyRoad(x2, z2) && distToPolyline(x2, z2, ARROYO_PTS) >= 15 && !inRiver(x2, z2, 2.5)) {
-          addEucalyptus(x2, z2, r(.78, 1.12), 0, rng);
-        }
-      }
     }
   }
 

@@ -3432,6 +3432,21 @@ function shadowTick(dt){
 }
 
 const clock = new THREE.Clock();
+// Neblina del Monte de Eucaliptus: adentro del bosque la vista se acorta (de día una bruma verdosa suave; de noche una neblina oscura
+// y cerrada que no deja ver lejos), así el monte parece más grande de lo que se ve desde afuera. Entra suave según lo hondo que estés.
+const MONTE_RING = [...ctx.MONTE_POLY, ctx.MONTE_POLY[0]], _fogDark = new THREE.Color(0x06080a), _fogDay = new THREE.Color(0x7d8a74);
+let monteK = 0;
+function monteFog(dt, x, z){
+  const inside = ctx.inPoly(x, z, ctx.MONTE_POLY), d = inside ? ctx.distToPolyline(x, z, MONTE_RING) : 0;
+  const target = inside ? Math.min(1, d / 30) : 0;
+  monteK += (target - monteK) * (1 - Math.exp(-2.5 * dt));
+  const nearB = Math.min(250, OPT.view * .15), farB = OPT.view;
+  if (monteK < .002){ scene.fog.near = nearB; scene.fog.far = farB; return; }
+  const nf = ctx.dayNight ? ctx.dayNight.state.nightFactor : 0, k = monteK * monteK * (3 - 2 * monteK);
+  const far = Math.min(farB, 240 + (38 - 240) * nf), near = Math.min(nearB, 30 + (2 - 30) * nf);   // de día ~240 m, de noche ~38 m
+  scene.fog.far = farB + (far - farB) * k; scene.fog.near = nearB + (near - nearB) * k;
+  scene.fog.color.lerp(nf > .02 ? _fogDark : _fogDay, k * (nf > .02 ? Math.min(1, nf * 1.3) : .5));
+}
 function loop(){
   const dt = Math.min(clock.getDelta(), .05);
   const t = clock.elapsedTime;
@@ -3439,6 +3454,7 @@ function loop(){
     update(dt);
     if (ctx.dayNight) {
       ctx.dayNight.update(dt, pos.x, pos.z);
+      monteFog(dt, camera.position.x, camera.position.z);
       carHeadlight.intensity = (!car || car.broken) ? 0 : ctx.dayNight.state.nightFactor * 42;
       HELI.light.intensity = (!heli.spawned || heli.broken) ? 0 : ctx.dayNight.state.nightFactor * 75;
     }
