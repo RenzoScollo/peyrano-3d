@@ -1,5 +1,6 @@
 import { inRiver } from './arroyo.js';
 import { CANOPY_TREES } from '../data/canopy_trees.js';
+import { ruralReliefY } from './terrain.js';
 // Edificios Overture (REAL_BUILDINGS) con detección frente/medianera y kits de fachada santafesinos, Cooperativa, patios/medianeras, arbolado real Meta/WRI y optimizador anti z-fighting
 export function buildAutofill(ctx) {
   const {
@@ -855,6 +856,116 @@ for (const [x, z, s] of ruralTreeSpots){
   console.log(`[canopy Meta/WRI] árboles reales colocados: ${nTownCanopy} pueblo + ${nRuralCanopy} rurales`);
 }
 
+// Relieve real Copernicus en el suelo exterior + campos rurales subdivididos con surcos y cultivos pampeanos orientados a cada parcela (5 llamadas de dibujo totales)
+{
+  // 1) Adaptar el plano exterior base al relieve real (renderOrder = -10, depthWrite = false)
+  const gPos = ground.geometry.attributes.position;
+  for (let i = 0; i < gPos.count; i++){
+    const lx = gPos.getX(i), ly = gPos.getY(i);
+    gPos.setZ(i, ruralReliefY(lx, -ly));
+  }
+  gPos.needsUpdate = true;
+  ground.geometry.computeVertexNormals();
+
+  // 2) Texturas procedurales de cultivos pampeanos con surcos marcados: 0 soja, 1 maíz, 2 trigo, 3 tierra arada/rastrojo, 4 pastura
+  const makeCropTex = kind => {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+    const c = cv.getContext('2d');
+    const cfg = [
+      { bg: '#4f7631', hi: '#679140', lo: '#3a5223', rows: 16, noise: 18, track: false }, // 0 soja
+      { bg: '#466a2b', hi: '#6d9442', lo: '#2f451c', rows: 12, noise: 22, track: false }, // 1 maíz
+      { bg: '#c5a552', hi: '#d9bc6b', lo: '#9e803a', rows: 22, noise: 16, track: true  }, // 2 trigo/cebada
+      { bg: '#6c543c', hi: '#856a4d', lo: '#4e3b29', rows: 24, noise: 20, track: false }, // 3 tierra arada / rastrojo
+      { bg: '#658840', hi: '#789c4e', lo: '#547434', rows: 8,  noise: 24, track: false }, // 4 pastura / alfalfa
+    ][kind];
+    c.fillStyle = cfg.bg; c.fillRect(0, 0, 256, 256);
+    const step = 256 / cfg.rows;
+    // Surcos paralelos a lo largo de U (eje horizontal del canvas)
+    for (let r = 0; r < cfg.rows; r++){
+      const y = r * step;
+      c.fillStyle = cfg.lo; c.fillRect(0, y, 256, Math.max(1.5, step * .28));
+      c.fillStyle = cfg.hi; c.fillRect(0, y + step * .34, 256, Math.max(2, step * .42));
+    }
+    if (cfg.track){
+      c.fillStyle = 'rgba(110,86,44,.32)';
+      c.fillRect(0, 54, 256, 5); c.fillRect(0, 74, 256, 5);
+      c.fillRect(0, 182, 256, 5); c.fillRect(0, 202, 256, 5);
+    }
+    // Grano orgánico determinista (sin patrones repetitivos feos)
+    const img = c.getImageData(0, 0, 256, 256), d = img.data;
+    let s = (kind + 1) * 918731;
+    for (let i = 0; i < d.length; i += 4){
+      s = (s * 1664525 + 1013904223) >>> 0;
+      const n = ((s >>> 24) / 255 - .5) * cfg.noise;
+      d[i] = Math.max(0, Math.min(255, d[i] + n));
+      d[i + 1] = Math.max(0, Math.min(255, d[i + 1] + n));
+      d[i + 2] = Math.max(0, Math.min(255, d[i + 2] + n * .7));
+    }
+    c.putImageData(img, 0, 0);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  };
+
+  // 3) Construir 5 mallas fusionadas subdivididas (una por cultivo) adaptadas al relieve real y con UVs rotadas según cada parcela
+  const buckets = Array.from({ length: 5 }, () => ({ P: [], U: [], C: [], I: [] }));
+  const colTmp = new THREE.Color();
+  const TILE_M = 18;   // 1 repetición de textura cada 18 m -> surcos nítidos desde el auto y el helicóptero
+  for (let fi = 0; fi < mapFields.length; fi++){
+    const f = mapFields[fi];
+    const [x0, z0, x1, z1] = f;
+    const w = x1 - x0, d = z1 - z0;
+    if (w < 8 || d < 8) continue;
+    const crop = typeof f[5] === 'number' ? f[5] : (fi % 5);
+    const ang = typeof f[6] === 'number' ? f[6] : 0;
+    const ca = Math.cos(ang), sa = Math.sin(ang);
+    const b = buckets[crop];
+    const nx = Math.max(4, Math.min(20, Math.ceil(w / 28)));
+    const nz = Math.max(4, Math.min(20, Math.ceil(d / 28)));
+    // Leve variación de tono por parcela para que dos lotes pegados del mismo cultivo se distingan entre sí
+    const h = Math.sin(fi * 127.1 + 311.7) * 43758.5453;
+    const frac = h - Math.floor(h);
+    const tint = .90 + frac * .18;
+    colTmp.setRGB(tint, tint * (.97 + frac * .06), tint * .95);
+    const baseV = b.P.length / 3;
+    for (let iz = 0; iz <= nz; iz++){
+      const vz = z0 + d * iz / nz;
+      for (let ix = 0; ix <= nx; ix++){
+        const vx = x0 + w * ix / nx;
+        const vy = -.11 + ruralReliefY(vx, vz);
+        b.P.push(vx, vy, vz);
+        const rx = vx - x0, rz = vz - z0;
+        b.U.push((rx * ca + rz * sa) / TILE_M, (-rx * sa + rz * ca) / TILE_M);
+        b.C.push(colTmp.r, colTmp.g, colTmp.b);
+      }
+    }
+    const stride = nx + 1;
+    for (let iz = 0; iz < nz; iz++){
+      for (let ix = 0; ix < nx; ix++){
+        const a = baseV + iz * stride + ix, b0 = a + 1, c0 = a + stride, d0 = c0 + 1;
+        b.I.push(a, c0, b0, b0, c0, d0);
+      }
+    }
+  }
+  for (let k = 0; k < 5; k++){
+    const b = buckets[k];
+    if (!b.I.length) continue;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(b.P, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(b.U, 2));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(b.C, 3));
+    geo.setIndex(b.I);
+    geo.computeVertexNormals();
+    const mat = new THREE.MeshLambertMaterial({ map: makeCropTex(k), vertexColors: true });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.receiveShadow = true;
+    mesh.renderOrder = -9;   // se dibuja antes de la tapa invisible (-8) del Arroyo del Medio
+    mesh.userData.noMerge = true;
+    scene.add(mesh);
+  }
+}
+
 // Alambrados rurales tradicionales en los límites de cada parcela de campo (varillas finas + postes/tocones más grandes cada tanto + 4 hilos de alambre)
 // Instanciado por celdas espaciales de 450 m con culling por distancia para 60 FPS en todo el mapa rural
 {
@@ -1054,6 +1165,7 @@ for (const [x, z, s] of ruralTreeSpots){
 
   const fenceChunks = [];
   const dObj = new THREE.Object3D();
+  dObj.rotation.order = 'YXZ';
   const buildChunks = (buckets, geo, mat, hasColor) => {
     for (const [k, list] of buckets) {
       const [ci, cj] = k.split(',').map(Number);
@@ -1062,13 +1174,17 @@ for (const [x, z, s] of ruralTreeSpots){
       for (let i = 0; i < list.length; i++) {
         const e = list[i];
         if (!hasColor) {
-          dObj.position.set(e[0], 0, e[1]);
-          dObj.rotation.set(0, e[5], 0);
+          const y0 = ruralReliefY(e[0], e[1]);
+          const len = BAY * e[2];
+          const y1 = ruralReliefY(e[0] + Math.cos(e[5]) * len, e[1] - Math.sin(e[5]) * len);
+          const slope = Math.atan2(y1 - y0, len);
+          dObj.position.set(e[0], y0, e[1]);
+          dObj.rotation.set(0, e[5], slope);
           dObj.scale.set(e[2], e[3], e[4]);
           dObj.updateMatrix();
           m.setMatrixAt(i, dObj.matrix);
         } else {
-          dObj.position.set(e[0], 0, e[1]);
+          dObj.position.set(e[0], ruralReliefY(e[0], e[1]), e[1]);
           dObj.rotation.set(e[5], e[4], e[6]);
           dObj.scale.set(e[2], e[3], e[2]);
           dObj.updateMatrix();

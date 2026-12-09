@@ -9,6 +9,7 @@
 // · Se puede meter al agua (vadear / nadar más lento); los autos no pasan la barranca salvo por los puentes
 import { OSM } from '../data/osm.js';
 import { MONTE_POLY } from '../data/polygons.js';
+import { rawElevM, registerRiverMask, ruralReliefY } from './terrain.js';
 
 // ---------- Traza del arroyo (sin THREE: la usan también autofill, roads y el juego para colisiones/altura) ----------
 const STEP = 3, TOP = -.15;   // borde de arriba apenas por DEBAJO de todos los pisos de alrededor (campos -0.12, pasto -0.05): si quedaba más alto, en el escalón se veía el pasto a través de la barranca
@@ -50,19 +51,24 @@ export const RIVER = [];   // muestras cada 3 m: posición, tangente, ancho, agu
     const a = TS[Math.max(0, i - 4)], b = TS[Math.min(N - 1, i + 4)];
     const k = (a[0] * b[1] - a[1] * b[0]) / (8 * STEP);          // curvatura con signo (+ = dobla hacia la izquierda)
     const hw = lerp(5.4 + 1.1 * wav(s, 1.3), 7.6 + .9 * wav(s, 4.1), det);
-    const WY = -1.15 - 1.05 * det;
-    const depth = lerp(1.05, 1.55, det) + .15 * wav(s, 7.7);
     const nx = -tz, nz = tx;                                         // normal "izquierda"
+    const bankElL = Math.max(-2, Math.min(4, rawElevM(x + nx * 36, z + nz * 36)));
+    const bankElR = Math.max(-2, Math.min(4, rawElevM(x - nx * 36, z - nz * 36)));
+    const valleyDrop = Math.max(0, Math.min(.75, ((bankElL + bankElR) * .5 + 1.2) * .16));   // cauce un poco más profundo donde el DEM real marca barranca alta
+    const WY = -1.15 - 1.05 * det - valleyDrop;
+    const depth = lerp(1.05, 1.55, det) + .15 * wav(s, 7.7) + valleyDrop * .25;
     const pd = Math.hypot(x - PLAYITA[0], z - PLAYITA[1]);
     const beachSide = (PLAYITA[0] - x) * nx + (PLAYITA[1] - z) * nz > 0 ? 0 : 1;
     const beachF = 1 - sstep(25, 55, pd);
     const sm = { x, z, tx, tz, nx, nz, s, det, hw, WY, depth, k, prof: [], we: [0, 0], top: [0, 0] };
     for (let side = 0; side < 2; side++){
       const sg = side === 0 ? 1 : -1;
+      const sideEl = side === 0 ? bankElL : bankElR;
       const inner = Math.max(0, Math.min(1, k * sg * 22));             // lado de adentro de la curva: banco de arena
       const beach = side === beachSide ? beachF : 0;
       const sand = Math.max(beach, inner * .75);
-      const B = lerp(lerp(3.9 + .8 * wav(s, 2.6 + side), 6.2 + .5 * wav(s, 5 + side), det), 9.5, beach);
+      const demBank = Math.max(-.8, Math.min(1.6, sideEl * .32));      // asimetría real de barranca según el DEM Copernicus
+      const B = lerp(lerp(3.9 + .8 * wav(s, 2.6 + side) + demBank, 6.2 + .5 * wav(s, 5 + side) + demBank * .5, det), 9.5, beach);
       const bed = WY - depth;
       // perfil desde el centro hacia afuera: [u, y] × 7 (centro, lecho, orilla sumergida, línea del agua, barranca, labio, borde de arriba)
       const pr = [
@@ -146,10 +152,30 @@ export const inRiver = (x, z, pad = 0) => !!riverAt(x, z, pad);
 // tableros de los puentes (para la física de los autos que bajan al arroyo): { cx, cz, hx, hz, c, s, top }
 export const RIVER_DECKS = [];
 const addDeck = (cx, cz, hx, hz, ang, top) => RIVER_DECKS.push({ cx, cz, hx, hz, c: Math.cos(ang), s: Math.sin(ang), top });
-// altura del piso para los autos: tablero de puente, cauce o piso común (ROAD_Y)
+// grilla gruesa (160 m) para la transición suave del relieve rural alrededor del Arroyo del Medio
+const OGC = 160, outerGrid = new Map();
+{
+  for (let i = 0; i < N; i += 4){
+    const sm = RIVER[i], x0 = Math.floor((sm.x - 165) / OGC), x1 = Math.floor((sm.x + 165) / OGC);
+    const z0 = Math.floor((sm.z - 165) / OGC), z1 = Math.floor((sm.z + 165) / OGC);
+    for (let gx = x0; gx <= x1; gx++) for (let gz = z0; gz <= z1; gz++){ const key = gx * 65536 + gz; let l = outerGrid.get(key); if (!l) outerGrid.set(key, l = []); l.push(i); }
+  }
+}
+registerRiverMask((x, z) => {
+  const l = outerGrid.get(Math.floor(x / OGC) * 65536 + Math.floor(z / OGC));
+  if (!l) return 999;
+  let bd = 999;
+  for (let k = 0; k < l.length; k++){
+    const sm = RIVER[l[k]], d = Math.hypot(x - sm.x, z - sm.z) - Math.max(sm.top[0], sm.top[1]);
+    if (d < bd) bd = d;
+  }
+  return Math.max(0, bd);
+});
+
+// altura del piso para los autos: tablero de puente, cauce o piso común + relieve rural
 export function carGroundY(x, z, roadY){
   for (const d of RIVER_DECKS){ const dx = x - d.cx, dz = z - d.cz, lx = dx * d.c - dz * d.s, lz = dx * d.s + dz * d.c; if (Math.abs(lx) <= d.hx && Math.abs(lz) <= d.hz) return d.top; }
-  const q = riverAt(x, z); return q ? q.ground : roadY;
+  const q = riverAt(x, z); return q ? q.ground : roadY + ruralReliefY(x, z);
 }
 const BRIDGE_GAPS = [];   // [x, z, radio]
 

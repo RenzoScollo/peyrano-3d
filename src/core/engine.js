@@ -87,6 +87,7 @@ const {
 } = POLYS;
 
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { ruralReliefY } from '../world/terrain.js';
 
 /* =========================================================
    Random con semilla (el pueblo siempre sale igual)
@@ -801,7 +802,7 @@ const mapRoads = [], mapRects = [], mapFields = [];
 /* =========================================================
    Suelo, campos alrededor
    ========================================================= */
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(12000, 12000, 48, 48), lam({ color: 0x6f8c48, depthWrite: false }));
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(12000, 12000, 128, 128), lam({ color: 0x6f8c48, depthWrite: false }));
 ground.rotation.x = -Math.PI/2; ground.position.y = -.18; ground.renderOrder = -10; ground.receiveShadow = true; scene.add(ground);
 
 const [TX0, TZ0] = W(0, 0), [TX1, TZ1] = W(AMAX, BMAX);
@@ -1112,16 +1113,17 @@ const railAngAt = a => railFrame(a).ang;
 
 const ruralExcl = [];
 
-function addTree(x, z, s, check, cols, tcol){
+function addTree(x, z, s, check, cols, tcol, y0){
   if (check){
     if (!regionRect(x - 1, z - 1, x + 1, z + 1, 13)) return;
     if (overlap(x - 1.6, z - 1.6, x + 1.6, z + 1.6) || inPlaza(x - 1, z - 1, x + 1, z + 1) || (inYard(x, z) && rnd() < .85)) return;
   }
+  const by = y0 !== undefined ? y0 : ruralReliefY(x, z);
   const th = 2.4 * s;
-  trunks.add(x, 0, z, .45 * s, th, .45 * s, 0, tcol || '#5b4330');
+  trunks.add(x, by, z, .45 * s, th, .45 * s, 0, tcol || '#5b4330');
   const cr = 2.4 * s * R(.85, 1.15);
-  crowns.add(x, th + cr * .7, z, cr, cr * R(.85, 1.1), cr, R(0, 6), pick(cols || CROWN_COLS));
-  if (rnd() < .5) crowns.add(x + R(-1, 1)*s, th + cr * 1.2, z + R(-1, 1)*s, cr * .7, cr * .7, cr * .7, R(0, 6), pick(cols || CROWN_COLS));
+  crowns.add(x, by + th + cr * .7, z, cr, cr * R(.85, 1.1), cr, R(0, 6), pick(cols || CROWN_COLS));
+  if (rnd() < .5) crowns.add(x + R(-1, 1)*s, by + th + cr * 1.2, z + R(-1, 1)*s, cr * .7, cr * .7, cr * .7, R(0, 6), pick(cols || CROWN_COLS));
   addCol(x - .3*s, z - .3*s, x + .3*s, z + .3*s);
 }
 

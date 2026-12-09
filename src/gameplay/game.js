@@ -10,6 +10,7 @@ import { createSocial } from './social.js';
 import { createInventory } from './inventory.js';
 import { WEAPONS, mountWeapon } from './weapons.js';
 import { riverAt, carGroundY } from '../world/arroyo.js';
+import { ruralReliefY } from '../world/terrain.js';
 import { createEmoteWheel } from './emotes.js';
 import { buildAvatar, applyLook, decodeLook, encodeLook, LOOK_DEFAULT } from './avatar.js';
 import { createCustomizer } from './customize.js';
@@ -539,7 +540,8 @@ function buildRiverPatch(c, cx, cz){
 }
 function riverCar(c, dt){
   const ch = c.chassis, s = c.state, x = ch.position.x, z = ch.position.z;
-  if (!riverAt(x, z, 22)){
+  const nearHill = Math.abs(ruralReliefY(x, z)) > .05 || Math.abs(ruralReliefY(x + 18, z)) > .05 || Math.abs(ruralReliefY(x - 18, z)) > .05 || Math.abs(ruralReliefY(x, z + 18)) > .05 || Math.abs(ruralReliefY(x, z - 18)) > .05;
+  if (!riverAt(x, z, 22) && !nearHill){
     if (c.hf){ world.removeBody(c.hf); c.hf = null; }
     if (c.riverMode){ c.riverMode = false; ch.collisionFilterMask = -1; }
     c.wet = 0; return;
@@ -1362,7 +1364,7 @@ function groundY(x, z, curY = 0){
   if (rv) gy = Math.max(rv.ground + .03, rv.water - 1.32);   // se baja por la barranca y en lo hondo se nada
   else if (pointOnRoad && pointOnRoad(x, z)) gy = ROAD_Y;
   else if (inTownBox(x, z, 15) && !inRailZone(x, z)) gy = .095;
-  else gy = .04;
+  else gy = .04 + ruralReliefY(x, z);
   const maxStep = curY + .55;
   const pad = .22;
   const ci = Math.floor(x / CELL), cj = Math.floor(z / CELL);

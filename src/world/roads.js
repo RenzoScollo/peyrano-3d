@@ -1,4 +1,5 @@
 import { inRiver } from './arroyo.js';
+import { ruralReliefY } from './terrain.js';
 // Red vial, ferrocarril, pasos a nivel, campos rurales y Acceso a Peyrano
 export function buildRoads(ctx) {
   const {
@@ -10,11 +11,17 @@ const xs = [], zs = [];
 for (let x = -3600; x < 3600; x += R(180, 420)) xs.push(x);
 for (let z = -3600; z < 3600; z += R(220, 480)) zs.push(z);
 const ruralTreeSpots = [];
+// Cultivos pampeanos (para el minimapa y las texturas con surcos orientados en autofill.js): 0 soja, 1 maíz, 2 trigo, 3 arado, 4 pastura
+const CROP_MAP_COL = ['#5b843b', '#4d7332', '#c8aa58', '#7d6349', '#6e9045'];
 for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < zs.length - 1; j++){
   const x0 = xs[i] + 4, x1 = xs[i+1] - 4, z0 = zs[j] + 4, z1 = zs[j+1] - 4;
   if (x1 > TX0 - 40 && x0 < TX1 + 40 && z1 > TZ0 - 40 && z0 < TZ1 + 40) continue;
-  const col = pick(FIELD_COLS);
-  flat.rect(x0, z0, x1, z1, -.12, col); mapFields.push([x0, z0, x1, z1, col]);
+  const rc = rnd(), crop = rc < .30 ? 0 : rc < .52 ? 1 : rc < .70 ? 2 : rc < .85 ? 3 : 4;
+  const col = CROP_MAP_COL[crop];
+  // Orientación de surcos alineada al lado largo de la parcela (o diagonal en ~20% de los lotes)
+  const baseAng = (x1 - x0) >= (z1 - z0) ? 0 : Math.PI / 2;
+  const ang = rnd() < .20 ? (rnd() < .5 ? Math.PI / 4 : -Math.PI / 4) : baseAng;
+  mapFields.push([x0, z0, x1, z1, col, crop, ang]);
   // cortinas de árboles
   if (rnd() < .3){ const side = Math.floor(rnd()*4);
     for (let t = 0; t < 1; t += 6 / ((side < 2 ? x1 - x0 : z1 - z0))){
@@ -34,9 +41,9 @@ for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < zs.length - 1; j++){
   }
 }
 function ruralHouse(cx, cz){
-  const w = R(9,14), d = R(7,10), h = 3.2;
-  walls.add(cx, 0, cz, w, h, d, 0, pick(['#f2ede3','#e8dcc4','#d9c7a7']));
-  roofs.add(cx, h, cz, w + .6, d * .35, d + .6, 0, pick(['#8e3b2f','#6b4a3a','#5f6366']));
+  const w = R(9,14), d = R(7,10), h = 3.2, y0 = ruralReliefY(cx, cz);
+  walls.add(cx, y0 - .6, cz, w, h + .6, d, 0, pick(['#f2ede3','#e8dcc4','#d9c7a7']));
+  roofs.add(cx, y0 + h, cz, w + .6, d * .35, d + .6, 0, pick(['#8e3b2f','#6b4a3a','#5f6366']));
   addCol(cx - w/2, cz - d/2, cx + w/2, cz + d/2);
   mapRects.push([cx - w/2, cz - d/2, cx + w/2, cz + d/2]);
 }
