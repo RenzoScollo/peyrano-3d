@@ -519,7 +519,7 @@ export function createAudioEngine() {
     const nf = st.nightFactor || 0;
     // 7) Monte de Eucaliptus (se arma recién la primera vez que te acercás)
     if (st.monte && (monte || st.monte.k > .01)) {
-      if (!monte) monte = createMonteAudio(ctx, ambBus, noiseBuf, brownBuf);
+      if (!monte) monte = createMonteAudio(ctx, ambBus, noiseBuf, brownBuf, master);
       monte.update(dt, st.monte);
     }
     if (!inside && !st.flying && nf < .35 && !(st.monte && st.monte.k > .3)) {

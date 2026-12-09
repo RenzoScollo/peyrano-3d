@@ -5,7 +5,7 @@
 //   troncos que crujen, lechuza, aullidos lejanos, un silbido, susurros, respiración, golpes y, cerca del agua, un llanto.
 //   Antes de algo feo, los grillos se callan. Cuanto más tiempo pasás adentro, más seguido pasa.
 // Cada sonido puntual viene de un rumbo del mapa: según para dónde mirás, suena en un oído, en el otro o atrás.
-export function createMonteAudio(ac, out, noiseBuf, brownBuf){
+export function createMonteAudio(ac, out, noiseBuf, brownBuf, fuerte = out){   // fuerte: salida del grito (no depende del volumen de ambiente)
   const R = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)], SR = ac.sampleRate, PI2 = Math.PI * 2;
   const bus = ac.createGain(); bus.gain.value = 0; bus.connect(out);
   // eco de bosque (impulso generado: cola de ruido que se apaga)
@@ -162,6 +162,53 @@ export function createMonteAudio(ac, out, noiseBuf, brownBuf){
   const rana = () => { const v = voice(AZ(), R(.03, .07), .6, 1.5), t = T(), f = pick([210, 260, 1150, 1400]); for (let k = 0, n = 2 + Math.floor(R(0, 4)); k < n; k++) tone(v, t + k * .19, 'sawtooth', [[0, f], [.09, f * 1.25]], [[.015, .7], [.11, 0]], f * .3, 55); };
   const latido = vol => { const v = voice(yaw + Math.PI, vol, 0, 1), t = T(); for (const [o, a] of [[0, 1], [.23, .7]]) tone(v, t + o, 'sine', [[0, 68], [.13, 40]], [[.012, a], [.17, 0]]); };
 
+  // ---------- La Llorona (llorona.js) ----------
+  // su llanto sale siempre por esta misma cadena, que se acomoda en cada cuadro: si girás la cabeza, el llanto gira con vos
+  const lloG = ac.createGain(), lloF = filt('lowpass', 9000, .6), lloP = panner(0), lloW = ac.createGain();
+  lloG.gain.value = 0; lloW.gain.value = .3; lloG.connect(lloF); lloF.connect(lloP); lloP.connect(bus); lloF.connect(lloW); lloW.connect(rev);
+  const VOC = { a: [850, 1350, 2900], e: [480, 2100, 2800], i: [330, 2500, 3200], o: [500, 900, 2700], u: [350, 750, 2600], m: [260, 1000, 2200] };
+  const voz = (t, fs, amps, vocales, vib = 11) => {   // voz de mujer: cuerda vocal + aire por tres resonancias que van cambiando de vocal
+    const end = t + amps[amps.length - 1][0] + .06, src = ac.createGain();
+    const fl = [0, 1, 2].map(k => { const f = filt('bandpass', VOC[vocales[0][1]][k], [5, 8, 9][k]), g = ac.createGain(); g.gain.value = [1.5, .95, .4][k]; f.frequency.setValueAtTime(VOC[vocales[0][1]][k], t); for (const [o, v] of vocales.slice(1)) f.frequency.linearRampToValueAtTime(VOC[v][k], t + o); src.connect(f); f.connect(g); g.connect(lloG); return [f, g]; });
+    tone(src, t, 'sawtooth', fs, amps, vib, R(5.4, 6.4)); tone(src, t, 'sawtooth', fs.map(([o, f]) => [o, f * 1.006]), amps.map(([o, v]) => [o, v * .5]), vib, 5.1);
+    hiss(src, t, 'highpass', 600, .5, amps.map(([o, v]) => [o, v * .22]));
+    later(end - ac.currentTime + 1, () => { src.disconnect(); for (const [f, g] of fl){ f.disconnect(); g.disconnect(); } });
+  };
+  const aspira = t => hiss(lloG, t, 'bandpass', 1300, 2, [[.2, .3], [.3, 0]], noiseBuf, 2600);
+  const LLANTOS = {   // cada uno devuelve cuánto dura
+    sollozos(){ const t = T(), b = R(430, 500); let o = 0; for (let k = 0, n = 5 + Math.floor(R(0, 4)); k < n; k++){ const l = R(.15, .27); voz(t + o, [[0, b * 1.12], [l, b * .84]], [[.03, .8 - k * .05], [l, 0]], [[0, 'u'], [l, 'o']], 5); o += l + R(.05, .12); } aspira(t + o + .1); return o + .6; },
+    lamento(){ const t = T(), b = R(390, 440), l = R(2.6, 3.6); voz(t, [[0, b], [.6, b * 1.62], [l * .55, b * 1.45], [l, b * .8]], [[.3, .8], [l * .6, .75], [l, 0]], [[0, 'u'], [.5, 'a'], [l * .6, 'a'], [l, 'u']], 15); aspira(t + l + .15); return l + .7; },
+    misHijos(){   // "ay... mis hijos..."
+      const t = T(), b = R(400, 440);
+      voz(t, [[0, b * 1.15], [.35, b * 1.6], [1.5, b * 1.2]], [[.12, .9], [1, .8], [1.5, 0]], [[0, 'a'], [.75, 'a'], [1.3, 'i']], 14);
+      voz(t + 1.75, [[0, b * 1.1], [.5, b * 1.2]], [[.08, .5], [.2, .8], [.5, 0]], [[0, 'm'], [.14, 'm'], [.22, 'i']]); hiss(lloG, t + 2.17, 'highpass', 4800, 1, [[.05, .2], [.16, 0]]);
+      voz(t + 2.38, [[0, b * 1.3], [.36, b * 1.5]], [[.05, .85], [.36, 0]], [[0, 'i'], [.3, 'i']]); hiss(lloG, t + 2.7, 'bandpass', 1500, 2, [[.04, .35], [.13, 0]]);
+      voz(t + 2.82, [[0, b * 1.5], [.5, b * 1.35], [2.1, b * .78]], [[.08, .9], [1.2, .7], [2.1, 0]], [[0, 'o'], [1.2, 'o'], [2.1, 'u']], 17); hiss(lloG, t + 4.8, 'highpass', 4800, 1, [[.08, .12], [.3, 0]]);
+      return 5.3;
+    },
+  };
+  const ORDEN = ['misHijos', 'sollozos', 'lamento', 'sollozos', 'sollozos', 'lamento'];
+  let lloT = 0, lloN = 0;
+  const llorona = (dt, L) => {
+    const t = ac.currentTime, hay = L && L.on;
+    lloG.gain.setTargetAtTime(hay && L.cry ? .1 + .75 / (1 + (L.d / 10) * (L.d / 10)) : 0, t, hay && !L.cry ? .07 : .25);
+    if (!hay){ lloT = .8; lloN = 0; return false; }
+    if (lloP.pan) lloP.pan.setTargetAtTime(panOf(L.az) * .95, t, .05);
+    lloF.frequency.setTargetAtTime((9500 - 5200 * behind(L.az)) * (1 - Math.min(.45, L.d / 90)), t, .08); lloW.gain.setTargetAtTime(.15 + Math.min(.6, L.d / 45), t, .2);
+    calla = Math.max(calla, 1.5);                                  // no canta ni un grillo
+    if (L.cry && (lloT -= dt) <= 0) lloT = LLANTOS[ORDEN[lloN++ % ORDEN.length]]() + R(.25, .9);
+    return true;
+  };
+  const grito = () => {   // screamer: directo, sin paneo
+    const t = T(), g = ac.createGain(), sh = ac.createWaveShaper(), c = new Float32Array(513); for (let i = 0; i < 513; i++) c[i] = Math.tanh((i / 256 - 1) * 3.5);
+    sh.curve = c; g.gain.value = .62; sh.connect(g); g.connect(fuerte);
+    const pre = [[1250, 1.6], [2700, 2], [3900, 2.5]].map(([f, q]) => { const n = filt('bandpass', f, q); n.connect(sh); return n; }), am = [[.015, .9], [1, .8], [1.55, 0]];
+    for (const n of pre){ for (const [m, v] of [[1, .9], [1.03, .7], [1.49, .5]]) tone(n, t, 'sawtooth', [[0, 620 * m], [.09, 1180 * m], [.8, 1060 * m], [1.55, 560 * m]], am.map(([o, a]) => [o, a * v]), 95, 43); hiss(n, t, 'highpass', 900, .5, am.map(([o, a]) => [o, a * .8])); }
+    tone(g, t, 'sine', [[0, 120], [.5, 34]], [[.008, 1], [.7, 0]]); hiss(g, t, 'lowpass', 300, 1, [[.005, 1.2], [.35, 0]], brownBuf);
+    later(3, () => { g.disconnect(); sh.disconnect(); for (const n of pre) n.disconnect(); });
+    calla = 12; for (let i = 0; i < 9; i++) later(1.5 + i * .72, () => latido(.55 - i * .05));
+  };
+
   let aveT = 1, ramaT = 4, ranaT = 3, terT = 12, calla = 0, dentro = 0, last = '', plDist = 0, seguir = 0, segT = 25, moving = false, quieto = 0, hamT = 1;
   const set = (g, v, tc = .4) => g.gain.setTargetAtTime(v, ac.currentTime, tc);
   // st: { k (presencia 0-1), water, gust, nf, yaw, speed (a pie), onFoot, flying, driving, hamaca: { d, az } }
@@ -170,6 +217,7 @@ export function createMonteAudio(ac, out, noiseBuf, brownBuf){
     for (let i = queue.length - 1; i >= 0; i--) if (queue[i][0] <= now) queue.splice(i, 1)[0][1]();
     const k = st.flying ? 0 : st.k, nf = st.nf, day = 1 - nf, G = st.gust;
     set(bus, k * (st.driving ? .5 : 1), .3);
+    const hayLlorona = llorona(dt, k < .01 ? null : st.llorona);
     if (k < .01){ dentro = 0; return; }
     calla = Math.max(0, calla - dt);
     const t = ac.currentTime, gr = calla > 0 ? .02 : 1, hj = (.012 + .085 * G * G) * (1 - .45 * nf);
@@ -179,7 +227,7 @@ export function createMonteAudio(ac, out, noiseBuf, brownBuf){
     set(agua, .075 * st.water * st.water); set(agua2, .02 * st.water * st.water * (1 + .5 * Math.sin(now * 2.7)));
     set(chich, .035 * day * day * Math.max(0, Math.sin(now * .05 + 1)), 1.5);
     set(grillos[0], .06 * nf * gr, calla > 0 ? .08 : 1.2); set(grillos[1], .045 * nf * gr, calla > 0 ? .08 : 1.6);
-    set(grave, nf * (calla > 0 ? .17 : .07), 1);
+    set(grave, nf * (hayLlorona ? (st.llorona.cry ? .03 : .2) : calla > 0 ? .17 : .07), hayLlorona ? .4 : 1);   // con La Llorona el grave sube recién cuando se calla
 
     if ((ramaT -= dt) <= 0){ ramaT = R(5, 14); quiebre(AZ(), R(.03, .08)); }             // ramitas y cortezas que caen
     if (day > .35 && (aveT -= dt) <= 0){ aveT = R(.9, 3.8); if (Math.random() < day) aves[pick(AVES)](); }
@@ -188,6 +236,7 @@ export function createMonteAudio(ac, out, noiseBuf, brownBuf){
 
     if (nf < .7 || k < .6){ dentro = 0; terT = Math.max(terT, 8); seguir = 0; return; }
     dentro += dt;
+    if (hayLlorona){ terT = Math.max(terT, 9); seguir = 0; return; }   // con ella cerca no suena nada más
     if ((terT -= dt) <= 0){
       terT = R(13, 27) - Math.min(1, dentro / 240) * R(5, 11);
       let e = pick(st.water > .3 ? TERROR_AGUA : TERROR); if (e === last) e = pick(TERROR); last = e;
@@ -214,7 +263,8 @@ export function createMonteAudio(ac, out, noiseBuf, brownBuf){
       calla = 9; const v = voice(yaw + Math.PI, .16, 1.6, 4), t = T();
       for (const f of [185, 196, 277, 294]) tone(v, t, 'sawtooth', [[0, f], [2.2, f * 1.03]], [[1.3, .22], [1.5, .05], [2.4, 0]], 3, 9);
       for (let i = 0; i < 6; i++) later(i * .82, () => latido(.5 - i * .05));
-    } else if (k === 'seFue'){
+    } else if (k === 'grito') grito();
+    else if (k === 'seFue'){
       const az = yaw + Math.PI + R(-.5, .5); quiebre(az, .6, 2);
       for (let i = 0; i < 6; i++) later(.15 + i * .2, () => pisada(az, .34 - i * .05));
     }

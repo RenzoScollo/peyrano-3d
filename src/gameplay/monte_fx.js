@@ -142,7 +142,7 @@ export function createMonteFx({ THREE, scene, MONTE_POLY, inPoly, distToPolyline
       if (!active || e.t <= 0 || Math.hypot(pl.x - e.g.position.x, pl.z - e.g.position.z) < 9){ e.on = false; e.g.visible = false; e.t = 4 + Math.random() * 11; }
     }
     if (!fig.visible){
-      if (active && (figT -= dt) <= 0){
+      if (active && !st.llorona && (figT -= dt) <= 0){
         const p = spotNear(cam, yaw, 15, 21, 1.1); figT = 8;
         if (p){ fig.position.set(p[0], 0, p[1]); fig.visible = true; figSeen = 0; figLife = 14; figT = 75 + Math.random() * 110; }
       }
@@ -156,7 +156,7 @@ export function createMonteFx({ THREE, scene, MONTE_POLY, inPoly, distToPolyline
 
   // ---------- por cuadro ----------
   const fogDark = new THREE.Color(0x06080a), fogDay = new THREE.Color(0x73826a), leafDay = new THREE.Color(0x1c2a14), leafNight = new THREE.Color(0x010202);
-  const st = { k: 0, aud: 0, water: 0, gust: .3, time: 0, signal: 1 };
+  const st = { k: 0, aud: 0, water: 0, gust: .3, time: 0, signal: 1, llorona: false };   // llorona: está La Llorona, la figura del sombrero no sale
   let wallK = 0, tick = 9;
   function hide(){ wall.visible = wallZ.visible = fig.visible = false; for (const e of eyes){ e.on = false; e.g.visible = false; } st.k = wallK = 0; }
   function update(dt, cam, pl, yaw, nf, view){

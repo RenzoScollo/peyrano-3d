@@ -13,6 +13,7 @@ import { riverAt, carGroundY } from '../world/arroyo.js';
 import { ruralReliefY } from '../world/terrain.js';
 import { senderoY, nearTrail } from '../world/sendero.js';
 import { createMonteFx } from './monte_fx.js';
+import { createLlorona } from './llorona.js';
 import { createEmoteWheel } from './emotes.js';
 import { buildAvatar, applyLook, decodeLook, encodeLook, LOOK_DEFAULT } from './avatar.js';
 import { createCustomizer } from './customize.js';
@@ -24,6 +25,23 @@ export function startGame(ctx) {
 
 const audio = createAudioEngine();
 const monteFx = createMonteFx({ THREE, scene, MONTE_POLY: ctx.MONTE_POLY, inPoly: ctx.inPoly, distToPolyline: ctx.distToPolyline, maleza: ctx.monteMaleza, onEvent: k => audio.monteEvent(k) });
+// La Llorona (easter egg del Monte, de 3:33 a 5:00)
+const llorona = createLlorona({
+  THREE, scene, hondo: monteFx.hondo,
+  enMonte: (x, z) => ctx.inPoly(x, z, monteFx.RAY_POLY),
+  libre: (x, z) => {   // ni en el arroyo ni pegada a un tronco
+    if (riverAt(x, z, 1)) return false;
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const b of hash.get(hk(Math.floor(x / CELL) + i, Math.floor(z / CELL) + j)) || []){
+      if (b.obb ? Math.hypot(x - b.cx, z - b.cz) < Math.hypot(b.hx, b.hz) + .5 : x > b.x0 - .6 && x < b.x1 + .6 && z > b.z0 - .6 && z < b.z1 + .6) return false;
+    }
+    return true;
+  },
+  groundY: (x, z) => Math.max(0, senderoY(x, z)),
+  onScream: (kx, kz) => {
+    audio.monteEvent('grito'); navigator.vibrate?.([300, 60, 500]);
+    camShake = 1.2; inv?.flashDamage(1.5); hurtPlayer(50, kx, kz);
+  },
+});
 
 
 roadLayer.build();
@@ -1888,6 +1906,7 @@ function update(dt){
     monte: {
       k: mfx.aud, water: mfx.water, gust: mfx.gust, nf: ctx.dayNight ? ctx.dayNight.state.nightFactor : 0, yaw,
       flying, driving: driving || !!riding, onFoot: !driving && !flying && !riding && !rag.active && onGround, speed: vel.length(),
+      llorona: llorona.state,
       hamaca: ham ? { d: Math.hypot(ham[0] - pos.x, ham[1] - pos.z), az: Math.atan2(ham[0] - pos.x, ham[1] - pos.z) } : null,
     },
   });
@@ -3521,6 +3540,8 @@ function loop(){
     update(dt);
     if (ctx.dayNight) {
       ctx.dayNight.update(dt, pos.x, pos.z);
+      llorona.update(dt, pos, ctx.dayNight.state.hour, !driving && !flying && !riding && !rag.active);
+      monteFx.state.llorona = llorona.state.on;
       monteFx.update(dt, camera.position, pos, yaw, ctx.dayNight.state.nightFactor, OPT.view);
       cullMonteChunks(dt);
       carHeadlight.intensity = (!car || car.broken) ? 0 : ctx.dayNight.state.nightFactor * 42;
@@ -3531,6 +3552,7 @@ function loop(){
     drawMini();
     if (bigOpen) drawBig();
   } else if (GS === 'menu'){
+    llorona.hide();
     if (monteFx.state.k > 0){ monteFx.hide(); scene.fog.near = Math.min(250, OPT.view * .15); scene.fog.far = OPT.view; }
     cineFrame(dt);
     if (ctx.dayNight) {

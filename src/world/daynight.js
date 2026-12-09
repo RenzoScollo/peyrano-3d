@@ -1,3 +1,4 @@
+import { horaLlorona } from '../gameplay/llorona.js';
 // Ciclo Día / Tarde / Noche dinámico: cielo, niebla, sol/luna, estrellas, faroles callejeros y faros del auto
 export function initDayNight(ctx) {
   const { THREE, scene, sun, hemi, setSunDir, balls, ledHeads, lampSpots } = ctx;
@@ -196,7 +197,8 @@ export function initDayNight(ctx) {
 
   function update(dt, cx, cz) {
     if (!state.paused && dt > 0) {
-      applyHour(state.hour + dt * state.speed);
+      // de 3:33 a 5:00 el reloj va 20 veces más lento (~3 min reales en vez de 9 s): es la hora de La Llorona
+      applyHour(state.hour + dt * state.speed * (horaLlorona(state.hour) ? .05 : 1));
     }
     skyGroup.position.set(cx, 0, cz);
     lastLampUpdate += dt;
