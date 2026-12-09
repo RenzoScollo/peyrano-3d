@@ -59,6 +59,12 @@ Juego web de exploración 3D de **Peyrano, Santa Fe, Argentina**, hecho con [Thr
 - **Puente de fierro** del ferrocarril donde las vías cruzan el arroyo: reticulado remachado y oxidado, estribos de ladrillo, durmientes con tablones en el medio y grafitis. Se puede cruzar caminando por las vías o pasar nadando por abajo.
 - Te podés meter al agua: en la orilla vadeás y en lo hondo nadás (más lento). Los autos también pueden bajar al arroyo (las barrancas se suben y bajan sin trabarse), pero el agua los frena y **en lo más hondo se les ahoga el motor**: quedan rotos, sin humo, y no arrancan más (se reparan desde el panel Admin). La **Ford Ranger** tiene **snorkel** y cruza el arroyo sin problema. También hay puentes de hormigón en las calles y el de las vías. Sauces llorones en las orillas.
 
+### Monte de Eucaliptus: maleza, sonidos y Sendero del Arroyo
+- **Maleza cerrada** (`src/world/maleza.js`): matorrales, renovales y helechos en zonas de 50 m que solo se dibujan cerca de la cámara. Se mueven con el viento y se aplastan entre la cámara y el jugador.
+- **Telón de bosque** (`src/gameplay/monte_fx.js`): siluetas pintadas que se estiran hasta el borde real del Monte y tapan el campo; se abren al acercarse al borde o al arroyo. También maneja la bruma y las apariciones de noche.
+- **Sonidos** (`src/gameplay/monte_audio.js`, sintetizados, volumen "Ambiente"): de día viento en las hojas, chicharras y pájaros; de noche grillos que se callan, pasos que te siguen, ramas que se quiebran, silbidos, susurros y más.
+- **Sendero del Arroyo** (`src/world/sendero.js` traza y relieve, `src/blocks/monte_sendero.js` dibujo): huella de tierra de ~920 m por el borde de la barranca, desde Av. 9 de Julio hasta la punta sur del Monte. Los pozos y lomos se sienten a pie y en auto.
+
 ### Centro Tradicionalista La Posta
 Saliendo por el Acceso, al lado de la Virgen de Luján está la tranquera con el cartel. El camino de tierra sigue derecho entre los campos y en el codo baja hasta el predio, entre dos hileras de árboles. Alrededor del predio hay un camino de tierra en anillo, con una arboleda frondosa que le da sombra a casi todo. Adentro está el descampado de las jineteadas: alambrado de 5 hilos, tranquera del lado del galponcito, palenques y palco del locutor. En la esquina está el galponcito principal con las parrillas, la cantina y los tablones; al lado están los baños.
 

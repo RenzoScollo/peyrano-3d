@@ -1,0 +1,223 @@
+// Sonidos del Monte de Eucaliptus, todos sintetizados (sin archivos).
+// · De día: viento en las hojas (con las mismas ráfagas que mueven la maleza), chicharras, horneros, benteveos, zorzales, torcazas,
+//   cotorras, pájaro carpintero, aleteos y ramitas que caen.
+// · De noche: grillos, ranas, viento que silba y un fondo grave; pasos que te siguen y frenan cuando frenás, ramas que se quiebran,
+//   troncos que crujen, lechuza, aullidos lejanos, un silbido, susurros, respiración, golpes y, cerca del agua, un llanto.
+//   Antes de algo feo, los grillos se callan. Cuanto más tiempo pasás adentro, más seguido pasa.
+// Cada sonido puntual viene de un rumbo del mapa: según para dónde mirás, suena en un oído, en el otro o atrás.
+export function createMonteAudio(ac, out, noiseBuf, brownBuf){
+  const R = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)], SR = ac.sampleRate, PI2 = Math.PI * 2;
+  const bus = ac.createGain(); bus.gain.value = 0; bus.connect(out);
+  // eco de bosque (impulso generado: cola de ruido que se apaga)
+  const rev = ac.createConvolver();
+  {
+    const n = Math.floor(SR * 1.9), b = ac.createBuffer(2, n, SR);
+    for (let c = 0; c < 2; c++){ const d = b.getChannelData(c); let lp = 0; for (let i = 0; i < n; i++){ const t = i / n; lp += ((Math.random() * 2 - 1) - lp) * (.55 - .4 * t); d[i] = lp * Math.pow(1 - t, 3.2); } }
+    rev.buffer = b; rev.connect(bus);
+  }
+  const filt = (type, f, q = 1) => { const n = ac.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; return n; };
+  const loop = (buf, off = 0, rate = 1) => { const s = ac.createBufferSource(); s.buffer = buf; s.loop = true; s.playbackRate.value = rate; s.start(0, off); return s; };
+  const panner = p => { if (!ac.createStereoPanner) return ac.createGain(); const n = ac.createStereoPanner(); n.pan.value = Math.max(-1, Math.min(1, p)); return n; };
+  const bed = (...chain) => { const g = ac.createGain(); g.gain.value = 0; for (let i = 0; i < chain.length - 1; i++) chain[i].connect(chain[i + 1]); chain[chain.length - 1].connect(g); g.connect(bus); return g; };
+  const render = (sec, fn) => { const b = ac.createBuffer(1, Math.floor(SR * sec), SR); fn(b.getChannelData(0)); return b; };
+
+  // ---------- fondos continuos ----------
+  const hojaF = [filt('bandpass', 3200, .5), filt('bandpass', 4300, .5)];
+  const hojas = [bed(loop(noiseBuf, .1, .9), hojaF[0], panner(-.75)), bed(loop(noiseBuf, 1.1, .77), hojaF[1], panner(.75))];
+  const copas = bed(loop(brownBuf, .4, 1.1), filt('lowpass', 520));
+  const aulF = filt('bandpass', 360, 9), viento = bed(loop(brownBuf, .9, .8), aulF);      // viento que silba entre los troncos
+  const agua = bed(loop(noiseBuf, .5, .42), filt('bandpass', 640, .8)), agua2 = bed(loop(noiseBuf, 1.4, .9), filt('bandpass', 1900, 1.6));
+  const oscA = ac.createOscillator(), oscB = ac.createOscillator(), gravF = filt('lowpass', 120); oscA.frequency.value = 41; oscB.frequency.value = 43.3; oscB.connect(gravF); oscB.start(); oscA.start();
+  const grave = bed(oscA, gravF);
+  const grillosBuf = render(5, d => {   // tres grillos a distinto ritmo (todos entran justo en 5 s: no se nota el corte)
+    for (const [f, per, ph, v] of [[4350, .5, 0, .34], [4720, .625, .2, .2], [3980, 1, .55, .26]])
+      for (let j = 0; j < Math.round(5 / per); j++) for (let k = 0; k < 4; k++){
+        const s0 = Math.floor((ph + j * per + k * .034) * SR), L = Math.floor(.024 * SR);
+        for (let i = 0; i < L; i++) d[(s0 + i) % d.length] += Math.sin(PI2 * f * i / SR) * Math.sin(Math.PI * i / L) * v;
+      }
+  });
+  const chichBuf = render(6, d => {
+    for (let i = 0; i < d.length; i++){
+      const t = i / SR, am = Math.pow(.5 + .5 * Math.sin(PI2 * 92 * t), 3), sw = .55 + .45 * Math.sin(PI2 * t / 3);
+      d[i] = (Math.sin(PI2 * 5200 * t) * .5 + Math.sin(PI2 * 6150 * t) * .3 + (Math.random() - .5) * .5) * am * sw * .4;
+    }
+  });
+  const grillos = [bed(loop(grillosBuf, 0), panner(-.5)), bed(loop(grillosBuf, 2.3, .94), panner(.6))], chich = bed(loop(chichBuf), filt('bandpass', 5400, 1.2), panner(.25));
+
+  // ---------- piezas para los sonidos puntuales ----------
+  let yaw = 0, now = 0;
+  const queue = [], later = (d, fn) => queue.push([now + d, fn]);
+  const panOf = az => Math.sin(az) * Math.cos(yaw) - Math.cos(az) * Math.sin(yaw);
+  const behind = az => Math.max(0, Math.sin(az) * Math.sin(yaw) + Math.cos(az) * Math.cos(yaw));   // 1 = justo atrás de la cámara
+  const voice = (az, vol, wet, life) => {   // salida con lugar: paneo, más apagada si está atrás, y eco
+    const g = ac.createGain(), p = panner(panOf(az) * .9), f = filt('lowpass', 15000 - 9500 * behind(az), .7), w = ac.createGain();
+    g.gain.value = vol; w.gain.value = wet * .35;
+    g.connect(f); f.connect(p); p.connect(bus); f.connect(w); w.connect(rev);
+    later(life + 1, () => { g.disconnect(); f.disconnect(); p.disconnect(); w.disconnect(); });
+    return g;
+  };
+  const env = (g, t, pts) => { g.gain.setValueAtTime(.0001, t); for (const [dt, v] of pts) g.gain.linearRampToValueAtTime(Math.max(.0001, v), t + dt); };
+  const tone = (dst, t, type, fs, amps, vib = 0, vibF = 6) => {   // fs y amps: [[tiempo, valor], ...]
+    const o = ac.createOscillator(), g = ac.createGain(), end = t + amps[amps.length - 1][0] + .05;
+    o.type = type; o.frequency.setValueAtTime(fs[0][1], t);
+    for (let i = 1; i < fs.length; i++) o.frequency.linearRampToValueAtTime(fs[i][1], t + fs[i][0]);
+    if (vib){ const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = vibF; lg.gain.value = vib; l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(end); }
+    env(g, t, amps); o.connect(g); g.connect(dst); o.start(t); o.stop(end);
+  };
+  const hiss = (dst, t, type, f, q, amps, buf = noiseBuf, f2 = 0) => {
+    const s = ac.createBufferSource(), fl = filt(type, f, q), g = ac.createGain(), len = amps[amps.length - 1][0];
+    s.buffer = buf; s.loop = true;
+    if (f2){ fl.frequency.setValueAtTime(f, t); fl.frequency.linearRampToValueAtTime(f2, t + len); }
+    env(g, t, amps); s.connect(fl); fl.connect(g); g.connect(dst); s.start(t, Math.random() * 1.8); s.stop(t + len + .05);
+  };
+  const T = () => ac.currentTime + .03, AZ = () => R(0, PI2);
+
+  // ---------- pájaros ----------
+  const aves = {
+    benteveo(){
+      const v = voice(AZ(), R(.05, .11), .9, 2), t = T(), b = R(.94, 1.06);
+      for (const [o, f0, f1, f2, l] of [[0, 2100, 2700, 2300, .16], [.24, 2300, 2900, 2500, .13], [.44, 3000, 2500, 1900, .34]]) tone(v, t + o, 'triangle', [[0, f0 * b], [l * .4, f1 * b], [l, f2 * b]], [[.02, .8], [l * .7, .7], [l, 0]]);
+    },
+    hornero(){
+      const v = voice(AZ(), R(.035, .07), .8, 4), t = T(), n = 26; let o = 0;
+      for (let k = 0; k < n; k++){ const q = k / n, f = 3500 - 900 * q + R(-60, 60), l = .045 + .03 * q; tone(v, t + o, 'triangle', [[0, f], [l, f * .86]], [[.008, .5 + .5 * Math.sin(q * 3.1)], [l, 0]]); o += .062 + .07 * q * q; }
+    },
+    zorzal(){
+      const v = voice(AZ(), R(.05, .1), 1.2, 6), t = T(), esc = [1760, 1976, 2217, 2349, 2637, 2960]; let o = 0;
+      for (let k = 0, n = 5 + Math.floor(R(0, 5)); k < n; k++){ const f = pick(esc), l = R(.12, .3); tone(v, t + o, 'sine', [[0, f * R(.9, 1.08)], [l * .5, f], [l, f * R(.9, 1.1)]], [[.02, .7], [l * .7, .55], [l, 0]], 18, 22); o += l + R(.03, .16); }
+    },
+    torcaza(){
+      const v = voice(AZ(), R(.1, .18), 1, 5), t = T();
+      for (let r = 0; r < 2; r++) for (const [o, f, l] of [[0, 430, .25], [.36, 520, .5], [.98, 440, .26], [1.36, 430, .3]]) tone(v, t + r * 1.95 + o, 'sine', [[0, f * .93], [l * .3, f], [l, f * .94]], [[.05, .7], [l * .7, .6], [l, 0]]);
+    },
+    cotorras(){
+      const v = voice(AZ(), R(.03, .06), .8, 4), t = T();
+      for (let k = 0; k < 12; k++){ const o = R(0, 2.4), f = R(1500, 2300), l = R(.07, .16); tone(v, t + o, 'sawtooth', [[0, f], [l * .5, f * 1.25], [l, f * .9]], [[.01, .55], [l, 0]], 260, 70); hiss(v, t + o, 'bandpass', 3600, 2, [[.01, .5], [l, 0]]); }
+    },
+    carpintero(){ const v = voice(AZ(), R(.16, .3), 1.6, 2), t = T(), n = 14 + Math.floor(R(0, 8)); for (let k = 0; k < n; k++) hiss(v, t + k * .055, 'bandpass', 1050, 5, [[.002, 1 - k / n * .6], [.035, 0]]); },
+    trinos(){ const v = voice(AZ(), R(.025, .05), .8, 2), t = T(), b = R(3200, 5200); for (let k = 0, n = 2 + Math.floor(R(0, 5)); k < n; k++) tone(v, t + k * .13, 'sine', [[0, b], [.07, b * R(.8, 1.3)]], [[.015, .9], [.09, 0]]); },
+    aleteo(){ const v = voice(AZ(), .12, .4, 2), t = T(); for (let k = 0; k < 11; k++) hiss(v, t + k * .075, 'bandpass', 750, 1, [[.018, .8 - k * .06], [.06, 0]]); },
+  };
+  const AVES = ['benteveo', 'benteveo', 'hornero', 'hornero', 'zorzal', 'zorzal', 'torcaza', 'torcaza', 'cotorras', 'carpintero', 'trinos', 'trinos', 'trinos', 'aleteo'];
+
+  // ---------- noche ----------
+  const pisada = (az, vol) => {
+    const v = voice(az, vol, .5, .6), t = T();
+    hiss(v, t, 'lowpass', 190, 1, [[.012, 1.6], [.11, 0]], brownBuf);
+    for (let k = 0; k < 5; k++) hiss(v, t + R(0, .13), 'bandpass', R(1500, 4200), 1.5, [[.003, R(.15, .5)], [R(.015, .05), 0]]);
+  };
+  const quiebre = (az, vol, n = 1) => {   // rama que se parte: chasquido seco, golpe y astillas
+    const v = voice(az, vol, 1.6, 2), t = T(); let o = 0;
+    for (let j = 0; j < n; j++){
+      hiss(v, t + o, 'bandpass', R(1100, 1900), .8, [[.002, 1], [.02, .35], [.09, 0]]);
+      hiss(v, t + o, 'lowpass', 420, 1, [[.003, .9], [.1, 0]]);
+      for (let k = 0; k < 6; k++) hiss(v, t + o + R(.01, .22), 'bandpass', R(1800, 5200), 3, [[.001, R(.15, .55)], [.018, 0]]);
+      o += R(.13, .3);
+    }
+  };
+  const crujido = (az, vol) => {   // madera que se tuerce: muchos golpecitos que aceleran y frenan
+    const v = voice(az, vol, 1.4, 3.5), f1 = filt('bandpass', R(380, 560), 7), f2 = filt('bandpass', R(900, 1250), 8), t = T(); let o = 0;
+    f1.connect(v); f2.connect(v);
+    while (o < 1.9){ const a = 2.4 * Math.sin(Math.PI * o / 1.9) + .1; hiss(f1, t + o, 'lowpass', 3000, 1, [[.001, a], [.009, 0]]); hiss(f2, t + o, 'lowpass', 3000, 1, [[.001, a], [.009, 0]]); o += (.022 + .045 * Math.abs(Math.sin(o * 2.1 + 1))) * R(.8, 1.2); }
+  };
+  const terror = {
+    quiebre(){ quiebre(AZ(), R(.35, .6), Math.random() < .4 ? 2 : 1); },
+    crujido(){ crujido(AZ(), R(.25, .4)); },
+    pasos(){   // alguien camina alrededor tuyo, apura y frena en seco
+      let az = AZ(), o = 0; const dir = pick([-1, 1]), n = 7 + Math.floor(R(0, 7)), corre = Math.random() < .35;
+      for (let k = 0; k < n; k++){ const q = k / n; later(o, () => { az += dir * .07; pisada(az, .12 + .3 * q); }); o += corre ? .3 - .08 * q : .62 - .12 * q; }
+      if (Math.random() < .55) later(o + .5, () => quiebre(az, .5));
+    },
+    susurro(){
+      const v = voice(yaw + R(-.9, .9), .16, .5, 4), t = T(); let o = 0;
+      for (let k = 0, n = 6 + Math.floor(R(0, 5)); k < n; k++){
+        const l = R(.09, .24), f = pick([[700, 1150], [420, 2000], [320, 2350], [500, 900]]);
+        hiss(v, t + o, 'bandpass', f[0], 6, [[l * .3, .9], [l, 0]], noiseBuf, f[0] * R(.85, 1.2)); hiss(v, t + o, 'bandpass', f[1], 9, [[l * .3, .9], [l, 0]], noiseBuf, f[1] * R(.85, 1.2));
+        hiss(v, t + o, 'highpass', 5200, 1, [[.02, .14], [.07, 0]]);
+        o += l + (Math.random() < .25 ? .22 : .03);
+      }
+    },
+    respira(){ const v = voice(yaw + R(-.5, .5), .22, .2, 7), t = T(); for (let k = 0; k < 3; k++){ hiss(v, t + k * 2, 'bandpass', 900, 1.4, [[.55, .35], [.8, 0]], noiseBuf, 1500); hiss(v, t + k * 2 + .95, 'bandpass', 800, 1.2, [[.2, .6], [.95, 0]], noiseBuf, 380); } },
+    lechuza(){
+      const v = voice(AZ(), R(.14, .24), 1.5, 4), t = T();
+      if (Math.random() < .55) for (const [o, l] of [[0, .28], [.55, .16], [.8, .7]]) tone(v, t + o, 'sine', [[0, 375], [l * .3, 410], [l, 360]], [[l * .2, .8], [l * .7, .6], [l, 0]], 5, 7);
+      else { hiss(v, t, 'bandpass', 2300, 5, [[.1, 1.4], [.8, 1.1], [1.15, 0]], noiseBuf, 3100); tone(v, t, 'sawtooth', [[0, 1700], [.5, 2300], [1.1, 1500]], [[.1, .13], [.8, .1], [1.1, 0]], 160, 47); }
+    },
+    aullido(){
+      const v = voice(AZ(), .05, 3, 9), t = T(), f = filt('lowpass', 1150, 2); f.connect(v);
+      for (let k = 0, n = 1 + Math.floor(R(0, 3)); k < n; k++){ const b = R(290, 400); tone(f, t + k * R(1.1, 1.7), 'sawtooth', [[0, b], [.7, b * 1.75], [1.9, b * 1.68], [2.9, b * 1.05]], [[.35, .8], [1.9, .7], [2.9, 0]], 7, 5); }
+    },
+    silbido(){   // seis notas que suben y la última que se cae
+      const v = voice(AZ(), R(.05, .09), 2.4, 6), t = T(); let o = 0;
+      for (const [f, l, fin] of [[1046, .36, .99], [1174, .36, .99], [1318, .36, .99], [1397, .36, .99], [1568, .36, .99], [1480, 1.5, .91]]){ tone(v, t + o, 'sine', [[0, f * .97], [.07, f], [l, f * fin]], [[.05, .7], [l * .75, .6], [l, 0]], 9, 5.5); hiss(v, t + o, 'bandpass', f, 14, [[.05, .35], [l, 0]]); o += l + .07; }
+    },
+    llanto(){
+      const v = voice(AZ(), .07, 3, 9), t = T(), f1 = filt('bandpass', 820, 4), f2 = filt('bandpass', 1400, 6); let o = 0; f1.connect(v); f2.connect(v);
+      for (const [a, b, l] of [[620, 440, 1.3], [560, 410, .5], [590, 400, .5], [690, 390, 2]]){ for (const f of [f1, f2]) tone(f, t + o, 'sawtooth', [[0, a * .9], [.15, a], [l, b]], [[.12, .9], [l * .6, .6], [l, 0]], 13, 6.3); o += l + R(.12, .45); }
+    },
+    golpes(){ const v = voice(AZ(), .5, 2, 4), t = T(); for (let k = 0; k < 3; k++){ hiss(v, t + k * .62, 'bandpass', 330, 4, [[.003, 1.6], [.09, 0]]); tone(v, t + k * .62, 'sine', [[0, 150], [.12, 80]], [[.004, .6], [.16, 0]]); } },   // tres golpes en un tronco
+  };
+  const TERROR = ['quiebre', 'quiebre', 'quiebre', 'pasos', 'pasos', 'pasos', 'crujido', 'crujido', 'lechuza', 'lechuza', 'aullido', 'silbido', 'susurro', 'respira', 'golpes'], TERROR_AGUA = [...TERROR, 'llanto', 'llanto'];
+  const CALLA = new Set(['pasos', 'silbido', 'susurro', 'respira', 'golpes', 'llanto']);   // antes de estos se callan los grillos
+  const rana = () => { const v = voice(AZ(), R(.03, .07), .6, 1.5), t = T(), f = pick([210, 260, 1150, 1400]); for (let k = 0, n = 2 + Math.floor(R(0, 4)); k < n; k++) tone(v, t + k * .19, 'sawtooth', [[0, f], [.09, f * 1.25]], [[.015, .7], [.11, 0]], f * .3, 55); };
+  const latido = vol => { const v = voice(yaw + Math.PI, vol, 0, 1), t = T(); for (const [o, a] of [[0, 1], [.23, .7]]) tone(v, t + o, 'sine', [[0, 68], [.13, 40]], [[.012, a], [.17, 0]]); };
+
+  let aveT = 1, ramaT = 4, ranaT = 3, terT = 12, calla = 0, dentro = 0, last = '', plDist = 0, seguir = 0, segT = 25, moving = false, quieto = 0, hamT = 1;
+  const set = (g, v, tc = .4) => g.gain.setTargetAtTime(v, ac.currentTime, tc);
+  // st: { k (presencia 0-1), water, gust, nf, yaw, speed (a pie), onFoot, flying, driving, hamaca: { d, az } }
+  function update(dt, st){
+    now += dt; yaw = st.yaw || 0;
+    for (let i = queue.length - 1; i >= 0; i--) if (queue[i][0] <= now) queue.splice(i, 1)[0][1]();
+    const k = st.flying ? 0 : st.k, nf = st.nf, day = 1 - nf, G = st.gust;
+    set(bus, k * (st.driving ? .5 : 1), .3);
+    if (k < .01){ dentro = 0; return; }
+    calla = Math.max(0, calla - dt);
+    const t = ac.currentTime, gr = calla > 0 ? .02 : 1, hj = (.012 + .085 * G * G) * (1 - .45 * nf);
+    hojaF[0].frequency.setTargetAtTime(2500 + G * 1900, t, .5); hojaF[1].frequency.setTargetAtTime(3300 + G * 2000, t, .5);
+    set(hojas[0], hj); set(hojas[1], hj); set(copas, .06 + .16 * G);
+    aulF.frequency.setTargetAtTime(270 + 260 * G, t, .8); set(viento, nf * (.1 + .5 * G * G), .8);
+    set(agua, .075 * st.water * st.water); set(agua2, .02 * st.water * st.water * (1 + .5 * Math.sin(now * 2.7)));
+    set(chich, .035 * day * day * Math.max(0, Math.sin(now * .05 + 1)), 1.5);
+    set(grillos[0], .06 * nf * gr, calla > 0 ? .08 : 1.2); set(grillos[1], .045 * nf * gr, calla > 0 ? .08 : 1.6);
+    set(grave, nf * (calla > 0 ? .17 : .07), 1);
+
+    if ((ramaT -= dt) <= 0){ ramaT = R(5, 14); quiebre(AZ(), R(.03, .08)); }             // ramitas y cortezas que caen
+    if (day > .35 && (aveT -= dt) <= 0){ aveT = R(.9, 3.8); if (Math.random() < day) aves[pick(AVES)](); }
+    if (st.water > .15 && nf > .4 && calla <= 0 && (ranaT -= dt) <= 0){ ranaT = R(.6, 3.5); rana(); }
+    if (st.hamaca && st.hamaca.d < 26 && (hamT -= dt) <= 0){ hamT = 3.88; crujido(st.hamaca.az, .05 * (1 - st.hamaca.d / 26) * (1 + nf)); }   // soga de la hamaca
+
+    if (nf < .7 || k < .6){ dentro = 0; terT = Math.max(terT, 8); seguir = 0; return; }
+    dentro += dt;
+    if ((terT -= dt) <= 0){
+      terT = R(13, 27) - Math.min(1, dentro / 240) * R(5, 11);
+      let e = pick(st.water > .3 ? TERROR_AGUA : TERROR); if (e === last) e = pick(TERROR); last = e;
+      if (CALLA.has(e)){ calla = R(5, 9); later(R(1.3, 2.6), terror[e]); } else terror[e]();
+    }
+    // los pasos que te siguen: pisan justo después que vos y, cuando frenás, dan uno o dos de más
+    if (!st.onFoot){ seguir = 0; moving = false; return; }
+    if (seguir > 0) seguir -= dt; else if ((segT -= dt) <= 0){ segT = R(35, 80); seguir = R(14, 26); }
+    if (st.speed > .8){
+      quieto = 0; moving = true; plDist += st.speed * dt;
+      if (plDist > (st.speed > 6 ? 2.8 : 1.9)){ plDist = 0; if (seguir > 0) later(.21, () => pisada(yaw + R(-.35, .35), .2)); }
+    } else if (moving && (quieto += dt) > .12){
+      moving = false; plDist = 0;
+      if (seguir > 0){
+        seguir = 0; calla = Math.max(calla, 4);
+        later(.3, () => pisada(yaw + .2, .26)); if (Math.random() < .7) later(.85, () => pisada(yaw - .1, .32));
+        if (Math.random() < .3) later(2.2, terror.respira);
+      }
+    }
+  }
+  // avisos de monte_fx.js: miraste a la figura / la figura desapareció
+  function event(k){
+    if (k === 'visto'){
+      calla = 9; const v = voice(yaw + Math.PI, .16, 1.6, 4), t = T();
+      for (const f of [185, 196, 277, 294]) tone(v, t, 'sawtooth', [[0, f], [2.2, f * 1.03]], [[1.3, .22], [1.5, .05], [2.4, 0]], 3, 9);
+      for (let i = 0; i < 6; i++) later(i * .82, () => latido(.5 - i * .05));
+    } else if (k === 'seFue'){
+      const az = yaw + Math.PI + R(-.5, .5); quiebre(az, .6, 2);
+      for (let i = 0; i < 6; i++) later(.15 + i * .2, () => pisada(az, .34 - i * .05));
+    }
+  }
+  return { update, event };
+}

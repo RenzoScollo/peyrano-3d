@@ -1,5 +1,6 @@
 // Motor de sonido procedural en tiempo real (Web Audio API) para Peyrano 3D
 // Soporta motores distintos por auto, helicóptero (turbina + palas), derrape, choques, bocina, pasos y ambiente con canales de volumen independientes.
+import { createMonteAudio } from './monte_audio.js';
 export function createAudioEngine() {
   let ctx = null, master = null, vehBus = null, ambBus = null, comp = null;
   let noiseBuf = null, brownBuf = null;
@@ -10,7 +11,7 @@ export function createAudioEngine() {
   let turboOsc, turboGain, nitroFilt, nitroGain;
   let skidFilt1, skidFilt2, skidGain;
   let heliTurbOsc, heliTurbGain, heliChopFilt, heliChopGain, heliLfo, heliLfoGain;
-  let windFilt, windGain;
+  let windFilt, windGain, monte = null;
   let fuelFilt, fuelGain;
   let hornOsc1 = null, hornOsc2 = null, hornGain = null, hornActive = false;
 
@@ -206,6 +207,7 @@ export function createAudioEngine() {
 
   function playFootstep(surface = 'asphalt', running = false) {
     if (!ready || muted || paused) return;
+    if (surface === 'leaves') { playLeafStep(running); return; }
     const t = ctx.currentTime;
     const src = ctx.createBufferSource(); src.buffer = noiseBuf;
     const f = ctx.createBiquadFilter();
@@ -218,6 +220,17 @@ export function createAudioEngine() {
     g.gain.exponentialRampToValueAtTime(.001, t + (surface === 'gravel' ? .075 : .055));
     src.connect(f); f.connect(g); g.connect(ambBus);
     src.start(t); src.stop(t + .085);
+  }
+
+  // hojarasca del Monte: pisada blanda con hojas y palitos que crujen
+  function playLeafStep(running) {
+    const t = ctx.currentTime;
+    for (let k = 0; k < (running ? 6 : 4); k++) {
+      const t0 = t + Math.random() * .1, src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      src.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = 1400 + Math.random() * 3000; f.Q.value = 1.4;
+      g.gain.setValueAtTime((running ? .06 : .038) * (.5 + Math.random() * .7), t0); g.gain.exponentialRampToValueAtTime(.001, t0 + .03 + Math.random() * .04);
+      src.connect(f); f.connect(g); g.connect(ambBus); src.start(t0, Math.random() * 1.8); src.stop(t0 + .08);
+    }
   }
 
   function playJump() {
@@ -504,7 +517,12 @@ export function createAudioEngine() {
     windFilt.frequency.setTargetAtTime(220 + (altWind + carWind) * 2800, t, .15);
 
     const nf = st.nightFactor || 0;
-    if (!inside && !st.flying && nf < .35) {
+    // 7) Monte de Eucaliptus (se arma recién la primera vez que te acercás)
+    if (st.monte && (monte || st.monte.k > .01)) {
+      if (!monte) monte = createMonteAudio(ctx, ambBus, noiseBuf, brownBuf);
+      monte.update(dt, st.monte);
+    }
+    if (!inside && !st.flying && nf < .35 && !(st.monte && st.monte.k > .3)) {
       birdTimer -= dt;
       if (birdTimer <= 0) {
         birdTimer = 4.5 + Math.random() * 7.5;
@@ -525,6 +543,7 @@ export function createAudioEngine() {
       applyMaster();
     },
     setPaused(p) { paused = !!p; if (paused && hornActive) setHorn(false); applyMaster(); },
+    monteEvent(k) { if (ready && monte) monte.event(k); },
     setHorn,
     playCrash,
     playBump,

@@ -4,6 +4,10 @@
 // · Arroyo del Medio (límite Santa Fe / Buenos Aires) con barrancas/playita arenosa
 // · Alambrado rural perimetral en todo el contorno del Monte excepto el lado del Arroyo (con tranqueras/pasos en los caminos)
 // · Bosque de eucaliptus altos con densidad variable, claros centrales, bosquecitos aislados, árboles caídos y tocones
+// · Sotobosque cerrado (matorrales, renovales y helechos: world/maleza.js) y Sendero del Arroyo (blocks/monte_sendero.js)
+import { createMaleza } from '../world/maleza.js';
+import { SENDERO, SENDERO_HW, senderoAt } from '../world/sendero.js';
+import { buildMonteSendero } from './monte_sendero.js';
 export function buildMonteEucaliptus(ctx) {
   const {
     group, bx, flat, fillPoly, roadLayer, distToPolyline, inPoly, bboxOf,
@@ -50,6 +54,7 @@ export function buildMonteEucaliptus(ctx) {
   const ALL_ROADS = [
     [CHACABUCO_EXT, 7.2], [PATH_CROSS, 6.0], [PATH_SPINE, 5.8],
     [PATH_EAST, 5.2], [PATH_NW, 4.8], [PATH_NE, 4.8], [AV9_SUR, 6.8],
+    [SENDERO.filter((_, i) => i % 5 === 0), 4.2],
   ];
 
   // ---- 2) Arroyo del Medio (cauce de agua + barrancas + playita arenosa + puente) ----
@@ -338,4 +343,43 @@ export function buildMonteEucaliptus(ctx) {
     const bxx = ax + r(-10, 10), bzz = az + r(16, 26), bs = r(1.3, 2.2);
     if (!inRiver(bxx, bzz, 1)) addBush(bxx, bzz, bs);
   }
+
+  // ---- 7) Sendero del Arroyo: huella de tierra abandonada de punta a punta del Monte, al borde de la barranca ----
+  buildMonteSendero(ctx, rng);
+
+  // ---- 8) Maleza cerrada: tapa la vista desde adentro (nunca se ve dónde termina el Monte) ----
+  // Por cada celda de 5 m se sortean matorrales altos, renovales y helechos; más cerrado en el borde con el campo, ralo en los claros
+  const mal = createMaleza(ctx);
+  const MAT_COLS = ['#4a6a32', '#57773a', '#3f5d2c', '#64803f', '#506b30', '#6f7f42', '#466437'];
+  const REN_COLS = ['#6d8a62', '#5c7a52', '#7a946a', '#54704a', '#68845a'];
+  const HEL_COLS = ['#5f8238', '#6f9142', '#4f7230', '#82984c', '#5a7a3a', '#94934f'];
+  const FIELD_EDGE = [...MONTE_POLY.slice(24), ...MONTE_POLY.slice(0, 9)];   // borde que da al campo (sin la ribera)
+  const KEEP = [[1015.5, 611.5, 4.5], [1118, 932, 3.4], [1134, 956, 3.4], [1096, 995, 3.4]];   // cartel y mesas
+  const roadGap = (x, z) => { let b = 99; for (const [pts, minD] of ALL_ROADS) b = Math.min(b, distToPolyline(x, z, pts) - minD * .5); return b; };   // distancia al borde del camino más cercano
+  const CE = 5;
+  for (let gx = mx0; gx < mx1 + 5; gx += CE) for (let gz = mz0; gz < mz1 + 16; gz += CE) {
+    const cx = gx + CE / 2, cz = gz + CE / 2;
+    const sq = senderoAt(cx, cz), strip = sq && cx > 886 && sq.d < 13;
+    if (!inPoly(cx, cz, MONTE_POLY) && !strip) continue;
+    const gap = roadGap(cx, cz), edge = distToPolyline(cx, cz, FIELD_EDGE), spine = distToPolyline(cx, cz, PATH_SPINE);
+    const claro = inPoly(cx, cz, CLARO_MAIN) ? (CLUMPS.some(([a, b, c]) => Math.hypot(cx - a, cz - b) < c) ? .6 : .08) : inPoly(cx, cz, CLARO_NW) ? .25 : 1;
+    const ola = .72 + .42 * Math.sin(cx * .071 + 1.3 * Math.sin(cz * .043)) * Math.cos(cz * .063 - cx * .021);   // manchones más y menos cerrados (quedan pasadizos)
+    let dens = claro * ola * (edge < 24 ? 1.9 : 1) * (spine < 10 ? .45 : 1);
+    const drop = (inst, n, minGap, fn) => {
+      for (let k = Math.floor(n + rng()); k > 0; k--) {
+        const x = gx + r(0, CE), z = gz + r(0, CE);
+        if (gap < 9 && roadGap(x, z) < minGap) continue;
+        if (inRiver(x, z, .5) || KEEP.some(([a, b, c]) => Math.hypot(x - a, z - b) < c)) continue;
+        const q = strip ? senderoAt(x, z) : null;
+        if (q && q.u > 0 && q.d < 14 && inst !== mal.helecho && rng() < .85) continue;   // del lado del agua queda abierto: se ve el arroyo
+        if (q && q.d < (SENDERO_HW[Math.max(0, Math.min(SENDERO.length - 1, Math.round(q.s)))] + minGap * .8)) continue;
+        fn(inst, x, z);
+      }
+    };
+    drop(mal.matorral, 1.25 * dens, 1.5, (m, x, z) => { const h = r(1.5, 3.1), w = r(1.5, 2.6); m.add(x, -.06, z, w, h, w * r(.85, 1.15), r(0, 6.28), pk(MAT_COLS)); });
+    drop(mal.renoval, .5 * dens, 1.9, (m, x, z) => { const h = r(3.6, 7.2), w = h * r(.62, .85); m.add(x, -.06, z, w, h, w, r(0, 6.28), pk(REN_COLS)); });
+    drop(mal.helecho, 2.5 * Math.max(.35, dens > 1.1 ? 1.1 : dens), .35, (m, x, z) => { const w = r(.6, 1.25); m.add(x, -.06, z, w, r(.5, 1.15), w, r(0, 6.28), pk(HEL_COLS)); });
+  }
+  ctx.monteMaleza = { U: mal.U, groups: mal.build() };
+  console.log(`[monte] maleza: ${mal.matorral.list.length} matorrales, ${mal.renoval.list.length} renovales, ${mal.helecho.list.length} helechos`);
 }

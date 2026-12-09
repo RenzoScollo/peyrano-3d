@@ -11,6 +11,8 @@ import { createInventory } from './inventory.js';
 import { WEAPONS, mountWeapon } from './weapons.js';
 import { riverAt, carGroundY } from '../world/arroyo.js';
 import { ruralReliefY } from '../world/terrain.js';
+import { senderoY } from '../world/sendero.js';
+import { createMonteFx } from './monte_fx.js';
 import { createEmoteWheel } from './emotes.js';
 import { buildAvatar, applyLook, decodeLook, encodeLook, LOOK_DEFAULT } from './avatar.js';
 import { createCustomizer } from './customize.js';
@@ -21,6 +23,7 @@ export function startGame(ctx) {
   } = ctx;
 
 const audio = createAudioEngine();
+const monteFx = createMonteFx({ THREE, scene, MONTE_POLY: ctx.MONTE_POLY, inPoly: ctx.inPoly, distToPolyline: ctx.distToPolyline, maleza: ctx.monteMaleza, onEvent: k => audio.monteEvent(k) });
 
 
 roadLayer.build();
@@ -524,7 +527,7 @@ const _wfwd = new CANNON.Vec3();
 function buildRiverPatch(c, cx, cz){
   if (c.hf) world.removeBody(c.hf);
   const x0 = cx - HF_SIZE / 2, zTop = cz + HF_SIZE / 2, data = [];
-  for (let i = 0; i < HF_N; i++){ const col = []; for (let j = 0; j < HF_N; j++) col.push(carGroundY(x0 + i * HF_ES, zTop - j * HF_ES, ROAD_Y)); data.push(col); }
+  for (let i = 0; i < HF_N; i++){ const col = []; for (let j = 0; j < HF_N; j++) { const X = x0 + i * HF_ES, Z = zTop - j * HF_ES; col.push(Math.max(carGroundY(X, Z, ROAD_Y), senderoY(X, Z) > 0 && !riverAt(X, Z) ? senderoY(X, Z) : -99)); } data.push(col); }
   // pendiente máxima ~38° para los autos: se rellena el pie de las barrancas altas (como una rampa) para que suban y bajen sin trabarse
   const D = HF_ES * .78, Dd = D * Math.SQRT2;
   for (let pass = 0; pass < 2; pass++){
@@ -1365,6 +1368,7 @@ function groundY(x, z, curY = 0){
   else if (pointOnRoad && pointOnRoad(x, z)) gy = ROAD_Y;
   else if (inTownBox(x, z, 15) && !inRailZone(x, z)) gy = .095;
   else gy = .04 + ruralReliefY(x, z);
+  if (!rv) gy = Math.max(gy, senderoY(x, z));   // lomos y pozos del Sendero del Arroyo
   const maxStep = curY + .55;
   const pad = .22;
   const ci = Math.floor(x / CELL), cj = Math.floor(z / CELL);
@@ -1861,7 +1865,8 @@ function update(dt){
     : footPrompt();
   // Motor de sonido en tiempo real
   audio.setHorn(!!(driving && cur && !car.broken && keys.KeyH), cur ? cur.key : 'kangoo');
-  const surf = pointOnRoad && pointOnRoad(pos.x, pos.z) ? 'asphalt' : (inTownBox(pos.x, pos.z, 15) && !inRailZone(pos.x, pos.z) ? 'gravel' : 'grass');
+  const mfx = monteFx.state, enMonte = mfx.aud > .95 && ctx.inPoly(pos.x, pos.z, monteFx.RAY_POLY), ham = ctx.monteHamaca;
+  const surf = enMonte ? (senderoY(pos.x, pos.z) > 0 ? 'gravel' : 'leaves') : pointOnRoad && pointOnRoad(pos.x, pos.z) ? 'asphalt' : (inTownBox(pos.x, pos.z, 15) && !inRailZone(pos.x, pos.z) ? 'gravel' : 'grass');
   audio.update(dt, {
     driving, flying,
     car: cur ? cur.state : null,
@@ -1880,6 +1885,11 @@ function update(dt){
     surface: surf,
     insideComuna: isInsideComuna(),
     nightFactor: ctx.dayNight ? ctx.dayNight.state.nightFactor : 0,
+    monte: {
+      k: mfx.aud, water: mfx.water, gust: mfx.gust, nf: ctx.dayNight ? ctx.dayNight.state.nightFactor : 0, yaw,
+      flying, driving: driving || !!riding, onFoot: !driving && !flying && !riding && !rag.active && onGround, speed: vel.length(),
+      hamaca: ham ? { d: Math.hypot(ham[0] - pos.x, ham[1] - pos.z), az: Math.atan2(ham[0] - pos.x, ham[1] - pos.z) } : null,
+    },
   });
   const ridingCar = !!(riding && riding.mode === 'car' && ridePeer);
   const ridingHeli = !!(riding && riding.mode === 'heli' && ridePeer);
@@ -3436,8 +3446,8 @@ function shadowTick(dt){
 const clock = new THREE.Clock();
 // Neblina + culling dinámico de chunks del Monte de Eucaliptus: adentro del bosque la vista se acorta (bruma verdosa de día,
 // neblina oscura cerrada de noche) y solo se dibujan / proyectan sombras los chunks dentro del rango visible (ahorra 5x-15x GPU!)
-const MONTE_RING = [...ctx.MONTE_POLY, ctx.MONTE_POLY[0]], _fogDark = new THREE.Color(0x06080a), _fogDay = new THREE.Color(0x7d8a74);
-let monteK = 0, monteCullT = 99;
+// (la bruma, el telón de bosque y las apariciones están en monte_fx.js)
+let monteCullT = 99;
 const MONTE_CHUNK_GROUPS = [
   { list: eucTrunks.meshes || [], maxD: 9999, sh: true },
   { list: eucCrowns.meshes || [], maxD: 9999, sh: true },
@@ -3445,6 +3455,7 @@ const MONTE_CHUNK_GROUPS = [
   { list: cacti.meshes || [],     maxD: 165,  sh: false },
   { list: tunaCacti.meshes || [], maxD: 165,  sh: false },
   { list: tallGrass.meshes || [], maxD: 115,  sh: false },
+  ...(ctx.monteMaleza ? ctx.monteMaleza.groups : []),
 ];
 function cullMonteChunks(dt){
   if ((monteCullT += dt) < .1) return;
@@ -3472,20 +3483,6 @@ function cullMonteChunks(dt){
     }
   }
 }
-function monteFog(dt, x, z){
-  const inBox = x > 870 && x < 1535 && z > 595 && z < 1380;
-  const inside = inBox && ctx.inPoly(x, z, ctx.MONTE_POLY);
-  const d = inside ? ctx.distToPolyline(x, z, MONTE_RING) : 0;
-  const target = inside ? Math.min(1, d / 30) : 0;
-  monteK += (target - monteK) * (1 - Math.exp(-2.5 * dt));
-  const nearB = Math.min(250, OPT.view * .15), farB = OPT.view;
-  if (monteK < .002){ scene.fog.near = nearB; scene.fog.far = farB; cullMonteChunks(dt); return; }
-  const nf = ctx.dayNight ? ctx.dayNight.state.nightFactor : 0, k = monteK * monteK * (3 - 2 * monteK);
-  const far = Math.min(farB, 185 + (38 - 185) * nf), near = Math.min(nearB, 24 + (2 - 24) * nf);   // de día ~185 m, de noche ~38 m
-  scene.fog.far = farB + (far - farB) * k; scene.fog.near = nearB + (near - nearB) * k;
-  scene.fog.color.lerp(nf > .02 ? _fogDark : _fogDay, k * (nf > .02 ? Math.min(1, nf * 1.3) : .5));
-  cullMonteChunks(dt);
-}
 function loop(){
   const dt = Math.min(clock.getDelta(), .05);
   const t = clock.elapsedTime;
@@ -3493,7 +3490,8 @@ function loop(){
     update(dt);
     if (ctx.dayNight) {
       ctx.dayNight.update(dt, pos.x, pos.z);
-      monteFog(dt, camera.position.x, camera.position.z);
+      monteFx.update(dt, camera.position, pos, yaw, ctx.dayNight.state.nightFactor, OPT.view);
+      cullMonteChunks(dt);
       carHeadlight.intensity = (!car || car.broken) ? 0 : ctx.dayNight.state.nightFactor * 42;
       HELI.light.intensity = (!heli.spawned || heli.broken) ? 0 : ctx.dayNight.state.nightFactor * 75;
     }
@@ -3502,6 +3500,7 @@ function loop(){
     drawMini();
     if (bigOpen) drawBig();
   } else if (GS === 'menu'){
+    if (monteFx.state.k > 0){ monteFx.hide(); scene.fog.near = Math.min(250, OPT.view * .15); scene.fog.far = OPT.view; }
     cineFrame(dt);
     if (ctx.dayNight) {
       ctx.dayNight.update(dt, camera.position.x, camera.position.z);
