@@ -442,48 +442,318 @@ export function buildAccesoPosta(ctx) {
         addColOBB(qx, qz, 1.7, .2, gry + Math.PI / 2, .5);
       }
 
-      // ---- galponcito principal con parrillas (edificio real: x 237.3..242.3, z -1144.9..-1132.2) ----
+      // ---- cantina y salón comedor de La Posta (x 235.8..243.8, z -1145.85..-1131.25) ----
+      // Modelado fiel por dentro y por fuera según fotos desde el portón del fondo y desde el parrillero
       {
+        const WOOD = '#7c5534';
+        {
         const GX = 239.8, GZ = -1138.55, g = group(GX, GZ, 0);
-        const WALL = '#ebe5d6', ZOC = '#8b8378', ROOF = '#a3abb1', BRK = '#a65a40', BRK2 = '#8e4733', WOOD = '#7c5534', IRON = '#2c2d2f';
-        bx(g, 0, 0, 0, 5.4, .06, 13.1, '#aaa59b');                                      // contrapiso
-        // muro del fondo (este) y testero norte, a lo largo; la parte sur es la cantina cerrada
-        bx(g, 2.4, 0, 0, .2, 3.0, 12.7, WALL); bx(g, 2.52, 0, 0, .04, .45, 12.7, ZOC);
-        bx(g, 0, 0, -6.25, 5.0, 3.0, .2, WALL); bx(g, 0, 0, -6.37, 5.0, .45, .04, ZOC);
-        bx(g, -2.4, 0, 3.85, .2, 3.0, 5.0, WALL); bx(g, -2.52, 0, 3.85, .04, .45, 5.0, ZOC);   // cantina
-        bx(g, 0, 0, 6.25, 5.0, 3.0, .2, WALL); bx(g, 0, 0, 6.37, 5.0, .45, .04, ZOC);
-        bx(g, .6, 0, 1.35, 3.8, 3.0, .2, WALL);                                          // tabique cantina / quincho (con paso)
-        bx(g, -2.53, 0, 4.9, .05, 2.1, 1.0, '#5c3a22');                                  // puerta de la cantina
-        bx(g, -2.53, 1.2, 2.6, .05, 1.0, 1.3, '#3a4650'); for (let k = -2; k <= 2; k++) bx(g, -2.56, 1.2, 2.6 + k * .25, .03, 1.0, .03, IRON);   // ventana con reja
-        signIn(g, 'CANTINA', -2.55, 2.55, 4.0, 1.6, .38, '#7a3b22', '#f3e6c8', -Math.PI / 2);
-        // lado oeste abierto (quincho) con pilares de ladrillo
-        for (const z of [-6.15, -3.6, -1.1]) bx(g, -2.4, 0, z, .3, 3.0, .3, BRK);
-        bx(g, -2.4, 2.75, -2.4, .3, .25, 7.7, BRK2);                                    // viga
-        gableIn(g, 0, 3.0, 0, 13.6, 1.25, 6.0, ROOF, Math.PI / 2);                      // techo de chapa a dos aguas
-        // parrillas de ladrillo contra el muro del fondo, con campana y chimenea que sale por el techo
-        for (const z of [-4.8, -2.55]){
-          bx(g, 1.85, 0, z, .95, .85, 1.95, BRK);
-          bx(g, 1.8, .85, z, .85, .05, 1.75, '#3a3634');
-          for (let k = -3; k <= 3; k++) bx(g, 1.8, .9, z + k * .24, .82, .02, .03, IRON);   // parrilla
-          bx(g, 1.8, .88, z - .3, .5, .03, .6, '#c4501f');                               // brasas
-          bx(g, 1.95, 1.75, z, .75, .55, 1.95, BRK2);                                    // campana
-          bx(g, 2.0, 2.3, z, .55, 2.75, .55, BRK);                                       // chimenea
-          bx(g, 2.0, 5.05, z, .75, .1, .75, BRK2);
+        const W = 8.0, L = 14.6, HW = W / 2, HL = L / 2, H = 4.55, PEAK = 6.10, WT = .18;
+        const WALL = '#e5e2d9', ZOC = '#8b8378', ROOF = '#8d9297', ROOF_IN = '#757b81', TRUSS = '#4c5055';
+        const GREEN = '#175c2a', GREEN_L = '#1e6e34', RED = '#8f1c1c', RED_D = '#751515';
+        const BRK = '#94513a', BRK2 = '#7a3f2b', TBL_WOOD = '#b37e4c', TBL_D = '#6e4526', IRON = '#23262a';
+
+        // Helper para unir piezas simples en una única geometría instanciable (60 FPS en PC y celular)
+        const mergeGeos = (geos) => {
+          const pos = [], norm = [];
+          for (const src of geos) {
+            const gi = src.index ? src.toNonIndexed() : src;
+            const pa = gi.attributes.position.array, na = gi.attributes.normal.array;
+            for (let i = 0; i < pa.length; i++) { pos.push(pa[i]); norm.push(na[i]); }
+            if (gi !== src) gi.dispose();
+            src.dispose();
+          }
+          const out = new THREE.BufferGeometry();
+          out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+          out.setAttribute('normal', new THREE.Float32BufferAttribute(norm, 3));
+          return out;
+        };
+        const mkBox = (sx, sy, sz, tx, ty, tz, rx = 0, ry = 0, rz = 0) => {
+          const b = new THREE.BoxGeometry(sx, sy, sz);
+          if (rx) b.rotateX(rx);
+          if (ry) b.rotateY(ry);
+          if (rz) b.rotateZ(rz);
+          b.translate(tx, ty, tz);
+          return b;
+        };
+
+        // Luz interior cálida/neutra (sin sombras para no recargar)
+        const ilight = new THREE.PointLight(0xfff7ea, 1.4, 26);
+        ilight.position.set(0, H - .25, 0);
+        g.add(ilight);
+
+        // Piso de cemento gastado caminable + manchones sutiles
+        bx(g, 0, 0, 0, W + .3, .06, L + .3, '#8b8479');
+        for (const [px, pz, pw, pd, col] of [
+          [-1.5, -3.2, 2.6, 3.4, '#7d766b'], [1.8, 1.4, 2.4, 3.8, '#817a6f'], [0, 5.2, 5.4, 2.2, '#787166'],
+        ]) bx(g, px, .055, pz, pw, .01, pd, col);
+        addFloor(GX - HW - .15, GZ - HL - .15, GX + HW + .15, GZ + HL + .15, .06);
+
+        // Helper de pared con zócalo exterior gris (las aberturas de puertas/ventanas quedan libres)
+        const wallZ = (x, z0, z1, y0 = 0, y1 = H, extSide = 1) => {
+          const len = z1 - z0, zc = (z0 + z1) / 2;
+          bx(g, x, y0, zc, WT, y1 - y0, len, WALL);
+          if (y0 < .05) bx(g, x + extSide * (WT / 2 + .015), 0, zc, .03, .45, len, ZOC);
+        };
+        const wallX = (z, x0, x1, y0 = 0, y1 = H, extSide = 1) => {
+          const len = x1 - x0, xc = (x0 + x1) / 2;
+          bx(g, xc, y0, z, len, y1 - y0, WT, WALL);
+          if (y0 < .05) bx(g, xc, 0, z + extSide * (WT / 2 + .015), len, .45, .03, ZOC);
+        };
+
+        // ---- Pared Norte (lz = -HL = -7.3): portón corredizo doble verde del fondo + tímpano ----
+        wallX(-HL, -HW + WT / 2, -1.8, 0, H, -1);
+        wallX(-HL, 1.8, HW - WT / 2, 0, H, -1);
+        wallX(-HL, -1.8, 1.8, 3.10, H, -1);
+        // Riel superior largo del portón corredizo + 4 carros colgantes
+        bx(g, 0, 3.18, -HL + .14, 5.4, .07, .08, GREEN);
+        for (const hx of [-1.45, -.35, .35, 1.45]) bx(g, hx, 3.06, -HL + .14, .07, .22, .06, IRON);
+        // Dos hojas verdes con listones verticales, marco y cruces en X
+        for (const s of [-1, 1]) {
+          const px = s * .90;
+          bx(g, px, .04, -HL + .06, 1.76, 3.04, .06, GREEN);
+          for (let kx = -.68; kx <= .69; kx += .23) bx(g, px + kx, .06, -HL + .10, .03, 2.98, .02, '#10461e');
+          for (const ry of [.08, 1.54, 3.00]) bx(g, px, ry, -HL + .10, 1.76, .08, .04, GREEN_L);
+          for (const ex of [-.84, .84]) bx(g, px + ex, .04, -HL + .10, .08, 3.04, .04, GREEN_L);
+          for (const cy of [.81, 2.27]) {
+            poleIn(g, [px - .80, cy - .64, -HL + .10], [px + .80, cy + .64, -HL + .10], .032, GREEN_L);
+            poleIn(g, [px - .80, cy + .64, -HL + .10], [px + .80, cy - .64, -HL + .10], .032, GREEN_L);
+          }
         }
-        // leña apilada contra el testero norte
-        for (let k = 0; k < 9; k++){ const lg2 = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, 1.1, 6), lam({ color: k % 2 ? 0x6e4d30 : 0x83603e })); lg2.rotation.z = Math.PI / 2; lg2.position.set(.3 + (k % 3) * .2 - .2, .1 + Math.floor(k / 3) * .17, -5.85); g.add(lg2); }
-        // tablones con bancos bajo el techo
-        for (const z of [-4.4, -1.6]){
-          bx(g, -.6, .72, z, .9, .06, 2.4, WOOD); for (const s of [-1, 1]) bx(g, -.6, 0, z + s * 1.0, .7, .72, .08, '#5e3e25');
-          for (const s of [-1, 1]) bx(g, -.6 + s * .75, .42, z, .3, .05, 2.4, WOOD);
+        bx(g, 0, 1.15, -HL + .12, .22, .35, .04, IRON);   // cerrojo central
+
+        // ---- Pared Sur (lz = +HL = +7.3): detrás del parrillero ----
+        wallX(HL, -HW + WT / 2, HW - WT / 2, 0, H, 1);
+
+        // Tímpanos triangulares blancos en Norte y Sur (y = H .. PEAK)
+        {
+          const sh = new THREE.Shape();
+          sh.moveTo(-HW, 0); sh.lineTo(HW, 0); sh.lineTo(0, PEAK - H); sh.closePath();
+          const gabGeo = new THREE.ExtrudeGeometry(sh, { depth: WT, bevelEnabled: false });
+          for (const gz of [-HL - WT / 2, HL - WT / 2]) {
+            const gm = new THREE.Mesh(gabGeo, lam({ color: WALL }));
+            gm.position.set(0, H, gz); gm.castShadow = gm.receiveShadow = true; g.add(gm);
+          }
         }
-        addCol(GX + 2.25, GZ - 6.35, GX + 2.55, GZ + 6.35, 4.2);
-        addCol(GX - 2.5, GZ - 6.35, GX + 2.5, GZ - 6.1, 4.2);
-        addCol(GX - 2.5, GZ + 1.25, GX + 2.5, GZ + 6.35, 4.2);
-        for (const z of [-6.15, -3.6, -1.1]) addCol(GX - 2.55, GZ + z - .15, GX - 2.25, GZ + z + .15, 3.1);
-        for (const z of [-4.8, -2.55]) addCol(GX + 1.35, GZ + z - 1.0, GX + 2.3, GZ + z + 1.0, 1.0);
-        for (const z of [-4.4, -1.6]) addCol(GX - 1.1, GZ + z - 1.2, GX - .1, GZ + z + 1.2, .78);
-        mapRects.push([237.3, -1144.9, 242.3, -1132.2, ROOF]);
+
+        // ---- Pared Oeste (lx = -HW = -4.0, da a las mesas de afuera): puerta abierta + 2 puertitas al fondo + freezer ----
+        wallZ(-HW, -HL - WT / 2, 1.8, 0, H, -1);
+        wallZ(-HW, 1.8, 3.0, 2.22, H, -1);
+        wallZ(-HW, 3.0, HL + WT / 2, 0, H, -1);
+        bx(g, -HW, 2.18, 2.4, .22, .06, 1.24, GREEN);
+        for (const pz of [1.80, 3.00]) bx(g, -HW, 0, pz, .22, 2.22, .06, GREEN);
+        {
+          const dl = new THREE.Group();
+          dl.position.set(-HW + .15, 0, 3.00);
+          dl.rotation.y = .10;
+          g.add(dl);
+          bx(dl, 0, .02, .56, .05, 2.16, 1.12, GREEN_L);
+          bx(dl, .028, 1.05, .56, .02, .06, 1.04, GREEN);
+          bx(dl, .028, 1.08, 1.02, .03, .14, .06, '#cfd4d8');
+        }
+        signIn(g, 'CANTINA', -HW - .12, 2.75, 2.4, 1.8, .40, '#7a3b22', '#f3e6c8', -Math.PI / 2);
+        // Dos puertitas verdes angostas cerca de la esquina del portón (foto desde parrillero, izquierda)
+        for (const dz of [-5.6, -4.3]) {
+          bx(g, -HW + .10, 0, dz, .04, 2.10, .82, GREEN);
+          bx(g, -HW + .125, 1.38, dz, .02, .26, .20, '#ffffff');
+          bx(g, -HW + .13, 1.38, dz, .02, .18, .12, '#1c4d8c');
+          bx(g, -HW + .125, 1.02, dz + .30, .03, .08, .04, IRON);
+        }
+        // Freezer horizontal blanco + bidón azul en esquina SO (foto desde portón, derecha al fondo)
+        bx(g, -HW + .45, .06, 4.95, .70, .86, 1.48, '#f0f1ef');
+        bx(g, -HW + .45, .92, 4.95, .72, .06, 1.50, '#ffffff');
+        cylIn(g, -HW + .45, .28, 6.00, .17, .44, '#1b5bb8');
+
+        // ---- Pared Este (lx = +HW = +4.0, da al campo): 2 ventanales con postigo abierto + puerta abierta + ventanita ----
+        wallZ(HW, -HL - WT / 2, -4.2, 0, H, 1);
+        for (const [w0, w1] of [[-4.2, -1.8], [-0.8, 1.6]]) {
+          wallZ(HW, w0, w1, 0, 1.15, 1);
+          wallZ(HW, w0, w1, 2.30, H, 1);
+          const wm = (w0 + w1) / 2, ww = w1 - w0;
+          bx(g, HW, 1.15, wm, .20, .05, ww, GREEN);
+          bx(g, HW, 2.27, wm, .20, .05, ww, GREEN);
+          for (const ez of [w0, w1]) bx(g, HW, 1.15, ez, .20, 1.15, .05, GREEN);
+          const aw = new THREE.Group();
+          aw.position.set(HW + .08, 2.27, wm);
+          aw.rotation.z = .88;   // abierta hacia afuera ~50°
+          g.add(aw);
+          const lh = 1.12, lw = ww - .08;
+          bx(aw, 0, -lh, 0, .05, lh, lw, GREEN_L);
+          // marco perimetral y travesaños visibles desde adentro y afuera (como en las fotos)
+          for (const ez of [-lw / 2 + .04, 0, lw / 2 - .04]) bx(aw, -.028, -lh, ez, .03, lh, .07, GREEN);
+          for (const ey of [-lh, -.07]) bx(aw, -.028, ey, 0, .03, .07, lw, GREEN);
+          poleIn(g, [HW + .06, 1.18, wm - ww * .38], [HW + .08 + lh * Math.sin(.88), 2.27 - lh * Math.cos(.88), wm - ww * .38], .014, '#cfd4d8');
+          poleIn(g, [HW + .06, 1.18, wm + ww * .38], [HW + .08 + lh * Math.sin(.88), 2.27 - lh * Math.cos(.88), wm + ww * .38], .014, '#cfd4d8');
+        }
+        wallZ(HW, -1.8, -0.8, 0, H, 1);
+        wallZ(HW, 1.6, 2.6, 0, H, 1);
+        wallZ(HW, 2.6, 3.8, 2.22, H, 1);   // puerta este abierta
+        wallZ(HW, 3.8, 4.6, 0, H, 1);
+        wallZ(HW, 4.6, 5.4, 0, 1.15, 1);   // ventanita junto al parrillero
+        wallZ(HW, 4.6, 5.4, 2.15, H, 1);
+        for (let rz = 4.72; rz <= 5.28; rz += .18) bx(g, HW, 1.15, rz, .03, 1.0, .03, IRON);
+        wallZ(HW, 5.4, HL + WT / 2, 0, H, 1);
+        bx(g, HW, 2.18, 3.2, .22, .06, 1.24, GREEN);
+        for (const pz of [2.60, 3.80]) bx(g, HW, 0, pz, .22, 2.22, .06, GREEN);
+        {
+          const dr = new THREE.Group();
+          dr.position.set(HW - .15, 0, 3.80);
+          dr.rotation.y = -.10;
+          g.add(dr);
+          bx(dr, 0, .02, .56, .05, 2.16, 1.12, GREEN_L);
+          bx(dr, -.028, 1.05, .56, .02, .06, 1.04, GREEN);
+          bx(dr, -.028, 1.08, 1.02, .03, .14, .06, '#cfd4d8');
+        }
+        // 2 matafuegos rojos + luz de emergencia vertical en pared este
+        for (const mz of [-5.8, 2.15]) {
+          bx(g, HW - .12, 1.48, mz, .03, .42, .34, '#ffffff');
+          bx(g, HW - .13, 1.82, mz, .03, .08, .34, '#c8221c');
+          cylIn(g, HW - .22, 1.38, mz, .095, .48, '#c8221c');
+          bx(g, HW - .22, 1.62, mz, .06, .08, .06, IRON);
+        }
+        bx(g, HW - .12, 1.88, -5.0, .06, .52, .10, '#dde2e6');   // luz de emergencia
+
+        // ---- Techo a dos aguas de chapa galvanizada + 5 cabriadas metálicas + 4 tubos fluorescentes ----
+        {
+          const sl = Math.hypot(HW + .45, PEAK - H), ang = Math.atan2(PEAK - H, HW), ym = (H + PEAK) / 2;
+          for (const s of [-1, 1]) {
+            const rp = new THREE.Mesh(new THREE.BoxGeometry(sl, .07, L + .7), lam({ color: ROOF, side: THREE.DoubleSide }));
+            rp.position.set(s * (HW / 2 + .12), ym + .04, 0); rp.rotation.z = -s * ang; rp.castShadow = rp.receiveShadow = true; g.add(rp);
+            const ri = new THREE.Mesh(new THREE.BoxGeometry(sl - .1, .03, L + .2), lam({ color: ROOF_IN }));
+            ri.position.set(s * (HW / 2 + .10), ym - .01, 0); ri.rotation.z = -s * ang; g.add(ri);
+          }
+          for (const px of [-2.8, -1.4, 0, 1.4, 2.8]) {
+            const py = PEAK - Math.abs(px) / HW * (PEAK - H) - .06;
+            bx(g, px, py, 0, .06, .07, L + .2, TRUSS);
+          }
+          for (const tz of [-6.0, -3.0, 0, 3.0, 6.0]) {
+            poleIn(g, [-HW + .1, H - .02, tz], [HW - .1, H - .02, tz], .028, TRUSS);
+            poleIn(g, [-HW + .1, H - .02, tz], [0, PEAK - .05, tz], .028, TRUSS);
+            poleIn(g, [HW - .1, H - .02, tz], [0, PEAK - .05, tz], .028, TRUSS);
+            poleIn(g, [0, H - .02, tz], [0, PEAK - .05, tz], .022, TRUSS);
+            for (const s of [-1, 1]) {
+              poleIn(g, [s * 1.9, H - .02, tz], [s * 1.9, H + (PEAK - H) * .52, tz], .02, TRUSS);
+              poleIn(g, [0, H - .02, tz], [s * 1.9, H + (PEAK - H) * .52, tz], .018, TRUSS);
+            }
+          }
+          const tubeMat = new THREE.MeshBasicMaterial({ color: 0xf7fbff });
+          for (const lx of [-1.75, 1.75]) for (const lz of [-3.4, 1.6]) {
+            bx(g, lx, H - .12, lz, .22, .05, 1.55, '#cfd4d8');
+            const tb = new THREE.Mesh(new THREE.BoxGeometry(.16, .035, 1.48), tubeMat);
+            tb.position.set(lx, H - .14, lz); g.add(tb);
+          }
+        }
+
+        // ---- Zona Parrillero y Barra Roja (extremo Sur, lz = +4.2..+7.2) ----
+        bx(g, .92, .06, 4.55, 5.92, .96, .68, RED);
+        bx(g, .92, 1.02, 4.55, 6.04, .07, .80, TBL_D);
+        bx(g, -1.65, 1.09, 4.55, .36, .34, .36, '#1a1c1e');
+
+        // Parrillero grande rojo con boca negra, parrilla, brasas, split AC y chimenea de ladrillo
+        bx(g, .70, .06, 6.60, 5.80, .86, 1.18, RED);
+        bx(g, .70, 2.02, 6.60, 5.80, 1.04, 1.18, RED_D);
+        for (const sx of [-1.95, 3.35]) bx(g, sx, .92, 6.60, .48, 1.10, 1.18, RED);
+        bx(g, .70, .92, 6.68, 4.85, 1.10, .96, '#17171a');
+        bx(g, .70, 1.94, 6.02, 5.05, .14, .12, IRON);
+        bx(g, .70, .92, 6.62, 4.65, .05, .86, '#343638');
+        for (let kx = -1.5; kx <= 2.9; kx += .24) bx(g, kx, .97, 6.62, .025, .025, .84, IRON);
+        bx(g, .2, .94, 6.62, 1.5, .03, .45, '#d94e1f');
+        bx(g, .70, 2.58, 5.96, 1.25, .32, .22, '#ede8d8');   // split AC blanco/crema
+        bx(g, .70, 2.60, 5.84, 1.15, .06, .03, '#b8b3a4');
+        bx(g, .70, 3.06, 6.58, 1.15, 3.74, .85, BRK);       // chimenea ladrillo
+        bx(g, .70, 6.80, 6.58, 1.32, .12, 1.02, BRK2);
+
+        // Armario oscuro al lado del parrillero (lx = -3.4..-2.25) con 3 repasadores blancos colgados
+        bx(g, -2.85, .06, 6.62, 1.10, 2.15, .98, '#462317');
+        bx(g, -2.85, 2.22, 6.08, 1.06, .05, .05, IRON);
+        for (const tx of [-3.12, -2.85, -2.58]) bx(g, tx, 1.82, 6.05, .20, .38, .02, '#efefef');
+
+        // ---- 2 Mesas largas de tablones con caballetes (lx = ±1.68, lz = -4.1..+1.5) ----
+        for (const mx of [-1.68, 1.68]) {
+          bx(g, mx, .74, -1.3, .88, .06, 5.60, TBL_WOOD);
+          for (const dx of [-.22, .22]) bx(g, mx + dx, .795, -1.3, .018, .012, 5.60, TBL_D);
+          for (const tz of [-3.7, -1.3, 1.1]) {
+            bx(g, mx, .68, tz, .80, .06, .08, TBL_WOOD);
+            for (const s of [-1, 1]) poleIn(g, [mx + s * .38, .06, tz], [mx + s * .10, .70, tz], .038, TBL_D);
+            bx(g, mx, .24, tz, .62, .05, .05, TBL_D);
+          }
+        }
+
+        // ---- Geometrías instanciadas: 24 sillas azules + 4 banquetas + 4 ventiladores de pared ----
+        {
+          const cParts = [
+            mkBox(.42, .04, .42, 0, .44, 0),
+            mkBox(.40, .40, .05, 0, .65, -.19, -.10),
+            mkBox(.045, .44, .045, -.17, .22, -.17), mkBox(.045, .44, .045, .17, .22, -.17),
+            mkBox(.045, .44, .045, -.17, .22, .17),  mkBox(.045, .44, .045, .17, .22, .17),
+          ];
+          const chairMesh = new THREE.InstancedMesh(mergeGeos(cParts), lam({ color: '#1674cc' }), 24);
+          chairMesh.castShadow = chairMesh.receiveShadow = true;
+          const dObj = new THREE.Object3D();
+          let ci = 0;
+          for (const mx of [-1.68, 1.68]) {
+            for (const side of [-1, 1]) {
+              for (let k = 0; k < 6; k++) {
+                dObj.position.set(mx + side * (.60 + r(-.03, .03)), .06, -3.55 + k * .90 + r(-.04, .04));
+                dObj.rotation.set(0, (side > 0 ? -Math.PI / 2 : Math.PI / 2) + r(-.14, .14), 0);
+                dObj.updateMatrix();
+                chairMesh.setMatrixAt(ci++, dObj.matrix);
+              }
+            }
+          }
+          g.add(chairMesh);
+        }
+        {
+          const sParts = [mkBox(.34, .05, .34, 0, .68, 0)];
+          for (const sx of [-.14, .14]) for (const sz of [-.14, .14]) sParts.push(mkBox(.045, .68, .045, sx, .34, sz));
+          for (const sz of [-.14, .14]) sParts.push(mkBox(.28, .04, .04, 0, .24, sz));
+          const stoolMesh = new THREE.InstancedMesh(mergeGeos(sParts), lam({ color: '#9c6e42' }), 4);
+          stoolMesh.castShadow = stoolMesh.receiveShadow = true;
+          const dObj = new THREE.Object3D();
+          [-1.5, .1, 1.6, 3.0].forEach((sx, idx) => {
+            dObj.position.set(sx, .06, 3.68 + r(-.05, .05));
+            dObj.rotation.set(0, r(-.2, .2), 0);
+            dObj.updateMatrix();
+            stoolMesh.setMatrixAt(idx, dObj.matrix);
+          });
+          g.add(stoolMesh);
+        }
+        {
+          const cage = new THREE.TorusGeometry(.30, .022, 6, 16);
+          const fParts = [
+            mkBox(.08, .22, .08, 0, 0, 0),
+            mkBox(.05, .05, .34, 0, .06, .16, -.22),
+            mkBox(.12, .12, .16, 0, .14, .32),
+            cage.clone().translate(0, .14, .42),
+            mkBox(.48, .08, .02, 0, .14, .40, 0, 0, .5),
+            mkBox(.08, .48, .02, 0, .14, .40, 0, 0, .5),
+          ];
+          cage.dispose();
+          const fanMesh = new THREE.InstancedMesh(mergeGeos(fParts), lam({ color: '#1e2125' }), 4);
+          const dObj = new THREE.Object3D();
+          [[-HW + .10, -3.0, Math.PI / 2], [-HW + .10, 1.3, Math.PI / 2], [HW - .10, -4.7, -Math.PI / 2], [HW - .10, 2.1, -Math.PI / 2]].forEach(([fx, fz, ry], idx) => {
+            dObj.position.set(fx, 2.85, fz);
+            dObj.rotation.set(0, ry, 0);
+            dObj.updateMatrix();
+            fanMesh.setMatrixAt(idx, dObj.matrix);
+          });
+          g.add(fanMesh);
+        }
+
+        // ---- Colisiones limpias (dejan totalmente transitables las 2 puertas abiertas y pasillos) ----
+        addCol(GX - HW - .12, GZ - HL - .12, GX + HW + .12, GZ - HL + .12, PEAK);   // pared norte (portón)
+        addCol(GX - HW - .12, GZ + HL - .12, GX + HW + .12, GZ + HL + .12, PEAK);   // pared sur
+        addCol(GX - HW - .12, GZ - HL, GX - HW + .12, GZ + 1.75, H);                // pared oeste norte (hasta puerta)
+        addCol(GX - HW - .12, GZ + 3.05, GX - HW + .12, GZ + HL, H);                // pared oeste sur (desde puerta)
+        addCol(GX + HW - .12, GZ - HL, GX + HW + .12, GZ + 2.55, H);                // pared este norte (hasta puerta)
+        addCol(GX + HW - .12, GZ + 3.85, GX + HW + .12, GZ + HL, H);                // pared este sur (desde puerta)
+        addCol(GX - 2.08, GZ + 4.18, GX + 3.92, GZ + 4.92, 1.15);                    // barra roja
+        addCol(GX - 2.25, GZ + 6.00, GX + 3.65, GZ + 7.20, 3.1);                    // parrillero
+        addCol(GX - 3.45, GZ + 6.10, GX - 2.25, GZ + 7.15, 2.2);                    // armario
+        addCol(GX - HW + .10, GZ + 4.18, GX - HW + .82, GZ + 5.72, 1.0);            // freezer
+        for (const mx of [-1.68, 1.68]) addCol(GX + mx - .52, GZ - 4.15, GX + mx + .52, GZ + 1.55, .82);
+        mapRects.push([GX - HW - .15, GZ - HL - .15, GX + HW + .15, GZ + HL + .15, ROOF]);
+      }
         // mesas afuera, a la sombra, entre el galpón y el camino
         for (const [tx, tz] of [[230.5, -1146], [230.5, -1139], [230.5, -1132], [233.5, -1125]]){
           const tg = group(tx, tz, r(-.1, .1));
