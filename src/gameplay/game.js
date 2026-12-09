@@ -411,7 +411,7 @@ function rampH(r, u, v){
   return r.H * Math.min(fu, fv);
 }
 function rampY(x, z){
-  let y = -1;
+  let y = -1e9;   // sin rampa no limita (antes -1 hacía de piso invisible y no dejaba bajar al cauce del arroyo)
   for (const r of RAMPS){ const [u, v] = rampLocal(r, x, z); const h = rampH(r, u, v); if (h > 0) y = Math.max(y, h); }
   for (const r of SPEED_BUMPS){ const [u, v] = rampLocal(r, x, z); const h = rampH(r, u, v); if (h > 0) y = Math.max(y, ROAD_Y + h); }
   return y;

@@ -11,7 +11,7 @@ import { OSM } from '../data/osm.js';
 import { MONTE_POLY } from '../data/polygons.js';
 
 // ---------- Traza del arroyo (sin THREE: la usan también autofill, roads y el juego para colisiones/altura) ----------
-const STEP = 3, TOP = -.045;
+const STEP = 3, TOP = -.15;   // borde de arriba apenas por DEBAJO de todos los pisos de alrededor (campos -0.12, pasto -0.05): si quedaba más alto, en el escalón se veía el pasto a través de la barranca
 const PLAYITA = [1060, 1250];
 const segD = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, d2 = dx * dx + dz * dz, t = d2 < 1e-9 ? 0 : Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / d2)); return Math.hypot(x - ax - dx * t, z - az - dz * t); };
 const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -81,6 +81,26 @@ export const RIVER = [];   // muestras cada 3 m: posición, tangente, ancho, agu
       sm[side ? 'sandR' : 'sandL'] = sand; sm[side ? 'beachR' : 'beachL'] = beach;
     }
     RIVER.push(sm);
+  }
+  // Curvas cerradas: del lado de adentro la barranca no puede ser más ancha que el radio de la curva
+  // (si no, las franjas se pliegan sobre sí mismas y se ven texturas rotas y huecos en el borde con el pasto)
+  const lim = [new Float32Array(N), new Float32Array(N)];
+  for (let i = 0; i < N; i++){
+    const a = TS[Math.max(0, i - 2)], b = TS[Math.min(N - 1, i + 2)];
+    const ang = Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]);
+    const k = ang / (4 * STEP), R = Math.abs(k) > 1e-6 ? .8 / Math.abs(k) : 1e9;
+    lim[0][i] = k > 0 ? R : 1e9; lim[1][i] = k < 0 ? R : 1e9;    // k > 0: dobla a la izquierda (lado 0 es el de adentro)
+  }
+  for (let side = 0; side < 2; side++){
+    const L = lim[side], mn = new Float32Array(N), sm2 = new Float32Array(N);
+    for (let i = 0; i < N; i++){ let m = 1e9; for (let k = Math.max(0, i - 12); k <= Math.min(N - 1, i + 12); k++) m = Math.min(m, L[k]); mn[i] = m; }
+    for (let i = 0; i < N; i++){ let s = 0, n = 0; for (let k = Math.max(0, i - 5); k <= Math.min(N - 1, i + 5); k++){ s += Math.min(mn[k], 60); n++; } sm2[i] = Math.min(s / n, mn[i] * 1.15); }
+    for (let i = 0; i < N; i++){
+      const sm = RIVER[i], top = sm.top[side], f = Math.max(.3, Math.min(1, sm2[i] / top));
+      if (f >= 1) continue;
+      const pr = sm.prof[side]; for (let j = 2; j < pr.length; j += 2) pr[j] *= f;
+      sm.we[side] *= f; sm.top[side] *= f;
+    }
   }
 }
 export const RIVER_LEN = (N - 1) * STEP;
