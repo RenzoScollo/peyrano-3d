@@ -1,8 +1,9 @@
 import { inRiver } from './arroyo.js';
-// Edificios Overture (REAL_BUILDINGS), Cooperativa, patios/medianeras automáticas, arbolado urbano y optimizador anti z-fighting
+import { CANOPY_TREES } from '../data/canopy_trees.js';
+// Edificios Overture (REAL_BUILDINGS) con detección frente/medianera y kits de fachada santafesinos, Cooperativa, patios/medianeras, arbolado real Meta/WRI y optimizador anti z-fighting
 export function buildAutofill(ctx) {
   const {
-    AB, ACC_PTS, ACOPIO_POLY, AGUA_POLY, AMFAC_INT_POLY, ARIGA_POLY, AVC_O_POLY, BOMB_N_POLY, BRUNET_IND_POLY, BRUNET_N_POLY, BRUNET_S_POLY, BV_FC_CAT_POLY, BV_FC_NE, BV_FC_SO, CAR_OPEN, CASA1070_POLY, CASA_IRI_POLY, CASITAS_COOP_POLY, CATAMARCA_CONN, CENT_BOL_POLY, CENT_EAST_POLY, CENT_O_BOL_POLY, CENT_O_BRUNET_RIOJA_POLY, CENT_E_BRUNET_RIOJA_POLY, CENT_E_RIOJA_CAT_POLY, CENT_O_RIOJA_CAT_POLY, CENT_O_MONG_BOL_POLY, CENT_E_MONG_BOL_POLY, CHACABUCO_PTS, COMISARIA_POLY, COOP_FP, COOP_POLY, CORDOBA_E_POLY, CORD_BOMB_POLY, CORRIENTES_25MAYO_POLY, CORREO_N_POLY, DIABLITO_S_POLY, ENTRERIOS_O_POLY, ESC186_POLY, ESCEN_E_POLY, ESCEN_N_POLY, ESC_BRUNET_POLY, ESQ_AGUA_POLY, G, GALP26_POLY, CHACRA26_POLY, HOGAR_POLY, HOGAR_SUR_POLY, JUJUY_N_POLY, JUJUY_SO_POLY, JUJUY_S_POLY, LA_RIOJA_ESTACION_POLY, LAV25_E_POLY, LAV25_POLY, LAV_ER_MONG_POLY, MALV_POLY, MANZANA_BRUNET_POLY, MAP_LAMPS, MONG_POLY, MONG_S_POLY, MUSEO_POLY, NA, NB, PASO_OESTE, PLAZA_INM, TRI_SEMILLERO_POLY, PLAZA_SAGRADA_POLY, PLAZA_SE_SUR_POLY, QUINTA_POLY, R, REAL_BUILDINGS, S, SAGARDUY_POLY, SANLUIS_E_POLY, SANLUIS_SO_POLY, SHELL_POLY, TERM_POLY, THREE, W, addBush, addCol, addColOBB, addTree, anims, bboxOf, box, boxGeo, boxIn, bx, camera, colLocal, crowns, cylIn, darks, distToPolyline, extrudePoly, fillPoly, flat, gableIn, ground, group, inOsmPark, inPlaza, inPoly, inRailZone, inTownBox, inYard, inner, isPlaza, lam, lampSpots, ledHeads, mapFields, mapLabels, mapRects, nearRail, nearRuralRoad, obb, overlap, pick, plazaRects, poleIn, poles, polyArea, polyCenter, railDist, region, regionRect, renderer, rnd, roofs, ruralExcl, ruralTreeSpots, scene, segs, shA, shB, signIn, streetReg, streetTreeSpots, treeSpots, trims, walls, xs
+    AB, ACC_PTS, ACOPIO_POLY, AGUA_POLY, AMFAC_INT_POLY, ARIGA_POLY, AVC_O_POLY, BOMB_N_POLY, BRUNET_IND_POLY, BRUNET_N_POLY, BRUNET_S_POLY, BV_FC_CAT_POLY, BV_FC_NE, BV_FC_SO, CAR_OPEN, CASA1070_POLY, CASA_IRI_POLY, CASITAS_COOP_POLY, CATAMARCA_CONN, CENT_BOL_POLY, CENT_EAST_POLY, CENT_O_BOL_POLY, CENT_O_BRUNET_RIOJA_POLY, CENT_E_BRUNET_RIOJA_POLY, CENT_E_RIOJA_CAT_POLY, CENT_O_RIOJA_CAT_POLY, CENT_O_MONG_BOL_POLY, CENT_E_MONG_BOL_POLY, CHACABUCO_EXT, CHACABUCO_PTS, COMISARIA_POLY, COOP_FP, COOP_POLY, CORDOBA_E_POLY, CORD_BOMB_POLY, CORRIENTES_25MAYO_POLY, CORREO_N_POLY, DIABLITO_S_POLY, ENTRERIOS_O_POLY, ESC186_POLY, ESCEN_E_POLY, ESCEN_N_POLY, ESC_BRUNET_POLY, ESQ_AGUA_POLY, G, GALP26_POLY, CHACRA26_POLY, HOGAR_POLY, HOGAR_SUR_POLY, JUJUY_N_POLY, JUJUY_SO_POLY, JUJUY_S_POLY, LA_RIOJA_ESTACION_POLY, LAV25_E_POLY, LAV25_POLY, LAV_ER_MONG_POLY, MALV_POLY, MANZANA_BRUNET_POLY, MAP_LAMPS, MONG_POLY, MONG_S_POLY, MUSEO_POLY, NA, NB, PASO_OESTE, PLAZA_INM, TRI_SEMILLERO_POLY, PLAZA_SAGRADA_POLY, PLAZA_SE_SUR_POLY, QUINTA_POLY, R, REAL_BUILDINGS, RP26S_PTS, S, SAGARDUY_POLY, SANLUIS_E_POLY, SANLUIS_SO_POLY, SHELL_POLY, TERM_POLY, THREE, W, addBush, addCol, addColOBB, addTree, anims, bboxOf, box, boxGeo, boxIn, bx, camera, colLocal, crowns, cylIn, darks, distToPolyline, extrudePoly, fillPoly, flat, gableIn, ground, group, inOsmPark, inPlaza, inPoly, inRailZone, inTownBox, inYard, inner, isPlaza, lam, lampSpots, ledHeads, mapFields, mapLabels, mapRects, nearRail, nearRuralRoad, obb, overlap, pick, plazaRects, poleIn, poles, polyArea, polyCenter, railDist, region, regionRect, renderer, rnd, roofs, ruralExcl, ruralTreeSpots, scene, segs, shA, shB, signIn, streetReg, streetTreeSpots, treeSpots, trims, walls, xs
   } = ctx;
 
 function pointOnRoad(x, z){
@@ -25,16 +26,23 @@ const USE_REAL_BUILDINGS = REAL_BUILDINGS.length > 0;
   const RB_TILE = ['#8e3b2f','#a24a35','#7a3229','#9a5a3a','#6b4a3a'];
   const RB_FLAT = ['#cfc9bd','#bdb6a8','#d8d2c6','#a9a39a','#c4beb2'];
   const RB_SHED = ['#a9adb0','#9aa3a8','#b8bcbe','#c7c2b6'];
+  const RB_ZOC  = ['#8a7f74','#7a6e63','#934e38','#6f7479','#9d9488'];
+  const RB_TRIM = ['#f5f2eb','#e6dfd2','#d6cfc2','#edeae2'];
+  const RB_AWN  = ['#224e8a','#2b6a44','#9e2f2b','#b85c2d','#2f3b4a'];
   const distToStreet = (x, z) => { const [a, b] = AB(x, z); return Math.min(Math.abs(a - Math.round(a / G) * G), Math.abs(b - Math.round(b / G) * G)) * S; };
   const badPt = (x, z) => pointOnRoad(x, z) || inOsmPark(x, z) || inRiver(x, z, 1) || ruralExcl.some(r => x > r[0] && x < r[2] && z > r[1] && z < r[3]);
   const wp = [], wc = [], rp = [], rc = [], col = new THREE.Color();
   const tri = (P, C, a, b, c, color) => { col.set(color); for (const v of [a, b, c]){ P.push(v[0], v[1], v[2]); C.push(col.r, col.g, col.b); } };
-  let kept = 0, skipped = 0, clamped = 0;
+
+  // Pasada 1: filtrar, enderezar y recolectar todos los edificios Overture válidos + índice espacial para detectar medianeras vecinas (técnica de Arnis)
+  const keptBldgs = [];
+  const bHash = new Map(), BH_CELL = 20;
+  let skipped = 0, clamped = 0;
   for (const [hRaw, floors, cls, flatPts] of REAL_BUILDINGS){
     if (cls === 'warehouse' || cls === 'train_station'){ skipped++; continue; }
     const pts = []; for (let i = 0; i < flatPts.length; i += 2) pts.push([flatPts[i], flatPts[i + 1]]);
     if (pts.length < 3) continue;
-    { const [qx, qz] = polyCenter(pts);   // la Cooperativa y la Plazoleta del Inmigrante se arman aparte
+    { const [qx, qz] = polyCenter(pts);   // la Cooperativa y las manzanas modeladas a mano se arman aparte
       if (inPoly(qx, qz, COOP_POLY)){ COOP_FP.push(pts); continue; }
       if (inPoly(qx, qz, PLAZA_INM) || inPoly(qx, qz, TRI_SEMILLERO_POLY) || inPoly(qx, qz, CHACRA26_POLY) || inPoly(qx, qz, PLAZA_SAGRADA_POLY) || inPoly(qx, qz, AGUA_POLY) || inPoly(qx, qz, ESQ_AGUA_POLY) || inPoly(qx, qz, PLAZA_SE_SUR_POLY) || inPoly(qx, qz, CENT_EAST_POLY) || inPoly(qx, qz, AMFAC_INT_POLY) || inPoly(qx, qz, ESC186_POLY) || inPoly(qx, qz, MALV_POLY) || inPoly(qx, qz, TERM_POLY) || inPoly(qx, qz, QUINTA_POLY) || inPoly(qx, qz, GALP26_POLY) || inPoly(qx, qz, SANLUIS_E_POLY) || inPoly(qx, qz, SANLUIS_SO_POLY) || inPoly(qx, qz, ENTRERIOS_O_POLY) || inPoly(qx, qz, JUJUY_S_POLY) || inPoly(qx, qz, CASITAS_COOP_POLY) || inPoly(qx, qz, CASA1070_POLY) || inPoly(qx, qz, CORREO_N_POLY) || inPoly(qx, qz, DIABLITO_S_POLY) || inPoly(qx, qz, COMISARIA_POLY) || inPoly(qx, qz, JUJUY_SO_POLY) || inPoly(qx, qz, JUJUY_N_POLY) || inPoly(qx, qz, AVC_O_POLY) || inPoly(qx, qz, BRUNET_N_POLY) || inPoly(qx, qz, MANZANA_BRUNET_POLY) || inPoly(qx, qz, ARIGA_POLY) || inPoly(qx, qz, CENT_O_BRUNET_RIOJA_POLY) || inPoly(qx, qz, CENT_E_BRUNET_RIOJA_POLY) || inPoly(qx, qz, CENT_E_RIOJA_CAT_POLY) || inPoly(qx, qz, CENT_O_RIOJA_CAT_POLY) || inPoly(qx, qz, BV_FC_CAT_POLY) || inPoly(qx, qz, LA_RIOJA_ESTACION_POLY) || inPoly(qx, qz, BRUNET_S_POLY) || inPoly(qx, qz, CORDOBA_E_POLY) || inPoly(qx, qz, ESCEN_N_POLY) || inPoly(qx, qz, ESCEN_E_POLY) || inPoly(qx, qz, LAV_ER_MONG_POLY) || inPoly(qx, qz, MONG_POLY) || inPoly(qx, qz, MONG_S_POLY) || inPoly(qx, qz, CORD_BOMB_POLY) || inPoly(qx, qz, MUSEO_POLY) || inPoly(qx, qz, BOMB_N_POLY) || inPoly(qx, qz, SAGARDUY_POLY) || inPoly(qx, qz, LAV25_POLY) || inPoly(qx, qz, LAV25_E_POLY) || inPoly(qx, qz, ACOPIO_POLY) || inPoly(qx, qz, HOGAR_POLY) || inPoly(qx, qz, HOGAR_SUR_POLY) || inPoly(qx, qz, SHELL_POLY) || inPoly(qx, qz, CENT_BOL_POLY) || inPoly(qx, qz, ESC_BRUNET_POLY) || inPoly(qx, qz, BRUNET_IND_POLY) || inPoly(qx, qz, CASA_IRI_POLY) || inPoly(qx, qz, CENT_O_BOL_POLY) || inPoly(qx, qz, CENT_O_MONG_BOL_POLY) || inPoly(qx, qz, CENT_E_MONG_BOL_POLY) || inPoly(qx, qz, CORRIENTES_25MAYO_POLY)){ skipped++; continue; } }
     const area = Math.abs(polyArea(pts));
@@ -82,50 +90,192 @@ const USE_REAL_BUILDINGS = REAL_BUILDINGS.length > 0;
     }
     if (!ok){ skipped++; continue; }
     if (dx || dz) clamped++;
-    // altura: Overture no trae alturas en Peyrano -> según el tamaño (galpones) y la zona (centro con más 2 pisos)
+    // altura y estilo arquitectónico de pueblo santafesino (galpón / comercio / chalet / chorizo / moderno)
     const shed = area > 380, core = ca > 78 && ca < 351 && cb > 39 && cb < 351;
-    const h = hRaw > 0 ? hRaw : floors > 0 ? floors * 3.1 : shed ? R(5, 7.5) : (rnd() < (core ? .22 : .07) ? R(5.8, 6.8) : R(3, 4.1));
+    const h = hRaw > 0 ? hRaw : floors > 0 ? floors * 3.1 : shed ? R(5, 7.2) : (rnd() < (core ? .22 : .07) ? R(5.8, 6.8) : R(3.1, 4.1));
     const wall = shed ? pick(RB_SHED) : pick(RB_WALL);
-    // paredes
+    const style = shed ? 'galpon'
+      : (core && area >= 55 && rnd() < .24) ? 'comercio'
+      : (pts.length === 4 && area < 260 && rnd() < .42) ? 'chalet'
+      : (rnd() < .48 ? 'chorizo' : 'modern');
+    const idx = keptBldgs.length;
+    const rec = { pts, bo, area, x0, z0, x1, z1, cx, cz, shed, core, h, wall, style };
+    keptBldgs.push(rec);
+    for (let gx = Math.floor((x0 - 2) / BH_CELL); gx <= Math.floor((x1 + 2) / BH_CELL); gx++){
+      for (let gz = Math.floor((z0 - 2) / BH_CELL); gz <= Math.floor((z1 + 2) / BH_CELL); gz++){
+        const k = gx * 65536 + gz;
+        let l = bHash.get(k); if (!l) bHash.set(k, l = []); l.push(idx);
+      }
+    }
+  }
+
+  // Consulta rápida: ¿hay otro edificio vecino pegado en (px, pz)? (para detectar medianeras y no poner ventanas/puertas contra el vecino)
+  const hasNeighborAt = (px, pz, selfIdx) => {
+    const l = bHash.get(Math.floor(px / BH_CELL) * 65536 + Math.floor(pz / BH_CELL));
+    if (!l) return false;
+    for (let k = 0; k < l.length; k++){
+      const j = l[k]; if (j === selfIdx) continue;
+      const o = keptBldgs[j];
+      if (px >= o.x0 - .9 && px <= o.x1 + .9 && pz >= o.z0 - .9 && pz <= o.z1 + .9) return true;
+    }
+    return false;
+  };
+
+  // Pasada 2: construir geometría + clasificar cada arista en frente a la calle / medianera / patio y aplicar el kit de fachada
+  let nStreetFaces = 0, nPartyFaces = 0;
+  for (let idx = 0; idx < keptBldgs.length; idx++){
+    const b = keptBldgs[idx];
+    const { pts, bo, area, x0, z0, x1, z1, cx, cz, shed, h, wall, style } = b;
+    const isFlatRoof = style === 'modern' || style === 'chorizo' || style === 'comercio' || (style === 'galpon' && pts.length !== 4);
+    const parapetH = isFlatRoof && !shed ? .36 : 0;
+
+    // paredes principales (+ parapeto sutil en techos planos para romper el look de caja cruda)
+    const wallH = h + parapetH;
     for (let i = 0; i < pts.length; i++){
-      const p = pts[i], q = pts[(i + 1) % pts.length], A = [p[0], 0, p[1]], B = [q[0], 0, q[1]], C = [q[0], h, q[1]], D = [p[0], h, p[1]];
+      const p = pts[i], q = pts[(i + 1) % pts.length], A = [p[0], 0, p[1]], B = [q[0], 0, q[1]], C = [q[0], wallH, q[1]], D = [p[0], wallH, p[1]];
       tri(wp, wc, A, B, C, wall); tri(wp, wc, A, C, D, wall);
     }
-    // techo: a dos aguas en parte de las casas rectangulares, plano en el resto (chapa en galpones)
-    const o = pts.length === 4 && !shed && area < 260 && rnd() < .45 ? bo : null;
-    if (o){
-      const ux = Math.cos(o.ang), uz = Math.sin(o.ang), vx = -uz, vz = ux, hl = o.len / 2 + .3, hw = o.wid / 2 + .3, rh = Math.min(o.len, o.wid) * R(.28, .38), tc = pick(RB_TILE);
-      const c = (su, sv, y) => [o.cx + ux * su * hl + vx * sv * hw, y, o.cz + uz * su * hl + vz * sv * hw];
-      const r0 = [o.cx - ux * hl, h + rh, o.cz - uz * hl], r1 = [o.cx + ux * hl, h + rh, o.cz + uz * hl];
+
+    // techo según estilo
+    const tileCol = pick(RB_TILE);
+    if ((style === 'chalet' || (style === 'galpon' && pts.length === 4)) && bo){
+      const ux = Math.cos(bo.ang), uz = Math.sin(bo.ang), vx = -uz, vz = ux;
+      const ov = style === 'galpon' ? .18 : .34;
+      const hl = bo.len / 2 + ov, hw = bo.wid / 2 + ov;
+      const rh = Math.min(bo.len, bo.wid) * (style === 'galpon' ? R(.14, .20) : R(.28, .38));
+      const tc = style === 'galpon' ? pick(RB_SHED) : tileCol;
+      const c = (su, sv, y) => [bo.cx + ux * su * hl + vx * sv * hw, y, bo.cz + uz * su * hl + vz * sv * hw];
+      const r0 = [bo.cx - ux * hl, h + rh, bo.cz - uz * hl], r1 = [bo.cx + ux * hl, h + rh, bo.cz + uz * hl];
       tri(rp, rc, c(-1, -1, h), c(1, -1, h), r1, tc); tri(rp, rc, c(-1, -1, h), r1, r0, tc);
       tri(rp, rc, c(-1, 1, h), r0, r1, tc); tri(rp, rc, c(-1, 1, h), r1, c(1, 1, h), tc);
       tri(rp, rc, c(-1, -1, h), r0, c(-1, 1, h), wall); tri(rp, rc, c(1, -1, h), c(1, 1, h), r1, wall);
     } else {
       const rcol = shed ? pick(RB_SHED) : pick(RB_FLAT);
-      for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(pts.map(p => new THREE.Vector2(p[0], p[1])), [])) tri(rp, rc, [pts[i][0], h, pts[i][1]], [pts[j][0], h, pts[j][1]], [pts[k][0], h, pts[k][1]], rcol);
+      for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(pts.map(p => new THREE.Vector2(p[0], p[1])), [])) {
+        tri(rp, rc, [pts[i][0], h, pts[i][1]], [pts[j][0], h, pts[j][1]], [pts[k][0], h, pts[k][1]], rcol);
+      }
     }
-    // puerta y ventanas sobre el lado que da a la calle
-    let best = -1, bd = 1e9;
-    for (let i = 0; i < pts.length; i++){ const p = pts[i], q = pts[(i + 1) % pts.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]); if (L < 3.5) continue; const d = distToStreet((p[0] + q[0]) / 2, (p[1] + q[1]) / 2); if (d < bd){ bd = d; best = i; } }
-    if (best >= 0 && !shed){
-      const p = pts[best], q = pts[(best + 1) % pts.length], dx = q[0] - p[0], dz = q[1] - p[1], L = Math.hypot(dx, dz), mx = (p[0] + q[0]) / 2, mz = (p[1] + q[1]) / 2;
-      let nx = -dz / L, nz = dx / L; if ((mx - cx) * nx + (mz - cz) * nz < 0){ nx = -nx; nz = -nz; }
-      const ry = Math.atan2(-dz, dx), at = t => [p[0] + dx * t + nx * .06, p[1] + dz * t + nz * .06];
-      const door = R(.3, .7), [ddx, ddz] = at(door);
-      darks.add(ddx, 0, ddz, 1.1, 2.2, .16, ry, '#5a3b22');
-      for (let t = .15; t < .9; t += 2.8 / L){ if (Math.abs(t - door) * L < 1.6) continue; const [wx, wz] = at(t); darks.add(wx, 1.1, wz, 1.3, 1.25, .16, ry, '#2b3440'); if (h > 5.5) darks.add(wx, 4.2, wz, 1.3, 1.25, .16, ry, '#2b3440'); }
+
+    // Clasificar aristas: frente a la calle (street), medianera pegada a vecino (party) o patio (yard)
+    const edges = [];
+    for (let i = 0; i < pts.length; i++){
+      const p = pts[i], q = pts[(i + 1) % pts.length], dx = q[0] - p[0], dz = q[1] - p[1], L = Math.hypot(dx, dz);
+      if (L < 3.0) continue;
+      const mx = (p[0] + q[0]) / 2, mz = (p[1] + q[1]) / 2;
+      let nx = -dz / L, nz = dx / L;
+      if ((mx - cx) * nx + (mz - cz) * nz < 0){ nx = -nx; nz = -nz; }
+      const isParty = hasNeighborAt(mx + nx * 1.4, mz + nz * 1.4, idx) || hasNeighborAt(mx + nx * 2.8, mz + nz * 2.8, idx);
+      if (isParty){ nPartyFaces++; continue; }
+      const dMid = distToStreet(mx, mz), dOut = distToStreet(mx + nx * 2.0, mz + nz * 2.0);
+      const isStreet = L >= 3.2 && dMid < 14.5 && dOut < dMid - .55;
+      edges.push({ p, q, dx, dz, L, mx, mz, nx, nz, dMid, isStreet });
     }
+    const streetEdges = edges.filter(e => e.isStreet).sort((a, b) => a.dMid - b.dMid);
+    const primary = streetEdges[0] || edges.sort((a, b) => a.dMid - b.dMid)[0] || null;
+    const secondary = streetEdges[1] || null;   // casas en esquina: detallan ambos frentes a la calle
+
+    const trimCol = pick(RB_TRIM), zocCol = pick(RB_ZOC), awnCol = pick(RB_AWN);
+    const addFramedWin = (e, t, y, ww, hh, sill = false) => {
+      const ry = Math.atan2(-e.dz, e.dx);
+      const fx = e.p[0] + e.dx * t + e.nx * .05, fz = e.p[1] + e.dz * t + e.nz * .05;
+      const gx = e.p[0] + e.dx * t + e.nx * .09, gz = e.p[1] + e.dz * t + e.nz * .09;
+      trims.add(fx, y - .07, fz, ww + .16, hh + .14, .08, ry, trimCol);
+      darks.add(gx, y, gz, ww, hh, .08, ry, '#283340');
+      if (sill) trims.add(e.p[0] + e.dx * t + e.nx * .11, y - .12, e.p[1] + e.dz * t + e.nz * .11, ww + .28, .09, .14, ry, trimCol);
+    };
+
+    const decorateFace = (e, isMain) => {
+      const ry = Math.atan2(-e.dz, e.dx), L = e.L;
+      const at = (t, off = .07) => [e.p[0] + e.dx * t + e.nx * off, e.p[1] + e.dz * t + e.nz * off];
+      if (e.isStreet) nStreetFaces++;
+
+      if (style === 'galpon'){
+        if (isMain && L >= 6){
+          const [gx, gz] = at(.5, .07);
+          const gw = Math.min(4.4, L * .36), gh = Math.min(3.4, h - .9);
+          trims.add(gx, 0, gz, gw + .22, gh + .14, .08, ry, '#697178');
+          darks.add(e.p[0] + e.dx * .5 + e.nx * .10, 0, e.p[1] + e.dz * .5 + e.nz * .10, gw, gh, .08, ry, '#454c54');
+        }
+        // banderolas altas de galpón
+        for (let t = .18; t <= .85; t += Math.max(3.6 / L, .24)){
+          const [wx, wz] = at(t, .07);
+          darks.add(wx, h - 1.15, wz, 1.5, .55, .08, ry, '#2d3742');
+        }
+        return;
+      }
+
+      // Zócalo inferior en frentes a la calle (modern, chalet, chorizo)
+      if (e.isStreet && style !== 'comercio'){
+        trims.add(e.mx + e.nx * .035, 0, e.mz + e.nz * .035, L - .06, .58, .06, ry, zocCol);
+      }
+      // Cornisa / moldura superior en techos planos
+      if (isFlatRoof && e.isStreet){
+        trims.add(e.mx + e.nx * .065, wallH - .22, e.mz + e.nz * .065, L + .04, .20, .12, ry, trimCol);
+      }
+
+      if (style === 'comercio' && isMain && e.isStreet && L >= 5.2){
+        // Comercio de pueblo: puerta + vidriera ancha + toldo/alero + franja cartel
+        const doorT = .22, vidT = .60, vidW = Math.min(3.2, L * .42);
+        const [dx0, dz0] = at(doorT, .08);
+        trims.add(e.p[0] + e.dx * doorT + e.nx * .05, 0, e.p[1] + e.dz * doorT + e.nz * .05, 1.32, 2.36, .08, ry, trimCol);
+        darks.add(dx0, 0, dz0, 1.1, 2.25, .08, ry, '#3a2c22');
+        addFramedWin(e, vidT, .62, vidW, 1.72, false);
+        // Toldo comercial sobre puerta y vidriera
+        const awnW = Math.min(L - .6, vidW + 2.4), awnT = (doorT + vidT) * .5;
+        const [ax, az] = at(awnT, .44);
+        trims.add(ax, 2.58, az, awnW, .18, .82, ry, awnCol);
+        trims.add(e.p[0] + e.dx * awnT + e.nx * .06, 2.86, e.p[1] + e.dz * awnT + e.nz * .06, awnW, .46, .09, ry, trimCol);
+        if (h > 5.4){
+          for (let t = .22; t < .85; t += 2.8 / L) addFramedWin(e, t, 4.15, 1.25, 1.2, true);
+        }
+        return;
+      }
+
+      // Casa residencial (chalet / chorizo / modern)
+      let doorT = -1, garT = -1;
+      if (isMain){
+        const hasGar = e.isStreet && (style === 'modern' || style === 'chalet') && L >= 8.5 && rnd() < .52;
+        doorT = hasGar ? .26 : R(.30, .70);
+        if (hasGar) garT = .74;
+        const dw = style === 'chorizo' ? 1.2 : 1.08, dh = style === 'chorizo' ? 2.32 : 2.18;
+        trims.add(e.p[0] + e.dx * doorT + e.nx * .05, 0, e.p[1] + e.dz * doorT + e.nz * .05, dw + .18, dh + .12, .08, ry, trimCol);
+        darks.add(e.p[0] + e.dx * doorT + e.nx * .09, 0, e.p[1] + e.dz * doorT + e.nz * .09, dw, dh, .08, ry, style === 'modern' ? '#2e3338' : '#5c3c24');
+        // Alero de entrada en chalets y casas modernas
+        if (e.isStreet && (style === 'chalet' || style === 'modern')){
+          const [ax, az] = at(doorT, .38);
+          trims.add(ax, dh + .18, az, dw + .85, .13, .72, ry, style === 'chalet' ? tileCol : trimCol);
+        }
+        if (garT > 0){
+          trims.add(e.p[0] + e.dx * garT + e.nx * .05, 0, e.p[1] + e.dz * garT + e.nz * .05, 2.75, 2.26, .08, ry, trimCol);
+          darks.add(e.p[0] + e.dx * garT + e.nx * .09, 0, e.p[1] + e.dz * garT + e.nz * .09, 2.55, 2.15, .08, ry, '#4e545b');
+        }
+      }
+      const winW = style === 'chorizo' ? .94 : style === 'modern' ? 1.48 : 1.28;
+      const winH = style === 'chorizo' ? 1.48 : 1.18;
+      const winY = style === 'chorizo' ? .92 : 1.08;
+      const stepW = style === 'chorizo' ? 2.55 : 3.0;
+      for (let t = .16; t < .88; t += stepW / L){
+        if (doorT > 0 && Math.abs(t - doorT) * L < 1.65) continue;
+        if (garT > 0 && Math.abs(t - garT) * L < 2.25) continue;
+        addFramedWin(e, t, winY, winW, winH, style === 'chorizo');
+        if (h > 5.4) addFramedWin(e, t, 4.15, winW, 1.2, style === 'chorizo');
+      }
+    };
+
+    if (primary) decorateFace(primary, true);
+    if (secondary) decorateFace(secondary, false);
+
     if (bo && Math.abs(Math.sin(2 * bo.ang)) >= .08) addColOBB(bo.cx, bo.cz, bo.len / 2, bo.wid / 2, -bo.ang, h + 1);
     else addCol(x0, z0, x1, z1, h + 1);
     mapRects.push([x0, z0, x1, z1]);
-    kept++;
   }
   const mk = (P, C) => {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals();
     const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.castShadow = m.receiveShadow = true; scene.add(m);
   };
+  const kept = keptBldgs.length;
   if (kept){ mk(wp, wc); mk(rp, rc); }
-  window.__realBuildings = { kept, skipped, clamped, onRoadAfter: 0 };
+  window.__realBuildings = { kept, skipped, clamped, streetFaces: nStreetFaces, partyFaces: nPartyFaces, onRoadAfter: 0 };
   window.__pointOnRoad = pointOnRoad;
 }
 
@@ -464,20 +614,22 @@ const USE_REAL_BUILDINGS = REAL_BUILDINGS.length > 0;
 /* =========================================================
    Subdivisión interior de manzanas: patios, medianeras y tapiales
    ========================================================= */
+const CIVIC_EXCL = [
+  [-90, -330, -55, -250],   // Esc. 186 + Escuela Taller 167 + casas esquina Córdoba/Lavalle + iglesia
+  [-60, -281, -13, -250],   // Iglesia + salón trasero y patio con garaje
+  [-91, -400, -63, -352],   // Museo + Bomberos
+  [13, -432, 62, -398]      // Comuna extendida
+];
+// lotes armados a mano: sin medianeras, patios, tapiales ni árboles automáticos de dosel encima
+const HAND_LOTS = [COOP_POLY, PLAZA_INM, CHACRA26_POLY, AGUA_POLY, CENT_EAST_POLY, ESC186_POLY, MALV_POLY, TERM_POLY, QUINTA_POLY, GALP26_POLY, CASITAS_COOP_POLY, CASA1070_POLY, TRI_SEMILLERO_POLY, PLAZA_SAGRADA_POLY, BV_FC_CAT_POLY, LA_RIOJA_ESTACION_POLY, AMFAC_INT_POLY, ESQ_AGUA_POLY, PLAZA_SE_SUR_POLY, SANLUIS_E_POLY, SANLUIS_SO_POLY, ENTRERIOS_O_POLY, JUJUY_S_POLY, CORREO_N_POLY, DIABLITO_S_POLY, COMISARIA_POLY, JUJUY_SO_POLY, JUJUY_N_POLY, AVC_O_POLY, BRUNET_N_POLY, MANZANA_BRUNET_POLY, ARIGA_POLY, CENT_O_BRUNET_RIOJA_POLY, CENT_E_BRUNET_RIOJA_POLY, CENT_E_RIOJA_CAT_POLY, CENT_O_RIOJA_CAT_POLY, BRUNET_S_POLY, CORDOBA_E_POLY, ESCEN_N_POLY, ESCEN_E_POLY, LAV_ER_MONG_POLY, MONG_POLY, MONG_S_POLY, CORD_BOMB_POLY, MUSEO_POLY, BOMB_N_POLY, SAGARDUY_POLY, LAV25_POLY, LAV25_E_POLY, ACOPIO_POLY, HOGAR_POLY, HOGAR_SUR_POLY, SHELL_POLY, CENT_BOL_POLY, ESC_BRUNET_POLY, BRUNET_IND_POLY, CASA_IRI_POLY, CENT_O_BOL_POLY, CENT_O_MONG_BOL_POLY, CENT_E_MONG_BOL_POLY, CORRIENTES_25MAYO_POLY];
+const inHandExcl = (x, z) => CIVIC_EXCL.some(r => x > r[0] && x < r[2] && z > r[1] && z < r[3]) || HAND_LOTS.some(p => inPoly(x, z, p));
+
 function buildBlockPatiosAndWalls(){
   const GRASS = ['#648441','#708e48','#5c7b3b','#77924e','#678246'];
   const PATIO = ['#bfb8aa','#c8c1b4','#b4ada0'];
   const MED_C = ['#d9d2c5','#cfc7b8','#c79a7e','#e2dcd0','#c4beb2'];
   const HEDGE = ['#436b33','#4e783c','#3c622e'];
-  const CIVIC_EXCL = [
-    [-90, -330, -55, -250],   // Esc. 186 + Escuela Taller 167 + casas esquina Córdoba/Lavalle + iglesia
-    [-60, -281, -13, -250],   // Iglesia + salón trasero y patio con garaje
-    [-91, -400, -63, -352],   // Museo + Bomberos
-    [13, -432, 62, -398]      // Comuna extendida
-  ];
-  // lotes armados a mano (casa de 25 de Mayo 1070 con canchita y baldío, casas de San Luis / Entre Ríos / Jujuy): sin medianeras ni patios automáticos encima
-  const HAND_LOTS = [CASA1070_POLY, TRI_SEMILLERO_POLY, PLAZA_SAGRADA_POLY, BV_FC_CAT_POLY, LA_RIOJA_ESTACION_POLY, AMFAC_INT_POLY, ESQ_AGUA_POLY, PLAZA_SE_SUR_POLY, SANLUIS_E_POLY, SANLUIS_SO_POLY, ENTRERIOS_O_POLY, JUJUY_S_POLY, CORREO_N_POLY, DIABLITO_S_POLY, COMISARIA_POLY, JUJUY_SO_POLY, JUJUY_N_POLY, AVC_O_POLY, BRUNET_N_POLY, MANZANA_BRUNET_POLY, ARIGA_POLY, BRUNET_S_POLY, CORDOBA_E_POLY, ESCEN_N_POLY, ESCEN_E_POLY, LAV_ER_MONG_POLY, MONG_POLY, MONG_S_POLY, CORD_BOMB_POLY, MUSEO_POLY, BOMB_N_POLY, SAGARDUY_POLY, LAV25_POLY, LAV25_E_POLY, ACOPIO_POLY, HOGAR_POLY, HOGAR_SUR_POLY, SHELL_POLY, CENT_BOL_POLY, ESC_BRUNET_POLY, BRUNET_IND_POLY, CASA_IRI_POLY, CENT_O_BOL_POLY, CORRIENTES_25MAYO_POLY];
-  const inExcl = (x, z) => CIVIC_EXCL.some(r => x > r[0] && x < r[2] && z > r[1] && z < r[3]) || HAND_LOTS.some(p => inPoly(x, z, p));
+  const inExcl = inHandExcl;
   const ptFree = (x, z) => !!region(...AB(x, z), 0) && !pointOnRoad(x, z) && !inPlaza(x - .5, z - .5, x + .5, z + .5) && !inOsmPark(x, z) && !inRailZone(x, z) && !inExcl(x, z);
   const segClear = (x0, z0, x1, z1, pad) => ptFree((x0 + x1) / 2, (z0 + z1) / 2) && ptFree(x0, z0) && ptFree(x1, z1) && !overlap(x0 - pad, z0 - pad, x1 + pad, z1 + pad);
   const putWallSeg = (horiz, fixed, a0, a1, h, th, col) => {
@@ -543,12 +695,43 @@ function buildBlockPatiosAndWalls(){
         }
       }
     }
-    // 2) Medianeras internas continuas por tramo limpio (alejadas de la vereda, sin tapiales frontales)
+    // 2) Medianeras internas continuas por tramo limpio
     putWallSeg(true, midZ, ix0 + 6, ix1 - 6, pick([1.9, 2.1, 2.2]), .24, pick(MED_C));
     for (let k = 1; k < xs.length - 1; k++){
       putWallSeg(false, xs[k], iz0 + 6, midZ - .2, pick([1.85, 2.05, 2.2]), .22, pick(MED_C));
       putWallSeg(false, xs[k], midZ + .2, iz1 - 6, pick([1.85, 2.05, 2.2]), .22, pick(MED_C));
     }
+    // 3) Tapiales de cierre en huecos cortos (2.2..10.5 m) entre casas automáticas sobre la línea municipal (sin tapar baldíos grandes)
+    const putFrontTapial = (horiz, fixed, a0, a1) => {
+      const step = 1.6, th = .22;
+      let run = null, prevBlocked = false;
+      const flush = nextBlocked => {
+        if (run && prevBlocked && nextBlocked){
+          const len = run[1] - run[0];
+          if (len >= 2.0 && len <= 10.5){
+            const mid = (run[0] + run[1]) / 2, h = pick([1.85, 2.0, 2.15]), col = pick(MED_C);
+            const x = horiz ? mid : fixed, z = horiz ? fixed : mid;
+            const sx = horiz ? len + .3 : th, sz = horiz ? th : len + .3;
+            walls.add(x, 0, z, sx, h, sz, 0, col);
+            trims.add(x, h, z, horiz ? sx + .04 : th + .08, .08, horiz ? th + .08 : sz + .04, 0, '#cfc9be');
+            addCol(x - sx / 2, z - sz / 2, x + sx / 2, z + sz / 2);
+          }
+        }
+        run = null;
+      };
+      for (let u = a0; u < a1 - .4; u += step){
+        const v = Math.min(u + step, a1);
+        const x0 = horiz ? u : fixed - th / 2, z0 = horiz ? fixed - th / 2 : u;
+        const x1 = horiz ? v : fixed + th / 2, z1 = horiz ? fixed + th / 2 : v;
+        if (segClear(x0, z0, x1, z1, .35)){ if (!run) run = [u, v]; else run[1] = v; }
+        else { const hitBldg = overlap(x0 - .5, z0 - .5, x1 + .5, z1 + .5); flush(hitBldg); prevBlocked = hitBldg; }
+      }
+      flush(false);
+    };
+    putFrontTapial(true, iz0 + 1.8, ix0 + 4, ix1 - 4);
+    putFrontTapial(true, iz1 - 1.8, ix0 + 4, ix1 - 4);
+    putFrontTapial(false, ix0 + 1.8, iz0 + 4, iz1 - 4);
+    putFrontTapial(false, ix1 - 1.8, iz0 + 4, iz1 - 4);
   }
 }
 buildBlockPatiosAndWalls();
@@ -604,9 +787,11 @@ for (let i = 0; i < NA; i++) for (let j = 0; j < NB; j++){
   lots(ix0, ix1, (u, w) => { const d = R(9, dMax), b = sb(); tryHouse(u, iz1 - b - d/2, w, d, 'S', core, twoFloorP, gableP, prob); });
   lots(iz0 + corner, iz1 - corner, (u, w) => { const d = R(9, dMax), b = sb(); tryHouse(ix0 + b + d/2, u, w, d, 'W', core, twoFloorP, gableP, prob); });
   lots(iz0 + corner, iz1 - corner, (u, w) => { const d = R(9, dMax), b = sb(); tryHouse(ix1 - b - d/2, u, w, d, 'E', core, twoFloorP, gableP, prob); });
-  // árboles en los fondos
-  const n = core ? R(5, 10) : R(10, 18);
-  for (let k = 0; k < n; k++) treeSpots.push([R(ix0 + 3, ix1 - 3), R(iz0 + 3, iz1 - 3), R(.8, 1.35), true]);
+  // árboles en los fondos (si no hubiera mapa real de dosel Meta/WRI, usa el relleno aleatorio)
+  if (!CANOPY_TREES.length){
+    const n = core ? R(5, 10) : R(10, 18);
+    for (let k = 0; k < n; k++) treeSpots.push([R(ix0 + 3, ix1 - 3), R(iz0 + 3, iz1 - 3), R(.8, 1.35), true]);
+  }
 }
 
 /* =========================================================
@@ -637,7 +822,38 @@ const SIN_ARBOLES = [[-37, -435, -23, -429.5], [-90, -336, -54, -327], [-94, -32
 const frentePorton = (x, z) => CAR_OPEN.some(([x0, z0, x1, z1]) => x > x0 - 1.8 && x < x1 + 1.8 && z > z0 - 1.8 && z < z1 + 1.8)
   || SIN_ARBOLES.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1);   // nada de árboles delante de un portón
 for (const [x, z, s] of streetTreeSpots) if (!overlap(x - .8, z - .8, x + .8, z + .8) && !frentePorton(x, z) && !onDiagRoad(x, z, 6.2) && !onCarriageway(x, z)) addTree(x, z, s, false);
-for (const [x, z, s] of ruralTreeSpots) if (!nearRuralRoad(x, z) && !inRiver(x, z, 4) && !nearRail(x, z, 7) && !inTownBox(x, z, 10) && !ruralExcl.some(r => x > r[0] && x < r[2] && z > r[1] && z < r[3])) addTree(x, z, s, false);
+// Árboles rurales aleatorios solo en el anillo lejano fuera del área cubierta por el mapa real de dosel Meta/WRI
+for (const [x, z, s] of ruralTreeSpots){
+  if (CANOPY_TREES.length && x > -1480 && x < 1620 && z > -1480 && z < 1520) continue;
+  if (!nearRuralRoad(x, z) && !inRiver(x, z, 4) && !nearRail(x, z, 7) && !inTownBox(x, z, 10) && !ruralExcl.some(r => x > r[0] && x < r[2] && z > r[1] && z < r[3])) addTree(x, z, s, false);
+}
+// Árboles reales del mapa global de altura de dosel Meta/WRI (1 m/px): cortinas rurales, arroyo y fondos de manzanas automáticas con sus alturas reales
+{
+  const TALL_COLS = ['#2d5627','#35612c','#274a24','#3f6a32'];
+  const MED_COLS  = ['#3d6b2e','#4a7a36','#355e28','#56823c','#657a34'];
+  let nTownCanopy = 0, nRuralCanopy = 0;
+  for (let i = 0; i < CANOPY_TREES.length; i += 3){
+    const x = CANOPY_TREES[i], z = CANOPY_TREES[i + 1], h = CANOPY_TREES[i + 2];
+    if (inRiver(x, z, 4) || nearRail(x, z, 7)) continue;
+    // RP 26-S (camino al cementerio): despejar calzada, cuneta, hilera de plátanos a mano (10 m), sendero peatonal (12.6 m) y alambrado (14.8 m)
+    if (distToPolyline(x, z, RP26S_PTS) < 20 || distToPolyline(x, z, CHACABUCO_EXT) < 12) continue;
+    if (ruralExcl.some(r => x > r[0] && x < r[2] && z > r[1] && z < r[3])) continue;
+    if (inTownBox(x, z, 10)){
+      if (inHandExcl(x, z) || pointOnRoad(x, z) || onDiagRoad(x, z, 6.2) || onCarriageway(x, z) || frentePorton(x, z)) continue;
+      if (inPlaza(x - 1.2, z - 1.2, x + 1.2, z + 1.2) || inOsmPark(x, z) || inRailZone(x, z) || inYard(x, z)) continue;
+      if (overlap(x - 1.5, z - 1.5, x + 1.5, z + 1.5)) continue;
+      const s = Math.max(.68, Math.min(1.85, h / 6.2));
+      addTree(x, z, s, false, h >= 13 ? TALL_COLS : MED_COLS);
+      nTownCanopy++;
+    } else {
+      if (nearRuralRoad(x, z, 11.5) || overlap(x - 2.0, z - 2.0, x + 2.0, z + 2.0)) continue;
+      const s = Math.max(.75, Math.min(2.35, h / 6.0));
+      addTree(x, z, s, false, h >= 13 ? TALL_COLS : MED_COLS);
+      nRuralCanopy++;
+    }
+  }
+  console.log(`[canopy Meta/WRI] árboles reales colocados: ${nTownCanopy} pueblo + ${nRuralCanopy} rurales`);
+}
 
 // Alambrados rurales tradicionales en los límites de cada parcela de campo (varillas finas + postes/tocones más grandes cada tanto + 4 hilos de alambre)
 // Instanciado por celdas espaciales de 450 m con culling por distancia para 60 FPS en todo el mapa rural
