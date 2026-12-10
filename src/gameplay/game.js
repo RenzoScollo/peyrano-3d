@@ -4,6 +4,7 @@ import { createHelicopter } from './helicopter.js';
 import { createAudioEngine } from './audio.js';
 import { createMultiplayer } from './multiplayer.js';
 import { createAutosCompartidos } from './autos_compartidos.js';
+import { createMotos } from './motos.js';
 import { createLod } from '../core/lod.js';
 import { createRaces } from './races.js';
 import { createCalles } from './calles.js';
@@ -293,6 +294,7 @@ function makeRanger(){
   return { g, wheels: K.wheels, fronts: K.fronts, flames, bodyMat: BODY };
 }
 
+const motos = createMotos({ THREE, CANNON, lam, scene, mapRoads, inTownBox, senderoY });   // las tres motos del taller de Mario
 // ---- Autos disponibles: cada uno con su peso, motor, agarre, suspensión, centro de gravedad y algo que lo distingue ----
 // shapes: cajas de la carrocería [medio ancho, medio alto, medio largo, x, y, z] respecto del centro de masa (chY metros sobre el piso).
 // conn: altura de las ruedas respecto del centro de masa, calculada para que en reposo la rueda apoye justo en el piso.
@@ -312,7 +314,8 @@ const CAR_DEFS = {
   // la tanque: 4x4, pesada, ruedas grandes y suspensión alta (cordones y rampas sin drama); turbo diésel; los choques la dañan menos
   ranger: { name: 'Ford Ranger 2018', icon: '🛻', desc: 'La tanque: 4x4, pesada, ruedas grandes y suspensión alta; turbo diésel; los choques la dañan menos. Con snorkel: cruza el arroyo.', snorkel: true, make: makeRanger, color: 0x4d5054, mass: 2100, chY: .95, conn: -.182, wheelR: .4, wx: .82, wzf: 1.65, wzr: -1.55,
     stiff: 32, rest: .45, relax: 2.6, comp: 4.4, travel: .4, shapes: [[.93, .31, 2.65, 0, 0, 0], [.9, .33, 1.05, 0, .65, .25], [.06, .2, 1.0, .87, .5, -1.55], [.06, .2, 1.0, -.87, .5, -1.55], [.9, .2, .05, 0, .5, -2.6]],
-    engine: 11100, vmax: 49, turbo: { vmax: 57, k: 1.36 }, drive: 'awd', gripF: 2.15, gripR: 2.02, hand: .68, brakeK: 1.10, downforce: .0008, roll: .115, rollFast: .085, rollFrom: 125, steer: .56, dmg: .55, len: 5.4, light: [1.12, 2.7], flipK: 2.2 }
+    engine: 11100, vmax: 49, turbo: { vmax: 57, k: 1.36 }, drive: 'awd', gripF: 2.15, gripR: 2.02, hand: .68, brakeK: 1.10, downforce: .0008, roll: .115, rollFast: .085, rollFrom: 125, steer: .56, dmg: .55, len: 5.4, light: [1.12, 2.7], flipK: 2.2 },
+  ...motos.DEFS
 };
 const cars = [];
 let cur = null, car = null, CAR = null, chassis = null, vehicle = null;   // el auto actual (el que manejás o el último que manejaste)
@@ -344,13 +347,22 @@ function savePaints(){ try { localStorage.setItem('peyrano-paints', JSON.stringi
 // círculos de choque del personaje contra todos los autos
 // (los autos fantasma de una carrera se atraviesan; también cuentan los autos estacionados de los otros jugadores)
 let remoteParkedCircles = () => [];
-const carCircles = () => cars.filter(c => !c.raceGhost).flatMap(c => { const s = c.state, o = c.def.len * .33; return [-o, 0, o].map(k => ({ x: s.x + Math.sin(s.h) * k, z: s.z + Math.cos(s.h) * k, y: s.y + .05 })); }).concat(remoteParkedCircles());
-function exitCar(){
+const carCircles = () => cars.filter(c => !c.raceGhost).flatMap(c => { const s = c.state, o = c.def.len * .33, r = c.def.bike ? .68 : 1.3; return [-o, 0, o].map(k => ({ x: s.x + Math.sin(s.h) * k, z: s.z + Math.cos(s.h) * k, y: s.y + .05, r })); }).concat(remoteParkedCircles(), bayCircles());
+// golpe fuerte en moto: el conductor sale volando y la moto queda tirada (el acompañante lo ve tirado y se cae también)
+function fallOff(imp){
+  const c = cur, vx = car.vx, vz = car.vz;
+  c.state.down = true;
+  exitCar(true);
+  triggerRagdoll(vx * .7, 3.4 + Math.min(4, imp * .18), vz * .7, 9);
+  hurtPlayer(Math.min(60, (imp - 5) * 3));
+  mp.sendStateNow();
+}
+function exitCar(thrown = false){
   cur.lastUse = performance.now();
   closePaintMenu(false);
   driving = false; P.g.visible = true; car.turbo = false;
   for (const f of CAR.flames) f.visible = false;
-  const side = cur.def.wx + 1.4;
+  const side = cur.def.wx + (cur.def.bike ? .75 : 1.4);
   const bailSpd = Math.hypot(car.vx, car.vz);
   const ex = car.x + Math.cos(car.h) * side, ez = car.z - Math.sin(car.h) * side;
   pos.set(ex, Math.max(groundY(ex, ez, car.y), car.y), ez);
@@ -358,8 +370,9 @@ function exitCar(){
   if (Math.abs(car.speed) > 8){ vy = 2.6; onGround = false; }
   facing = car.h; collide();
   audio.setHorn(false);
-  audio.playDoor(false);
-  if (bailSpd > 13.5) triggerRagdoll(car.vx * .85 + Math.cos(car.h) * 2.5, 3.2, car.vz * .85 - Math.sin(car.h) * 2.5, 8);
+  if (!cur.def.bike) audio.playDoor(false);
+  else if (bailSpd > 6) car.down = true;   // te tiraste con la moto andando: queda tirada
+  if (!thrown && bailSpd > 13.5) triggerRagdoll(car.vx * .85 + Math.cos(car.h) * 2.5, 3.2, car.vz * .85 - Math.sin(car.h) * 2.5, 8);
 }
 function exitHeli(silent = false){
   closePaintMenu(false);
@@ -379,18 +392,19 @@ function enterPassenger(v, seat){
   flying = false;
   riding = { uid: v.uid, seat, mode: v.key === 'heli' ? 'heli' : 'car', carKey: v.key === 'heli' ? '' : v.key, label: share.label(v.key), lostT: 0, v };
   P.g.visible = false; vel.set(0, 0); vy = 0;
-  dist = Math.max(dist, v.key === 'heli' ? 13.5 : 8.5);
-  audio.playDoor(true);
+  riding.bike = CAR_DEFS[v.key]?.bike ? CAR_DEFS[v.key] : null;
+  if (!riding.bike || dist > 1.35) dist = Math.max(dist, v.key === 'heli' ? 13.5 : riding.bike ? 5.5 : 8.5);
+  if (!riding.bike) audio.playDoor(true);
   if (!was) mp.broadcastRide(v.uid, true);
   mp.sendStateNow();
 }
 function exitPassenger(silent = false){
   if (!riding) return;
-  const hp = share.find(riding.uid), uid = riding.uid, seat = riding.seat;
+  const hp = share.find(riding.uid), uid = riding.uid, seat = riding.seat, bike = !!riding.bike;
   riding = null; P.g.visible = true;
   let bailVx = 0, bailVz = 0, bailSpd = 0;
   if (hp){
-    const [ex, ez] = share.door(hp, seat);   // por la puerta de su asiento
+    const [ex, ez] = share.door(hp, seat, bike ? .75 : 1.4);   // por la puerta de su asiento
     pos.set(ex, Math.max(groundY(ex, ez, hp.pos.y), hp.pos.y), ez);
     bailVx = hp.vx || 0; bailVz = hp.vz || 0; bailSpd = Math.hypot(bailVx, bailVz);
     vel.set(bailVx * .5, bailVz * .5);
@@ -402,12 +416,12 @@ function exitPassenger(silent = false){
   }
   collide();
   if (!silent){
-    audio.playDoor(false);
+    if (!bike) audio.playDoor(false);
     mp.broadcastRide(uid, false);
     if (bailSpd > 13.5) triggerRagdoll(bailVx * .85, 3.0, bailVz * .85, 8);
   }
 }
-function enterCar(c){ setCurrent(c); c.lastUse = performance.now(); driving = true; P.g.visible = false; dist = Math.max(dist, c.def.len > 5 ? 9 : 8); audio.playDoor(true); }
+function enterCar(c){ setCurrent(c); c.lastUse = performance.now(); driving = true; P.g.visible = false; c.state.down = false; if (!c.def.bike) { dist = Math.max(dist, c.def.len > 5 ? 9 : 8); audio.playDoor(true); } else dist = Math.max(dist, 5.5); }
 function enterHeli(){ flying = true; P.g.visible = false; dist = Math.max(dist, 13.5); audio.playDoor(true); }
 // saca un auto mío del mundo (se lo llevó otro, se recicló o se limpió)
 function removeCar(c){
@@ -430,7 +444,8 @@ function toggleVehicle(){
   if (driving){ exitCar(); return; }
   if (flying){ exitHeli(); return; }
   const v = share.near(pos), nb = nearBay();
-  if (v) share.pressE(v);   // online abre el menú de asientos; solo, te sienta al volante
+  if (nb?.moto && (!v || nb.dist < v.dist)) spawnFromBay(nb);
+  else if (v) share.pressE(v);   // online abre el menú de asientos; solo, te sienta al volante
   else if (nb) spawnFromBay(nb);
 }
 // marcas de derrape en el piso
@@ -696,6 +711,7 @@ function createCar(key, x, z, h){
 world.addEventListener('preStep', () => {
   cmBody.friction = TUNE.crashFric;
   for (const c of cars){
+    if (c.def.bike){ if (!c.raceGhost) motos.step(c, c === cur && driving); continue; }
     const ch = c.chassis, s = c.state, q = ch.quaternion, upY = 1 - 2 * (q.x * q.x + q.z * q.z);
     const wheelsOn = c.vehicle.wheelInfos.filter(w => w.isInContact).length;
     const onWheels = wheelsOn > 0;
@@ -758,7 +774,7 @@ function placeCar(x, y, z, h, c = cur){
   ch.velocity.setZero(); ch.angularVelocity.setZero(); ch.wakeUp();
   if (c.hits) c.hits.length = 0;
   for (let i = 0; i < 4; i++){ c.vehicle.setBrake(0, i); c.vehicle.applyEngineForce(0, i); }
-  s.x = x; s.z = z; s.y = py; s.vx = 0; s.vz = 0; s.speed = 0; s.h = h; s.flip = 0; s.flipT = 0; s.susPrev = null;
+  s.x = x; s.z = z; s.y = py; s.vx = 0; s.vz = 0; s.speed = 0; s.h = h; s.flip = 0; s.flipT = 0; s.susPrev = null; s.down = false; s.lean = s.wheelie = 0;
   if (M?.g){
     _q.set(ch.quaternion.x, ch.quaternion.y, ch.quaternion.z, ch.quaternion.w);
     M.g.quaternion.copy(_q);
@@ -834,8 +850,9 @@ function updateFx(dt){
     if (cs.hp < 45 && cs.flip === 0){
       const rate = cs.hp <= 0 ? 14 : cs.hp < 20 ? 10 : 4.5;
       c.smkAcc = (c.smkAcc || 0) + dt * rate;
-      while (c.smkAcc > 1){ c.smkAcc -= 1; emitSmoke(cs.x + Math.sin(cs.h) * 1.55 + (Math.random() - .5) * .6, cs.y + 1.05, cs.z + Math.cos(cs.h) * 1.55 + (Math.random() - .5) * .6, cs.hp < 20); }
-      if (cs.hp < 20 && Math.random() < dt * 2) emitSparks(cs.x + Math.sin(cs.h) * 1.8, cs.y + .8, cs.z + Math.cos(cs.h) * 1.8, Math.sin(cs.h), Math.cos(cs.h), 1);
+      const bk = c.def.bike, f = bk ? .1 : 1.55, f2 = bk ? .2 : 1.8, w = bk ? .2 : .6;
+      while (c.smkAcc > 1){ c.smkAcc -= 1; emitSmoke(cs.x + Math.sin(cs.h) * f + (Math.random() - .5) * w, cs.y + (bk ? .6 : 1.05), cs.z + Math.cos(cs.h) * f + (Math.random() - .5) * w, cs.hp < 20); }
+      if (cs.hp < 20 && Math.random() < dt * 2) emitSparks(cs.x + Math.sin(cs.h) * f2, cs.y + (bk ? .45 : .8), cs.z + Math.cos(cs.h) * f2, Math.sin(cs.h), Math.cos(cs.h), 1);
     }
   }
   for (let i = 0; i < SMK_N; i++){
@@ -1144,7 +1161,8 @@ function controlCar(c, dt, me){
   // ---- motor y frenos arcade (respuesta inmediata y frenada firme) ----
   // carreras: rebufo y ayuda al último (races.js) suben la velocidad máxima y la fuerza del motor
   const rb = me && c.raceBoost && !noFuel ? c.raceBoost : null;
-  const vmax = (noFuel ? 5 : turbo ? td.vmax : d.vmax) * (rb ? rb.v : 1);
+  if (d.bike && me && ((c.surfT = (c.surfT || 0) - dt) <= 0)){ c.surfT = .12; const k = motos.suelo(s.x, s.z); c.sv = d.sv[k]; c.sg = d.sg[k]; }   // las motos cambian mucho según el piso
+  const vmax = (noFuel ? 5 : turbo ? td.vmax : d.vmax) * (rb ? rb.v : 1) * (d.bike ? c.sv ?? 1 : 1);
   const brkPow = 195 * (d.brakeK || 1) * d.mass / 1150;
   let force = 0, brake = 0, braking = false;
   if (thr > 0){ if (speed < -.4){ brake = brkPow * 1.15; braking = true; } else if (speed < vmax) force = (noFuel ? 900 : d.engine * (turbo ? td.k : 1) * (rb ? rb.f : 1)) * Math.max(.35, 1 - Math.pow(Math.max(0, speed) / vmax, 3.2)); }   // salida picante y empuje parejo hasta el tope
@@ -1160,10 +1178,15 @@ function controlCar(c, dt, me){
   // agarre por eje; con el freno de mano (Espacio) la cola derrapa suave sin clavar el auto en seco si estás doblando
   const rollK = d.roll + d.rollFast * Math.min(1, Math.max(0, (Math.abs(speed) * 3.6 - d.rollFrom) / TUNE.rollSpan));
   const handBrk = (hand && st !== 0 && speed > 5) ? 108 * d.mass / 1150 : 155 * d.mass / 1150;
-  vh.wheelInfos.forEach((w, i) => { const rear = i > 1; w.frictionSlip = rear ? (hand ? d.hand : d.gripR) : d.gripF; w.rollInfluence = rollK; if (rear && hand) vh.setBrake(Math.max(brake, handBrk), i); });
+  vh.wheelInfos.forEach((w, i) => { const rear = i > 1; w.frictionSlip = (rear ? (hand ? d.hand : d.gripR) : d.gripF) * (d.bike ? c.sg ?? 1 : 1); w.rollInfluence = rollK; if (rear && hand) vh.setBrake(Math.max(brake, handBrk), i); });
   // volante ágil pero exigiendo dosificar a alta velocidad
-  const maxSteer = Math.max(.19, d.steer / (1 + Math.abs(speed) * .035));
-  s.steer += (st * maxSteer - s.steer) * (1 - Math.exp(-(st ? 11.5 : 15.5) * dt));
+  // moto: dobla hasta donde da el agarre del piso (a más velocidad, menos manubrio y más inclinación). Shift: willy
+  const maxSteer = d.bike ? Math.min(d.steer, Math.atan(d.lat * (c.sg ?? 1) * d.L / Math.max(1, speed * speed))) : Math.max(.19, d.steer / (1 + Math.abs(speed) * .035));
+  s.steer += (st * maxSteer - s.steer) * (1 - Math.exp(-(d.bike ? 6.5 : st ? 11.5 : 15.5) * dt));
+  if (d.bike){
+    const up = ctl && thr > 0 && (keys.ShiftLeft || keys.ShiftRight) && speed > 2.5 && wheelsOn > 1 && !noFuel ? d.wheelie : 0;
+    s.wheelie = (s.wheelie || 0) + (up - (s.wheelie || 0)) * (1 - Math.exp(-(up ? 4 : 7) * dt)); s.flipInput = 0;
+  }
   vh.setSteeringValue(STEER_SIGN * s.steer, 0); vh.setSteeringValue(STEER_SIGN * s.steer, 1);
   if (me){   // nafta: tanque lleno ≈ 9 km, el turbo gasta más
     s.fuel = Math.max(0, s.fuel - Math.abs(speed) * dt / 9000 * (turbo ? 2.5 : 1));
@@ -1227,6 +1250,10 @@ function afterStep(c, dt, me){
         }
       }
     }
+    if (d.bike && driving && worst && !raceLock){
+      const piso = worst.kind === 'piso' || worst.kind === 'vereda' || worst.kind === 'rampa';
+      if (worst.imp > (piso ? (c.key === 'tornado' ? 14 : 11) : 8.5)){ fallOff(worst.imp); me = false; }
+    }
     // sacudón de la suspensión (cordones, pozos, caídas)
     let jolt = 0;
     vh.wheelInfos.forEach((w, i) => { if (s.susPrev) jolt += Math.abs(w.suspensionLength - s.susPrev[i]); });
@@ -1250,7 +1277,8 @@ function afterStep(c, dt, me){
   M.g.quaternion.copy(_q);
   _off.set(0, -d.chY, 0).applyQuaternion(_q);
   M.g.position.set(p.x + _off.x, p.y + _off.y, p.z + _off.z);
-  M.wheels.forEach((w, i) => { w.rotation.x += speed * dt / d.wheelR; w.parent.position.y = d.chY + d.conn - vh.wheelInfos[i].suspensionLength; });
+  if (d.bike){ for (const w of M.wheels) w.rotation.x += speed * dt / d.wheelR; motos.draw(c, dt, (c === cur && driving) || share.hasRiders(c.uid), groundY(p.x, p.z, s.y)); }
+  else M.wheels.forEach((w, i) => { w.rotation.x += speed * dt / d.wheelR; w.parent.position.y = d.chY + d.conn - vh.wheelInfos[i].suspensionLength; });
   for (const f of M.fronts) f.rotation.y = s.steer;
   const fire = s.turbo || !!(c.raceBoost && c.raceBoost.fx);   // llamas también con el rebufo activo
   for (const f of M.flames){ f.visible = fire; if (fire){ const k = .8 + Math.random() * .6; f.scale.set(1, 1, k); } }
@@ -1261,7 +1289,8 @@ function afterStep(c, dt, me){
     c.skidLvl = skidding ? Math.min(1, (Math.abs(s.slip) * .16 + (c.hand ? .55 : .25)) * Math.min(1, Math.abs(speed) / 6)) : 0;
     if (skidding){
       const ang = Math.atan2(s.vx, s.vz), sp = Math.hypot(s.vx, s.vz);
-      for (const i of [2, 3]){ const t = vh.wheelInfos[i].raycastResult.hitPointWorld; addSkid(t.x, t.y, t.z, ang, sp * dt + .15); }
+      if (d.bike){ const a = vh.wheelInfos[2].raycastResult.hitPointWorld; addSkid(a.x - Math.cos(s.h) * d.wx, a.y, a.z + Math.sin(s.h) * d.wx, ang, sp * dt + .15); }
+      else for (const i of [2, 3]){ const t = vh.wheelInfos[i].raycastResult.hitPointWorld; addSkid(t.x, t.y, t.z, ang, sp * dt + .15); }
     }
     if (driving){ facing = s.h; pos.set(s.x, s.y, s.z); }
   }
@@ -1283,7 +1312,25 @@ const SHELL_BAYS = [
   { key: 'r12',    short: 'RENAULT 12', x: 58.4, z: -599.5, h: Math.PI },
   { key: 'supra',  short: 'SUPRA MK4',  x: 61.5, z: -599.5, h: Math.PI },
   { key: 'ranger', short: 'RANGER 4×4', x: 64.8, z: -599.2, h: Math.PI },
+  // las motos esperan paradas en la vereda del taller de Mario (Monguillot), mirando a la calle
+  { key: 'wave',    moto: true, x: -27.0, z: -431.8, h: Math.PI + .12 },
+  { key: 'r6',      moto: true, x: -28.7, z: -431.8, h: Math.PI + .12 },
+  { key: 'tornado', moto: true, x: -32.3, z: -431.8, h: Math.PI + .12 },
 ];
+const MOTO_BAYS = SHELL_BAYS.filter(b => b.moto);
+// la moto de muestra se ve mientras nadie la sacó; cuando se la llevan, a los 8 segundos Mario saca otra igual
+function updateMotoBays(dt){
+  if (Math.abs(pos.x + 29) + Math.abs(pos.z + 432) > 420){ for (const b of MOTO_BAYS) b.wait = Math.max(0, (b.wait || 0) - dt); return; }
+  for (const b of MOTO_BAYS){
+    if (!b.show){
+      b.show = CAR_DEFS[b.key].make(); b.y = groundY(b.x, b.z); b.wait = 0;
+      b.show.g.position.set(b.x, b.y, b.z); b.show.g.rotation.set(0, b.h, -.15); lod.addCar(b.key, b.show);
+    }
+    b.wait = bayTaken(b) ? 8 : Math.max(0, b.wait - dt);
+    b.show.g.visible = b.wait <= 0;
+  }
+}
+const bayCircles = () => MOTO_BAYS.filter(b => b.show?.g.visible).flatMap(b => [-.6, 0, .6].map(k => ({ x: b.x + Math.sin(b.h) * k, z: b.z + Math.cos(b.h) * k, y: b.y, r: .68 })));
 const bayVisuals = new THREE.Group();
 scene.add(bayVisuals);
 {
@@ -1291,6 +1338,7 @@ scene.add(bayVisuals);
   const ringGeo = new THREE.RingGeometry(.72, .94, 28);
   const dotGeo = new THREE.CircleGeometry(.22, 16);
   for (const b of SHELL_BAYS){
+    if (b.moto) continue;
     const bg = new THREE.Group();
     bg.position.set(b.x, ruralReliefY(b.x, b.z), b.z);
     // Líneas pintadas de la cochera (ancho 2.7 m × largo 5.4 m)
@@ -1316,7 +1364,7 @@ scene.add(bayVisuals);
   }
   anims.push(t => {
     for (let i = 0; i < SHELL_BAYS.length; i++){
-      const b = SHELL_BAYS[i];
+      const b = SHELL_BAYS[i]; if (b.moto) continue;
       const occupied = bayTaken(b);
       b.ring.visible = b.dot.visible = !occupied;
       if (!occupied){
@@ -1330,15 +1378,17 @@ scene.add(bayVisuals);
 // ¿hay un auto (de cualquiera) en la cochera?
 function bayTaken(b){
   if (Math.abs(pos.x - b.x) + Math.abs(pos.z - b.z) > 600) return false;   // de tan lejos no se ve el aro
-  for (const c of cars) if (Math.hypot(c.state.x - b.x, c.state.z - b.z) < 3.4) return true;
-  return mp.vehicleAt(b.x, b.z, 3.4);
+  const r = b.moto ? 1.2 : 3.4;
+  for (const c of cars) if (Math.hypot(c.state.x - b.x, c.state.z - b.z) < r) return true;
+  return mp.vehicleAt(b.x, b.z, r);
 }
 function nearBay(){
   let best = null, bd = 3.6;
   for (const b of SHELL_BAYS){
     if (Math.abs(pos.x - b.x) > 4 || Math.abs(pos.z - b.z) > 4 || bayTaken(b)) continue;
     const d = Math.hypot(pos.x - b.x, pos.z - b.z);
-    if (d < bd){ bd = d; best = b; }
+    if (b.moto && (d > 2.4 || !b.show?.g.visible)) continue;
+    if (d < bd){ bd = d; best = b; best.dist = d; }
   }
   return best;
 }
@@ -1348,6 +1398,10 @@ function spawnFromBay(b){
   if (!cars.some(c => c.key === b.key && share.isFree(c, 8)) && !share.roomFor()){ toast('Ya hay demasiados autos afuera: usá alguno de los que están sueltos'); return; }
   bayCd = performance.now() + (mp.connected ? 2500 : 300);
   const c = getOrSpawnCar(b.key, b.x, b.z, b.h);
+  if (b.moto){   // te subís directo a la que está parada ahí
+    placeCar(b.x, b.y, b.z, b.h, c); b.wait = 8; b.show.g.visible = false;
+    audio.playSpawn(); enterCar(c); yaw = b.h + Math.PI; mp.sendStateNow(); return;
+  }
   // Si el jugador estaba parado justo en el medio de la plaza, correrlo al costado para que no se trabe
   if (Math.hypot(pos.x - b.x, pos.z - b.z) < 2.4){
     pos.set(b.x - (c.def.wx + 1.3), pos.y, b.z - .4);
@@ -1437,7 +1491,7 @@ const mp = createMultiplayer({
   getRules: () => RULES.v ? { t: 'rul', v: RULES.v, arm: RULES.arm, pvp: RULES.pvp } : null,
   gameTag: () => races?.racing ? 'carrera:' + races.race.sid : gameTag(),
   myVehicle: (any = false) => driving && cur ? cur.uid : flying ? heliUid() : any && riding ? riding.uid : '',
-  findVehicle: uid => share.find(uid),
+  findVehicle: uid => share.find(uid), motos,
   getVehExtra: () => driving && cur ? vehExtra(cur) : flying ? [1, Math.round(heli.hp), heli.broken ? 1 : 0, 1] : null,
   lod,
   // autos estacionados (los que nadie maneja): los ven todos los de la sala; durante una carrera son fantasmas
@@ -1532,7 +1586,8 @@ share = createAutosCompartidos({
       if (!CAR_DEFS[s.k]) return null;
       const keep = cur, c = createCar(s.k, x, z, h), ch = c.chassis;
       c.uid = uid;
-      ch.quaternion.set(...q); ch.quaternion.normalize();
+      if (c.def.bike){ ch.quaternion.setFromAxisAngle(Y_AXIS, h); c.state.down = 1 - 2 * (q[0] * q[0] + q[2] * q[2]) < .5; c.state.lean = c.state.down ? -1.32 : 0; }   // la inclinación es solo dibujo
+      else { ch.quaternion.set(...q); ch.quaternion.normalize(); }
       const o = ch.quaternion.vmult(new CANNON.Vec3(0, c.def.chY, 0)); ch.position.set(x + o.x, y + o.y + .02, z + o.z);
       ch.velocity.set(n(s.v, 0), n(s.v, 1), n(s.v, 2));
       c.model.g.position.set(x, y, z); c.model.g.quaternion.set(...q);
@@ -1623,7 +1678,8 @@ function collide(){
   pushOut(pos, .35);
   if (!driving) for (const c of carCircles()){
     const dx = pos.x - c.x, dz = pos.z - c.z, d = Math.hypot(dx, dz);
-    if (d < 1.3 && d > 1e-6){ pos.x += dx / d * (1.3 - d); pos.z += dz / d * (1.3 - d); }
+    const r = c.r || 1.3;
+    if (d < r && d > 1e-6){ pos.x += dx / d * (r - d); pos.z += dz / d * (r - d); }
   }
   if (!flying && heli.alt < 2.2) for (const c of heliCircles()){
     const dx = pos.x - c.x, dz = pos.z - c.z, d = Math.hypot(dx, dz);
@@ -2036,7 +2092,7 @@ function updateFoot(dt){
       if (v < 4.8 || Math.abs(pos.y - s.y) > 1.9) continue;
       const o = c.def.len * .34;
       for (const k of [-o, 0, o]){
-        if (Math.hypot(pos.x - (s.x + Math.sin(s.h) * k), pos.z - (s.z + Math.cos(s.h) * k)) < 1.45){
+        if (Math.hypot(pos.x - (s.x + Math.sin(s.h) * k), pos.z - (s.z + Math.cos(s.h) * k)) < (c.def.bike ? .75 : 1.45)){
           triggerRagdoll(s.vx * 1.15, 4.2 + Math.min(5.5, v * .22), s.vz * 1.15, 9);
           hurtPlayer(Math.min(70, v * 2.6));
           return;
@@ -2078,7 +2134,16 @@ function update(dt){
     if (v){ riding.v = v; riding.lostT = 0; } else riding.lostT += dt;
     if (riding.lostT > 2) exitPassenger();
     else { ridePeer = riding.v; pos.copy(ridePeer.pos); facing = ridePeer.h; }
+    if (riding?.bike && ridePeer?.q){   // la moto se cayó: el acompañante también sale volando
+      const q = ridePeer.q, up = 1 - 2 * (q.x * q.x + q.z * q.z), k = 1 - Math.exp(-3 * dt);
+      const f = riding.fly ||= { x: 0, z: 0, up: false };
+      if (up > .55) f.up = true;
+      if (f.up && up < .42){ exitPassenger(true); mp.broadcastRide(ridePeer.uid, false); triggerRagdoll(f.x * .7, 4.2, f.z * .7, 9); hurtPlayer(Math.min(50, Math.hypot(f.x, f.z) * 2)); ridePeer = null; mp.sendStateNow(); }
+      else if (ridePeer.driver){ f.x += (ridePeer.vx - f.x) * k; f.z += (ridePeer.vz - f.z) * k; }
+    }
   }
+  updateMotoBays(dt);
+  if (P.onBike && !(driving && cur?.def.bike) && !riding?.bike) motos.unpose(P);
   rag.cd = Math.max(0, rag.cd - dt);
   punchT += dt; punchCd = Math.max(0, punchCd - dt);
   ranNow = false;
@@ -2104,8 +2169,9 @@ function update(dt){
     if (share.menuOpen) return '';
     if (share.pending) return 'Pidiendo el auto…';
     const v = share.near(pos);
-    if (v) return share.prompt(v);
     const nb = nearBay();
+    if (nb?.moto && (!v || nb.dist < v.dist)) return 'E: subirte a la ' + CAR_DEFS[nb.key].name;
+    if (v) return share.prompt(v);
     if (nb) return 'E: sacar ' + CAR_DEFS[nb.key].name;
     return '';
   };
@@ -2114,11 +2180,11 @@ function update(dt){
   promptEl.textContent = rag.active
     ? (!rag.landed ? '' : rag.landT >= 3 ? 'Espacio para levantarte' : `Podés levantarte en ${Math.ceil(3 - rag.landT)}...`)
     : riding && ridePeer
-    ? `${rideOcc[0] ? `Maneja ${rideOcc[0].name}` : 'No maneja nadie · 1: pasar al volante'} (${rideSeats.occupied}/${rideSeats.max}) · 1-${rideSeats.max}: cambiar de asiento · E para bajar`
+    ? `${rideOcc[0] ? `Maneja ${rideOcc[0].name}` : riding.bike ? 'No maneja nadie · 1: pasar adelante' : 'No maneja nadie · 1: pasar al volante'} (${rideSeats.occupied}/${rideSeats.max}) · 1-${rideSeats.max}: cambiar de asiento · E para bajar`
     : flying
     ? (heli.broken ? 'El helicóptero está roto (reparalo desde el panel Admin)' : heli.flip ? 'El helicóptero volcó (reparalo o invocalo desde Vehículos en Admin)' : heli.hp < 25 ? '¡Turbina dañada! Aterrizá pronto' : '')
     : driving
-    ? (car.broken ? (car.drowned ? 'Se te ahogó el motor en el arroyo: no arranca más (se repara desde el panel Admin)' : 'El auto está roto: no arranca (se repara desde el panel Admin)') : car.flip ? 'Volcaste: usá A / D para darlo vuelta' : car.hp < 20 ? '¡El motor está por romperse!' : nearPump() && Math.abs(car.speed) < 1.5 ? (car.fuel < .999 ? (keys.KeyF ? 'Cargando nafta...' : 'Mantené F para cargar nafta') : 'Tanque lleno')
+    ? (car.broken ? (car.drowned ? 'Se te ahogó el motor en el arroyo: no arranca más (se repara desde el panel Admin)' : `${cur.def.bike ? 'La moto está rota' : 'El auto está roto'}: no arranca (se repara desde el panel Admin)`) : car.flip ? 'Volcaste: usá A / D para darlo vuelta' : car.hp < 20 ? '¡El motor está por romperse!' : nearPump() && Math.abs(car.speed) < 1.5 ? (car.fuel < .999 ? (keys.KeyF ? 'Cargando nafta...' : 'Mantené F para cargar nafta') : 'Tanque lleno')
        : car.fuel <= 0 ? '¡Sin nafta! Andá despacio hasta la Shell' : car.fuel < .12 ? 'Queda poca nafta: cargá en la Shell' : '')
     : footPrompt();
   // Motor de sonido en tiempo real
@@ -2193,6 +2259,10 @@ function update(dt){
   // cámara (primera persona automática al acercar el zoom por debajo de 1.35 m)
   const fp = isFirstPerson();
   if (!driving && !flying && !riding && !rag.active) P.g.visible = !fp;
+  // arriba de la moto se los ve sentados (en primera persona se esconde tu cuerpo para que no tape)
+  if (!rag.active && driving && cur?.def.bike){ P.g.visible = !fp; motos.pose(P, cur.def, 0, CAR.g.position, CAR.g.quaternion); }
+  else if (!rag.active && riding?.bike && ridePeer?.q){ P.g.visible = true; motos.pose(P, riding.bike, riding.seat, ridePeer.pos, ridePeer.q); }
+  else if ((driving && cur) || riding) P.g.visible = false;
   if (driving && performance.now() / 1000 - lastMouse > 1.2 && car.speed > 1) yaw = lerpAngle(yaw, car.h + Math.PI, 1 - Math.exp(-2.5 * dt));
   if (flying && performance.now() / 1000 - lastMouse > 1.3 && heli.speed > 3) yaw = lerpAngle(yaw, heli.h + Math.PI, 1 - Math.exp(-2.2 * dt));
   if (ridePeer && performance.now() / 1000 - lastMouse > 1.2 && Math.abs(ridePeer.speed) > 1.5) yaw = lerpAngle(yaw, ridePeer.h + Math.PI, 1 - Math.exp(-2.4 * dt));
@@ -2200,7 +2270,7 @@ function update(dt){
   const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
   if (fp){
     if (driving && cur){
-      const eye = new THREE.Vector3(0, cur.def.chY + .82, .32).applyQuaternion(cur.model.g.quaternion).add(cur.model.g.position);
+      const eye = (cur.def.bike ? new THREE.Vector3(0, ...cur.def.eye) : new THREE.Vector3(0, cur.def.chY + .82, .32)).applyQuaternion(cur.model.g.quaternion).add(cur.model.g.position);
       camera.position.copy(eye);
     } else if (flying){
       const eye = new THREE.Vector3(0, 1.45, .85).applyQuaternion(HELI.g.quaternion).add(HELI.g.position);
@@ -2825,7 +2895,7 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
       name: def.icon + ' ' + def.name,
       tag: def.turbo ? 'TERRESTRE · TURBO' : 'TERRESTRE',
       tagCls: 'land',
-      desc: def.desc + ' W/S acelerar · A/D doblar' + (def.turbo ? ' · Shift turbo' : '') + ' · Espacio freno de mano · H bocina.',
+      desc: def.desc + ' W/S acelerar · A/D doblar' + (def.turbo ? ' · Shift turbo' : def.bike ? ' · Shift willy · entran 2' : '') + ' · Espacio freno de mano · H bocina.',
       spawn(mount) {
         if (riding) exitPassenger();
         if (flying) { flying = false; P.g.visible = true; }
@@ -2837,7 +2907,7 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
         placeCar(sx, y0, sz, facing, c);
         audio.playSpawn();
         if (mount) {
-          driving = true; P.g.visible = false; dist = Math.max(dist, def.len > 5 ? 9 : 8); yaw = facing + Math.PI;
+          driving = true; P.g.visible = false; dist = Math.max(dist, def.bike ? 5.5 : def.len > 5 ? 9 : 8); yaw = facing + Math.PI;
         }
       },
     })),
@@ -3890,7 +3960,7 @@ const touch = isTouchDevice() ? createTouch({
   zoom: f => { if (GS === 'play') dist = Math.min((flying || (riding && riding.mode === 'heli')) ? 26 : 15, Math.max(.8, dist * f)); },
   pause: openPause,
   toggleFP: () => { if (GS === 'play') dist = dist < 1.35 ? 5.2 : .8; },
-  state: () => ({ gs: GS, testing: !!races?.testing, driving, flying, riding: !!riding, game: !!(juegos?.playing || pen?.playing), pen: !!pen?.playing, social: !!social?.busy, racing: !!races?.racing, connected: !!mp.connected, map: bigOpen, menu: vehMenuOpen || paintOpen || creador?.isOpen || !!inv?.modalOpen || !!mp.chatOpen, hasRpg: !!inv?.hasRpg, armed: !!inv?.armed, holding: !!inv?.holding, wheel: !!emoWheel?.isOpen, rag: rag.active, fp: isFirstPerson() }),
+  state: () => ({ gs: GS, testing: !!races?.testing, driving, flying, riding: !!riding, bike: !!(driving ? cur?.def.bike : riding?.bike), game: !!(juegos?.playing || pen?.playing), pen: !!pen?.playing, social: !!social?.busy, racing: !!races?.racing, connected: !!mp.connected, map: bigOpen, menu: vehMenuOpen || paintOpen || creador?.isOpen || !!inv?.modalOpen || !!mp.chatOpen, hasRpg: !!inv?.hasRpg, armed: !!inv?.armed, holding: !!inv?.holding, wheel: !!emoWheel?.isOpen, rag: rag.active, fp: isFirstPerson() }),
 }) : null;
 
 /* =========================================================

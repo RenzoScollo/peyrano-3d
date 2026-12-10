@@ -35,6 +35,12 @@ Juego web de exploración 3D de **Peyrano, Santa Fe, Argentina**, hecho con [Thr
 - **F:** cargar nafta (en la Shell)
 - **E:** subir / bajar del auto
 
+### En moto
+- **Afuera del taller de Mario** (Monguillot) hay tres motos paradas: acercate y apretá **E**. Cuando alguien se lleva una, a los 8 segundos aparece otra igual.
+- **Honda Wave 110:** la tranquila, 105 km/h. **Yamaha R6:** la más rápida, 250 km/h, pero es de asfalto (en la tierra y el campo patina y no camina). **Honda Tornado 250:** la de off-road, 140 km/h, anda casi igual en tierra y campo.
+- **Van hasta 2** (en multijugador): el segundo aprieta **E** al lado de la moto y elige "Atrás". Los dos se ven sentados.
+- Se maneja igual que el auto. **Shift** (acelerando): willy. Si chocás fuerte se caen los dos y la moto queda tirada: **E** para levantarla.
+
 ### En helicóptero (controles estilo GTA)
 - **W / S:** subir potencia (ascender) / bajar potencia (descender)
 - **A / D:** girar sobre su eje (rotor de cola)
@@ -116,6 +122,7 @@ Saliendo por el Acceso, al lado de la Virgen de Luján está la tranquera con el
   - `norte_iriondo_shell.js` · `centro_oeste_brunet.js` · `festival_monguillot.js` · `sur_clubes_diablito.js`
   - `oeste_ferrocarril_rural.js` · `plaza_se_agua.js` · `manzana_amfac_malvinas.js` · `sur_terminal_quinta.js`
 - [`src/gameplay/game.js`](./src/gameplay/game.js) — Jugador, auto (vehículo con física real de [cannon-es](https://github.com/pmndrs/cannon-es): cuerpo rígido con ruedas y suspensión, choques con chispas, daño, humo y vuelcos), bunnyhop, interior de la Comuna, opciones, minimapa, mapa grande, modo admin y loop principal.
+- [`src/gameplay/motos.js`](./src/gameplay/motos.js) — Motos: modelos, física, tipo de piso y cómo van sentados el conductor y el acompañante.
 - [`src/gameplay/juegos.js`](./src/gameplay/juegos.js) — Minijuegos (mancha, escondidas, derby, fútbol con autos, carrera a pie, rescate).
 - [`src/gameplay/races.js`](./src/gameplay/races.js) — Carreras. El creador está en `creador_carreras.js`, el código para compartir en `carreras_datos.js` y las direcciones y caminos por las calles en `calles.js`.
 - [`src/gameplay/social.js`](./src/gameplay/social.js) — Plaza social: gestos, ronda de mate, truco y cartel de récords.

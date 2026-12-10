@@ -8,6 +8,7 @@
 import { maxSeatsOf } from './multiplayer.js';
 
 export const SEAT_NAMES = ['Volante', 'Adelante, derecha', 'Atrás, izquierda', 'Atrás, derecha'];
+const MOTO_SEATS = ['Conductor', 'Atrás'];
 export const OWN_MAX = 3;        // autos que puede tener afuera cada uno (contando los que agarró)
 export const ROOM_CARS = 18;     // tope de autos en toda la sala
 const NEAR = 6.2;
@@ -24,7 +25,7 @@ export function createAutosCompartidos({ mp, api }){
     const me = api.me(), out = [];
     for (const c of api.cars()){
       const s = c.state, drv = me.driving && me.cur === c;
-      out.push({ uid: c.uid, key: c.key, pos: c.model.g.position, h: s.h, vx: s.vx, vy: c.chassis.velocity.y, vz: s.vz, speed: s.speed, turbo: s.turbo, rpm: 0, fuel: s.fuel, hp: s.hp, ownerId: selfId(), driver: drv ? 'yo' : null, car: c, ghost: !!c.raceGhost });
+      out.push({ uid: c.uid, key: c.key, pos: c.model.g.position, q: c.model.g.quaternion, h: s.h, vx: s.vx, vy: c.chassis.velocity.y, vz: s.vz, speed: s.speed, turbo: s.turbo, rpm: 0, fuel: s.fuel, hp: s.hp, ownerId: selfId(), driver: drv ? 'yo' : null, car: c, ghost: !!c.raceGhost });
     }
     const h = api.heli();
     if (h.spawned) out.push({ uid: h.uid, key: 'heli', pos: h.pos, h: h.h, vx: h.vx, vy: h.vy, vz: h.vz, speed: h.speed, turbo: false, rpm: h.rpm, fuel: 1, hp: h.hp, ownerId: selfId(), driver: me.flying ? 'yo' : null, heli: true });
@@ -57,7 +58,7 @@ export function createAutosCompartidos({ mp, api }){
     for (const v of all()){
       if (blocked(v) || Math.abs(pos.y - v.pos.y) > 4.8) continue;
       const d = Math.hypot(pos.x - v.pos.x, pos.z - v.pos.z);
-      const lim = v.key === 'heli' ? 7.8 : NEAR + (api.def(v.key)?.len || 4) * .25 - .9;
+      const lim = v.key === 'heli' ? 7.8 : api.def(v.key)?.bike ? 3.2 : NEAR + (api.def(v.key)?.len || 4) * .25 - .9;
       if (d < lim && d < bd){ bd = d; best = v; }
     }
     return best && Object.assign(best, { dist: bd });
@@ -150,6 +151,7 @@ export function createAutosCompartidos({ mp, api }){
   #seatMenu button{display:flex;align-items:center;gap:8px;min-height:46px;border:1px solid rgba(255,255,255,.22);border-radius:10px;background:rgba(255,255,255,.08);color:#fff;font:inherit;text-align:left;padding:5px 9px;cursor:pointer}
   #seatMenu button:hover{background:rgba(255,255,255,.18)} #seatMenu button.sug{border-color:#f2c21b;box-shadow:0 0 0 1px #f2c21b inset}
   #seatMenu button.occ{opacity:.5;cursor:default} #seatMenu button b{font-size:17px;color:#f2c21b;min-width:12px} #seatMenu button small{display:block;opacity:.72;font-size:11px}
+  #seatMenu .sm-car.moto,body.touch #seatMenu .sm-car.moto{grid-template-columns:170px;border-radius:60px 60px 34px 34px;width:max-content;margin:0 auto;padding-left:20px;padding-right:20px}
   #seatMenu .sm-foot{margin-top:7px;font-size:11.5px;opacity:.75}
   body.touch #seatMenu{bottom:auto;top:54px} body.touch #seatMenu .sm-car{grid-template-columns:132px 132px;padding:18px 8px 8px}`;
   document.head.appendChild(css);
@@ -157,8 +159,9 @@ export function createAutosCompartidos({ mp, api }){
   let openUid = '', sig = '';
   function draw(v){
     const occ = occupants(v), max = seatsOf(v.key), sug = suggested(v, api.me().pos);
-    const html = `<h4>${esc(label(v.key))}: ¿dónde te sentás?</h4><div class="sm-car">${Array.from({ length: max }, (_, i) => `<button type="button" data-s="${i}" class="${occ[i] ? 'occ' : i === sug ? 'sug' : ''}"><b>${i + 1}</b><span>${i === 0 ? (v.key === 'heli' ? '🚁 Piloto' : '🛞 Volante') : SEAT_NAMES[i]}<small>${occ[i] ? esc(occ[i].name) : 'Libre'}</small></span></button>`).join('')}</div>
-      <div class="sm-foot">${sug < 0 ? 'Está lleno' : `<b>E</b>: ${SEAT_NAMES[sug].toLowerCase()}`} · <b>1-${max}</b>: elegir · <b>Q</b>: cancelar</div>`;
+    const bike = !!api.def(v.key)?.bike, names = bike ? MOTO_SEATS : SEAT_NAMES;
+    const html = `<h4>${esc(label(v.key))}: ¿dónde te sentás?</h4><div class="sm-car${bike ? ' moto' : ''}">${Array.from({ length: max }, (_, i) => `<button type="button" data-s="${i}" class="${occ[i] ? 'occ' : i === sug ? 'sug' : ''}"><b>${i + 1}</b><span>${i === 0 ? (v.key === 'heli' ? '🚁 Piloto' : bike ? '🏍️ Conductor' : '🛞 Volante') : names[i]}<small>${occ[i] ? esc(occ[i].name) : 'Libre'}</small></span></button>`).join('')}</div>
+      <div class="sm-foot">${sug < 0 ? 'Está lleno' : `<b>E</b>: ${names[sug].toLowerCase()}`} · <b>1-${max}</b>: elegir · <b>Q</b>: cancelar</div>`;
     if (html !== sig){ sig = html; el.innerHTML = html; }
   }
   function open(v){ openUid = v.uid; sig = ''; draw(v); el.style.display = 'block'; }

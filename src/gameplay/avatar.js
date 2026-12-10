@@ -324,6 +324,7 @@ export function applyLook(THREE, lam, av, look, shadows = true) {
     if (lowSkin && TT === 'corazon' && side === 1) { box(.045, .045, .008, '#d9483b', 0, -.405, oz, A, 0, 0, Math.PI / 4); box(.03, .03, .008, '#d9483b', -.015, -.385, oz + .002, A); box(.03, .03, .008, '#d9483b', .015, -.385, oz + .002, A); }
     if (lowSkin && TT === 'ancla' && side === 1) { box(.015, .1, .008, INK, 0, -.4, oz, A); box(.06, .015, .008, INK, 0, -.37, oz + .003, A); box(.07, .015, .008, INK, 0, -.45, oz + .003, A); }
   }
+  const nArmL = armL.children.length;
   // en la mano izquierda (la derecha queda libre para el lanzacohetes y las piñas; con guantes de boxeo no se agarra nada)
   const HD = GL === 'boxeo' ? 'ninguno' : L.hand;
   if (HD === 'mate') { box(.11, .12, .11, '#5a3a1e', 0, -.72, .1, armL); box(.09, .02, .09, '#6b8e23', 0, -.655, .1, armL); box(.014, .12, .014, '#c0c0c0', .02, -.61, .11, armL); box(.12, .025, .12, GOLD, 0, -.67, .1, armL); }
@@ -345,7 +346,7 @@ export function applyLook(THREE, lam, av, look, shadows = true) {
     else if (lowC === skin) box(legT - .015, .34, legT, skin, 0, -.53, 0, Lg);
     else box(legW - .004, .34, ld - .004, lowC, 0, -.53, 0, Lg);
     if (P === 'bombacha') box(legW + .01, .05, ld + .01, pants2, 0, -.66, 0, Lg);   // atada en el tobillo
-    if (P === 'jogging' || P === 'calza') box(.02, .66, .05, pants2, side * (legW / 2 + .006), -.36, 0, Lg);
+    if (P === 'jogging' || P === 'calza') for (const [h, y] of [[.33, -.195], [.33, -.525]]) box(.02, h, .05, pants2, side * (legW / 2 + .006), y, 0, Lg);
     if (P === 'cargo') box(.025, .14, .12, pants, side * (legW / 2 + .012), -.38, 0, Lg);
     if (P === 'roto') { box(legW * .6, .07, .008, skin, 0, -.4, ld / 2 + .004, Lg); box(legW * .4, .04, .008, skin, .02 * side, -.2, ld / 2 + .004, Lg); }
     if (P === 'jean' || P === 'roto') box(legW + .012, .03, ld + .012, pants2 === WHITE ? '#8a6a3a' : pants2, 0, -.02, 0, Lg);   // cinto
@@ -359,6 +360,10 @@ export function applyLook(THREE, lam, av, look, shadows = true) {
     else if (S === 'pantuflas') { box(.25, .12, .35, shoe, 0, -.74, .05, Lg); box(.08, .08, .08, WHITE, 0, -.68, .21, Lg); }
     else { box(.22, .1, .32, shoe, 0, -.75, .04, Lg); box(.235, .03, .335, '#f2f2f2', 0, -.795, .04, Lg); }
   }
+
+  // codos y rodillas: de ahí para abajo las piezas cuelgan de otra articulación (solo se doblan arriba de la moto)
+  const joint = (L, y, from, n = 1e9) => { const j = new THREE.Group(); j.position.y = y; const mv = L.children.filter((c, i) => c.position.y < from || i >= n); L.add(j); for (const c of mv) { j.add(c); c.position.y -= y; } return j; };
+  const elbowL = joint(armL, -.28, -.31, nArmL), elbowR = joint(armR, -.28, -.31), kneeL = joint(legL, -.36, -.39), kneeR = joint(legR, -.36, -.39);
 
   // ---------- cuello ----------
   const nk = L.neckCol, NK = L.neck;
@@ -403,6 +408,6 @@ export function applyLook(THREE, lam, av, look, shadows = true) {
   av.g.scale.setScalar(1.8 / 1.875 * (.88 + .24 * L.h));   // 1,80 m con altura media (de 1,58 a 2 m)
   // medidas para el ragdoll (en unidades del personaje, antes de escalar)
   const dims = { tw, td, armT: armT + fat, ax: ax + fat / 2, legW, lx, hs };
-  Object.assign(av, { body, head, legL, legR, armL, armR, shirtMat, look: L, dims, _mats: all });
+  Object.assign(av, { body, head, legL, legR, armL, armR, elbowL, elbowR, kneeL, kneeR, shirtMat, look: L, dims, _mats: all });
   return av;
 }

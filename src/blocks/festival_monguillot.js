@@ -450,9 +450,6 @@ export function buildFestivalMonguillot(ctx) {
   const rejaV = (g, x, y0, z, w, h, col, step = .13) => { for (let k = 1; k < Math.round(w / step); k++) bx(g, x - w / 2 + k * step, y0, z, .03, h, .03, col); for (const y of [y0, y0 + h - .04]) bx(g, x, y, z, w + .04, .04, .04, col); };
   const body = (g, x0, x1, d0, d1, h, col) => { bx(g, (x0 + x1) / 2, 0, -(d0 + d1) / 2, x1 - x0, h, d1 - d0, col); colLocal(g, x0, -d1, x1, -d0, col); };
   const ventana = (g, x, y0, z, w, h, rejCol = '#2a2a2a') => { bx(g, x, y0, z + .02, w + .14, h + .12, .05, '#f2f2ee'); bx(g, x, y0 + .06, z + .05, w, h, .02, '#3b4a55'); rejaV(g, x, y0 + .06, z + .09, w, h, rejCol, .13); };
-  const moto = (x, z, ry, col) => { const m = group(x, z, ry);
-    for (const s of [-1, 1]){ const t = new THREE.Mesh(new THREE.TorusGeometry(.3, .07, 6, 14), lam({ color: 0x1f1f1f })); t.position.set(s * .65, .32, 0); m.add(t); }
-    bx(m, 0, .45, 0, 1.0, .35, .3, col); bx(m, -.15, .8, 0, .6, .12, .28, '#1f1f1f'); poleIn(m, [.55, .4, 0], [.7, 1.05, 0], .03, '#9a9a9a'); bx(m, .72, 1.05, 0, .06, .05, .6, '#2a2a2a'); };
   const bandera = (x, z, ry, c1, c2) => { const b = group(x, z, ry); poleIn(b, [0, 0, 0], [0, 2.7, 0], .025, '#cfcfcf');
     const f = new THREE.Mesh(new THREE.PlaneGeometry(.75, 1.4), lam({ color: c1, side: THREE.DoubleSide })); f.position.set(.4, 1.95, 0); b.add(f);
     const f2 = new THREE.Mesh(new THREE.PlaneGeometry(.75, .3), lam({ color: c2, side: THREE.DoubleSide })); f2.position.set(.4, 2.1, .01); b.add(f2); };
@@ -500,7 +497,7 @@ export function buildFestivalMonguillot(ctx) {
     signIn(g, 'TATTOO · MatiMarc', -2.3, 3.95, .05, 1.4, .3, '#1f1f1f', '#f2f2ee');
     cylIn(g, -.6, 3.65, .05, .36, .04, '#f2f2ee', 0).rotation.set(Math.PI / 2, 0, 0); cylIn(g, -.6, 3.65, .08, .26, .02, '#c0392b', 0).rotation.set(Math.PI / 2, 0, 0);
     flat.rect(-34, -433.5, -24, -429.5, .2058, '#c9c5ba');
-    moto(-26.8, -431.6, Math.PI / 2, '#3a3a3a'); moto(-29.6, -431.9, Math.PI / 2 + .3, '#d9d9d9'); moto(-31.8, -431.3, Math.PI / 2 - .2, '#8a8a8a');
+    // las motos de la vereda son de verdad: las pone game.js (MOTO_BAYS) y se pueden manejar
     bandera(-24.6, -432.6, -.5, '#2f5fa8', '#f2f2ee'); bandera(-25.6, -432.9, -.3, '#f2f2ee', '#c0392b');
     poleIn(group(-24.3, -432.6), [0, 0, 0], [0, 3.2, 0], .07, '#c0392b');                                                     // poste rojo
     for (const x of [-16.6, -21.4]) { addTree(x, -432.2, 1.35, false, ['#6f9a45', '#7da54f', '#68903f']); addTree(x + .6, -432.4, .9, false, ['#7da54f', '#86ad55']); }   // aguaribay (pimientero) frente al costado de ladrillo, no tapan el cartel

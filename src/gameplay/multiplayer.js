@@ -4,6 +4,7 @@
 // colisiones reales entre vehículos (cuerpos cinemáticos con velocidad + transferencia de impulso),
 // etiquetas flotantes, chat rápido (T), marcadores en minimapa/mapa grande y hora del día.
 import { buildHeliMesh } from './helicopter.js';
+import { MOTO_KEYS } from './motos.js';
 import { buildAvatar, applyLook, decodeLook, LOOK_DEFAULT } from './avatar.js';
 
 const TRYSTERO_URLS = [
@@ -54,7 +55,7 @@ export function makeBubble(THREE, scene){
 }
 
 export function maxSeatsOf(mode, carKey) {
-  if (mode === 'car' && carKey === 'supra') return 2;
+  if (mode === 'car' && (carKey === 'supra' || MOTO_KEYS.includes(carKey))) return 2;
   if (mode === 'car' || mode === 'heli') return 4;
   return 0;
 }
@@ -65,7 +66,7 @@ export function createMultiplayer(env) {
     getLocalState, onRemoteTime, getLocalTime, onStatusChange, onChatLock,
     onRemoteHit, onRemoteExplode, onRace, onPen, onJuego, isGhost, ghostLook, audio,
     getParked, parkedGhost,
-    onPeerGone, onVeh, onRules, onAdmin, getRules, getVehExtra, gameTag, myVehicle, findVehicle, lod,   // autos compartidos, reglas de la sala y LOD
+    onPeerGone, onVeh, onRules, onAdmin, getRules, getVehExtra, gameTag, myVehicle, findVehicle, lod, motos,   // autos compartidos, reglas de la sala y LOD
     makeWeapon, onPunch, onRemoteRocket, onShot,   // arma en la mano de los demás, piñas, cohetes y tiros de los otros
   } = env;
 
@@ -255,7 +256,7 @@ export function createMultiplayer(env) {
   function setPeerVehicle(p, mode, carKey) {
     const want = mode === 'heli' ? 'heli' : (mode === 'car' && CAR_DEFS[carKey] ? carKey : '');
     if (p.vehType === want) {
-      p.avatar.g.visible = (mode === 'foot' || mode === 'rag');
+      p.avatar.g.visible = (mode === 'foot' || mode === 'rag') || !!p.avatar.onBike;
       return;
     }
     destroyPeerVehicle(p);
@@ -383,7 +384,7 @@ export function createMultiplayer(env) {
       for (const o of p.parked.values()) {
         if (!o.veh.g.visible) continue;
         const def = CAR_DEFS[o.key], len = def ? def.len : 4.2, h = Math.atan2(2 * (o.q.w * o.q.y + o.q.x * o.q.z), 1 - 2 * (o.q.y * o.q.y + o.q.x * o.q.x));
-        for (const kk of [-len * .33, 0, len * .33]) out.push({ x: o.pos.x + Math.sin(h) * kk, z: o.pos.z + Math.cos(h) * kk, y: o.pos.y + .05 });
+        for (const kk of [-len * .33, 0, len * .33]) out.push({ x: o.pos.x + Math.sin(h) * kk, z: o.pos.z + Math.cos(h) * kk, y: o.pos.y + .05, r: def?.bike ? .68 : 1.3 });
       }
     }
     return out;
@@ -1056,6 +1057,7 @@ export function createMultiplayer(env) {
 
   function update(dt, elapsed) {
     if (!connected) return;
+    const riders = [];
     const now = performance.now();
     lastUpd = now;
 
@@ -1105,6 +1107,9 @@ export function createMultiplayer(env) {
         p.facing = lerpAngle(p.facing, p.tgtFacing, kRot);
       }
 
+      const bike = p.mode === 'car' ? CAR_DEFS[p.carKey]?.bike : p.mode === 'pass' && CAR_DEFS[findVehicle?.(p.vu)?.key]?.bike;
+      if (!bike) { if (p.avatar.onBike) { motos.unpose(p.avatar); p.avatar.g.visible = p.mode === 'foot' || p.mode === 'rag'; } }
+      else { if (p.rpg) p.rpg.visible = false; riders.push(p); }
       if (p.mode === 'pass') {
         p.avatar.g.visible = false;
         // Seguir el vehículo en el que va (mío, de otro o estacionado) y apilar la etiqueta
@@ -1201,6 +1206,13 @@ export function createMultiplayer(env) {
         }
       }
     }
+    // los que van en moto se ven sentados (al final, con todas las motos ya en su lugar)
+    for (const p of riders) {
+      const v = p.mode === 'car' ? { key: p.carKey, pos: p.pos, q: p.q } : findVehicle(p.vu);
+      if (!v?.q) continue;
+      p.avatar.g.visible = true;
+      motos.pose(p.avatar, CAR_DEFS[v.key], p.mode === 'car' ? 0 : p.seat || 1, v.pos, v.q);
+    }
   }
 
   function getRemoteMarkers(forMap = false) {
@@ -1217,7 +1229,7 @@ export function createMultiplayer(env) {
     for (const p of peers.values()) {
       if (!p.hasState || (p.mode !== 'car' && p.mode !== 'heli')) continue;
       if (isGhost?.(p.id)) continue;   // carreras: los que no corren (o ya llegaron) no chocan ni atropellan
-      const rad = p.mode === 'heli' ? 2.1 : ((CAR_DEFS[p.carKey]?.len || 4.4) * .42);
+      const rad = p.mode === 'heli' ? 2.1 : CAR_DEFS[p.carKey]?.bike ? .3 : ((CAR_DEFS[p.carKey]?.len || 4.4) * .42);
       out.push({ peer: p, mode: p.mode, pos: p.pos, vx: p.vx, vy: p.vy, vz: p.vz, rad });
     }
     return out;

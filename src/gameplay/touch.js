@@ -147,10 +147,11 @@ export function createTouch({ canvas, look, zoom, pause, toggleFP, state }){
   function buttonsFor(s){
     if (s.flying) return [['KeyW', '⬆<br>Subir', 'hold', 'big'], ['KeyS', '⬇<br>Bajar', 'hold'], ['KeyE', 'Bajarse', 'tap', 'red'], ['KeyA', '⟲<br>Girar', 'hold'], ['KeyD', '⟳<br>Girar', 'hold']];
     if (s.driving){
-      const b = [['KeyW', '⬆<br>Acelerar', 'hold', 'big'], ['KeyS', '⬇<br>Freno', 'hold'], ['ShiftLeft', '🔥<br>Turbo', 'hold'], ['Space', 'Freno<br>mano', 'hold'], ['KeyH', '📯', 'tap'], ['KeyE', 'Bajar', 'tap', 'red']];
+      const b = [['KeyW', '⬆<br>Acelerar', 'hold', 'big'], ['KeyS', '⬇<br>Freno', 'hold'], ['ShiftLeft', s.bike ? '🏍️<br>Willy' : '🔥<br>Turbo', 'hold'], ['Space', 'Freno<br>mano', 'hold'], ['KeyH', '📯', 'tap'], ['KeyE', 'Bajar', 'tap', 'red']];
       if (s.racing) b.push(['KeyR', 'R<br>Volver', 'hold']);
       return b;
     }
+    if (s.riding && s.bike) return [['KeyE', 'Bajar', 'tap', 'red'], ['Digit1', '🏍️<br>Adelante', 'tap']];
     if (s.riding) return [['KeyE', 'Bajar', 'tap', 'red'], ['Digit1', '🛞<br>Volante', 'tap'], ['Digit2', 'Asiento<br>2', 'tap'], ['Digit3', 'Asiento<br>3', 'tap'], ['Digit4', 'Asiento<br>4', 'tap']];
     if (s.social) return [['KeyE', 'E', 'tap', 'big']];
     if (s.pen) return [['Space', 'Espacio', 'hold', 'big']];
@@ -223,7 +224,7 @@ export function createTouch({ canvas, look, zoom, pause, toggleFP, state }){
     checkRot();
     if (!show){ if (key){ releaseAll(); key = ''; joy = null; joyEl.style.display = 'none'; looks.clear(); emoEl.classList.remove('on'); } return; }
     const newMode = s.flying ? 'heli' : s.driving ? 'car' : s.riding ? 'ride' : 'foot';
-    const k = [newMode, s.map, s.racing, s.testing, s.riding, s.social, s.pen, s.game, s.connected, s.armed, s.holding, s.rag, s.fp].join('|');
+    const k = [newMode, s.map, s.racing, s.testing, s.riding, s.bike, s.social, s.pen, s.game, s.connected, s.armed, s.holding, s.rag, s.fp].join('|');
     if (k === key) return;
     // cambió lo que estás haciendo: se sueltan las teclas y se arman los botones de nuevo
     releaseAll(); mode = newMode; key = k; applyJoy();

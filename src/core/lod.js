@@ -116,10 +116,21 @@ export function createLod({ THREE, scene, camera, renderer }) {
     for (const o of body) g.remove(o), o.parent?.remove(o);
     const e = { g, G, wheels, paint: addTo(g, G.paint, model.bodyMat), rest: addTo(g, G.rest, vcMat(false)), extra: g.children.filter(c => c.isMesh && !c.userData.lod && !stops.has(c)), far: false };
     cars.set(g, e);
+    // motos: las ruedas y el tren delantero tienen muchas piezas chicas; cada grupo que se mueve queda en una o dos piezas
+    if (model.groups) {
+      const all = new Set(model.groups), P = G.groups ||= [];
+      model.groups.forEach((root, i) => {
+        const s = new Set(all); s.delete(root);
+        const list = collect(root, s); root.updateWorldMatrix(true, false); _i.copy(root.matrixWorld).invert();
+        const q = P[i] ||= [true, false].map(b => { const l = list.filter(o => (o.material === model.bodyMat) === b); return l.length ? join(l.map(o => ({ g: o.geometry, m: local(o, _i), c: o.material.color })), !b) : null; });
+        for (const o of list) o.parent.remove(o);
+        if (q[0]) addTo(root, q[0], model.bodyMat); if (q[1]) addTo(root, q[1], e.rest.material);
+      });
+    }
   }
   // ---------- personajes ----------
   function addAvatar(av) {
-    const limbs = [av.legL, av.legR, av.armL, av.armR, av.head, av.body].filter(Boolean), stops = new Set(limbs);
+    const limbs = [av.legL, av.legR, av.armL, av.armR, av.kneeL, av.kneeR, av.elbowL, av.elbowR, av.head, av.body].filter(Boolean), stops = new Set(limbs);
     av.g.updateMatrixWorld(true);
     for (const root of [...new Set([av.g, ...limbs])]) {
       const s = new Set(stops); s.delete(root);
