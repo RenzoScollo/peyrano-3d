@@ -3634,21 +3634,97 @@ export function buildCentroOesteBrunet(ctx) {
   }
 
   // =========================================================================
-  // 3) MEDIANERAS INTERIORES DEL CORAZÓN DE LA MANZANA (cero huecos desde arriba o patios)
+  // 3) INTERIOR DETALLADO DEL CORAZÓN DE LA MANZANA (según foto satelital + plano de lotes a..p)
+  //    · Pileta en L y parque verde esquina Av. Centenario × La Rioja
+  //    · Techo corrugado óxido + techo terracota naranja detrás de L3
+  //    · Extensión profunda del galpón C3 (techo parabólico plateado + nave óxido)
+  //    · Medianeras completas de los lotes a..p, quincho/galponcitos y pulmón arbolado central
   // =========================================================================
   const med = (x0, z0, x1, z1, h = 2.35, col = '#c9c2b4') => {
     bx(g, (x0 + x1) / 2, 0, (z0 + z1) / 2, x1 - x0, h, z1 - z0, col);
     addCol(x0, z0, x1, z1);
   };
+  // Medianeras perimetrales internas según plano de lotes (a..f norte, g..h este, i..n sur, o..p oeste)
   med(-76.5, -19.6, -76.26, 27.2, 2.35, '#c4bdb0');                        // fondo lotes Córdoba vs interior
-  med(-56.2, -25.6, -55.96, 28.1, 2.30, '#ccc5b8');                        // división oeste/este corazón
-  med(-76.5, -1.6, -42.0, -1.36, 2.35, '#b8a898');                         // medianera norte galpón C3
-  med(-76.5, 13.4, -42.0, 13.64, 2.30, '#c8c1b4');                         // medianera norte Massey Harris
-  med(-76.5, 26.8, -42.0, 27.04, 2.30, '#c6bfb2');                         // fondo lotes La Rioja
-  // Galponcito de patio interior + árboles de patio
-  bx(g, -64.5, 0, 20.5, 7.2, 3.0, 5.2, '#d5d0c6');
-  addCol(-68.1, 17.9, -60.9, 23.1);
-  mapRects.push([-68.1, 17.9, -60.9, 23.1, '#d5d0c6']);
+  med(-56.1, -25.6, -55.86, 28.1, 2.30, '#ccc5b8');                        // eje divisorio central N-S
+  med(-43.1, 13.4, -42.86, 28.0, 2.25, '#c8c1b4');                         // cierre entre L1/L2 y patio esquina
+  med(-76.5, -1.6, -43.0, -1.36, 2.35, '#b8a898');                         // medianera norte galpón C3
+  med(-76.5, 13.4, -26.5, 13.64, 2.30, '#c8c1b4');                         // medianera entre corazón norte y sur
+  med(-76.5, 26.8, -37.0, 27.04, 2.30, '#c6bfb2');                         // fondo lotes La Rioja
+  med(-37.2, 13.4, -36.96, 26.8, 2.25, '#c9c2b4');                         // cierre oeste del gran patio de la pileta
+  // Divisiones secundarias entre fondos de lotes de Dr. Brunet (a..f) y Av. Centenario (g, h)
+  med(-65.1, -25.6, -64.86, -1.5, 2.20, '#c6bfb2');
+  med(-44.1, -25.6, -43.86, 13.5, 2.20, '#c6bfb2');
+  med(-44.0, -13.1, -26.5, -12.86, 2.25, '#c8c1b4');
+
+  // 3A) Gran parque verde + PILETA EN L + quincho detrás de la esquina Av. Centenario × La Rioja (satélite!)
+  flat.rect(-36.9, 13.7, -14.2, 41.6, .072, '#5c883b');
+  flat.rect(-35.2, 23.2, -25.8, 30.8, .085, '#ddd7c9');                    // solárium / borde perimetral pileta
+  // Pileta en L (cuerpo principal + brazo lateral, agua turquesa y bordes blancos sin Z-fighting)
+  bx(g, -30.6, .085, 25.8, 7.6, .05, 3.2, '#f2f0ea');                      // borde superior L
+  bx(g, -30.6, .125, 25.8, 7.0, .03, 2.6, '#2fa8b8');                      // agua brazo largo
+  bx(g, -28.4, .085, 28.4, 3.2, .05, 2.6, '#f2f0ea');                      // borde brazo corto
+  bx(g, -28.4, .125, 28.4, 2.6, .03, 2.2, '#2fa8b8');                      // agua brazo corto
+  // Quincho / vestuario blanco junto a la esquina Av. Centenario (satélite!)
+  bx(g, -18.5, 0, 31.2, 4.4, 2.85, 5.2, '#e8e5dc');
+  bx(g, -18.5, 2.85, 31.2, 4.6, .12, 5.4, '#c4bdb0');
+  addCol(-20.7, 28.6, -16.3, 33.8);
+  mapRects.push([-20.7, 28.6, -16.3, 33.8, '#e8e5dc']);
+  // Galpón gris de patio detrás de los locales de Av. Centenario (x = -33..-24, z = 14..22)
+  bx(g, -29.2, 0, 18.2, 7.4, 3.15, 7.6, '#cbc6bc');
+  bx(g, -29.2, 3.15, 18.2, 7.5, .14, 7.7, '#9e998e');
+  addCol(-32.9, 14.4, -25.5, 22.0);
+  mapRects.push([-32.9, 14.4, -25.5, 22.0, '#cbc6bc']);
+
+  // 3B) Nave trasera del galpón C3 (techo parabólico plateado + nave óxido, extendiéndose hasta x = -65, satélite!)
+  { const cg3 = group(XC + 15.0, 6.0, -Math.PI / 2);                       // continuación hacia el este (+x mundo = -z local)
+    // Nave sur óxido (z = 4.5 .. 13.5, x = -74.5 .. -65.5)
+    bx(cg3, 3.0, 0, -4.5, 9.0, 4.75, 9.0, '#96664e');
+    bx(cg3, 3.0, 4.76, -4.5, 9.1, .16, 9.1, '#7c4c3a');                    // techo chapa oxidada
+    // Nave norte parabólica plateada (z = -1.5 .. 4.5, x = -74.5 .. -65.5)
+    const sh = new THREE.Shape();
+    sh.moveTo(-7.5, 0); sh.lineTo(-1.5, 0); sh.lineTo(-1.5, 4.45);
+    sh.quadraticCurveTo(-4.5, 6.75, -7.5, 4.45); sh.lineTo(-7.5, 0);
+    const gm = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 9.2, bevelEnabled: false, curveSegments: 14 }), lam({ color: '#b8bec2' }));
+    gm.position.set(0, 0, -9.2); gm.castShadow = gm.receiveShadow = true; cg3.add(gm);
+    addCol(-74.5, -1.5, -65.3, 13.5);
+    mapRects.push([-74.5, -1.5, -65.3, 13.5, '#b8bec2']);
+  }
+
+  // 3C) Galpón trasero de techo terracota-naranja brillante detrás de L3 (x = -67..-56.5, z = 14..26.5, satélite!)
+  bx(g, -61.8, 0, 20.2, 10.4, 3.35, 11.6, '#d6cfc4');
+  bx(g, -61.8, 3.36, 20.2, 10.5, .18, 11.7, '#d47a58');                    // techo naranja-terracota característico
+  addCol(-67.0, 14.4, -56.6, 26.0);
+  mapRects.push([-67.0, 14.4, -56.6, 26.0, '#d47a58']);
+  // Techos de chapa oxidada sobre L3 y C2 vistos desde arriba (satélite!)
+  bx(g, -65.15, 3.82, 34.5, 8.6, .14, 14.8, '#885644');                    // techo chapa oxidada L3
+  bx(g, -83.0, 5.52, 18.5, 12.8, .12, 9.8, '#7e5242');                     // techo oxidado C2 Massey Harris
+
+  // 3D) Galponcito / lavadero trasero detrás de S2-S3 y patio con baldosas (x = -55..-44, z = -19..-13)
+  bx(g, -49.5, 0, -16.5, 8.2, 2.75, 4.8, '#dcd8ce');
+  bx(g, -49.5, 2.76, -16.5, 8.3, .12, 4.9, '#b5b8bc');
+  addCol(-53.6, -18.9, -45.4, -14.1);
+  mapRects.push([-53.6, -18.9, -45.4, -14.1, '#dcd8ce']);
+
+  // 3E) Pulmón arbolado central de la manzana (arboleda tupida real de la foto satelital!)
+  const intCols = ['#2f5824', '#3d6b2c', '#4a7a34', '#2a4d20'];
+  for (const [tx, tz, sc, k] of [
+    [-68.0, -14.0, 1.35, 1], [-61.5, -10.5, 1.45, 2], [-56.0, -7.5, 1.30, 3],
+    [-62.5, -2.5, 1.25, 4], [-59.0, 5.5, 1.50, 5], [-52.5, 8.5, 1.45, 6],
+    [-47.5, 4.0, 1.30, 7], [-50.5, -2.5, 1.20, 8], [-44.5, -8.5, 1.15, 9],
+    [-69.5, 20.5, 1.25, 10], [-74.5, 23.0, 1.15, 11], [-49.5, 21.5, 1.35, 12],
+    [-44.0, 23.0, 1.15, 13], [-39.5, 16.5, 1.10, 14], [-22.5, 23.5, 1.05, 15],
+  ]) {
+    const th = 3.6 * sc, cr = 2.35 * sc;
+    trunks.add(tx, 0, tz, .28 * sc, th, .28 * sc, 0, '#544638');
+    crowns.add(tx, th + cr * .62, tz, cr, cr * .82, cr, k, intCols[k % intCols.length]);
+    addCol(tx - .22 * sc, tz - .22 * sc, tx + .22 * sc, tz + .22 * sc);
+  }
+  // 2 palmeras internas detrás de L2 (visibles en el satélite al lado del techo naranja!)
+  for (const [px, pz, h] of [[-52.0, 23.5, 6.4], [-47.8, 25.2, 5.8]]) {
+    palmTrunks.add(px, 0, pz, .34, h, .34, 0, '#7a684a');
+    for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; crowns.add(px + Math.cos(a) * 1.3, h + .26 - (k % 2) * .2, pz + Math.sin(a) * 1.3, 1.6, .18, .36, -a, '#487630'); }
+  }
 
   // =========================================================================
   // 4) ARBOLADO REAL DE VEREDA Y POSTES (La Rioja norte & Córdoba este)
