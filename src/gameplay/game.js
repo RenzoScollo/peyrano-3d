@@ -9,6 +9,7 @@ import { createLod } from '../core/lod.js';
 import { createRaces } from './races.js';
 import { createCalles } from './calles.js';
 import { createCreador } from './creador_carreras.js';
+import { createRuanos } from './ruanos_custom.js';
 import { createPenales } from './penales.js';
 import { createJuegos } from './juegos.js';
 import { createSocial } from './social.js';
@@ -22,7 +23,7 @@ import { createLlorona } from './llorona.js';
 import { createEmoteWheel } from './emotes.js';
 import { buildAvatar, applyLook, decodeLook, encodeLook, LOOK_DEFAULT } from './avatar.js';
 import { createCustomizer } from './customize.js';
-import { createTouch, isTouchDevice, viewSize } from './touch.js';
+import { createTouch, isTouchDevice, isRot90, viewSize } from './touch.js';
 export function startGame(ctx) {
   const {
     AB, AGUA_POLY, CELL, COMISARIA_POLY, G, MX, MZ, PLAZA_INM, PUMPS, REAL_BUILDINGS, ROAD_Y, S, SPAWN, THREE, TX0, TX1, TZ0, TZ1, W, abToLatLon, addCol, anims, balls, bikeWheels, boxIn, bx, camera, canvas, carHash, crowns, cylIn, darks, flat, group, hash, hk, inPlaza, inRailZone, inTownBox, lam, ledHeads, makeCar, mapFields, mapLabels, mapRects, mapRoads, mapStreetNames, palmCrowns, palmTrunks, eucTrunks, eucCrowns, eucLogs, pineCrowns, tallGrass, cacti, tunaCacti, pointOnRoad, poleIn, poles, renderer, roadLayer, roofs, scene, segs, signIn, sleepers, streetAt, sun, swimPools, trims, trunks, updateSun, walkHash, walls
@@ -330,6 +331,8 @@ function setCurrent(c){
   if (nitroRowEl) nitroRowEl.style.display = (c.def.turbo || c.gameTurbo) ? '' : 'none';   // el turbo es solo de los autos más piola
 }
 let driving = false, flying = false, riding = null;
+let ruanos = null;   // "Los Ruanos Custom", el taller de la Shell (ruanos_custom.js)
+const uiOpen = () => !!(creador?.isOpen || ruanos?.isOpen);   // menús que ocupan la pantalla
 let creador = null;   // creador de carreras, en el mostrador de la Comuna (creador_carreras.js)
 let races = null, raceLock = false, inv = null;   // carreras online (races.js) e inventario/lanzacohetes (inventory.js)
 let juegos = null, social = null;   // minijuegos (juegos.js) y plaza: gestos, mate, truco y cartel (social.js)
@@ -1111,7 +1114,7 @@ function updateRagdoll(dt){
 const BODY_DMG = new THREE.Color(0x3a3020), _bodyCol = new THREE.Color();
 function refreshCarPaint(target){
   if (!target) return;
-  const base = target.raceColor || target.paintColor || target.def.color;
+  const base = target.previewColor || target.raceColor || target.paintColor || target.def.color;   // previewColor: el que se está mirando en el taller
   target.model.bodyMat.color.copy(_bodyCol.set(base)).lerp(BODY_DMG, (1 - target.state.hp / 100) * .6);
 }
 function setCarColor(target, hex){
@@ -1144,7 +1147,7 @@ function controlCar(c, dt, me){
   const flipped = s.flip !== 0, dead = s.broken, ctl = me && !flipped && !dead && !raceLock;
   const thr = ctl ? (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) : 0;
   const st = ctl ? (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0) : 0;
-  const hand = me && !flipped && (!!keys.Space || raceLock);
+  const hand = me && !flipped && (!!keys.Space || raceLock || !!ruanos?.isOpen);
   ch.quaternion.vmult(new CANNON.Vec3(0, 0, 1), _fwd); ch.quaternion.vmult(new CANNON.Vec3(0, 1, 0), _up);
   const speed = ch.velocity.dot(_fwd);
   // volcado (de costado o de techo) y casi quieto: A / D lo hacen rolar para volver a ponerlo sobre las ruedas, como en el GTA V
@@ -1774,7 +1777,7 @@ addEventListener('pointerdown', () => audio.unlock(), { passive: true });
 addEventListener('keydown', () => audio.unlock(), { passive: true });
 document.addEventListener('pointerlockchange', () => {
   if (document.pointerLockElement !== canvas && emoWheel?.isOpen && !isTouchDevice()) emoWheel.close();
-  if (document.pointerLockElement !== canvas && GS === 'play'){ if (skipPause) skipPause = false; else if (!vehMenuOpen && !paintOpen && !creador?.isOpen && !inv?.modalOpen && !mp.chatOpen) openPause(); }
+  if (document.pointerLockElement !== canvas && GS === 'play'){ if (skipPause) skipPause = false; else if (!vehMenuOpen && !paintOpen && !uiOpen() && !inv?.modalOpen && !mp.chatOpen) openPause(); }
 });
 // ---- Selector flotante de pintura / tuneo de color de vehículos (tecla C al manejar o volar) ----
 {
@@ -1835,6 +1838,7 @@ addEventListener('keydown', e => {
   if (mp.chatOpen) return;
   if (share.menuOpen && !e.repeat && share.key(e.code)){ e.preventDefault(); return; }   // eligiendo asiento
   if (creador?.isOpen){ if (e.code === 'Escape') creador.close(); return; }
+  if (ruanos?.isOpen){ ruanos.key(e); return; }
   if (paintOpen){ if (e.code === 'Escape' || (e.code === 'KeyC' && !e.repeat)){ e.preventDefault(); closePaintMenu(true); } return; }
   if (vehMenuOpen){ if (e.code === 'Escape') closeVehMenu(); return; }
   if (inv?.modalOpen){ if (e.code === 'Escape' || (e.code === 'KeyI' && !e.repeat)){ e.preventDefault(); inv.closeModal(true); } return; }
@@ -1868,8 +1872,10 @@ addEventListener('keydown', e => {
     else if (juegos?.tryStart() || social?.keyE()) {}
     else if (pen?.playing || pen?.tryStart()) {}
     else if (nearCreador()) creador.open();
+    else if (nearTaller()){ if (Math.abs(car.speed) < 14) ruanos.enter(cur); else toast('Frená un poco para entrar al taller'); }
     else if (!toggleComuna()) toggleVehicle();
   }
+  if (e.code === 'KeyF' && !e.repeat && canTow()) ruanos.enter(cur, true);   // roto: la grúa lo lleva al taller
   // bocina que escuchan todos
   if (e.code === 'KeyH' && !e.repeat && driving && cur && !car.broken) mp.broadcastSfx?.('horn', pos.x, pos.z);
   if (e.code === 'Space'){ e.preventDefault(); if (!e.repeat) jumpBuf = .18; } });
@@ -1880,24 +1886,24 @@ let dragging = false;
 canvas.addEventListener('mousedown', e => {
   dragging = true;
   if (e.button === 0 && emoWheel?.isOpen){ emoWheel.confirm(); return; }
-  const free = GS === 'play' && !vehMenuOpen && !paintOpen && !creador?.isOpen && !inv?.modalOpen && !mp.chatOpen && !bigOpen && !driving && !flying && !riding;
+  const free = GS === 'play' && !vehMenuOpen && !paintOpen && !uiOpen() && !inv?.modalOpen && !mp.chatOpen && !bigOpen && !driving && !flying && !riding;
   if (e.button === 0 && free && document.pointerLockElement === canvas) inv?.triggerDown();
   if (e.button === 2 && free) inv?.setAim(true);   // clic derecho: apuntar
 });
 addEventListener('mouseup', e => { dragging = false; if (e.button === 0) inv?.triggerUp(); if (e.button === 2) inv?.setAim(false); });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 const lockMouse = () => { if (isTouchDevice()) return; try { const p = canvas.requestPointerLock?.(); p?.catch?.(() => {}); } catch (e) {} };
-canvas.addEventListener('click', () => { if (GS === 'play' && !vehMenuOpen && !paintOpen && !creador?.isOpen && !inv?.modalOpen && !mp.chatOpen && document.pointerLockElement !== canvas) lockMouse(); });
+canvas.addEventListener('click', () => { if (GS === 'play' && !vehMenuOpen && !paintOpen && !uiOpen() && !inv?.modalOpen && !mp.chatOpen && document.pointerLockElement !== canvas) lockMouse(); });
 addEventListener('mousemove', e => {
   if (emoWheel?.isOpen && document.pointerLockElement === canvas){ emoWheel.move(e.movementX, e.movementY); return; }   // la rueda usa el mouse
-  if (GS === 'play' && !vehMenuOpen && !paintOpen && !creador?.isOpen && !inv?.modalOpen && !mp.chatOpen && (document.pointerLockElement === canvas || dragging)){
+  if (GS === 'play' && !vehMenuOpen && !paintOpen && !uiOpen() && !inv?.modalOpen && !mp.chatOpen && (document.pointerLockElement === canvas || dragging)){
     const k = .0025 * OPT.sens * (inv?.zoom || 1);   // apuntando con zoom, el mouse va más fino
     yaw -= e.movementX * k; lastMouse = performance.now() / 1000;
     pitch = Math.min(1.35, Math.max(-1.35, pitch + e.movementY * k * (OPT.invY ? -1 : 1)));
   }
 });
 addEventListener('wheel', e => {
-  if (GS !== 'play' || vehMenuOpen || paintOpen || creador?.isOpen || inv?.modalOpen || mp.chatOpen) return;
+  if (GS !== 'play' || vehMenuOpen || paintOpen || uiOpen() || inv?.modalOpen || mp.chatOpen) return;
   const maxD = (flying || (riding && riding.mode === 'heli')) ? 26 : 15;
   if (e.deltaY < 0 && dist <= 2.2) dist = .8;               // zoom bien cerca -> entra limpio en primera persona
   else if (e.deltaY > 0 && dist < 1.35) dist = 2.4;         // alejar desde primera persona -> vuelve a tercera persona
@@ -1908,7 +1914,7 @@ addEventListener('resize', () => { const [w, h] = viewSize(); camera.aspect = w 
 const lerpAngle = (a, b, t) => { let d = ((b - a + Math.PI) % (Math.PI*2) + Math.PI*2) % (Math.PI*2) - Math.PI; return a + d * t; };
 
 // ---- piñas entre jugadores, gestos y backflip ----
-const canEmote = () => GS === 'play' && !driving && !flying && !riding && !rag.active && !races?.inCircle && !vehMenuOpen && !paintOpen && !creador?.isOpen && !mp.chatOpen;
+const canEmote = () => GS === 'play' && !driving && !flying && !riding && !rag.active && !races?.inCircle && !vehMenuOpen && !paintOpen && !uiOpen() && !mp.chatOpen;
 // o = { dmg, reach, knock, cd } para el bate y el cuchillo (sin nada: piña de 12)
 function doPunch(o = null){
   if (punchCd > 0 || rag.active || flip) return false;
@@ -2184,7 +2190,7 @@ function update(dt){
     : flying
     ? (heli.broken ? 'El helicóptero está roto (reparalo desde el panel Admin)' : heli.flip ? 'El helicóptero volcó (reparalo o invocalo desde Vehículos en Admin)' : heli.hp < 25 ? '¡Turbina dañada! Aterrizá pronto' : '')
     : driving
-    ? (car.broken ? (car.drowned ? 'Se te ahogó el motor en el arroyo: no arranca más (se repara desde el panel Admin)' : `${cur.def.bike ? 'La moto está rota' : 'El auto está roto'}: no arranca (se repara desde el panel Admin)`) : car.flip ? 'Volcaste: usá A / D para darlo vuelta' : car.hp < 20 ? '¡El motor está por romperse!' : nearPump() && Math.abs(car.speed) < 1.5 ? (car.fuel < .999 ? (keys.KeyF ? 'Cargando nafta...' : 'Mantené F para cargar nafta') : 'Tanque lleno')
+    ? (ruanos?.isOpen ? '' : nearTaller() ? 'E: entrar a Los Ruanos Custom (arreglar y pintar)' : car.broken ? (car.drowned ? 'Se te ahogó el motor: no arranca más' : `${cur.def.bike ? 'La moto está rota' : 'El auto está roto'}: no arranca`) + (canTow() ? ' · F: llamar a la grúa de Los Ruanos Custom' : '') : car.flip ? 'Volcaste: usá A / D para darlo vuelta' : car.hp < 20 ? '¡El motor está por romperse!' : nearPump() && Math.abs(car.speed) < 1.5 ? (car.fuel < .999 ? (keys.KeyF ? 'Cargando nafta...' : 'Mantené F para cargar nafta') : 'Tanque lleno')
        : car.fuel <= 0 ? '¡Sin nafta! Andá despacio hasta la Shell' : car.fuel < .12 ? 'Queda poca nafta: cargá en la Shell' : '')
     : footPrompt();
   // Motor de sonido en tiempo real
@@ -2304,6 +2310,8 @@ function update(dt){
     if (camShake > .01){ const k = camShake * .22; camera.position.x += (Math.random() - .5) * k; camera.position.y += (Math.random() - .5) * k; camera.position.z += (Math.random() - .5) * k; }   // sacudón de cordones, choques y caídas
     camera.lookAt(camera.position.x - dir.x * 30, camera.position.y - dir.y * 30, camera.position.z - dir.z * 30);
   }
+  ruanos?.update(dt);
+  if (ruanos?.ready()) ruanos.cam(dt, camera, viewSize()[0]);   // en el taller: cámara de vidriera alrededor del vehículo
 
   const _plCam = poolAt(camera.position.x, camera.position.z);
   underwaterFx.style.display = (_plCam && camera.position.y < _plCam.waterY) ? 'block' : 'none';
@@ -2347,6 +2355,11 @@ function nearComunaOut(){ return !driving && !flying && !riding && !rag.active &
 function nearComunaIn(){ return !driving && !flying && !riding && !rag.active && Math.hypot(pos.x - COMUNA_DOOR_IN[0], pos.z - COMUNA_DOOR_IN[1]) < 2.8; }
 const CREADOR_AT = [COMUNA_IX + 8.9, COMUNA_IZ + 5];   // mostrador de la Oficina de Carreras
 function nearCreador(){ return !!creador && !driving && !flying && !riding && !rag.active && Math.hypot(pos.x - CREADOR_AT[0], pos.z - CREADOR_AT[1]) < 2.3; }
+// Los Ruanos Custom: manejando, en el portón del taller de la Shell; y con el vehículo roto, la grúa desde cualquier lado
+const canTaller = () => !!ruanos && driving && !!cur && !rag.active && !races?.racing && !races?.inCircle && !juegos?.playing && !pen?.playing && !social?.busy;
+const nearTaller = () => canTaller() && ruanos.inZone(car) && car.y - ruralReliefY(car.x, car.z) < 2.5;
+const canTow = () => canTaller() && car.broken && !bigOpen;
+let comunaLuz = null;   // la luz del interior de la Comuna; mientras estás en el menú del taller alumbra ahí (así no hay una luz más en todo el juego)
 function toggleComuna(){
   if (nearComunaOut()){
     if (ADMIN.on && ADMIN.fly){ ADMIN.fly = false; vy = 0; }
@@ -2369,7 +2382,7 @@ function toggleComuna(){
   const x0 = IX - Wd / 2, x1 = IX + Wd / 2, z0 = IZ - Dp / 2, z1 = IZ + Dp / 2;
   const g = group(IX, IZ);
   // Luz cálida propia del interior
-  const ilight = new THREE.PointLight(0xfff6e5, 1.1, 35); ilight.position.set(IX, 4.1, IZ); scene.add(ilight);
+  const ilight = new THREE.PointLight(0xfff6e5, 1.1, 35); ilight.position.set(IX, 4.1, IZ); scene.add(ilight); comunaLuz = ilight;
 
   // Piso de granito pulido con cuadrícula de baldosas y guarda perimetral
   bx(g, 0, -.12, 0, Wd + .8, .12, Dp + .8, '#dcd6ca');
@@ -3745,7 +3758,7 @@ races = createRaces({
     setBoost: (c, v, f, fx) => { c.raceBoost = (v !== 1 || f !== 1) ? { v, f, fx: !!fx } : null; },
     state: () => ({ pos, driving, cur }),
     keys: () => keys,
-    canAct: () => GS === 'play' && !mp.chatOpen && !paintOpen && !creador?.isOpen && !vehMenuOpen && !juegos?.playing && !social?.busy,
+    canAct: () => GS === 'play' && !mp.chatOpen && !paintOpen && !uiOpen() && !vehMenuOpen && !juegos?.playing && !social?.busy,
     releaseMouse: () => { if (document.pointerLockElement){ skipPause = true; document.exitPointerLock?.(); } },
     setLock: v => { raceLock = !!v; },
     // lleva al jugador a la grilla con el auto de la carrera (se baja de lo que esté usando)
@@ -3771,6 +3784,25 @@ races = createRaces({
   },
 });
 
+ruanos = createRuanos({
+  taller: ctx.ruanosTaller,
+  api: {
+    toast, rot90: isRot90,
+    release: () => { for (const k in keys) keys[k] = false; jumpBuf = 0; share.close(); if (bigOpen) toggleBig(); audio.setHorn(false); if (document.pointerLockElement){ skipPause = true; document.exitPointerLock?.(); } },
+    relock: () => { if (GS === 'play') lockMouse(); },
+    ok: c => canTaller() && cur === c,
+    vehicles: () => [...cars.map(c => ({ uid: c.uid, x: c.state.x, z: c.state.z })), ...mp.remoteVehicles().map(v => ({ uid: v.uid, x: v.pos.x, z: v.pos.z }))],
+    place: (c, x, z, h) => { placeCar(x, ROAD_Y + ruralReliefY(x, z), z, h, c); pos.set(car.x, car.y, car.z); camShake = 0; yaw = h + Math.PI; pitch = .26; lastMouse = -10; mp.sendStateNow?.(); },
+    colorOf: c => c.paintColor || '#' + new THREE.Color(c.def.color).getHexString(),
+    originalOf: c => '#' + new THREE.Color(c.def.color).getHexString(),
+    preview: (c, hex) => { if ((c.previewColor || null) === hex) return; c.previewColor = hex; refreshCarPaint(c); },
+    paint: (c, hex) => { c.previewColor = null; setCarColor(c, hex); mp.sendStateNow?.(); },
+    repair: c => { repairCar(c); mp.sendStateNow?.(); },
+    light: on => { if (!comunaLuz) return; if (on){ comunaLuz.position.set(ruanos.ADENTRO.x - 1, 4.3 + ruralReliefY(ruanos.ADENTRO.x, ruanos.ADENTRO.z), ruanos.ADENTRO.z); comunaLuz.intensity = 26; } else { comunaLuz.position.set(COMUNA_IX, 4.1, COMUNA_IZ); comunaLuz.intensity = 1.1; } },
+    sfx: k => k === 'move' ? audio.playClick(1, .09, 1500) : k === 'pick' ? audio.playClick(2, .05, 2300) : k === 'no' ? audio.playBeep([[0, 170]], .12, .06)
+      : k === 'fix' ? audio.playClick(3, .06, 900 + Math.random() * 1600) : k === 'spray' ? audio.playClick(14, .045, 4200) : audio.playSpawn(),
+  },
+});
 creador = createCreador({
   CAR_DEFS, races, calles, off, OFF, MAPROT, mapLabels, streetNames: mapStreetNames,
   api: {
@@ -3792,7 +3824,7 @@ pen = createPenales({
   api: {
     groundY: (x, z) => groundY(x, z),
     state: () => ({ pos, onFoot: !driving && !flying && !riding && !rag.active }),
-    canAct: () => GS === 'play' && !mp.chatOpen && !paintOpen && !creador?.isOpen && !vehMenuOpen && !juegos?.playing && !social?.busy,
+    canAct: () => GS === 'play' && !mp.chatOpen && !paintOpen && !uiOpen() && !vehMenuOpen && !juegos?.playing && !social?.busy,
     player: () => P,
     blocked: f => f === pen?.FIELDS[0] && !!juegos?.isBusy('futbol'),   // la cancha del Rivadavia está ocupada con el fútbol con autos
     // se baja de lo que esté usando (auto, helicóptero, de acompañante)
@@ -3839,7 +3871,7 @@ juegos = createJuegos({
   api: {
     groundY: (x, z) => groundY(x, z),
     state: () => ({ pos, onFoot: !driving && !flying && !riding && !rag.active, driving, flying, heli, car: driving ? cur : null }),
-    canAct: () => GS === 'play' && !mp.chatOpen && !paintOpen && !creador?.isOpen && !vehMenuOpen && !races?.racing && !pen?.playing && !social?.busy,
+    canAct: () => GS === 'play' && !mp.chatOpen && !paintOpen && !uiOpen() && !vehMenuOpen && !races?.racing && !pen?.playing && !social?.busy,
     otherGame: () => !!(races?.racing || pen?.playing || social?.busy),
     prepare: () => { sitting = false; toFootNow(); },
     place: placeAt,
@@ -3910,7 +3942,7 @@ inv = createInventory({
     isAdmin: () => !!ADMIN.ok,
     openArmory: () => { setRule('arm', true); toast('🔓 Abriste la armería para toda la sala'); },
     isFirstPerson,
-    canOpenModal: () => GS === 'play' && !vehMenuOpen && !paintOpen && !creador?.isOpen && !mp.chatOpen && !bigOpen && !juegos?.playing && !pen?.playing && !social?.busy,
+    canOpenModal: () => GS === 'play' && !vehMenuOpen && !paintOpen && !uiOpen() && !mp.chatOpen && !bigOpen && !juegos?.playing && !pen?.playing && !social?.busy,
     onModalOpen: () => { for (const k in keys) keys[k] = false; if (document.pointerLockElement) { skipPause = true; document.exitPointerLock?.(); } },
     onModalClose: () => { if (GS === 'play') lockMouse(); },
     faceToward: (dx, dz) => { facing = Math.atan2(dx, dz); },
@@ -3952,7 +3984,7 @@ emoWheel = createEmoteWheel({ onPick: k => doEmote(k) });
 const touch = isTouchDevice() ? createTouch({
   canvas: renderer.domElement,
   look: (dx, dy) => {
-    if (GS !== 'play' || vehMenuOpen || paintOpen || creador?.isOpen || inv?.modalOpen || mp.chatOpen || bigOpen) return;
+    if (GS !== 'play' || vehMenuOpen || paintOpen || uiOpen() || inv?.modalOpen || mp.chatOpen || bigOpen) return;
     const k = .0055 * OPT.sens * (inv?.zoom || 1);
     yaw -= dx * k; lastMouse = performance.now() / 1000;
     pitch = Math.min(1.35, Math.max(-1.35, pitch + dy * k * (OPT.invY ? -1 : 1)));
@@ -3960,7 +3992,7 @@ const touch = isTouchDevice() ? createTouch({
   zoom: f => { if (GS === 'play') dist = Math.min((flying || (riding && riding.mode === 'heli')) ? 26 : 15, Math.max(.8, dist * f)); },
   pause: openPause,
   toggleFP: () => { if (GS === 'play') dist = dist < 1.35 ? 5.2 : .8; },
-  state: () => ({ gs: GS, testing: !!races?.testing, driving, flying, riding: !!riding, bike: !!(driving ? cur?.def.bike : riding?.bike), game: !!(juegos?.playing || pen?.playing), pen: !!pen?.playing, social: !!social?.busy, racing: !!races?.racing, connected: !!mp.connected, map: bigOpen, menu: vehMenuOpen || paintOpen || creador?.isOpen || !!inv?.modalOpen || !!mp.chatOpen, hasRpg: !!inv?.hasRpg, armed: !!inv?.armed, holding: !!inv?.holding, wheel: !!emoWheel?.isOpen, rag: rag.active, fp: isFirstPerson() }),
+  state: () => ({ gs: GS, tow: canTow(), testing: !!races?.testing, driving, flying, riding: !!riding, bike: !!(driving ? cur?.def.bike : riding?.bike), game: !!(juegos?.playing || pen?.playing), pen: !!pen?.playing, social: !!social?.busy, racing: !!races?.racing, connected: !!mp.connected, map: bigOpen, menu: vehMenuOpen || paintOpen || uiOpen() || !!inv?.modalOpen || !!mp.chatOpen, hasRpg: !!inv?.hasRpg, armed: !!inv?.armed, holding: !!inv?.holding, wheel: !!emoWheel?.isOpen, rag: rag.active, fp: isFirstPerson() }),
 }) : null;
 
 /* =========================================================

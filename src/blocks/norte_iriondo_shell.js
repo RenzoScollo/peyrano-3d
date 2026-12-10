@@ -1,4 +1,6 @@
 // Zona Norte: Av. Centenario e Iriondo, Shell, Av. Centenario oeste/este hasta Bolívar
+import { drawRuanosLogo } from '../gameplay/ruanos_custom.js';
+import { ruralReliefY } from '../world/terrain.js';
 export function buildNorteIriondoShell(ctx) {
   const {
     OSM, PUMPS, R, S, THREE, W, addCol, anims, bx, canvas, crowns, cylIn, flat, group, lam, mapLabels, mapRects, palmTrunks, pick, plazaRects, poleIn, poles, scene, signIn, trunks
@@ -434,6 +436,38 @@ export function buildNorteIriondoShell(ctx) {
     for (const x of [29.5, 31.5]) bx(g, x, 0, U1 - .55, .5, .9, .5, '#3c3c3c');   // bidones de aceite
     cylIn(g, 36.4, .45, U1 - .7, .3, .9, '#c62a22');                               // tambor rojo
     addCol(T0, U0, T1, U0 + .3); addCol(T0, U1 - .3, T1, U1);
+    // ---- "Los Ruanos Custom": acá se arreglan y se pintan los vehículos (ruanos_custom.js) ----
+    { const lc = document.createElement('canvas'); lc.width = 1024; lc.height = 256; drawRuanosLogo(lc.getContext('2d'), 1024, 256);
+      const lt = new THREE.CanvasTexture(lc); lt.colorSpace = THREE.SRGBColorSpace; lt.anisotropy = 4;
+      const lm = new THREE.MeshLambertMaterial({ map: lt, emissive: 0xffffff, emissiveMap: lt, emissiveIntensity: .45 });   // cartel luminoso, se lee de noche
+      const cartel = (x, y, z, w, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), lm); m.position.set(x, y, z); m.rotation.y = ry; g.add(m); };
+      for (const s of [-1, 1]){   // sobre el techo, hacia la avenida y hacia el fondo
+        const x = s < 0 ? T0 + .25 : T1 - .25;
+        bx(g, x, h + .5, cz, .24, 2, 7.4, '#16181b'); for (const q of [-3, 0, 3]) bx(g, x - s * .25, h + .3, cz + q, .12, 1.7, .12, '#8a8f94');
+        cartel(x + s * .13, h + 1.5, cz, 7.1, s * Math.PI / 2);
+      }
+      cartel((T0 + T1) / 2, 3.95, U0 + .32, 5, 0); cartel((T0 + T1) / 2, 3.95, U1 - .32, 5, Math.PI);   // y adentro, en las dos paredes
+      // zócalo oscuro con línea roja y amarilla, tubos de luz y franjas en los portones
+      for (const [z, s] of [[U0 + .31, 1], [U1 - .31, -1]]){ bx(g, (T0 + T1) / 2, 0, z, T1 - T0 - .6, 1.25, .03, '#3a4047'); bx(g, (T0 + T1) / 2, 1.25, z + s * .005, T1 - T0 - .6, .12, .03, '#d7261e'); bx(g, (T0 + T1) / 2, 1.37, z + s * .005, T1 - T0 - .6, .07, .03, '#f3b21c'); }
+      const tubo = lam({ color: 0xffffff, emissive: 0xe8f2ff });
+      for (const z of [cz - 2.6, cz, cz + 2.6]){ bx(g, (T0 + T1) / 2, h - .14, z, 6.6, .12, .34, '#c9cdd1'); const m = new THREE.Mesh(new THREE.BoxGeometry(6.3, .06, .16), tubo); m.position.set((T0 + T1) / 2, h - .18, z); g.add(m); }
+      for (const x of [T0 + .3, T1 - .75]) for (let k = 0, z = U0 + .35; z < U1 - .5; z += .58, k++) flat.rect(x, z, x + .45, Math.min(U1 - .3, z + .58), .084, k % 2 ? '#1d1f22' : '#f3b21c');
+      // contra la pared de las oficinas: carro de herramientas, tablero, estante con latas de pintura, gomas y compresor
+      const zp = U0 + .3, GOMA = lam({ color: 0x1b1c1e });
+      bx(g, 29.6, .1, zp + .3, 1.3, .95, .5, '#c51d1a'); bx(g, 29.6, 1.05, zp + .3, 1.36, .06, .55, '#23262a'); for (const y of [.3, .52, .74]) bx(g, 29.6, y, zp + .56, 1.15, .03, .03, '#e3e5e7');
+      bx(g, 29.6, 1.6, zp + .03, 1.9, 1.1, .05, '#59636d');
+      for (let k = 0; k < 8; k++) bx(g, 28.85 + k * .21, 1.8 + (k % 3) * .06, zp + .08, .06, .62 - (k % 3) * .13, .04, k % 2 ? '#d5d8db' : '#f3b21c');
+      for (const y of [.5, 1.05, 1.6, 2.15]) bx(g, 32.5, y, zp + .22, 2.2, .05, .4, '#8b9299'); for (const x of [31.42, 33.58]) bx(g, x, 0, zp + .22, .06, 2.5, .4, '#6d747b');
+      ['#d62828', '#f2c40f', '#1d63dc', '#65c438', '#7c3aed', '#f2f4f7', '#f76b1c', '#4db8e8', '#181a1e', '#ec4899', '#0fa3b1', '#d4a017'].forEach((col, k) => { const x = 31.75 + (k % 4) * .5, y = [.55, 1.1, 1.65][k / 4 | 0]; cylIn(g, x, y + .16, zp + .22, .13, .32, '#cfd3d6'); cylIn(g, x, y + .17, zp + .22, .135, .18, col); });
+      for (let k = 0; k < 4; k++){ const m = new THREE.Mesh(new THREE.CylinderGeometry(.33, .33, .23, 16), GOMA); m.position.set(34.5, .12 + k * .24, zp + .4); g.add(m); cylIn(g, 34.5, .12 + k * .24, zp + .4, .18, .235, '#a9afb5'); }
+      cylIn(g, 35.8, .55, zp + .36, .28, .8, '#2f6fb5', Math.PI / 2); bx(g, 35.8, .83, zp + .36, .5, .3, .34, '#2a2d31'); for (const x of [35.5, 36.1]) bx(g, x, 0, zp + .36, .06, .4, .4, '#2a2d31');
+      // cortinas de enrollar: arriba salvo mientras te atienden
+      const cort = new THREE.BoxGeometry(.08, 3.4, U1 - U0 - .6).translate(0, -1.7, 0), cm = document.createElement('canvas'); cm.width = 8; cm.height = 64;
+      { const k = cm.getContext('2d'); k.fillStyle = '#a3a9af'; k.fillRect(0, 0, 8, 64); k.fillStyle = '#767d84'; k.fillRect(0, 0, 8, 12); k.fillStyle = '#c2c7cb'; k.fillRect(0, 28, 8, 12); }
+      const ct = new THREE.CanvasTexture(cm); ct.colorSpace = THREE.SRGBColorSpace; ct.wrapS = ct.wrapT = THREE.RepeatWrapping; ct.repeat.set(1, 17);
+      const cortinas = [T0 + .15, T1 - .15].map(x => { const m = new THREE.Mesh(cort, new THREE.MeshLambertMaterial({ map: ct })); m.position.set(x, 3.42 + ruralReliefY(x, cz), cz); m.scale.y = .05; m.userData.noMerge = m.userData.noRelief = true; g.add(m); return m; });
+      ctx.ruanosTaller = { cortinas };
+      mapLabels.push([33, -597, 'Los Ruanos Custom']); }
     mapRects.push([T0, U0, T1, U1, '#5aa9e6']);
   }
 

@@ -149,6 +149,7 @@ export function createTouch({ canvas, look, zoom, pause, toggleFP, state }){
     if (s.driving){
       const b = [['KeyW', '⬆<br>Acelerar', 'hold', 'big'], ['KeyS', '⬇<br>Freno', 'hold'], ['ShiftLeft', s.bike ? '🏍️<br>Willy' : '🔥<br>Turbo', 'hold'], ['Space', 'Freno<br>mano', 'hold'], ['KeyH', '📯', 'tap'], ['KeyE', 'Bajar', 'tap', 'red']];
       if (s.racing) b.push(['KeyR', 'R<br>Volver', 'hold']);
+      if (s.tow) b.push(['KeyF', 'Grúa', 'tap', 'big']);
       return b;
     }
     if (s.riding && s.bike) return [['KeyE', 'Bajar', 'tap', 'red'], ['Digit1', '🏍️<br>Adelante', 'tap']];

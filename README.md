@@ -41,6 +41,12 @@ Juego web de exploración 3D de **Peyrano, Santa Fe, Argentina**, hecho con [Thr
 - **Van hasta 2** (en multijugador): el segundo aprieta **E** al lado de la moto y elige "Atrás". Los dos se ven sentados.
 - Se maneja igual que el auto. **Shift** (acelerando): willy. Si chocás fuerte se caen los dos y la moto queda tirada: **E** para levantarla.
 
+### Los Ruanos Custom (taller de la Shell)
+- Entrá manejando un auto o una moto por el portón del taller pasante (el del cartel grande en el techo) y apretá **E**. Ahí se **repara** y se **pinta**, con vista previa del color.
+- **↑ ↓** o **W S** mueven, **Enter** elige, **Esc** vuelve, **A D** o arrastrar gira la cámara. También anda con el mouse y con el dedo.
+- Si el vehículo está roto o ahogado, subite y apretá **F**: la grúa lo lleva al taller desde cualquier lado (no en carreras ni minijuegos).
+- Si ya hay alguien adentro, te atienden en el playón de afuera.
+
 ### En helicóptero (controles estilo GTA)
 - **W / S:** subir potencia (ascender) / bajar potencia (descender)
 - **A / D:** girar sobre su eje (rotor de cola)
@@ -125,6 +131,7 @@ Saliendo por el Acceso, al lado de la Virgen de Luján está la tranquera con el
 - [`src/gameplay/motos.js`](./src/gameplay/motos.js) — Motos: modelos, física, tipo de piso y cómo van sentados el conductor y el acompañante.
 - [`src/gameplay/juegos.js`](./src/gameplay/juegos.js) — Minijuegos (mancha, escondidas, derby, fútbol con autos, carrera a pie, rescate).
 - [`src/gameplay/races.js`](./src/gameplay/races.js) — Carreras. El creador está en `creador_carreras.js`, el código para compartir en `carreras_datos.js` y las direcciones y caminos por las calles en `calles.js`.
+- [`src/gameplay/ruanos_custom.js`](./src/gameplay/ruanos_custom.js) — Taller Los Ruanos Custom: menú, cámara, colores y logo. Para sumar una categoría se agrega una entrada en `CATEGORIAS`.
 - [`src/gameplay/social.js`](./src/gameplay/social.js) — Plaza social: gestos, ronda de mate, truco y cartel de récords.
 
 ## Ejecutar localmente
