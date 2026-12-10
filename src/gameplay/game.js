@@ -2346,13 +2346,20 @@ function drawMiniMapa(){
 const bigwrap = document.getElementById('bigwrap'), big = document.getElementById('big'), bc = big.getContext('2d');
 let bigOpen = false, bigZoom = 1, bigPanX = 0, bigPanY = 0, bigDrag = false, bigDragged = false, bigLX = 0, bigLY = 0;
 function toggleBig(){ bigOpen = !bigOpen; bigwrap.style.display = bigOpen ? 'flex' : 'none'; }
+const zoomBigAt = (f, mx = 0, my = 0) => {
+  const nz = Math.max(.75, Math.min(6, bigZoom * f)), rf = nz / bigZoom;
+  bigPanX = mx - (mx - bigPanX) * rf; bigPanY = my - (my - bigPanY) * rf; bigZoom = nz;
+};
+document.getElementById('bigZI')?.addEventListener('click', () => zoomBigAt(1.35));
+document.getElementById('bigZO')?.addEventListener('click', () => zoomBigAt(1 / 1.35));
+document.getElementById('bigZR')?.addEventListener('click', () => { bigZoom = 1; bigPanX = 0; bigPanY = 0; });
+document.getElementById('bigClose')?.addEventListener('click', () => { if (bigOpen) toggleBig(); });
 big.style.cursor = 'grab';
 big.addEventListener('wheel', e => {
   if (!bigOpen) return;
   e.preventDefault(); e.stopPropagation();
   const r = big.getBoundingClientRect(), mx = (e.clientX - r.left) * big.width / r.width - big.width / 2, my = (e.clientY - r.top) * big.height / r.height - big.height / 2;
-  const f = e.deltaY < 0 ? 1.2 : 1 / 1.2, nz = Math.max(.75, Math.min(6, bigZoom * f)), rf = nz / bigZoom;
-  bigPanX = mx - (mx - bigPanX) * rf; bigPanY = my - (my - bigPanY) * rf; bigZoom = nz;
+  zoomBigAt(e.deltaY < 0 ? 1.2 : 1 / 1.2, mx, my);
 }, { passive: false });
 big.addEventListener('mousedown', e => { if (e.button !== 0) return; bigDrag = true; bigDragged = false; bigLX = e.clientX; bigLY = e.clientY; big.style.cursor = 'grabbing'; });
 addEventListener('mousemove', e => {
@@ -2364,6 +2371,50 @@ addEventListener('mousemove', e => {
 });
 addEventListener('mouseup', () => { if (bigDrag){ bigDrag = false; big.style.cursor = 'grab'; } });
 big.addEventListener('dblclick', () => { bigZoom = 1; bigPanX = 0; bigPanY = 0; });
+// Zoom con pellizco (2 dedos), arrastre (1 dedo) y doble toque en móvil
+{
+  let tMode = 0, tPinchD = 0, tLX = 0, tLY = 0, lastTap = 0;
+  big.addEventListener('touchstart', e => {
+    if (!bigOpen) return;
+    e.preventDefault(); e.stopPropagation();
+    if (e.touches.length === 2){
+      tMode = 2;
+      tPinchD = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+      tLX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+      tLY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+    } else if (e.touches.length === 1){
+      const now = performance.now();
+      if (now - lastTap < 300){ bigZoom = 1; bigPanX = 0; bigPanY = 0; lastTap = 0; tMode = 0; return; }
+      lastTap = now; tMode = 1; bigDragged = false;
+      tLX = e.touches[0].clientX; tLY = e.touches[0].clientY;
+    }
+  }, { passive: false });
+  big.addEventListener('touchmove', e => {
+    if (!bigOpen || !tMode) return;
+    e.preventDefault(); e.stopPropagation();
+    const r = big.getBoundingClientRect(), sc = r.width ? big.width / r.width : 1;
+    if (e.touches.length === 2){
+      const cx = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+      const cy = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+      const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+      if (tMode === 2 && tPinchD > 8 && d > 8){
+        const mx = (cx - r.left) * sc - big.width / 2, my = (cy - r.top) * sc - big.height / 2;
+        zoomBigAt(d / tPinchD, mx, my);
+        bigPanX += (cx - tLX) * sc; bigPanY += (cy - tLY) * sc;
+      }
+      tMode = 2; tPinchD = d; tLX = cx; tLY = cy; bigDragged = true;
+    } else if (e.touches.length === 1 && tMode === 1){
+      const dx = e.touches[0].clientX - tLX, dy = e.touches[0].clientY - tLY;
+      if (Math.hypot(dx, dy) > 4) bigDragged = true;
+      bigPanX += dx * sc; bigPanY += dy * sc;
+      tLX = e.touches[0].clientX; tLY = e.touches[0].clientY;
+    }
+  }, { passive: false });
+  big.addEventListener('touchend', e => {
+    if (e.touches.length === 1){ tMode = 1; tLX = e.touches[0].clientX; tLY = e.touches[0].clientY; }
+    else if (e.touches.length === 0) tMode = 0;
+  }, { passive: true });
+}
 // armar una carrera propia: con el editor prendido (K), cada click marca un punto del recorrido
 big.addEventListener('click', e => {
   if (!races?.editor.on || bigDragged || !bigM) return;
@@ -2380,7 +2431,8 @@ addEventListener('keydown', e => {
   else { const d = /^Digit([1-4])$/.exec(e.code); if (d) races.editor.setCar(+d[1] - 1); }
 });
 const BIG_MAIN_STREETS = new Set(['Av. Centenario', 'Bv. Lavalle', 'Bv. Independencia', 'Bv. Gálvez', 'Bv. Ferrocarril', 'Chacabuco', 'Acceso a Peyrano']);
-const BIG_MAIN_PLACES = new Set(['Plaza Colón', 'Estación', 'Polideportivo', 'Club Rivadavia', 'Cementerio', 'Shell', 'Monte de Eucaliptus', 'Arroyo del Medio', 'Virgen de Luján', 'La Posta']);
+const BIG_MAIN_PLACES = new Set(['Plaza Colón', 'Comuna', 'Estación', 'Polideportivo', 'Club Rivadavia', 'Cementerio', 'Shell', 'Monte de Eucaliptus', 'Arroyo del Medio', 'Virgen de Luján', 'Cooperativa']);
+const BIG_IMPORTANT_PLACES = new Set([...BIG_MAIN_PLACES, 'Iglesia', 'Comisaría', 'Bomberos', 'Museo', 'Escuela 186', 'Escuela Secundaria', 'Banco Macro', 'SAMCo', 'Terminal / Lo del Tío', 'Hogar de Ancianos', 'Semillero', 'Tanque de agua', 'C. T. La Posta', 'Ruta 18', 'Puente de fierro']);
 function drawBig(){
   const s = Math.floor(Math.min(innerWidth, innerHeight) * .9);
   if (big.width !== s){ big.width = big.height = s; }
@@ -2405,7 +2457,7 @@ function drawBig(){
   if (!perdido) drawArrow(bc, pos.x / OSC, pos.z / OSC, 10 / k);
   const M = bc.getTransform(); bigM = M;
   bc.restore();
-  bc.font = 'bold 10px system-ui, sans-serif'; bc.textAlign = 'center'; bc.textBaseline = 'middle';
+  bc.font = 'bold 9.5px system-ui, sans-serif'; bc.textAlign = 'center'; bc.textBaseline = 'middle';
   // Nombres de calles: con zoom bajo solo avenidas principales; al acercar aparecen todas
   for (const [x, z, horiz, name] of mapStreetNames){
     if (bigZoom < 1.35 && !BIG_MAIN_STREETS.has(name)) continue;
@@ -2417,21 +2469,22 @@ function drawBig(){
     bc.lineWidth = 3; bc.strokeStyle = 'rgba(0,0,0,.75)'; bc.strokeText(name, 0, 0); bc.fillStyle = '#ffffff'; bc.fillText(name, 0, 0);
     bc.restore();
   }
-  // Carteles de lugares: aparecen progresivamente al hacer zoom y sin solaparse
+  // Carteles de lugares importantes únicamente (compactos y sin solaparse)
   const placed = [];
   for (const [x, z, t] of mapLabels){
-    if (bigZoom < 1.35 && !BIG_MAIN_PLACES.has(t)) continue;
+    if (!BIG_IMPORTANT_PLACES.has(t)) continue;
+    if (bigZoom < 1.5 && !BIG_MAIN_PLACES.has(t)) continue;
     const p = M.transformPoint(new DOMPoint(x / OSC, z / OSC));
     if (p.x < -60 || p.x > s + 60 || p.y < -20 || p.y > s + 20) continue;
-    const w = bc.measureText(t).width + 10, h = 18;
+    const w = bc.measureText(t).width + 8, h = 15;
     const bx0 = p.x - w/2, by0 = p.y - h/2, bx1 = p.x + w/2, by1 = p.y + h/2;
-    if (bigZoom < 2.6 && placed.some(r => bx0 < r[2] + 3 && bx1 > r[0] - 3 && by0 < r[3] + 3 && by1 > r[1] - 3)) continue;
+    if (placed.some(r => bx0 < r[2] + 3 && bx1 > r[0] - 3 && by0 < r[3] + 3 && by1 > r[1] - 3)) continue;
     placed.push([bx0, by0, bx1, by1]);
-    bc.fillStyle = 'rgba(255,255,255,.9)'; bc.fillRect(bx0, by0, w, h);
+    bc.fillStyle = 'rgba(255,255,255,.88)'; bc.fillRect(bx0, by0, w, h);
     bc.fillStyle = '#222'; bc.fillText(t, p.x, p.y);
   }
   // Barra de ayuda del zoom
-  const hint = races?.editor.on ? races.editor.status() : `Rueda: zoom (${bigZoom.toFixed(1)}x) · Arrastrar: mover · Doble click: reiniciar · K: armar tu carrera`;
+  const hint = races?.editor.on ? races.editor.status() : (isTouchDevice() ? `Pellizcá: zoom (${bigZoom.toFixed(1)}x) · Arrastrá: mover · Doble toque: reiniciar` : `Rueda: zoom (${bigZoom.toFixed(1)}x) · Arrastrar: mover · Doble click: reiniciar · K: armar tu carrera`);
   if (races?.editor.on && races.editor.msg){ bc.font = '600 12px system-ui, sans-serif'; const mw = bc.measureText(races.editor.msg).width + 18; bc.fillStyle = 'rgba(120,20,80,.85)'; bc.fillRect(s/2 - mw/2, s - 40, mw, 26); bc.fillStyle = '#fff'; bc.fillText(races.editor.msg, s/2, s - 27); }
   bc.font = '600 11px system-ui, sans-serif';
   const hw = bc.measureText(hint).width + 18;

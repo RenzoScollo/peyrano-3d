@@ -846,13 +846,13 @@ const inTownBox = (x, z, m = 0) => x > TX0 - m && x < TX1 + m && z > TZ0 - m && 
 
 const ROADM = 11; // distancia (px) de las calles a las vías: ahí está la calle paralela
 const ST = {
-  dirt:   { w: 9,  y: .08, prio: 20, c: '#a98a5f', map: '#e8d23a' },
-  dAve:   { w: 17, y: .10, prio: 25, c: '#b99a70', map: '#f0a8c0', blvd: 3 },    // avenidas de tierra con cantero (prioridad < ripio)
-  gravel: { w: 9,  y: .09, prio: 35, c: '#76797d', map: '#b7bdc4' },             // calles de ripio / escoria (prioridad > tierra)
-  gAve:   { w: 17, y: .10, prio: 40, c: '#7c7f84', map: '#c7ccd2', blvd: 3 },    // avenidas de ripio / escoria con cantero
-  paved:  { w: 9,  y: .12, prio: 50, c: '#9d9b96', map: '#9a4fb0', sw: true },   // calles de hormigón (prioridad > ripio)
-  pAve:   { w: 17, y: .14, prio: 60, c: '#a3a19b', map: '#ffffff', sw: true, blvd: 4 },  // bulevar pavimentado con cantero
-  main:   { w: 18, y: .16, prio: 70, c: '#55575c', map: '#3b4fd0', sw: true, median: true },
+  dirt:   { w: 9,  y: .08, prio: 20, c: '#a98a5f', map: '#a98a5f' },
+  dAve:   { w: 17, y: .10, prio: 25, c: '#b99a70', map: '#b5966a', blvd: 3 },    // avenidas de tierra con cantero (prioridad < ripio)
+  gravel: { w: 9,  y: .09, prio: 35, c: '#76797d', map: '#8c8f93' },             // calles de ripio / escoria (prioridad > tierra)
+  gAve:   { w: 17, y: .10, prio: 40, c: '#7c7f84', map: '#95989c', blvd: 3 },    // avenidas de ripio / escoria con cantero
+  paved:  { w: 9,  y: .12, prio: 50, c: '#9d9b96', map: '#b6b3ac', sw: true },   // calles de hormigón (prioridad > ripio)
+  pAve:   { w: 17, y: .14, prio: 60, c: '#a3a19b', map: '#c2bfb8', sw: true, blvd: 4 },  // bulevar pavimentado con cantero
+  main:   { w: 18, y: .16, prio: 70, c: '#55575c', map: '#5a5d62', sw: true, median: true },
 };
 
 const PLAZAS = [[4, 2], [5, 2], [4, 3], [5, 3]], CHURCH = [4, 1];

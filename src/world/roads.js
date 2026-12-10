@@ -55,7 +55,7 @@ for (let a = -2200; a <= 1040; a += 1.5) railPts.push(W(a, railB(a)));
 flat.ribbon(railPts, 4.6, .06, '#8a8070');
 flat.ribbon(railPts, .14, .32, '#b9bcc2', .75);
 flat.ribbon(railPts, .14, .32, '#b9bcc2', -.75);
-mapRoads.push({ pts: railPts, w: 9, col: '#e02020', top: true });
+mapRoads.push({ pts: railPts, w: 9, col: '#6b5546', top: true });
 { // durmientes
   let acc = 0;
   for (let i = 1; i < railPts.length; i++){
@@ -455,7 +455,7 @@ for (const s of segs) drawSeg(s);
   drawPolyRoad(RP10S_E, 'dirt', 24, false, false, true);    // RP 10-S de tierra: de Iriondo a la Ruta 18 (OSM)
   drawPolyRoad(NUEVE_JULIO_N, 'dirt', 23, false, false, false);   // Av. 9 de Julio de tierra hasta la RP 10-S
   roadLayer.addRibbon(IRIONDO_TIERRA, 6, 21, '#a98a5f', 0, false, false);   // callecita de tierra de Iriondo hasta 9 de Julio
-  mapRoads.push({ pts: IRIONDO_TIERRA, w: 6, col: '#e8d23a', y: .08 });
+  mapRoads.push({ pts: IRIONDO_TIERRA, w: 6, col: ST.dirt.map, y: .08 });
   // banquinas de pasto de la RP 10-S fuera del pueblo
   flat.ribbon(RP10S_E.slice(3), 16, .035, '#7d9650');
   // paso a nivel oeste (Street View): losa de hormigón al ras de los rieles, pórtico aéreo con cruz de San Andrés
@@ -505,7 +505,7 @@ for (const s of segs) drawSeg(s);
 for (const [a0, b0, a1, b1] of [[-1500,429,0,429],[0,BMAX,0,1500]]){   // (la salida al NE ahora es la RP 10-S real)
   const pts = [W(a0, b0), W(a1, b1)];
   roadLayer.addRibbon(pts, 8, 18, '#a98a5f');
-  mapRoads.push({ pts, w: 8, col: '#e8d23a', y: .08 });
+  mapRoads.push({ pts, w: 8, col: ST.dirt.map, y: .08 });
 }
 
 /* =========================================================
@@ -531,7 +531,7 @@ for (const [a0, b0, a1, b1] of [[-1500,429,0,429],[0,BMAX,0,1500]]){   // (la sa
     if (ramps) lPts = trimPolyStart(lPts, 8.5);
     for (const o of [-3.45, 3.45]) flat.ribbon(lPts, .18, ROAD_Y + .022, '#e8e8e8', o);
     if (!ramps) for (const o of [-.18, .18]) flat.ribbon(lPts, .15, ROAD_Y + .022, '#e3b52b', o);
-    mapRoads.push({ pts, w: 8, col: '#3b4fd0', y: .1 });
+    mapRoads.push({ pts, w: 8, col: ST.main.map, y: .1 });
   };
   drawAsphalt(ACC_PTS);
   drawAsphalt(ACC_RAMP_S, true);
