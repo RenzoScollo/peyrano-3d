@@ -98,8 +98,8 @@ const CAR_OPEN = [[8.8, -624.5, 13.7, -586],
   [-31, -44.5, -13.5, -38.5], [-14, -39.5, -8.5, -14.0],
   // entradas vehiculares de Av. Centenario oeste (Lo del Ariga -> La Rioja) y portón de madera sobre La Rioja
   [-14, -14.0, -8.5, -11.2], [-14, -7.8, -8.5, -1.6], [-14, 6.2, -8.5, 9.4], [-14, 20.4, -8.5, 23.4], [-14, 31.8, -8.5, 34.4], [-26.2, 41.5, -21.3, 46.0],
-  // entradas vehiculares de La Rioja norte (x = -42..-89.5) y Córdoba este (z = 34.5..-19.5): garaje terracota, portón blanco galpón, portón galpón parabólico, cochera blanca
-  [-52.2, 41.5, -48.2, 46.0], [-72.2, 41.5, -68.8, 46.0], [-94.2, -1.2, -88.5, 4.2], [-94.2, -19.2, -88.5, -16.0],
+  // entradas vehiculares de La Rioja norte (x = -37..-89.5) y Córdoba este (z = 34.5..-19.5): garaje terracota, portón blanco galpón, portón galpón parabólico, cochera blanca
+  [-48.0, 41.5, -44.0, 46.0], [-69.0, 41.5, -65.5, 46.0], [-94.2, -1.2, -88.5, 4.2], [-94.2, -19.2, -88.5, -16.0],
   // entradas vehiculares de Av. Centenario este (Dr. Brunet -> La Rioja) y (La Rioja -> Catamarca), y oeste (La Rioja -> Catamarca)
   [8.5, -33.4, 14.2, -23.0], [8.5, -10.2, 14.2, -7.2], [8.5, 3.6, 14.2, 14.8], [8.5, 17.0, 14.2, 20.4],
   [8.5, 93.8, 14.2, 101.2], [8.5, 113.5, 14.2, 117.2],
