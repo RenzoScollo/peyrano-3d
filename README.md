@@ -42,7 +42,7 @@ Juego web de exploración 3D de **Peyrano, Santa Fe, Argentina**, hecho con [Thr
 - Se maneja igual que el auto. **Shift** (acelerando): willy. Si chocás fuerte se caen los dos y la moto queda tirada: **E** para levantarla.
 
 ### Los Ruanos Custom (taller de la Shell)
-- Entrá manejando un auto o una moto por el portón del taller pasante (el del cartel grande en el techo) y apretá **E**. Ahí se **repara** y se **pinta**, con vista previa del color.
+- Entrá manejando un auto o una moto por el portón del taller pasante (el del cartel grande en el techo) y apretá **E**. Ahí se **repara** y se **pinta**, con vista previa del color. Es el único lugar donde se pintan autos y motos (el helicóptero se pinta volando, con **C**).
 - **↑ ↓** o **W S** mueven, **Enter** elige, **Esc** vuelve, **A D** o arrastrar gira la cámara. También anda con el mouse y con el dedo.
 - Si el vehículo está roto o ahogado, subite y apretá **F**: la grúa lo lleva al taller desde cualquier lado (no en carreras ni minijuegos).
 - Si ya hay alguien adentro, te atienden en el playón de afuera.

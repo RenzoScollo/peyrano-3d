@@ -1779,7 +1779,7 @@ document.addEventListener('pointerlockchange', () => {
   if (document.pointerLockElement !== canvas && emoWheel?.isOpen && !isTouchDevice()) emoWheel.close();
   if (document.pointerLockElement !== canvas && GS === 'play'){ if (skipPause) skipPause = false; else if (!vehMenuOpen && !paintOpen && !uiOpen() && !inv?.modalOpen && !mp.chatOpen) openPause(); }
 });
-// ---- Selector flotante de pintura / tuneo de color de vehículos (tecla C al manejar o volar) ----
+// ---- Selector flotante de pintura del helicóptero (tecla C al volar). Los autos y las motos se pintan en Los Ruanos Custom ----
 {
   const PAINT_SWATCHES = [
     ['Amarillo', '#f2c40f'], ['Negro', '#181a1e'], ['Blanco', '#f2f4f7'], ['Rojo', '#d62828'],
@@ -1794,16 +1794,12 @@ document.addEventListener('pointerlockchange', () => {
     <div class="pb-tools"><span>Color libre:</span><input type="color" id="pbCustom" value="#f2c40f"><button class="pb-rst" id="pbRst">Restaurar original</button></div>`;
   document.body.appendChild(pb);
   const pbTitle = pb.querySelector('#pbTitle'), pbCustom = pb.querySelector('#pbCustom');
-  const getTarget = () => flying ? { kind: 'heli', name: 'Helicóptero', def: '#f2f4f7', cur: heli.paintColor || '#f2f4f7' } : (driving && cur ? { kind: 'car', c: cur, name: cur.def.name, def: '#' + new THREE.Color(cur.def.color).getHexString(), cur: cur.paintColor || ('#' + new THREE.Color(cur.def.color).getHexString()) } : null);
+  const getTarget = () => flying ? { name: 'Helicóptero', def: '#f2f4f7', cur: heli.paintColor || '#f2f4f7' } : null;
   const applyColor = hex => {
     const t = getTarget(); if (!t) return;
-    if (t.kind === 'heli'){
-      if (hex) PAINT_SAVED.heli = hex; else delete PAINT_SAVED.heli;
-      savePaints();
-      setHeliColor(hex || '#f2f4f7');
-    } else {
-      setCarColor(t.c, hex);
-    }
+    if (hex) PAINT_SAVED.heli = hex; else delete PAINT_SAVED.heli;
+    savePaints();
+    setHeliColor(hex || '#f2f4f7');
     syncSel();
   };
   const syncSel = () => {
@@ -1851,7 +1847,7 @@ addEventListener('keydown', e => {
   }
   if (e.code === 'Escape' && document.pointerLockElement !== canvas){ openPause(); return; }
   if (e.code === 'KeyT' && !e.repeat && mp.connected){ e.preventDefault(); mp.openChat(); return; }
-  if (e.code === 'KeyC' && !e.repeat && (driving || flying) && !races?.racing){ e.preventDefault(); openPaintMenu(); return; }
+  if (e.code === 'KeyC' && !e.repeat && flying && !races?.racing){ e.preventDefault(); openPaintMenu(); return; }
   if (e.code === 'KeyI' && !e.repeat && !bigOpen){ e.preventDefault(); inv?.toggleModal(); return; }
   if (e.code === 'Tab'){ e.preventDefault(); if (!e.repeat && !bigOpen) setTabRoster(true); return; }
   if (e.code === 'KeyX' && !e.repeat && !bigOpen){ e.preventDefault(); inv?.quickToggle(); return; }
