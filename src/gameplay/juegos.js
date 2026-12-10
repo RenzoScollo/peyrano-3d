@@ -290,7 +290,7 @@ export function createJuegos(env) {
     id: 'escondidas', name: 'Escondidas', icon: '🙈', color: '#8e5cf7', spot: [-56, -310], min: 2, max: 12, blockE: true,
     desc: 'Escondidas en las cuatro plazas del centro. El que busca cuenta 35 segundos y después tiene 3 minutos; los que encuentra buscan con él',
     start(G){
-      const r = rng(G.seed), ids = G.pl.map(p => p[0]), nS = ids.length >= 5 ? 2 : 1, S = [];
+      const r = rng(G.seed), ids = G.pl.map(p => p[0]), nS = ids.length >= 9 ? 3 : ids.length >= 5 ? 2 : 1, S = [];
       while (S.length < nS){ const id = ids[Math.floor(r() * ids.length)]; if (!S.includes(id)) S.push(id); }
       G.d = { seekers: S, found: [], hide: 35, dur: 180, cd: 0 };
       for (const id of ids) if (id !== selfId()) mp.setPeerHidden?.(id, true);
@@ -569,7 +569,7 @@ export function createJuegos(env) {
   }
   function futSlot(G){
     const i = G.pl.findIndex(p => p[0] === selfId()), team = i % 2, k = Math.floor(i / 2), n = Math.ceil((G.pl.length - team) / 2);
-    const x = team ? FX1 - 14 - (k % 2) * 6 : FX0 + 14 + (k % 2) * 6, z = FZC + (k - (n - 1) / 2) * 9;
+    const x = team ? FX1 - 14 - (k % 2) * 6 : FX0 + 14 + (k % 2) * 6, z = FZC + (k - (n - 1) / 2) * (n > 5 ? 7.4 : 9);
     return { x, z, h: team ? -Math.PI / 2 : Math.PI / 2, team };
   }
   function futKickoff(G){ const s = futSlot(G); api.placeCar(G.d.car, s.x, s.z, s.h); G.d.lockT = G.t + 2.5; api.setLock(true); ballReset(); }
@@ -592,7 +592,7 @@ export function createJuegos(env) {
     if (Math.hypot(v.x, v.z) > .1){ fut.mesh.rotation.z -= v.x * dt / BR; fut.mesh.rotation.x += v.z * dt / BR; }
   }
   DEFS.push({
-    id: 'futbol', name: 'Fútbol con autos', icon: '⚽', color: '#3d8bfd', spot: [146.25, 90], min: 1, max: 8, blockE: true,
+    id: 'futbol', name: 'Fútbol con autos', icon: '⚽', color: '#3d8bfd', spot: [146.25, 90], min: 1, max: 12, blockE: true,
     desc: 'Kangoos rojas contra azules en la cancha del Club Rivadavia, con una pelota de playa gigante y arcos grandes. 4 minutos; los autos no se rompen, tienen turbo (Shift) y empujan fuerte',
     start(G){
       const s = futSlot(G), c = api.takeCar('kangoo', s.x, s.z, s.h);
@@ -777,6 +777,7 @@ export function createJuegos(env) {
   return {
     update, onNet, tryStart, quit, prompt, mapDots, results, DEFS,
     get playing(){ return !!M; },
+    get tag(){ return M ? M.m : ''; },
     get blocksE(){ return !!(M && M.def.blockE); },
     get current(){ return M ? M.def.id : ''; },
     _dbg: { get fut(){ return fut; }, futBuild, futClear, ballStep, carHitsBall, makeBumper, get M(){ return M; } },

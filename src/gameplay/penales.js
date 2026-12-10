@@ -89,7 +89,7 @@ export function createPenales(env) {
   #penHud{position:fixed;left:50%;top:10px;transform:translateX(-50%);display:none;z-index:26;pointer-events:none;background:rgba(12,18,26,.85);color:#fff;border-radius:12px;padding:7px 14px;text-align:center;border:1px solid rgba(255,255,255,.18);min-width:290px;max-width:92vw}
   #penHud .ph-t{font-size:11px;letter-spacing:.8px;opacity:.7}
   #penHud .ph-row{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:3px}
-  #penHud .ph-team{font-weight:800;font-size:13px;min-width:96px}
+  #penHud .ph-team{font-weight:800;font-size:13px;min-width:96px;max-width:210px;line-height:1.2}
   #penHud .ph-sc{font-size:28px;font-weight:900;font-variant-numeric:tabular-nums}
   #penHud .ph-dots{font-size:13px;letter-spacing:2px;margin-top:1px}
   #penPick{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:none;z-index:26;pointer-events:none;background:rgba(12,18,26,.86);color:#fff;border-radius:12px;padding:8px 16px;text-align:center;border:1px solid rgba(255,255,255,.18);max-width:92vw}
@@ -156,7 +156,7 @@ export function createPenales(env) {
   function tryStart(){
     if (M || !api.canAct()) return false;
     const f = circleField(); if (!f || api.blocked?.(f)) return false;
-    const list = [[selfId(), mp.playerName || 'Vos'], ...others(f).sort((a, b) => a[0] < b[0] ? -1 : 1)].slice(0, 8);
+    const list = [[selfId(), mp.playerName || 'Vos'], ...others(f).sort((a, b) => a[0] < b[0] ? -1 : 1)].slice(0, 12);
     const pl = list.map((p, i) => [p[0], String(p[1]).slice(0, 18), i % 2]);
     const bots = pl.length === 1;
     emit({ k: 'start', m: Math.random().toString(36).slice(2, 9), f: FIELDS.indexOf(f), pl, b: bots ? 1 : 0, h: selfId() });
@@ -173,15 +173,17 @@ export function createPenales(env) {
   function decided(){
     const kA = M.hist[0].length, kB = M.hist[1].length;
     const [a, b] = M.goals;
-    if (kA <= RONDAS && kB <= RONDAS){
-      const remA = RONDAS - kA, remB = RONDAS - kB;
+    const RO = M.rondas;
+    if (kA <= RO && kB <= RO){
+      const remA = RO - kA, remB = RO - kB;
       return a > b + remB || b > a + remA;
     }
     return kA === kB && a !== b;
   }
 
   // ---------- red ----------
-  const newMatch = (e, f, mine) => ({ m: e.m, f, pl: e.pl, host: e.h, mine, bots: !!e.b, goals: [0, 0], hist: [[], []], n: -1, phase: 'prep', t0: performance.now(), t: 0, kickT: 0, pk: { sh: null, kp: null } });
+  // rondas: 5 por equipo, o las que hagan falta para que pateen todos (6 contra 6: 6 rondas)
+  const newMatch = (e, f, mine) => ({ rondas: Math.max(RONDAS, Math.ceil(e.pl.length / 2)), m: e.m, f, pl: e.pl, host: e.h, mine, bots: !!e.b, goals: [0, 0], hist: [[], []], n: -1, phase: 'prep', t0: performance.now(), t: 0, kickT: 0, pk: { sh: null, kp: null } });
   function handle(e, from){
     for (const f of FIELDS) if (f.busy && f.busy === e.m) f.busyT = performance.now();
     if (e.k === 'start'){
@@ -198,9 +200,10 @@ export function createPenales(env) {
       if (M.host === me) setTimeout(() => nextTurn(0), 1600);
       return;
     }
+    if (e.k === 'end') for (const f of FIELDS) if (f.busy === e.m) f.busy = '';
     if (!M || e.m !== M.m) return;
     if (e.k === 'turn'){
-      Object.assign(M, { n: e.n, sh: e.sh, kp: e.kp, phase: 'prep', t0: performance.now(), t: 0, kickT: 0, resSent: false, kickSent: false, kick: null, pk: { sh: null, kp: null } });
+      Object.assign(M, { resNext: false, n: e.n, sh: e.sh, kp: e.kp, phase: 'prep', t0: performance.now(), t: 0, kickT: 0, resSent: false, kickSent: false, kick: null, pk: { sh: null, kp: null } });
       ball = { f: M.f, s: 0, y: R_PELOTA, d: PUNTO, vs: 0, vy: 0, vd: 0, t: 0, live: false };
       keeper = { id: e.kp, s: 0, dive: null };
       shot = null; kcur = null;
@@ -236,15 +239,21 @@ export function createPenales(env) {
       M.hist[team].push(e.g ? 1 : 0);
       const txt = e.g ? '¡GOOOL!' : e.w === 'atajo' ? '¡ATAJÓ!' : '¡AFUERA!';
       if (M.mine){ big(txt, `${TEAM_NAMES[0]} ${M.goals[0]} - ${M.goals[1]} ${TEAM_NAMES[1]}`, 2.2); api.sfx(e.g ? 'goal' : 'miss'); }
-      if (M.host === selfId()){
-        const fin = decided() || e.n + 1 >= MAX_PATADAS;
-        setTimeout(() => { if (!M || M.m !== e.m) return; if (fin) emit({ k: 'end', m: M.m }); else nextTurn(e.n + 1); }, T_RES * 1000);
-      }
-      return;
+      return;   // el turno siguiente lo da el anfitrión en update()
     }
-    if (e.k === 'end' || e.k === 'quit'){
-      finish(e.k === 'quit' ? `${nameOf(e.id)} abandonó` : '');
-    }
+    if (e.k === 'quit'){ dropPlayer(e.id); return; }
+    if (e.k === 'end') finish('');
+  }
+  // alguien abandonó o se fue de la sala: si queda gente en los dos equipos, el partido sigue sin él
+  function dropPlayer(id){
+    if (!M.pl.some(p => p[0] === id)) return;
+    const who = nameOf(id), f = M.f, m = M.m, left = M.pl.filter(p => p[0] !== id);
+    const sigue = !M.bots && left.some(p => p[2] === 0) && left.some(p => p[2] === 1);
+    if (!sigue || id === selfId()){ finish(id === selfId() ? 'Abandonaste' : `${who} abandonó`); if (sigue){ f.busy = m; f.busyT = performance.now(); } return; }
+    M.pl = left; mp.setPeerPose?.(id, 0, false);
+    if (M.host === id) M.host = left.map(p => p[0]).sort()[0];
+    if (M.mine) big(`${who} se fue`, 'El partido sigue', 1.6);
+    if (M.host === selfId() && M.n >= 0 && M.phase === 'prep' && (M.sh === id || M.kp === id)) nextTurn(M.n);   // le tocaba a él: va otro
   }
   function onNet(e, from){ if (e && e.t === 'pen') handle(e, from); }
 
@@ -430,9 +439,20 @@ export function createPenales(env) {
     if (!M) return;
     M.t = (now - M.t0) / 1000;
     if (M.phase === 'shot') M.kickT = (now - M.kickW) / 1000;
-    // si se fue alguien del partido (o el anfitrión), se cancela
+    // gente que se fue de la sala: la saca el anfitrión (y si se fue él, el de menor id de los que quedan)
     if (mp.connected || M.pl.length > 1){
-      for (const p of M.pl){ if (p[0] !== selfId() && !mp.getPeer?.(p[0])){ const who = p[1]; if (M.mine && M.host === selfId()) emit({ k: 'quit', m: M.m, id: p[0] }); else if (p[0] === M.host || !mp.connected) finish(`${who} se fue`); return; } }
+      const here = M.pl.filter(p => p[0] === selfId() || mp.getPeer?.(p[0]));
+      if (!mp.connected || !here.length){ finish('Se cortó la conexión'); return; }
+      if (here.length < M.pl.length){
+        const gone = M.pl.find(p => !here.includes(p))[0], boss = here.some(p => p[0] === M.host) ? M.host : here.map(p => p[0]).sort()[0];
+        if (boss === selfId()){ emit({ k: 'quit', m: M.m, id: gone }); return; }
+      }
+    }
+    if (M.host === selfId() && M.n < 0 && M.t > 4){ M.t0 = now; nextTurn(0); return; }   // el anfitrión se fue antes de empezar
+    if (M.host === selfId() && M.phase === 'res' && M.t > T_RES && !M.resNext){
+      M.resNext = true;
+      if (decided() || M.n + 1 >= Math.max(MAX_PATADAS, M.rondas * 2 + 10)) emit({ k: 'end', m: M.m }); else nextTurn(M.n + 1);
+      return;
     }
     if (M.host === selfId() && M.n >= 0){
       if (M.phase === 'prep'){
@@ -491,7 +511,7 @@ export function createPenales(env) {
     return h + '</div>';
   }
   function drawHud(){
-    const dots = t => { const h = M.hist[t], out = []; for (let i = 0; i < Math.max(RONDAS, h.length); i++) out.push(i < h.length ? (h[i] ? '<b style="color:#3fd16a">●</b>' : '<b style="color:#e0453a">✕</b>') : '○'); return out.join(''); };
+    const dots = t => { const h = M.hist[t], out = []; for (let i = 0; i < Math.max(M.rondas, h.length); i++) out.push(i < h.length ? (h[i] ? '<b style="color:#3fd16a">●</b>' : '<b style="color:#e0453a">✕</b>') : '○'); return out.join(''); };
     const names = t => M.pl.filter(p => p[2] === t).map(p => esc(p[1])).join(', ') || 'La compu';
     const me = selfId(), prep = M.phase === 'prep' && M.n >= 0;
     const ya = (who, done) => `${esc(nameOf(who))}: ${done ? '<b style="color:#3fd16a">ya eligió ✔</b>' : 'pensando…'}`;
@@ -530,6 +550,7 @@ export function createPenales(env) {
   return {
     FIELDS, update, onNet, tryStart, quit, controls, foot, prompt,
     get playing(){ return !!(M && M.mine); },
+    get tag(){ return M && M.mine ? M.m : ''; },
     drawMarkers(fn){ for (const f of FIELDS) if (!f.busy) fn(f.cx, f.cz, '#3fd16a'); },
     _dbg: { get M(){ return M; }, get ball(){ return ball; }, get keeper(){ return keeper; }, get shot(){ return shot; }, get kcur(){ return kcur; } },
   };

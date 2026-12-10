@@ -12,7 +12,7 @@
 <div id="hud">
   <b>WASD</b> / flechas: moverse · <b>Shift</b>: correr · <b>Espacio</b>: saltar<br>
   <b>Mouse</b>: cámara (click para capturar) · <b>Rueda</b>: zoom · <b>Esc</b>: pausa<br>
-  <b>M</b>: mapa grande · <b>Tab</b>: jugadores · <b>E</b>: subir / bajar · <b>1-5</b>: inventario (<b>0</b> puños, <b>X</b> alternar) · <b>Click / F</b>: pegar / disparar · <b>Click der.</b>: apuntar · <b>R</b>: recargar · <b>G</b>: gestos · <b>I</b>: inventario · armería detrás de la Comisaría · arroyo con agua y puente de fierro detrás del Monte
+  <b>M</b>: mapa grande · <b>Tab</b>: jugadores · <b>E</b>: subir / bajar (en autos con gente elegís el asiento; <b>1-4</b> te cambia de lugar) · <b>1-5</b>: inventario (<b>0</b> puños, <b>X</b> alternar) · <b>Click / F</b>: pegar / disparar · <b>Click der.</b>: apuntar · <b>R</b>: recargar · <b>G</b>: gestos · <b>I</b>: inventario · armería detrás de la Comisaría (la abre un admin) · arroyo con agua y puente de fierro detrás del Monte
 </div>
 <div id="prompt"></div>
 <div id="street"></div>
@@ -72,6 +72,7 @@
     <div class="row"><span>Invertir mouse (arriba/abajo)</span><input type="checkbox" id="oInv"></div>
     <div class="row"><span>Campo de visión</span><span><input type="range" id="oFov" min="45" max="90" step="1"> <span class="val" id="oFovV"></span></span></div>
     <div class="row"><span>Distancia de vista</span><span><input type="range" id="oView" min="400" max="2000" step="100"> <span class="val" id="oViewV"></span></span></div>
+    <div class="row"><span>Detalle a distancia</span><select id="oLod"><option value="0.5">Bajo (más FPS)</option><option value="1">Medio</option><option value="2">Alto</option></select></div>
     <div class="row"><span>Resolución</span><select id="oRes"><option value="0.6">Baja (más FPS)</option><option value="1">Media</option><option value="1.5">Alta</option><option value="2">Máxima</option></select></div>
     <div class="row"><span>Sombras</span><select id="oSh"><option value="0">Apagadas (más FPS)</option><option value="1024">Bajas</option><option value="2048">Altas</option></select></div>
     <div class="row"><span>Volumen general</span><span><input type="range" id="oVol" min="0" max="100" step="5"> <span class="val" id="oVolV"></span></span></div>

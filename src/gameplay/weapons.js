@@ -164,9 +164,29 @@ export function buildArmory(THREE, lam, scene, addCol, groundY) {
   bx(.8, .5, .5, 0x3f4a2e, ammo.x, .25, ammo.z); bx(.82, .06, .52, 0x2f3824, ammo.x, .5, ammo.z);
   bx(.3, .12, .02, IC, ammo.x, .3, ammo.z + .26); for (let k = 0; k < 5; k++) bx(.035, .1, .035, 0xc9a04a, ammo.x - .2 + k * .1, .58, ammo.z);
   addCol(ammo.x - .42, ammo.z - .27, ammo.x + .42, ammo.z + .27);
+  // persiana metálica: baja cuando la armería está cerrada (solo la abre un admin)
+  const shut = new THREE.Group(); root.add(shut);
+  const sb = (w, h, d, c, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lam({ color: c })); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; shut.add(m); return m; };
+  const ZP = Z + .4;
+  for (let i = 0; i < 15; i++) sb(len + .1, .13, .05, i % 2 ? 0x8b939b : 0x7d858d, xc, .96 + i * .135, ZP + (i % 2 ? .012 : 0));   // listones
+  sb(len + .2, .9, .05, 0x6b737b, xc, .46, ZP); sb(len + .3, .22, .24, 0x4b5359, xc, 3.0, ZP);   // zócalo y rollo
+  for (const x of [X0 - .5, X1 + .5]) sb(.1, 3, .12, 0x4b5359, x, 1.5, ZP);                       // guías
+  for (const x of [xc - 2.4, xc + 2.4]) { sb(.16, .16, .07, 0xc9a04a, x, .98, ZP + .06); sb(.03, .12, .03, 0xd3d6d9, x - .05, 1.1, ZP + .06); sb(.03, .12, .03, 0xd3d6d9, x + .05, 1.1, ZP + .06); }   // candados
+  if (typeof document !== 'undefined') {
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 160;
+    const c = cv.getContext('2d');
+    c.fillStyle = '#8f1d1a'; c.fillRect(0, 0, 512, 160); c.strokeStyle = '#fff'; c.lineWidth = 8; c.strokeRect(8, 8, 496, 144);
+    c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '900 70px Arial Black, Impact, sans-serif'; c.fillText('CERRADA', 256, 66);
+    c.font = '700 25px Arial, sans-serif'; c.fillText('LA ABRE SOLO UN ADMIN', 256, 124);
+    const tex = new THREE.CanvasTexture(cv); if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    const sg = new THREE.Mesh(new THREE.PlaneGeometry(2.4, .75), new THREE.MeshBasicMaterial({ map: tex })); sg.position.set(xc, 1.9, ZP + .06); shut.add(sg);
+  }
+  shut.traverse(o => { o.userData.dyn = true; });
   let t = 0;
   return {
     stands, ammo,
+    front: { x0: X0 - 1, x1: ammo.x + 1, z: Z + 1.2 },
+    setOpen(on) { shut.visible = !on; for (const s of stands) s.piv.visible = !!on; },
     update(dt) { t += dt; for (const s of stands) { s.piv.rotation.y = t * 1.1 + s.ph; s.piv.position.y = 1.28 + Math.sin(t * 2 + s.ph) * .04; } },
   };
 }

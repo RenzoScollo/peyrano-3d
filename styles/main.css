@@ -85,6 +85,7 @@
   .ro-copy{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.28);border-radius:6px;padding:2px 7px;font-size:11px;cursor:pointer;font-weight:700}
   .ro-copy:hover{background:#f2c21b;color:#141b24;border-color:#f2c21b}
   .ro-list{display:flex;flex-direction:column;gap:4px;max-height:170px;overflow-y:auto}
+  #tabRoster .ro-list{max-height:min(430px,64vh)}
   .ro-row{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.06);border-radius:7px;padding:5px 8px;font-size:12px}
   .ro-dot{width:9px;height:9px;border-radius:50%;flex:none;box-shadow:0 0 5px currentColor}
   .ro-name{font-weight:700;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

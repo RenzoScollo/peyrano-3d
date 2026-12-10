@@ -151,7 +151,7 @@ export function createTouch({ canvas, look, zoom, pause, toggleFP, state }){
       if (s.racing) b.push(['KeyR', 'R<br>Volver', 'hold']);
       return b;
     }
-    if (s.riding) return [['KeyE', 'Bajar', 'tap', 'red']];
+    if (s.riding) return [['KeyE', 'Bajar', 'tap', 'red'], ['Digit1', '🛞<br>Volante', 'tap'], ['Digit2', 'Asiento<br>2', 'tap'], ['Digit3', 'Asiento<br>3', 'tap'], ['Digit4', 'Asiento<br>4', 'tap']];
     if (s.social) return [['KeyE', 'E', 'tap', 'big']];
     if (s.pen) return [['Space', 'Espacio', 'hold', 'big']];
     if (s.game) return [['Space', 'Saltar', 'hold', 'big'], ['KeyE', 'E', 'tap']];

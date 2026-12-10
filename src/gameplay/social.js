@@ -77,16 +77,16 @@ export function createSocial(env) {
   }
 
   // =====================================================================
-  // RONDA DE MATE: mesa con 6 banquitos. El cebador (el primero que se sentó) va pasando el mate en ronda.
+  // RONDA DE MATE: mesa grande con 12 banquitos. El cebador (el primero que se sentó) va pasando el mate en ronda.
   // E: devolver el mate · Q: levantarse
   // =====================================================================
-  const MATE = [56, -310], MATE_Y = ruralReliefY(MATE[0], MATE[1]), SEATS = 6, SEAT_R = 1.55;
+  const MATE = [56, -310], MATE_Y = ruralReliefY(MATE[0], MATE[1]), SEATS = 12, SEAT_R = 2.1;
   const seatPos = i => { const a = i / SEATS * Math.PI * 2; return [MATE[0] + Math.cos(a) * SEAT_R, MATE[1] + Math.sin(a) * SEAT_R, a]; };
   const mateTerm = new THREE.Group();
   {
     const g = new THREE.Group(); g.position.set(MATE[0], MATE_Y, MATE[1]);
     const wood = lam({ color: '#8a5a33' }), metal = lam({ color: '#9aa2aa' });
-    const top = new THREE.Mesh(new THREE.CylinderGeometry(.85, .85, .08, 20), wood); top.position.y = .74; top.castShadow = true; g.add(top);
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, .08, 24), wood); top.position.y = .74; top.castShadow = true; g.add(top);
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(.09, .12, .72, 8), metal); leg.position.y = .36; g.add(leg);
     for (let i = 0; i < SEATS; i++){ const a = i / SEATS * Math.PI * 2, s = new THREE.Mesh(new THREE.CylinderGeometry(.26, .22, .44, 10), wood); s.position.set(Math.cos(a) * SEAT_R, .22, Math.sin(a) * SEAT_R); s.castShadow = true; g.add(s); }
     // termo y mate sobre la mesa
@@ -108,6 +108,7 @@ export function createSocial(env) {
   const cebador = () => seatedIds().slice().sort()[0] || '';
   function mateNet(e, from){
     if (e.k === 'msit'){
+      if (!(e.s >= 0 && e.s < SEATS)) return;
       if (seats.has(e.s) && seats.get(e.s).id !== from){ if (seats.get(e.s).id < from) return; }   // asiento ocupado: gana el id menor
       const old = seatOf(from); if (old >= 0) seats.delete(old);
       seats.set(e.s, { id: from, name: e.n || 'Jugador', t: performance.now() });
@@ -127,7 +128,7 @@ export function createSocial(env) {
     if (!holder) { holder = selfId(); }
   }
   function standLocal(){ api.setFoot(1, false); api.setSit(false); }
-  function stand(){ if (mySeat < 0) return; const o = { k: 'mup' }; send(o); mateNet(o, selfId()); mySeat = -1; standLocal(); const [x, z] = [MATE[0] + 3.6, MATE[1]]; api.place(x, z, Math.PI / 2); }
+  function stand(){ if (mySeat < 0) return; const o = { k: 'mup' }; send(o); mateNet(o, selfId()); mySeat = -1; standLocal(); const [x, z] = [MATE[0] + 3.9, MATE[1]]; api.place(x, z, Math.PI / 2); }
   function passMate(){ if (holder !== selfId()) return; const ids = seatedIds(); if (!ids.length) return; const ceb = cebador(); const to = selfId() === ceb ? ids[(ids.indexOf(selfId()) + 1) % ids.length] : ceb; const o = { k: 'mpass', to }; send(o); mateNet(o, selfId()); }
   function updateMate(dt){
     // mi lugar: sentado mirando la mesa
@@ -141,21 +142,26 @@ export function createSocial(env) {
     if (!holder || seatOf(holder) < 0) holder = cebador();
     holdT += dt;
     // el cebador lo va pasando solo: si alguien lo tiene más de 9 s, se lo devuelve
-    if (cebador() === selfId() && holdT > (holder === selfId() ? 4 : 9)){
+    if (cebador() === selfId() && holdT > (holder === selfId() ? 4 : 9) * (seats.size > 6 ? .6 : 1)){
       const ids = seatedIds(); if (ids.length){
         const to = holder === selfId() ? ids[(ids.indexOf(selfId()) + 1) % ids.length] : selfId();
         const o = { k: 'mpass', to }; send(o); mateNet(o, selfId());
       }
     }
     const s = seatOf(holder);
-    if (s >= 0){ const [x, z] = seatPos(s), k = .72; mateTerm.position.set(MATE[0] + (x - MATE[0]) * k, MATE_Y + 1.12, MATE[1] + (z - MATE[1]) * k); }
+    if (s >= 0){ const [x, z] = seatPos(s), k = .68; mateTerm.position.set(MATE[0] + (x - MATE[0]) * k, MATE_Y + 1.12, MATE[1] + (z - MATE[1]) * k); }
   }
 
   // =====================================================================
   // TRUCO 1 contra 1 (a 15). Envido / Real envido / Falta envido; Truco / Retruco / Vale cuatro; Me voy al mazo.
   // =====================================================================
-  const TRUCO = [56, -296], TRUCO_Y = ruralReliefY(TRUCO[0], TRUCO[1]);
-  {
+  // varias mesas, así pueden jugar varias parejas a la vez
+  const TRUCOS = [[56, -296], [62.5, -296], [49.5, -296], [56, -289.5], [62.5, -289.5]];
+  const tBusy = TRUCOS.map(() => null);   // mesa -> { m, t, ids }
+  const tableAt = p => { let b = -1, bd = 2.6; TRUCOS.forEach((t, i) => { const d = Math.hypot(p.x - t[0], p.z - t[1]); if (d < bd){ bd = d; b = i; } }); return b; };
+  const isTBusy = i => !!tBusy[i] && performance.now() - tBusy[i].t < 30000;
+  for (const TRUCO of TRUCOS){
+    const TRUCO_Y = ruralReliefY(TRUCO[0], TRUCO[1]);
     const g = new THREE.Group(); g.position.set(TRUCO[0], TRUCO_Y, TRUCO[1]);
     const wood = lam({ color: '#6e4a2e' }), felt = lam({ color: '#1f6b3a' });
     const top = new THREE.Mesh(new THREE.BoxGeometry(1.4, .08, .9), wood); top.position.y = .74; g.add(top);
@@ -290,28 +296,29 @@ export function createSocial(env) {
   }
   // ---- red y control ----
   function tStart(e, from){
-    if (T) return;
-    const me = selfId(), mine = e.a === me || e.b === me;
-    tableBusy = { m: e.m, t: performance.now(), ids: [e.a, e.b] }; for (const id of [e.a, e.b]) mp.setPeerSit?.(id, true);
+    if (T){ if (TRUCOS[e.tb]) tBusy[e.tb] = { m: e.m, t: performance.now(), ids: [e.a, e.b] }; for (const id of [e.a, e.b]) mp.setPeerSit?.(id, true); return; }   // otra pareja, en otra mesa
+    const me = selfId(), mine = e.a === me || e.b === me, tb = TRUCOS[e.tb] ? e.tb : 0;
+    tBusy[tb] = { m: e.m, t: performance.now(), ids: [e.a, e.b] }; for (const id of [e.a, e.b]) mp.setPeerSit?.(id, true);
     if (!mine) return;
-    T = { m: e.m, ids: [e.a, e.b], names: [e.na, e.nb], me: e.a === me ? 0 : 1, seed: e.seed >>> 0, hand: 0, sc: [0, 0], over: false, host: e.a, bot: e.b === 'bot', botT: 0 };
+    T = { m: e.m, tb, ids: [e.a, e.b], names: [e.na, e.nb], me: e.a === me ? 0 : 1, seed: e.seed >>> 0, hand: 0, sc: [0, 0], over: false, host: e.a, bot: e.b === 'bot', botT: 0 };
     newHand(); T.h.orig = [T.h.hands[0].slice(), T.h.hands[1].slice()];
     api.toFoot(); api.releaseMouse(); openUi();
   }
-  let tableBusy = null;
   function tNet(e, from){
     if (e.k === 'tstart'){ tStart(e, from); return; }
-    if (tableBusy && e.m === tableBusy.m) tableBusy.t = performance.now();
-    if (e.k === 'tend'){ if (tableBusy && tableBusy.m === e.m){ for (const id of tableBusy.ids || []) mp.setPeerSit?.(id, false); tableBusy = null; } if (T && T.m === e.m) closeT(e.why); return; }
+    const bi = tBusy.findIndex(b => b && b.m === e.m);
+    if (bi >= 0) tBusy[bi].t = performance.now();
+    if (e.k === 'tend'){ if (bi >= 0){ for (const id of tBusy[bi].ids || []) mp.setPeerSit?.(id, false); tBusy[bi] = null; } if (T && T.m === e.m) closeT(e.why); return; }
     if (!T || e.m !== T.m) return;
     if (e.k === 'tact'){ const p = e.p; if (T.ids[p] !== from && !(T.ids[p] === 'bot' && from === T.host)) return; act(p, e.a, e.c); renderUi(); }
   }
   function doAct(a, c){ if (!T) return; const o = { k: 'tact', m: T.m, p: T.me, a, c }; send(o); act(T.me, a, c); renderUi(); }
   function tTry(){
-    if (T || (tableBusy && performance.now() - tableBusy.t < 30000)) return false;
-    const s = api.state(); if (!s.onFoot || Math.hypot(s.pos.x - TRUCO[0], s.pos.z - TRUCO[1]) > 2.6) return false;
+    if (T) return false;
+    const s = api.state(), tb = tableAt(s.pos); if (!s.onFoot || tb < 0 || isTBusy(tb)) return false;
+    const TRUCO = TRUCOS[tb];
     const other = (mp.getRemoteMarkers?.() || []).find(r => r.id && r.mode === 'foot' && Math.hypot(r.x - TRUCO[0], r.z - TRUCO[1]) < 2.6);
-    const e = { k: 'tstart', m: Math.random().toString(36).slice(2, 9), a: selfId(), na: mp.playerName || 'Vos', b: other ? other.id : 'bot', nb: other ? other.name : 'La compu', seed: Math.floor(Math.random() * 2 ** 31) };
+    const e = { k: 'tstart', tb, m: Math.random().toString(36).slice(2, 9), a: selfId(), na: mp.playerName || 'Vos', b: other ? other.id : 'bot', nb: other ? other.name : 'La compu', seed: Math.floor(Math.random() * 2 ** 31) };
     send(e); tStart(e, selfId());
     return true;
   }
@@ -399,18 +406,18 @@ export function createSocial(env) {
     const b = e.target.closest('button'); if (b) doAct(b.dataset.a);
   });
   function updateTruco(dt){
-    if (tableBusy && performance.now() - tableBusy.t > 120000) tableBusy = null;
+    tBusy.forEach((b, i) => { if (b && performance.now() - b.t > 120000) tBusy[i] = null; });
     if (!T) return;
-    const [x, z] = [TRUCO[0] + (T.me ? 1.15 : -1.15), TRUCO[1]]; api.place(x, z, T.me ? -Math.PI / 2 : Math.PI / 2); api.setFoot(1, true); api.setSit(true);
+    const TRUCO = TRUCOS[T.tb], [x, z] = [TRUCO[0] + (T.me ? 1.15 : -1.15), TRUCO[1]]; api.place(x, z, T.me ? -Math.PI / 2 : Math.PI / 2); api.setFoot(1, true); api.setSit(true);
     // el anfitrión hace jugar a la compu
     if (T.bot && T.host === selfId()){ T.botT += dt; if (T.botT > 1.3){ T.botT = 0; botMove(); } }
     // si el rival se fue de la sala
     const op = T.ids[1 - T.me];
-    if (op !== 'bot' && mp.connected && !mp.getPeer?.(op)){ closeT('El otro jugador se fue'); tableBusy = null; return; }
+    if (op !== 'bot' && mp.connected && !mp.getPeer?.(op)){ tBusy[T.tb] = null; closeT('El otro jugador se fue'); return; }
     if (!mp.connected && op !== 'bot'){ closeT('Se cortó la conexión'); return; }
     if (T.nextAt && performance.now() > T.nextAt){
       T.nextAt = 0;
-      if (T.over){ const why = T.winner === T.me ? '¡Ganaste al truco!' : 'Perdiste al truco'; if (T.host === selfId()){ const e = { k: 'tend', m: T.m, why: '' }; send(e); } const t = T; closeT(why); if (tableBusy && tableBusy.m === t.m) tableBusy = null; return; }
+      if (T.over){ const why = T.winner === T.me ? '¡Ganaste al truco!' : 'Perdiste al truco'; if (T.host === selfId()){ const e = { k: 'tend', m: T.m, why: '' }; send(e); } const t = T; closeT(why); if (tBusy[t.tb]?.m === t.m) tBusy[t.tb] = null; return; }
       T.hand++; newHand(); T.h.orig = [T.h.hands[0].slice(), T.h.hands[1].slice()]; renderUi();
     }
   }
@@ -425,16 +432,17 @@ export function createSocial(env) {
     const s = api.state(); if (!s.onFoot) return '';
     if (T) return '';
     if (mySeat >= 0) return holder === selfId() ? 'Tenés el mate: E para devolverlo · Q para levantarte' : 'Q: levantarte de la ronda';
-    if (Math.hypot(s.pos.x - MATE[0], s.pos.z - MATE[1]) < 3.2) return `E: sentarte a la ronda de mate (${seats.size}/${SEATS})`;
-    if (Math.hypot(s.pos.x - TRUCO[0], s.pos.z - TRUCO[1]) < 2.6) return (tableBusy && performance.now() - tableBusy.t < 30000) ? 'La mesa de truco está ocupada' : 'E: jugar al truco (si hay otro jugador al lado de la mesa, contra él; si no, contra la compu)';
+    if (Math.hypot(s.pos.x - MATE[0], s.pos.z - MATE[1]) < 3.6) return `E: sentarte a la ronda de mate (${seats.size}/${SEATS})`;
+    const tb = tableAt(s.pos);
+    if (tb >= 0) return isTBusy(tb) ? 'Esta mesa de truco está ocupada: probá en otra' : 'E: jugar al truco (si hay otro jugador al lado de la mesa, contra él; si no, contra la compu)';
     return '';
   }
   function keyE(){
     if (T) return true;
     if (mySeat >= 0){ passMate(); return true; }
     const s = api.state(); if (!s.onFoot) return false;
-    if (Math.hypot(s.pos.x - MATE[0], s.pos.z - MATE[1]) < 3.2){ sit(); return true; }
-    if (Math.hypot(s.pos.x - TRUCO[0], s.pos.z - TRUCO[1]) < 2.6) return tTry();
+    if (Math.hypot(s.pos.x - MATE[0], s.pos.z - MATE[1]) < 3.6){ sit(); return true; }
+    if (tableAt(s.pos) >= 0) return tTry();
     return false;
   }
   function keyQ(){ if (T) return tQuit(); if (mySeat >= 0){ stand(); return true; } return false; }

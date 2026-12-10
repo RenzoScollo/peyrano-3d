@@ -1,4 +1,5 @@
 // Multijugador Peer-to-Peer por WebRTC (Trystero/MQTT — sin servidor propio, compatible con GitHub Pages)
+// Salas de hasta 12 (MAX_PLAYERS): a cada uno se le manda el estado más o menos seguido según la distancia (ver hzFor).
 // Sincroniza jugadores a pie, autos y helicópteros (con múltiples pasajeros: Supra 2, resto 4),
 // colisiones reales entre vehículos (cuerpos cinemáticos con velocidad + transferencia de impulso),
 // etiquetas flotantes, chat rápido (T), marcadores en minimapa/mapa grande y hora del día.
@@ -17,7 +18,20 @@ const ICE_SERVERS = [
   { urls: 'stun:stun4.l.google.com:19302' },
   { urls: 'stun:stun.cloudflare.com:3478' },
 ];
-const SHIRT_COLORS = ['#2f6fb5', '#d9483b', '#2e9a55', '#e6a817', '#8b5cf6', '#ec4899'];
+const SHIRT_COLORS = ['#2f6fb5', '#d9483b', '#2e9a55', '#e6a817', '#8b5cf6', '#ec4899', '#14b8a6', '#f76b1c', '#65c438', '#7f1d2d', '#8a94a0', '#1d2a44'];
+export const MAX_PLAYERS = 12;
+// Cuántas veces por segundo se le manda mi estado a otro jugador. Con 12 en la sala, mandar 30 por segundo a todos
+// satura la subida de una conexión hogareña: los de al lado reciben seguido y los que están lejos, de vez en cuando.
+// n = los demás jugadores · d = distancia en metros · still = estoy quieto · near = vamos en el mismo auto o jugamos juntos
+export function hzFor(n, d, still, near) {
+  if (still) return 3;
+  if (near || d < 60) return n <= 4 ? 30 : 20;
+  if (d < 180) return n <= 4 ? 20 : 12;
+  if (d < 500) return n <= 4 ? 12 : 6;
+  return 4;
+}
+// límite de uso: n veces cada ms milisegundos
+export function limiter(n, ms) { const t = []; return (now = performance.now()) => { while (t.length && now - t[0] > ms) t.shift(); if (t.length >= n) return false; t.push(now); return true; }; }
 
 // ---- Gestos (teclas 1–5 a pie): animación de los brazos y globito con emoji arriba de la cabeza ----
 export const EMOTES = { 1: ['👋', 'saluda', 'Saludo'], 2: ['🎉', 'festeja', 'Festejo'], 3: ['👉', 'señala', 'Señalar'], 4: ['👏', 'aplaude', 'Aplauso'], 5: ['😂', 'se ríe', 'Risa'], 6: ['🤸', 'hace un backflip', 'Backflip'] };
@@ -51,6 +65,7 @@ export function createMultiplayer(env) {
     getLocalState, onRemoteTime, getLocalTime, onStatusChange, onChatLock,
     onRemoteHit, onRemoteExplode, onRace, onPen, onJuego, isGhost, ghostLook, audio,
     getParked, parkedGhost,
+    onPeerGone, onVeh, onRules, onAdmin, getRules, getVehExtra, gameTag, myVehicle, findVehicle, lod,   // autos compartidos, reglas de la sala y LOD
     makeWeapon, onPunch, onRemoteRocket, onShot,   // arma en la mano de los demás, piñas, cohetes y tiros de los otros
   } = env;
 
@@ -75,9 +90,15 @@ export function createMultiplayer(env) {
   const seenMsgs = new Map();           // msgId -> timestamp (antiduplicado de eventos)
   let evSeq = 0, stSeq = 0, relayAcc = 0, meshAcc = 0, pruneAcc = 0;
   let sendAcc = 0, chatOpen = false;
-  let pkSig = '', pkT = 0;   // último envío de la lista de autos estacionados
-  let myLook = '', lkT = -1e9;   // mi personaje (avatar.js): va en el estado cuando cambia y cada 2 s para los que recién entran
-  const SEND_HZ = 30, RELAY_HZ = 15, MESH_SEC = 1.2;
+  let myLook = '';   // mi personaje (avatar.js): va en el estado cuando cambia y cada 4 s para los que recién entran
+  const RELAY_HZ = 15, MESH_SEC = 1.2;
+  const sentAt = new Map();             // peerId -> última vez que le mandé mi estado (cada uno tiene su ritmo)
+  const infoAt = new Map();             // peerId -> { t, pk, pkT }: última vez que le mandé nombre/personaje y autos
+  const chatLimit = limiter(5, 8000);
+  const byeAt = new Map();              // los que avisaron que se iban -> hasta cuándo ignorar sus paquetes atrasados
+  let leaving = null;
+  addEventListener('pagehide', () => { if (connected) emitEvt({ t: 'bye' }); });   // cerró la pestaña
+  let joinedAt = 0, fullT = 0, lastKey = '', stillAt = 0;
   // con la pestaña en segundo plano o en pausa el navegador frena el loop: igual seguimos mandando estado y puenteando (5 Hz)
   // para que los demás no te vean congelado ni pierdan el puente si estabas conectando a otros dos jugadores
   let lastUpd = 0;
@@ -151,7 +172,7 @@ export function createMultiplayer(env) {
       ? `<b style="color:${col}">${esc(who)}:</b> ${esc(msg)}`
       : `<span class="mpc-sys">${esc(msg)}</span>`;
     logEl.appendChild(line);
-    while (logEl.children.length > 7) logEl.removeChild(logEl.firstChild);
+    while (logEl.children.length > 9) logEl.removeChild(logEl.firstChild);
     setTimeout(() => { line.style.opacity = '0'; setTimeout(() => line.remove(), 600); }, 13000);
   }
 
@@ -208,7 +229,8 @@ export function createMultiplayer(env) {
     else if (e.code === 'Enter') {
       e.preventDefault();
       const txt = inEl.value.trim();
-      if (txt && sendEvt) {
+      if (txt && sendEvt && !chatLimit()) pushChat('', 'Esperá unos segundos para seguir escribiendo');
+      else if (txt && sendEvt) {
         emitEvt({ t: 'chat', n: playerName, c: playerColor, m: txt });
         pushChat(playerName, txt, playerColor);
       }
@@ -219,6 +241,7 @@ export function createMultiplayer(env) {
   // ---- Manejo de vehículos y colisiones de peers remotos ----
   function destroyPeerVehicle(p) {
     if (p.veh) {
+      lod?.remove(p.veh.g);
       scene.remove(p.veh.g);
       p.veh = null;
     }
@@ -273,12 +296,14 @@ export function createMultiplayer(env) {
       p.veh.g.position.set(sx, sy, sz);
       p.veh.g.quaternion.copy(sq);
       if (p.veh.bodyMat && p.vehColor) p.veh.bodyMat.color.set(p.vehColor);
+      if (want !== 'heli') lod?.addCar(want, p.veh);
     }
     p.justSpawned = true;
   }
 
   // ---- Autos estacionados de cada jugador (los que nadie maneja): todos ven todos los autos siempre ----
-  // Llegan en el paquete de estado como pk: [[clave, x, y, z, qx, qy, qz, qw, color], ...] (clave 'heli' = helicóptero).
+  // Llegan en el paquete de estado como pk: [[clave, x, y, z, qx, qy, qz, qw, color, uid, nafta, vida, flags, nitro], ...] (clave 'heli' = helicóptero).
+  // uid identifica al auto en toda la sala aunque cambie de dueño (autos_compartidos.js); flags: 1 roto, 2 ahogado.
   // Son cuerpos cinemáticos quietos: se chocan como una pared (sin daño de ida y vuelta) y durante una carrera se atraviesan.
   function makeParked(key) {
     const isHeli = key === 'heli', def = CAR_DEFS[key];
@@ -289,9 +314,11 @@ export function createMultiplayer(env) {
     else for (const [hx, hy, hz, ox, oy, oz] of def.shapes) b.addShape(new CANNON.Box(new CANNON.Vec3(hx, hy, hz)), new CANNON.Vec3(ox, def.chY + oy, oz));
     b.kind = 'estacionado';
     world.addBody(b);
-    return { key, veh, body: b, pos: new THREE.Vector3(), q: new THREE.Quaternion(), tgtPos: new THREE.Vector3(), tgtQ: new THREE.Quaternion(), ghostOn: false, fresh: true };
+    if (!isHeli) lod?.addCar(key, veh);
+    return { key, uid: '', hp: 100, fuel: .8, fl: 0, nitro: 1, veh, body: b, pos: new THREE.Vector3(), q: new THREE.Quaternion(), tgtPos: new THREE.Vector3(), tgtQ: new THREE.Quaternion(), ghostOn: false, fresh: true };
   }
   function destroyParked(o) {
+    lod?.remove(o.veh.g);
     scene.remove(o.veh.g);
     if (world.bodies.includes(o.body)) world.removeBody(o.body);
   }
@@ -300,15 +327,28 @@ export function createMultiplayer(env) {
     for (const o of p.parked.values()) destroyParked(o);
     p.parked.clear();
   }
+  // uid -> hasta cuándo ignorarlo en la lista de su dueño anterior (me lo acaba de pasar y le queda un paquete viejo en camino)
+  const handed = new Map();
+  function dropParked(ownerId, uid) {
+    handed.set(ownerId + '|' + uid, performance.now() + 4000);
+    const p = peers.get(ownerId), o = p?.parked?.get(uid);
+    if (o) { destroyParked(o); p.parked.delete(uid); }
+  }
+  const PARKED_MAX = 8;
   function syncParked(p, list) {
     if (!p.parked) p.parked = new Map();
-    const seen = new Set();
-    for (const e of list) {
+    const seen = new Set(), now = performance.now();
+    for (const [k, t] of handed) if (now > t) handed.delete(k);
+    for (const e of list.slice(0, PARKED_MAX)) {
       if (!Array.isArray(e) || e.length < 8) continue;
-      const key = String(e[0]);
-      let o = p.parked.get(key);
-      if (!o) { o = makeParked(key); if (!o) continue; p.parked.set(key, o); }
-      seen.add(key);
+      const key = String(e[0]), uid = typeof e[9] === 'string' && e[9] ? e[9].slice(0, 24) : key;
+      if (handed.has(p.id + '|' + uid)) continue;
+      let o = p.parked.get(uid);
+      if (o && o.key !== key) { destroyParked(o); p.parked.delete(uid); o = null; }
+      if (!o) { o = makeParked(key); if (!o) continue; o.uid = uid; p.parked.set(uid, o); }
+      seen.add(uid);
+      if (e.length >= 14) { o.fuel = +e[10] || 0; o.hp = +e[11] || 0; o.fl = e[12] | 0; o.nitro = +e[13] || 0; }
+      o.col = e[8] || '';
       o.tgtPos.set(+e[1] || 0, +e[2] || 0, +e[3] || 0);
       o.tgtQ.set(+e[4] || 0, +e[5] || 0, +e[6] || 0, e[7] == null ? 1 : +e[7]);
       if (e[8] && o.veh.bodyMat) o.veh.bodyMat.color.set(e[8]);
@@ -318,9 +358,10 @@ export function createMultiplayer(env) {
   function updateParked(p, dt) {
     if (!p.parked || !p.parked.size) return;
     const ghost = !!parkedGhost?.(), k = 1 - Math.exp(-10 * dt);
+    const drivenBy = uid => { if (myVehicle?.() === uid) return true; for (const q of peers.values()) if (q.hasState && q.vu === uid && (q.mode === 'car' || q.mode === 'heli')) return true; return false; };
     for (const o of p.parked.values()) {
       // si el jugador ya se subió a ese auto, se ve el que maneja (no los dos juntos)
-      const inUse = (p.mode === 'car' && p.carKey === o.key) || (p.mode === 'heli' && o.key === 'heli');
+      const inUse = drivenBy(o.uid);
       o.veh.g.visible = !inUse;
       if (o.fresh || o.pos.distanceToSquared(o.tgtPos) > 100) { o.pos.copy(o.tgtPos); o.q.copy(o.tgtQ); o.fresh = false; }
       else { o.pos.lerp(o.tgtPos, k); o.q.slerp(o.tgtQ, k); }
@@ -364,6 +405,8 @@ export function createMultiplayer(env) {
       q: new THREE.Quaternion(), tgtQ: new THREE.Quaternion(),
       facing: 0, tgtFacing: 0, speed: 0, steer: 0, turbo: false, rpm: 0,
       onGround: true, phase: 0, hasState: false, greeted: false, lastSeen: performance.now(),
+      vu: '', oc: '', ex: [.8, 100, 0, 1], itv: .05, stAt: 0, joinedAt: performance.now(),
+      chatOk: limiter(6, 8000), sfxOk: limiter(10, 1000), hornOk: limiter(2, 900), emoOk: limiter(4, 3000),
     };
     p.avatar.g.visible = false;
     p.tag.sp.visible = false;
@@ -381,17 +424,19 @@ export function createMultiplayer(env) {
     peerKnown.delete(id);
     peerMeshAt.delete(id);
     rawStates.delete(id);
-    sentToTarget.delete(id);
+    sentToTarget.delete(id); sentAt.delete(id); infoAt.delete(id);
     for (const m of sentToTarget.values()) m.delete(id);
     if (!p) return;
     if (!quiet && p.greeted) pushChat('', `${p.name} salió de la sala`);
+    peers.delete(id);
+    if (!quiet && p.hasState) try { onPeerGone?.(p); } catch (e) { console.warn('[MP]', e); }   // sus autos quedan para los demás
+    lod?.remove(p.avatar.g);
     destroyPeerVehicle(p);
     clearParked(p);
     scene.remove(p.avatar.g);
     scene.remove(p.tag.sp);
     p.tag.tex.dispose();
     if (p.bubble) scene.remove(p.bubble.sp);
-    peers.delete(id);
     hitCdByPeer.delete(id);
     refreshHud();
   }
@@ -409,7 +454,7 @@ export function createMultiplayer(env) {
     if (!msgId) return true;
     if (seenMsgs.has(msgId)) return false;
     seenMsgs.set(msgId, performance.now());
-    if (seenMsgs.size > 320) {
+    if (seenMsgs.size > 2400) {   // 12 jugadores mandando eventos: unos 20 s de memoria
       const oldest = seenMsgs.keys().next().value;
       seenMsgs.delete(oldest);
     }
@@ -447,11 +492,14 @@ export function createMultiplayer(env) {
         if (prev && prev.seq === entry.seq) continue;
         const needLk = !!(entry.lk && (!prev || prev.lk !== entry.lk));
         const needPk = !!(entry.pk && (!prev || prev.pk !== entry.pk));
-        const d = (needLk || needPk)
-          ? { ...entry.d, ...(needLk ? { lk: entry.lk } : {}), ...(needPk ? { pk: entry.pk } : {}) }
-          : entry.d;
+        const needNf = !!(entry.nf && (!prev || now - prev.nfT > 3000));
+        // el paquete guardado puede traer nombre, personaje o autos: solo se reenvían cuando al otro le faltan
+        const { lk: _l, pk: _p, nf: _n, ...d } = entry.d;
+        if (needLk) d.lk = entry.lk;
+        if (needPk) d.pk = entry.pk;
+        if (needNf) d.nf = entry.nf;
         batch.push([sourceId, entry.hp + 1, d]);
-        sent.set(sourceId, { seq: entry.seq, lk: entry.lk || (prev?.lk || ''), pk: entry.pk || (prev?.pk || null) });
+        sent.set(sourceId, { seq: entry.seq, lk: entry.lk || (prev?.lk || ''), pk: entry.pk || (prev?.pk || null), nfT: needNf ? now : (prev?.nfT ?? -1e9) });
         if (batch.length >= 24) break;
       }
       if (batch.length) safeSendEvt({ t: 'rst', l: batch }, targetId);
@@ -527,33 +575,51 @@ export function createMultiplayer(env) {
   }
 
   // ---- Conteo de asientos ocupados y detección de vehículos remotos cercanos ----
-  function countSeats(hostPeerId, mode, carKey) {
-    const max = maxSeatsOf(mode, carKey);
-    let occupied = 1; // conductor
-    const loc = getLocalState();
-    if (loc.mode === 'pass' && loc.hostId === hostPeerId) occupied++;
-    for (const q of peers.values()) {
-      if (q.hasState && q.mode === 'pass' && q.hostId === hostPeerId) occupied++;
-    }
-    return { occupied, max };
-  }
-
-  function nearRemoteVehicle(pos) {
-    if (!connected) return null;
-    let best = null, bd = Infinity;
+  // todos los vehículos de los otros: los que manejan y los que tienen estacionados. Cada uno con su uid.
+  const yawOf = q => Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.x * q.x));
+  function remoteVehicles() {
+    const out = [], seen = new Set();
+    if (!connected) return out;
     for (const p of peers.values()) {
-      if (!p.hasState || (p.mode !== 'car' && p.mode !== 'heli')) continue;
-      if (Math.abs(pos.y - p.pos.y) > 4.8) continue;
-      const d = Math.hypot(pos.x - p.pos.x, pos.z - p.pos.z);
-      const lim = p.mode === 'heli' ? 7.8 : 6.2;
-      if (d < lim && d < bd) {
-        bd = d;
-        const { occupied, max } = countSeats(p.id, p.mode, p.carKey);
-        const label = p.mode === 'heli' ? 'Helicóptero' : (CAR_DEFS[p.carKey]?.name || 'Auto');
-        best = { peer: p, dist: d, occupied, max, full: occupied >= max, label };
+      if (!p.hasState || !p.vu || (p.mode !== 'car' && p.mode !== 'heli')) continue;
+      seen.add(p.vu);
+      out.push({ uid: p.vu, key: p.mode === 'heli' ? 'heli' : p.carKey, pos: p.pos, q: p.q, h: p.facing, vx: p.vx, vy: p.vy, vz: p.vz, speed: p.speed, turbo: p.turbo, rpm: p.rpm,
+        ownerId: p.id, driver: p, fuel: p.ex[0], hp: p.ex[1], fl: p.ex[2], nitro: p.ex[3], col: p.vehColor });
+    }
+    for (const p of peers.values()) {
+      if (!p.parked) continue;
+      for (const o of p.parked.values()) {
+        if (seen.has(o.uid)) continue;
+        seen.add(o.uid);
+        out.push({ uid: o.uid, key: o.key, pos: o.pos, q: o.q, h: yawOf(o.q), vx: 0, vy: 0, vz: 0, speed: 0, turbo: false, rpm: 0, ownerId: p.id, driver: null, fuel: o.fuel, hp: o.hp, fl: o.fl, nitro: o.nitro, col: o.col });
       }
     }
-    return best;
+    return out;
+  }
+  function vehicleAt(x, z, r) {   // ¿hay un vehículo de otro a menos de r metros?
+    if (!connected) return false;
+    for (const p of peers.values()) {
+      if (p.hasState && (p.mode === 'car' || p.mode === 'heli') && Math.hypot(p.pos.x - x, p.pos.z - z) < r) return true;
+      if (p.parked) for (const o of p.parked.values()) if (Math.hypot(o.pos.x - x, o.pos.z - z) < r) return true;
+    }
+    return false;
+  }
+  // ---- Sala llena: cada uno cuenta cuántos entraron antes que él; si ya son 12, el que sobra se va solo ----
+  function checkFull(now) {
+    if (now - joinedAt > 30000) return;
+    let older = 0;
+    for (const [id, p] of peers) {
+      if (!p.hasInfo) continue;
+      const d = p.joinedAt - joinedAt;
+      if (Math.abs(d) < 1500 ? id < selfId : d < 0) older++;
+    }
+    if (older < MAX_PLAYERS) { fullT = 0; return; }
+    if (!fullT) { fullT = now; return; }
+    if (now - fullT < 1200) return;
+    const code = roomCode, alt = /^(.*)-(\d+)$/.exec(code), next = alt ? `${alt[1]}-${+alt[2] + 1}` : code + '-2';
+    leave(true);
+    refreshHud();
+    onStatusChange?.({ connected: false, connecting: false, roomCode: '', count: 1, full: true, next, error: `La sala "${code}" está llena (${MAX_PLAYERS} jugadores). Probá con "${next}".` });
   }
 
   // ---- Conexión / Desconexión WebRTC (Trystero MQTT) ----
@@ -583,10 +649,11 @@ export function createMultiplayer(env) {
 
     try {
       const mod = await loadTrystero();
+      await leaving;
       selfId = mod.selfId;
       roomCode = cleanCode;
       room = mod.joinRoom({
-        appId: 'peyrano-3d-v1',
+        appId: 'peyrano-3d-v2',   // v2: autos compartidos y paquetes por distancia (no se mezcla con páginas viejas abiertas)
         relayRedundancy: 3,
         rtcConfig: { iceServers: ICE_SERVERS, iceCandidatePoolSize: 4 },
       }, cleanCode);
@@ -595,10 +662,12 @@ export function createMultiplayer(env) {
       const [evSend, onEvt] = room.makeAction('ev');
       sendState = stSend;
       sendEvt = evSend;
+      joinedAt = performance.now(); fullT = 0;
 
       const applyPeerState = (id, d, via, hp) => {
         if (!d || typeof id !== 'string' || !id || id.length > 64 || id === selfId) return;
         const now = performance.now();
+        if (byeAt.has(id)) { if (now < byeAt.get(id)) return; byeAt.delete(id); }   // avisó que se iba: son paquetes viejos
         if (hp > 0) {
           if (directPeers.has(id)) return;   // la conexión directa siempre gana al puente
           const curR = relayedPeers.get(id);
@@ -613,29 +682,38 @@ export function createMultiplayer(env) {
         const prevRaw = rawStates.get(id);
         const lk = (typeof d.lk === 'string' && d.lk.length < 3000) ? d.lk : (prevRaw?.lk || '');
         const pk = Array.isArray(d.pk) ? d.pk : (prevRaw?.pk || null);
-        rawStates.set(id, { d, via, hp, ts: now, lk, pk, seq: ++stSeq });
+        const nf = Array.isArray(d.nf) ? d.nf : (prevRaw?.nf || null);   // [nombre, color, segundos en la sala]
+        rawStates.set(id, { d, via, hp, ts: now, lk, pk, nf, seq: ++stSeq });
 
         const p = ensurePeer(id);
         p.lastSeen = now;
-        if (d.n && (d.n !== p.name || d.c !== p.color)) {
-          p.name = String(d.n).slice(0, 18);
-          if (d.c) { p.color = d.c; if (!p.lookSig) p.avatar.shirtMat.color.set(d.c); }
-          p.tag.update(p.name, p.color);
-          refreshHud();
+        if (p.stAt) p.itv += (Math.min(.5, (now - p.stAt) / 1000) - p.itv) * .25;   // cada cuánto me llegan sus paquetes
+        p.stAt = now;
+        if (Array.isArray(d.nf)) {
+          const [n, c, age] = d.nf;
+          if (!p.hasInfo) { p.hasInfo = true; p.joinedAt = now - Math.max(0, +age || 0) * 1000; }
+          if (n && (n !== p.name || c !== p.color)) {
+            p.name = String(n).slice(0, 18);
+            if (c) { p.color = String(c); if (!p.lookSig) p.avatar.shirtMat.color.set(p.color); }
+            p.tag.update(p.name, p.color);
+            refreshHud();
+          }
         }
-        if (!p.greeted && d.n) {
+        if (!p.greeted && p.hasInfo) {
           p.greeted = true;
           pushChat('', `${p.name} entró a Peyrano`);
           refreshHud();
         }
         p.mode = d.m || 'foot';
         p.carKey = d.k || '';
-        p.hostId = d.h || '';
-        p.seat = d.se || 0;
+        p.vu = typeof d.u === 'string' ? d.u.slice(0, 24) : '';   // uid del auto que maneja o en el que va
+        p.oc = typeof d.oc === 'string' ? d.oc.slice(0, 24) : '';   // partida que está jugando
+        if (Array.isArray(d.e)) p.ex = [+d.e[0] || 0, +d.e[1] || 0, d.e[2] | 0, +d.e[3] || 0];
+        p.seat = Math.max(0, Math.min(3, d.se | 0));
         p.vehColor = d.vc || '';
         p.tgtPos.set(d.x || 0, d.y || 0, d.z || 0);
         if (d.q) p.tgtQ.set(d.q[0], d.q[1], d.q[2], d.q[3]);
-        if (d.v) { p.vx = d.v[0] || 0; p.vy = d.v[1] || 0; p.vz = d.v[2] || 0; }
+        if (d.v) { p.vx = d.v[0] || 0; p.vy = d.v[1] || 0; p.vz = d.v[2] || 0; } else p.vx = p.vy = p.vz = 0;
         p.extrapT = 0;
         p.tgtFacing = d.f || 0;
         p.speed = d.s || 0;
@@ -655,16 +733,19 @@ export function createMultiplayer(env) {
         }
         setPeerVehicle(p, p.mode, p.carKey);
         if (Array.isArray(d.pk)) syncParked(p, d.pk);
-        if (typeof d.lk === 'string' && d.lk !== p.lookSig && d.lk.length < 3000) { p.lookSig = d.lk; applyLook(THREE, lam, p.avatar, decodeLook(d.lk)); }   // su personaje
+        if (typeof d.lk === 'string' && d.lk !== p.lookSig && d.lk.length < 3000) { p.lookSig = d.lk; applyLook(THREE, lam, p.avatar, decodeLook(d.lk)); lod?.addAvatar(p.avatar); }   // su personaje
         if (p.veh && p.veh.bodyMat && p.vehColor) p.veh.bodyMat.color.set(p.vehColor);
       };
 
       const handleEvt = (e, id) => {
         if (!e || typeof id !== 'string' || !id || id === selfId) return;
+        if (e.t === 'bye') { byeAt.set(id, performance.now() + 6000); relayedPeers.delete(id); removePeer(id); refreshHud(); return; }
+        if (byeAt.has(id)) { if (e.t !== 'hi' && performance.now() < byeAt.get(id)) return; byeAt.delete(id); }
         const p = ensurePeer(id);
         p.lastSeen = performance.now();
         if (e.t === 'hi') {
           if (e.n) p.name = String(e.n).slice(0, 18);
+          if (!p.hasInfo && e.a != null) { p.hasInfo = true; p.joinedAt = performance.now() - Math.max(0, +e.a || 0) * 1000; }
           if (e.c) { p.color = e.c; if (!p.lookSig) p.avatar.shirtMat.color.set(e.c); }
           p.tag.update(p.name, p.color);
           if (!p.greeted) {
@@ -673,10 +754,16 @@ export function createMultiplayer(env) {
           }
           refreshHud();
         } else if (e.t === 'chat' && e.m) {
-          pushChat(e.n || p.name, e.m, e.c || p.color);
+          if (p.chatOk()) pushChat(p.name, String(e.m).slice(0, 120), p.color);
         } else if (e.t === 'ride') {
-          const who = e.n || p.name;
-          pushChat('', e.j ? `${who} subió de acompañante (${e.l || 'vehículo'})` : `${who} se bajó del vehículo`);
+          // solo les avisa a los que van en ese auto (con 12 en la sala el chat se llenaba de esto)
+          if (e.u && myVehicle?.(true) === e.u) pushChat('', e.j ? `${p.name} se subió al auto` : `${p.name} se bajó del auto`);
+        } else if (e.t === 'veh') {
+          onVeh?.(e, id);
+        } else if (e.t === 'adm') {
+          onAdmin?.(e, id);
+        } else if (e.t === 'rul') {
+          onRules?.(e, id);
         } else if (e.t === 'hit') {
           onRemoteHit?.({
             fromId: id,
@@ -695,19 +782,20 @@ export function createMultiplayer(env) {
           p.punchT = 0;
           if (e.to && e.to === selfId) onPunch?.(id, e);
         } else if (e.t === 'rk' && Array.isArray(e.p) && Array.isArray(e.v)) {
-          onRemoteRocket?.(+e.p[0] || 0, +e.p[1] || 0, +e.p[2] || 0, +e.v[0] || 0, +e.v[1] || 0, +e.v[2] || 0, e.g ? 1 : 0);
+          onRemoteRocket?.(+e.p[0] || 0, +e.p[1] || 0, +e.p[2] || 0, +e.v[0] || 0, +e.v[1] || 0, +e.v[2] || 0, e.g ? 1 : 0, id);
         } else if (e.t === 'sh') {
           // tiro: trazadoras, sonido y (si me pegó) daño
           onShot?.(id, e);
-        } else if (e.t === 'emo' && EMOTES[e.k]) {
+        } else if (e.t === 'emo' && EMOTES[e.k] && p.emoOk()) {
           p.emo = e.k; p.emoT = 0;
           if (!p.bubble) p.bubble = makeBubble(THREE, scene);
           p.bubble.set(EMOTES[e.k][0]);
         } else if (e.t === 'time' && typeof e.h === 'number') {
           onRemoteTime?.(e.h, !!e.p);
         } else if (e.t === 'sfx') {
+          if (!p.sfxOk() || (e.k === 'horn' && !p.hornOk())) return;
           if (e.k === 'explode') {
-            onRemoteExplode?.(e.x || 0, e.y || 1, e.z || 0);
+            onRemoteExplode?.(e.x || 0, e.y || 1, e.z || 0, id);
           } else if (audio) {
             const loc = getLocalState();
             const dist = Math.hypot((e.x || 0) - loc.x, (e.z || 0) - loc.z);
@@ -721,10 +809,11 @@ export function createMultiplayer(env) {
         }
       };
 
-      onState((d, id) => applyPeerState(id, d, id, 0));
+      const mine = room, live = () => room === mine;   // al salir, la conexión tarda un instante en cerrarse: lo que llegue ahí no cuenta
+      onState((d, id) => { if (live()) applyPeerState(id, d, id, 0); });
 
       onEvt((e, id) => {
-        if (!e || typeof id !== 'string') return;
+        if (!e || typeof id !== 'string' || !live()) return;
         directPeers.add(id);
         relayedPeers.delete(id);
         const now = performance.now();
@@ -785,10 +874,13 @@ export function createMultiplayer(env) {
       });
 
       room.onPeerJoin(id => {
+        if (!live()) return;
+        byeAt.delete(id);
         directPeers.add(id);
         relayedPeers.delete(id);
         ensurePeer(id);
-        safeSendEvt({ t: 'hi', n: playerName, c: playerColor }, id);
+        safeSendEvt({ t: 'hi', n: playerName, c: playerColor, a: Math.round((performance.now() - joinedAt) / 1000) }, id);
+        { const r = getRules?.(); if (r) safeSendEvt(r, id); }   // armería abierta o cerrada, daño entre jugadores
         sendMesh();
         sendStateNow(id);
         const allIds = [selfId, ...peers.keys()].sort();
@@ -800,6 +892,7 @@ export function createMultiplayer(env) {
       });
 
       room.onPeerLeave(id => {
+        if (!live()) return;
         directPeers.delete(id);
         meshCapable.delete(id);
         peerDirect.delete(id);
@@ -807,6 +900,7 @@ export function createMultiplayer(env) {
         peerMeshAt.delete(id);
         sentToTarget.delete(id);
         sendMesh();
+        if (byeAt.has(id)) { relayedPeers.delete(id); removePeer(id); return; }   // ya se había despedido
         // Si otro vecino directo todavía ve a `id`, no lo sacamos: el puente toma la posta sin parpadeo
         if (otherNeighborKnows(id)) {
           const now = performance.now();
@@ -838,15 +932,16 @@ export function createMultiplayer(env) {
 
   function leave(silent = false) {
     closeChat(false);
+    if (connected) emitEvt({ t: 'bye' });   // así los demás lo sacan (y adoptan sus autos) en el momento, sin esperar a que se corte la conexión
     connected = false; connecting = false;
     if (room) {
-      try { room.leave(); } catch (e) {}
+      const r = room; leaving = new Promise(ok => setTimeout(() => { try { r.leave(); } catch (e) {} ok(); }, 180));   // un instante para que salga el aviso
       room = null; sendState = null; sendEvt = null;
     }
     for (const id of [...peers.keys()]) removePeer(id, true);
     directPeers.clear(); relayedPeers.clear(); meshCapable.clear();
     peerDirect.clear(); peerKnown.clear(); peerMeshAt.clear();
-    rawStates.clear(); sentToTarget.clear(); seenMsgs.clear();
+    rawStates.clear(); sentToTarget.clear(); seenMsgs.clear(); sentAt.clear(); infoAt.clear(); handed.clear(); byeAt.clear();
     roomCode = '';
     if (!silent) refreshHud();
   }
@@ -864,8 +959,8 @@ export function createMultiplayer(env) {
     emitEvt(o, to);
   }
 
-  function broadcastRide(hostId, joined, label) {
-    emitEvt({ t: 'ride', h: hostId, j: joined ? 1 : 0, l: label, n: playerName });
+  function broadcastRide(uid, joined) {
+    emitEvt({ t: 'ride', u: uid, j: joined ? 1 : 0 });
   }
 
   function sendVehicleHit(targetPeerId, h) {
@@ -905,39 +1000,58 @@ export function createMultiplayer(env) {
     });
   }
 
-  function sendStateNow(to) {
+  // paquete de estado: solo lleva lo que no está en cero (a pie quieto son unos 60 bytes)
+  function packState(s) {
+    const o = { m: s.mode, x: +s.x.toFixed(2), y: +s.y.toFixed(2), z: +s.z.toFixed(2), f: +s.facing.toFixed(2) };
+    const put = (k, v, d) => { const n = +(v || 0).toFixed(d); if (n) o[k] = n; };
+    const v = [s.vx || 0, s.vy || 0, s.vz || 0].map(n => +n.toFixed(1));
+    if (v[0] || v[1] || v[2]) o.v = v;
+    if (s.q) o.q = [s.q.x, s.q.y, s.q.z, s.q.w].map(n => +n.toFixed(4));
+    if (s.carKey) o.k = s.carKey;
+    if (s.uid) o.u = s.uid;
+    if (s.seat) o.se = s.seat;
+    if (s.vehColor) o.vc = s.vehColor;
+    put('s', s.speed, 1); put('st', s.steer, 2); put('r', s.rpm, 2);
+    if (s.turbo) o.tb = 1;
+    if (!s.onGround) o.g = 0;
+    if (s.weapon) { o.w = s.weapon; o.ap = +(s.ap || 0).toFixed(2); }
+    if (s.mode === 'car' || s.mode === 'heli') { const e = getVehExtra?.(); if (e) o.e = e; }
+    const oc = gameTag?.(); if (oc) o.oc = oc;
+    return o;
+  }
+  // Con `to` va completo a ese jugador. Sin destino (subirse, bajarse, aparecer en otro lado) va a todos ya mismo.
+  // Desde update() va con force = false: a cada uno según su ritmo (hzFor).
+  function sendStateNow(to, force = true) {
     if (!connected || !sendState) return;
     if (!to && directPeers.size === 0) return;
-    if (!to) sendAcc = 0;
-    const s = getLocalState();
-    const now = performance.now();
-    // mi personaje: cada 2 s (y siempre en el primer envío directo a alguien que recién entra)
-    let lk;
-    if (myLook && (to || now - lkT > 2000)) { lk = myLook; if (!to) lkT = now; }
-    // autos estacionados: van cuando cambian, una vez por segundo y al entrar alguien nuevo
-    let pk;
-    if (getParked) {
-      const list = getParked(), sig = JSON.stringify(list);
-      if (to || sig !== pkSig || now - pkT > 1000) { pk = list; if (!to) { pkSig = sig; pkT = now; } }
+    const s = getLocalState(), now = performance.now();
+    const base = packState(s), key = JSON.stringify(base);
+    if (key !== lastKey) { lastKey = key; stillAt = now; }
+    const still = now - stillAt > 400;
+    const pk = getParked ? getParked() : null, sig = pk ? JSON.stringify(pk) : '';
+    const n = peers.size, my = myVehicle?.(true) || '', tag = base.oc || '';
+    const groups = new Map();   // mismo contenido -> un solo envío con varios destinos
+    for (const id of to ? [to] : directPeers) {
+      const p = peers.get(id);
+      let inf = infoAt.get(id); if (!inf) infoAt.set(id, inf = { t: -1e9, pk: null, pkT: -1e9, lk: '' });
+      const d = p?.hasState ? Math.hypot(p.pos.x - s.x, p.pos.z - s.z) : 0;
+      const near = !!(my && p?.vu === my) || !!(tag && p?.oc === tag);
+      if (!to && !force && now - (sentAt.get(id) || 0) < 1000 / hzFor(n, d, still && sig === inf.pk, near) - 4) continue;
+      sentAt.set(id, now);
+      const wInfo = !!to || now - inf.t > 4000 || inf.lk !== myLook;
+      const wPk = pk && (!!to || (sig !== inf.pk && (d < 180 || now - inf.pkT > 250)) || now - inf.pkT > 2500);
+      if (wInfo) { inf.t = now; inf.lk = myLook; }
+      if (wPk) { inf.pk = sig; inf.pkT = now; }
+      const g = (wInfo ? 1 : 0) | (wPk ? 2 : 0);
+      if (!groups.has(g)) groups.set(g, []);
+      groups.get(g).push(id);
     }
-    safeSendState({
-      ...(pk ? { pk } : {}),
-      ...(lk ? { lk } : {}),
-      n: playerName, c: playerColor,
-      m: s.mode, k: s.carKey || '',
-      h: s.hostId || '', se: s.seat || 0,
-      vc: s.vehColor || '',
-      x: +s.x.toFixed(2), y: +s.y.toFixed(2), z: +s.z.toFixed(2),
-      v: [+(s.vx || 0).toFixed(2), +(s.vy || 0).toFixed(2), +(s.vz || 0).toFixed(2)],
-      f: +s.facing.toFixed(3),
-      q: s.q ? [+s.q.x.toFixed(4), +s.q.y.toFixed(4), +s.q.z.toFixed(4), +s.q.w.toFixed(4)] : null,
-      s: +s.speed.toFixed(2),
-      st: +(s.steer || 0).toFixed(3),
-      tb: s.turbo ? 1 : 0,
-      r: +(s.rpm || 0).toFixed(2),
-      g: s.onGround ? 1 : 0,
-      ...(s.weapon ? { w: s.weapon, ap: +(s.ap || 0).toFixed(2) } : {}),
-    }, to);
+    for (const [g, ids] of groups) {
+      const o = { ...base };
+      if (g & 1) { o.nf = [playerName, playerColor, Math.round((now - joinedAt) / 1000)]; if (myLook) o.lk = myLook; }
+      if (g & 2) o.pk = pk;
+      safeSendState(o, ids.length === 1 ? ids[0] : ids);
+    }
   }
 
   function update(dt, elapsed) {
@@ -945,32 +1059,34 @@ export function createMultiplayer(env) {
     const now = performance.now();
     lastUpd = now;
 
-    // 1) Enviar estado local a 30 Hz + puenteo a 15 Hz + topología cada 1.2 s + limpieza de desconexiones silenciosas
+    // 1) Enviar estado local (a cada uno según su ritmo) + puenteo a 15 Hz (8 con mucha gente) + topología cada 1.2 s + limpieza de desconexiones silenciosas
     sendAcc += dt;
-    if (sendAcc >= 1 / SEND_HZ && sendState && directPeers.size > 0) sendStateNow();
+    if (sendAcc >= 1 / 30 && sendState && directPeers.size > 0) { sendAcc = 0; sendStateNow(undefined, false); }
     relayAcc += dt;
-    if (relayAcc >= 1 / RELAY_HZ) { relayAcc = 0; flushRelays(now); }
+    if (relayAcc >= 1 / (peers.size > 5 ? 8 : RELAY_HZ)) { relayAcc = 0; flushRelays(now); }
     meshAcc += dt;
     if (meshAcc >= MESH_SEC) { meshAcc = 0; sendMesh(); }
     pruneAcc += dt;
-    if (pruneAcc >= 1) { pruneAcc = 0; prunePeers(now); }
+    if (pruneAcc >= 1) { pruneAcc = 0; prunePeers(now); checkFull(now); if (!connected) return; }
 
     // 2) Interpolar con predicción de velocidad (dead-reckoning) para que viajar de acompañante sea fluido a 60+ FPS
-    const kPos = 1 - Math.exp(-18 * dt);
-    const kRot = 1 - Math.exp(-14 * dt);
     const loc = getLocalState();
     for (const p of peers.values()) {
       updateParked(p, dt);
       if (!p.hasState) continue;
-      p.tag.sp.visible = !p.hidden;   // escondidas: sin nombres arriba de la cabeza
+      // los que están lejos mandan menos seguido: se suaviza y se predice más para que no vayan a los saltos
+      const kPos = 1 - Math.exp(-Math.max(6, Math.min(18, 2.2 / p.itv)) * dt), kRot = 1 - Math.exp(-Math.max(6, Math.min(14, 2 / p.itv)) * dt);
+      const extMax = Math.max(.14, Math.min(.4, p.itv * 1.5));
+      const tagD = Math.hypot(p.pos.x - loc.x, p.pos.z - loc.z);
+      p.tag.sp.visible = !p.hidden && tagD < 130;   // escondidas: sin nombres arriba de la cabeza; de lejos tampoco (están en el mapa)
       if (p.bubble){ const on = !!p.emo && !p.hidden && p.mode === 'foot'; p.bubble.sp.visible = on; if (on) p.bubble.sp.position.set(p.pos.x, p.pos.y + 2.95, p.pos.z); }
       // carreras: los que no están en la carrera (o durante la largada/círculo) se atraviesan sin choque
       const ghost = !!isGhost?.(p.id);
       if (p.body){ p.body.collisionFilterGroup = ghost ? 0 : 1; p.body.collisionFilterMask = ghost ? 0 : -1; }
       setGhostLook(p, !!ghostLook?.(p.id));
       p.prevPos.copy(p.pos);
-      if ((p.mode === 'car' || p.mode === 'heli') && p.extrapT < .14) {
-        const step = Math.min(dt, .14 - p.extrapT);
+      if ((p.mode === 'car' || p.mode === 'heli') && p.extrapT < extMax) {
+        const step = Math.min(dt, extMax - p.extrapT);
         p.tgtPos.x += p.vx * step;
         p.tgtPos.y += p.vy * step;
         p.tgtPos.z += p.vz * step;
@@ -991,14 +1107,10 @@ export function createMultiplayer(env) {
 
       if (p.mode === 'pass') {
         p.avatar.g.visible = false;
-        // Seguir el vehículo del conductor anfitrión (ya sea local o remoto) y apilar la etiqueta
+        // Seguir el vehículo en el que va (mío, de otro o estacionado) y apilar la etiqueta
         let bx = p.pos.x, by = p.pos.y, bz = p.pos.z, isHeli = false;
-        if (p.hostId === selfId) {
-          bx = loc.x; by = loc.y; bz = loc.z; isHeli = loc.mode === 'heli';
-        } else {
-          const hp = peers.get(p.hostId);
-          if (hp && hp.hasState) { bx = hp.pos.x; by = hp.pos.y; bz = hp.pos.z; isHeli = hp.mode === 'heli'; }
-        }
+        const pv = p.vu && findVehicle?.(p.vu);
+        if (pv) { bx = pv.pos.x; by = pv.pos.y; bz = pv.pos.z; isHeli = pv.key === 'heli'; }
         p.pos.set(bx, by, bz);
         const baseH = isHeli ? 3.6 : 2.55;
         p.tag.sp.position.set(bx, by + baseH + (p.seat || 1) * .62, bz);
@@ -1121,19 +1233,21 @@ export function createMultiplayer(env) {
     get playerColor() { return playerColor; },
     get chatOpen() { return chatOpen; },
     get peerCount() { return peers.size; },
-    getPeers: () => [...peers.values()].map(p => ({ id: p.id, name: p.name, color: p.color, mode: p.mode || 'foot', relayed: !directPeers.has(p.id) })),
+    getPeers: () => [...peers.values()].map(p => ({ id: p.id, name: p.name, color: p.color, mode: p.mode || 'foot', relayed: !directPeers.has(p.id), oc: p.oc })),
+    get peerIds() { return [...peers.keys()]; },
+    MAX_PLAYERS,
+    remoteVehicles, vehicleAt, dropParked,
+    sysMsg: t => { if (connected) pushChat('', t); },
     getPeer: id => peers.get(id) || null,
     setPeerHidden: (id, on) => { const p = peers.get(id); if (p) p.hidden = !!on; },
     unhideAll: () => { for (const p of peers.values()) p.hidden = false; },
     sendEmote: k => emitEvt({ t: 'emo', k }),
-    setLook: s => { myLook = s; lkT = -1e9; },
+    setLook: s => { myLook = s; },
     sendPunch: (to, dx, dz, d = 12) => emitEvt({ t: 'pch', to: to || '', dx: +dx.toFixed(3), dz: +dz.toFixed(3), d: Math.round(d) }),
     sendShot: e => emitEvt({ t: 'sh', ...e }),
     sendRocket: (x, y, z, vx, vy, vz, g = 0) => emitEvt({ t: 'rk', p: [x, y, z].map(n => +n.toFixed(2)), v: [vx, vy, vz].map(n => +n.toFixed(2)), ...(g ? { g: 1 } : {}) }),
     setPeerSit: (id, on) => { const p = peers.get(id); if (p) p.sit = !!on; },
     setPeerPose: (id, lean, arms) => { const p = peers.get(id); if (p) { p.lean = lean || 0; p.armsUp = !!arms; } },
-    countSeats,
-    nearRemoteVehicle,
     getRemoteVehicles,
     join,
     reconnect: () => roomCode ? join(roomCode, playerName, playerColor) : Promise.resolve({ ok: false }),

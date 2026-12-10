@@ -25,7 +25,7 @@ export function createInventory(env) {
   const inst = id => ({ id, d: WEAPONS[id], ammo: WEAPONS[id].mag, res: WEAPONS[id].reserve });
 
   // ---------- estado ----------
-  const slots = [inst('rpg'), null, null, null, null];
+  const slots = [null, null, null, null, null];   // se arranca sin nada: las armas salen de la armería, si un admin la abre
   let sel = -1;                // -1 = puños; 0..4 = lugar del inventario
   let lastSel = 0;             // para el cambio rápido (Tab / X)
   let modalOpen = false;
@@ -574,9 +574,17 @@ export function createInventory(env) {
 
   // ---------- armería (patio de la Comisaría) ----------
   function initArmory(addCol, groundY) { if (!armory) armory = buildArmory(THREE, lam, scene, addCol, groundY); }
+  // la abre o la cierra un admin para toda la sala; al cerrarla se devuelven todas las armas
+  function setArmory(open) {
+    armory?.setOpen(open);
+    if (open || !slots.some(Boolean)) return;
+    slots.fill(null); sel = -1; lastSel = 0; trig = aimHeld = aimToggle = false; reloadT = 0;
+    closeModal(modalOpen); switched();
+  }
   function nearArmory() {
     if (!armory || !api.canUseWeapon()) return null;
     const p = api.pos();
+    if (!api.armoryOpen()) return p.x > armory.front.x0 && p.x < armory.front.x1 && Math.abs(p.z - armory.front.z) < 1.9 ? { closed: true } : null;
     if (Math.abs(p.x - armory.ammo.x) > 14 || Math.abs(p.z - armory.ammo.z) > 14) return null;
     let best = null, bd = 1.25;
     for (const s of armory.stands) { const d = Math.hypot(p.x - s.x, p.z - s.z); if (d < bd) { bd = d; best = s; } }
@@ -586,6 +594,7 @@ export function createInventory(env) {
   }
   function prompt() {
     const n = nearArmory(); if (!n) return '';
+    if (n.closed) return api.isAdmin() ? 'E: abrir la armería para toda la sala' : '🔒 Armería cerrada: solo un admin la puede abrir';
     if (n.ammo) return 'E: recargar la munición de todas tus armas';
     const d = WEAPONS[n.id], have = slots.find(s => s && s.id === n.id);
     if (have) return `E: recargar ${d.name}`;
@@ -594,6 +603,7 @@ export function createInventory(env) {
   }
   function tryPickup() {
     const n = nearArmory(); if (!n) return false;
+    if (n.closed) { if (api.isAdmin()) api.openArmory(); else api.playClick?.(1, 0, 500); return true; }
     if (n.ammo) { for (const s of slots) if (s) { s.ammo = s.d.mag; s.res = s.d.reserve; } reloadT = 0; api.playClick?.(3, .12, 1400); renderUI(); return true; }
     let i = slots.findIndex(s => s && s.id === n.id);
     if (i >= 0) { slots[i] = inst(n.id); }
@@ -743,7 +753,7 @@ export function createInventory(env) {
     setAim: on => { aimHeld = !!on; },
     toggleAim: () => { aimToggle = !aimToggle && armedNow(); },
     flashDamage: (k = 1) => { dmgT = Math.min(1, dmgT + .5 * k); },
-    initArmory, prompt, tryPickup,
+    initArmory, setArmory, prompt, tryPickup,
     get modalOpen() { return modalOpen; },
     get hasRpg() { return usable() && cur().id === 'rpg'; },
     get armed() { return armedNow(); },

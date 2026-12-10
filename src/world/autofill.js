@@ -920,7 +920,7 @@ for (const [x, z, s] of ruralTreeSpots){
 // Alambrados rurales tradicionales en los límites de cada parcela de campo (varillas finas + postes/tocones más grandes cada tanto + 4 hilos de alambre)
 // Instanciado por celdas espaciales de 450 m con culling por distancia para 60 FPS en todo el mapa rural
 {
-  const BAY = 16.0, CHUNK = 450, MAX_DIST2 = 950 * 950;
+  const BAY = 16.0, CHUNK = 300, MAX_DIST2 = 900 * 900;
   const fh = k => { const s = Math.sin(k * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
   const cTmp = new THREE.Color();
   const buildMerged = parts => {
@@ -956,7 +956,20 @@ for (const [x, z, s] of ruralTreeSpots){
   ];
   for (const wy of [.22, .48, .74, 1.00]) bayParts.push({ sx: BAY + .04, sy: .022, sz: .022, cx: BAY / 2, cy: wy, cz: 0, col: '#949aa0' });
   const bayGeo = buildMerged(bayParts);
-  const bayMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const bayMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  // versiones de lejos (LOD): cada poste y cada hilo pasa de caja a una chapita de 2 triángulos, y más lejos solo los postes
+  const flatBay = (parts, wide) => {
+    const pos = [], norm = [], col = [];
+    for (const p of parts) {
+      const w = (p.cyl ? .14 : p.sx > 1 ? p.sx : p.sx * wide) / 2, h = (p.cyl ? p.h : p.sx > 1 ? p.sy * wide : p.sy) / 2;
+      const a = [p.cx - w, p.cy - h, 0], b = [p.cx + w, p.cy - h, 0], c = [p.cx + w, p.cy + h, 0], d = [p.cx - w, p.cy + h, 0];
+      cTmp.set(p.col);
+      for (const v of [a, b, c, a, c, d]) { pos.push(...v); norm.push(0, .6, .8); col.push(cTmp.r, cTmp.g, cTmp.b); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(norm, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    return g;
+  };
 
   // Tocón / poste grueso de quebracho (más grande y robusto, cada tanto en la línea, esquinas y cierres de tranquera)
   const stumpGeo = new THREE.CylinderGeometry(.115, .15, 1.62, 6).translate(0, .61, 0);
@@ -1147,11 +1160,14 @@ for (const [x, z, s] of ruralTreeSpots){
       m.castShadow = false;
       m.receiveShadow = true;
       scene.add(m);
-      fenceChunks.push({ mesh: m, cx: (ci + .5) * CHUNK, cz: (cj + .5) * CHUNK });
+      fenceChunks.push({ mesh: m, bay: !hasColor, cx: (ci + .5) * CHUNK, cz: (cj + .5) * CHUNK });
     }
   };
   buildChunks(bayBuckets, bayGeo, bayMat, false);
   buildChunks(stumpBuckets, stumpGeo, stumpMat, true);
+  (ctx.lodInst ||= []).push(
+    { meshes: fenceChunks.filter(c => c.bay).map(c => c.mesh), levels: [[60, flatBay(bayParts, 1.3)], [260, flatBay(bayParts.slice(0, 6), 1.6)]] },
+    { meshes: fenceChunks.filter(c => !c.bay).map(c => c.mesh), levels: [[60, new THREE.CylinderGeometry(.115, .15, 1.62, 3, 1, true).translate(0, .61, 0)]] });
 
   // Actualizar visibilidad de chunks de alambrado cada ~0.2 s según la distancia a la cámara
   let fAcc = 99;

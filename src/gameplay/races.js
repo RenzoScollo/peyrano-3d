@@ -26,6 +26,7 @@ const DIVIDED = new Set(['dAve', 'gAve', 'pAve', 'main']);
 const RACE_COLORS = [
   ['Rojo', '#d62828'], ['Azul', '#1d63dc'], ['Amarillo', '#f2c40f'], ['Verde', '#2e9a55'],
   ['Naranja', '#f76b1c'], ['Violeta', '#7c3aed'], ['Blanco', '#f2f4f7'], ['Negro', '#181a1e'],
+  ['Celeste', '#38bdf8'], ['Rosa', '#ec4899'], ['Marrón', '#7a4a24'], ['Gris', '#8a94a0'],
 ];
 // Recorridos de punta a punta: lista de puntos por donde pasa la calle ([x, z] del mundo; n(i, j) = esquina de la grilla).
 // El primero es la largada (la grilla se arma detrás) y el último la meta. Los tramos sobre la grilla toman el ancho real de la
@@ -121,7 +122,7 @@ export function createRaces(env) {
     // grilla de largada detrás de la línea: dos por fila (en calles angostas lado a lado; en bulevares uno por carril), filas amplias para evitar choques al spawnear
     const e0 = E[0], start = P[0].p;
     const perRow = 2, gap = Math.min(3.8, e0.lane / 2), [rx, rz] = right(e0.dx, e0.dz);
-    const slot = q => { const row = Math.floor(q / perRow), col = q % perRow, lat = e0.div ? (col ? -e0.laneOff : e0.laneOff) : (col - (perRow - 1) / 2) * gap, back = 7 + row * 9.5;
+    const slot = q => { const row = Math.floor(q / perRow), col = q % perRow, lat = e0.div ? (col ? -e0.laneOff : e0.laneOff) : (col - (perRow - 1) / 2) * gap, back = 7 + row * 7.4;   // 12 autos en 6 filas: entran antes del círculo
       return { x: start[0] - e0.dx * back + rx * lat, z: start[1] - e0.dz * back + rz * lat, h: Math.atan2(e0.dx, e0.dz), row }; };
     const circle = [start[0] - e0.dx * 52 + rx * e0.laneOff, start[1] - e0.dz * 52 + rz * e0.laneOff];   // atrás de la grilla (en el carril derecho si hay cantero)
     let len = 0; for (const e of E) len += e.L;
@@ -145,7 +146,7 @@ export function createRaces(env) {
   #raceLobby .rl-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:-1px;border:1px solid rgba(255,255,255,.6)}
   #raceLobby .rl-btn{border:0;border-radius:8px;padding:10px;font-weight:800;font-size:15px;cursor:pointer;background:#3fd16a;color:#0d2414;letter-spacing:.5px}
   #raceLobby .rl-btn:hover{filter:brightness(1.1)}#raceLobby .rl-btn.gray{background:#5b6570;color:#fff}
-  #raceLobby .rl-sws{display:grid;grid-template-columns:repeat(8,1fr);gap:5px}
+  #raceLobby .rl-sws{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
   #raceLobby .rl-sw{height:26px;border-radius:6px;border:2px solid rgba(255,255,255,.35);cursor:pointer;position:relative}
   #raceLobby .rl-sw.sel{border-color:#fff;box-shadow:0 0 0 2px #f2c21b}
   #raceLobby .rl-sw.taken{opacity:.25;cursor:not-allowed}
@@ -427,7 +428,7 @@ export function createRaces(env) {
     if (race && race.r === r) act = `<div class="rl-box">Carrera en curso…</div>`;
     else if (lobbyStage === 'idle') act = `<button class="rl-btn" data-a="ready">LISTO</button><div class="rl-hint">Tecla L · Salí del círculo para cancelar</div>`;
     else if (lobbyStage === 'color') act = `<div class="rl-box"><b class="t">ELEGÍ EL COLOR DE TU AUTO</b><div class="rl-sws">${RACE_COLORS.map(([n, c], i) => `<button class="rl-sw${c === myColor ? ' sel' : ''}${taken.has(c) ? ' taken' : ''}" title="${n} (${i + 1})" data-c="${c}" style="background:${c}"></button>`).join('')}</div></div>
-      <button class="rl-btn" data-a="confirm"${myColor ? '' : ' disabled style="opacity:.5"'}>CONFIRMAR</button><div class="rl-hint">Teclas 1–8 para el color · L para confirmar</div>`;
+      <button class="rl-btn" data-a="confirm"${myColor ? '' : ' disabled style="opacity:.5"'}>CONFIRMAR</button><div class="rl-hint">Teclas 1–9 para el color · L para confirmar</div>`;
     else act = `<div class="rl-box">✅ Listo. ${mem.length > 1 ? 'Esperando que estén todos listos…' : 'Largando…'}</div><button class="rl-btn gray" data-a="cancel">CANCELAR</button>`;
     return `<h3>🏁 ${r.name}</h3>
       <div><span class="rl-tag">${def.icon} ${def.name}</span><span class="rl-tag">${r.laps > 1 ? r.laps + " vueltas" : "De punta a punta"}</span><span class="rl-tag">${(r.len / 1000).toFixed(1).replace('.', ',')} km</span></div>
@@ -452,12 +453,12 @@ export function createRaces(env) {
     else if (b.dataset.c && !b.classList.contains('taken')) myColor = b.dataset.c;
     lobbyDirty = true; refreshLobby();
   });
-  function pressReady(){ if (lobbyStage === 'idle'){ lobbyStage = 'color'; if (!myColor){ const taken = new Set(lobbyMembers(inCircle).filter(m => !m.me && m.color).map(m => m.color)); myColor = (RACE_COLORS.find(([, c]) => !taken.has(c)) || RACE_COLORS[0])[1]; } } }
-  function confirmColor(){ if (lobbyStage === 'color' && myColor){ const taken = lobbyMembers(inCircle).some(m => !m.me && m.color === myColor); if (!taken) lobbyStage = 'ready'; } }
+  function pressReady(){ if (lobbyStage === 'idle'){ lobT = 0; lobbyStage = 'color'; if (!myColor){ const taken = new Set(lobbyMembers(inCircle).filter(m => !m.me && m.color).map(m => m.color)); myColor = (RACE_COLORS.find(([, c]) => !taken.has(c)) || RACE_COLORS[0])[1]; } } }
+  function confirmColor(){ if (lobbyStage === 'color' && myColor){ lobT = 0; const taken = lobbyMembers(inCircle).some(m => !m.me && m.color === myColor && m.id < selfId()); if (!taken) lobbyStage = 'ready'; } }
   addEventListener('keydown', e => {
     if (!inCircle || race || !api.canAct()) return;
     if (e.code === 'KeyL' && !e.repeat){ if (lobbyStage === 'idle') pressReady(); else if (lobbyStage === 'color') confirmColor(); lobbyDirty = true; refreshLobby(); }
-    const n = /^Digit([1-8])$/.exec(e.code);
+    const n = /^Digit([1-9])$/.exec(e.code);
     if (n && lobbyStage === 'color'){ const c = RACE_COLORS[+n[1] - 1][1]; if (!lobbyMembers(inCircle).some(m => !m.me && m.color === c)) myColor = c; lobbyDirty = true; refreshLobby(); }
   });
 
@@ -567,8 +568,13 @@ export function createRaces(env) {
       if (inCircle){
         // se suelta el mouse para poder tocar los botones, pero recién cuando estás quieto (si pasás de largo con el auto, no)
         if (!released && (!st.driving || Math.abs(st.cur?.state.speed || 0) < 1.5)){ released = true; api.releaseMouse(); }
-        if ((lobT -= dt) <= 0){ lobT = .35; send({ k: 'lob', r: inCircle.id, in: 1, rd: lobbyStage === 'ready' ? 1 : 0, c: myColor, n: mp.playerName, b: BEST[inCircle.id] || 0, ts: Date.now() }); lobbyDirty = true; }
-        if (lobbyStage === 'ready' && lobbyMembers(inCircle).some(m => !m.me && m.color === myColor)) lobbyStage = 'color';   // otro eligió el mismo color antes
+        // con mucha gente en el círculo se avisa menos seguido (cada aviso tiene una respuesta de todos para medir el reloj)
+        if ((lobT -= dt) <= 0){ lobT = .35 + .06 * lobbyMembers(inCircle).length; send({ k: 'lob', r: inCircle.id, in: 1, rd: lobbyStage === 'ready' ? 1 : 0, c: myColor, n: mp.playerName, b: BEST[inCircle.id] || 0, ts: Date.now() }); lobbyDirty = true; }
+        // dos con el mismo color: se lo queda el de menor id y al otro le toca uno libre
+        if (myColor && lobbyStage !== 'idle'){
+          const mem = lobbyMembers(inCircle);
+          if (mem.some(m => !m.me && m.color === myColor && m.id < selfId())){ const t = new Set(mem.filter(m => !m.me).map(m => m.color)); myColor = (RACE_COLORS.find(([, c]) => !t.has(c)) || RACE_COLORS[0])[1]; lobT = 0; lobbyDirty = true; }
+        }
         maybeStart(inCircle, dt);
         if (lobbyDirty){ lobbyDirty = false; refreshLobby(); }
       }
