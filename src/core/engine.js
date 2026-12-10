@@ -820,7 +820,7 @@ function overlap(x0, z0, x1, z1){
 }
 
 // datos para el minimapa
-const mapRoads = [], mapRects = [], mapFields = [];
+const mapRoads = [], mapRects = [], mapFields = [], swimPools = [];
 
 /* =========================================================
    Suelo, campos alrededor
@@ -1361,6 +1361,8 @@ export const ctx = {
   mapRoads,
   mapRects,
   mapFields,
+  swimPools,
+  ruralReliefY,
   ground,
   TX0,
   TZ0,

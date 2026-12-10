@@ -24,7 +24,7 @@ import { createCustomizer } from './customize.js';
 import { createTouch, isTouchDevice, viewSize } from './touch.js';
 export function startGame(ctx) {
   const {
-    AB, AGUA_POLY, CELL, COMISARIA_POLY, G, MX, MZ, PLAZA_INM, PUMPS, REAL_BUILDINGS, ROAD_Y, S, SPAWN, THREE, TX0, TX1, TZ0, TZ1, W, abToLatLon, addCol, anims, balls, bikeWheels, boxIn, bx, camera, canvas, carHash, crowns, cylIn, darks, flat, group, hash, hk, inPlaza, inRailZone, inTownBox, lam, ledHeads, makeCar, mapFields, mapLabels, mapRects, mapRoads, mapStreetNames, palmCrowns, palmTrunks, eucTrunks, eucCrowns, eucLogs, pineCrowns, tallGrass, cacti, tunaCacti, pointOnRoad, poleIn, poles, renderer, roadLayer, roofs, scene, segs, signIn, sleepers, streetAt, sun, trims, trunks, updateSun, walkHash, walls
+    AB, AGUA_POLY, CELL, COMISARIA_POLY, G, MX, MZ, PLAZA_INM, PUMPS, REAL_BUILDINGS, ROAD_Y, S, SPAWN, THREE, TX0, TX1, TZ0, TZ1, W, abToLatLon, addCol, anims, balls, bikeWheels, boxIn, bx, camera, canvas, carHash, crowns, cylIn, darks, flat, group, hash, hk, inPlaza, inRailZone, inTownBox, lam, ledHeads, makeCar, mapFields, mapLabels, mapRects, mapRoads, mapStreetNames, palmCrowns, palmTrunks, eucTrunks, eucCrowns, eucLogs, pineCrowns, tallGrass, cacti, tunaCacti, pointOnRoad, poleIn, poles, renderer, roadLayer, roofs, scene, segs, signIn, sleepers, streetAt, sun, swimPools, trims, trunks, updateSun, walkHash, walls
   } = ctx;
 
 const audio = createAudioEngine();
@@ -1573,9 +1573,23 @@ if (!savedLook) applyLook(THREE, lam, P, { ...LOOK_DEFAULT, topCol: mp.playerCol
 mp.setLook?.(encodeLook(P.look));
 streamStatics(pos.x, pos.z, true, heli.x, heli.z);
 
+const poolAt = (x, z) => {
+  if (!swimPools) return null;
+  for (let i = 0; i < swimPools.length; i++){
+    const p = swimPools[i];
+    if (x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1) return p;
+  }
+  return null;
+};
+const underwaterFx = document.createElement('div');
+underwaterFx.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:5;display:none;background:radial-gradient(circle,rgba(32,162,226,.24),rgba(10,84,142,.52));';
+document.body.appendChild(underwaterFx);
+
 // Altura del suelo caminable bajo (x, z): calles (ROAD_Y = 0.015), veredas y edificios/manzanas al mismo nivel (0.095), escaleras con step-up automático
 function groundY(x, z, curY){
   if (x > 7000 && z > 7000) return 0;   // interior de la Comuna (plano en y = 0)
+  const pl = poolAt(x, z);
+  if (pl) return pl.floorY;             // adentro de una pileta nadable manda el fondo real del vaso
   let gy;
   const ty = ruralReliefY(x, z);
   const rv = riverAt(x, z);   // adentro del Arroyo del Medio manda el cauce (aunque pase una calle o la vía): los puentes tienen su propio piso caminable
@@ -1904,7 +1918,8 @@ function updateFoot(dt){
   const mx = footLock ? 0 : (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
   let dx = fx * mz + rx * mx, dz = fz * mz + rz * mx; const l = Math.hypot(dx, dz);
   const run = (keys.ShiftLeft || keys.ShiftRight) && (ADMIN.on || !stTired), fly = ADMIN.on && ADMIN.fly;   // sin stamina no se puede correr
-  const rvP = riverAt(pos.x, pos.z), wet = rvP && pos.y < rvP.water - .2 ? (pos.y < rvP.water - 1.1 ? .48 : .62) : 1;   // vadeando o nadando en el arroyo se avanza más lento
+  const plP = poolAt(pos.x, pos.z), inPool = !!(plP && pos.y < plP.waterY - .12), deepPool = !!(inPool && (plP.waterY - plP.floorY) > 1.0);
+  const rvP = riverAt(pos.x, pos.z), wet = inPool ? (deepPool ? .58 : .68) : (rvP && pos.y < rvP.water - .2 ? (pos.y < rvP.water - 1.1 ? .48 : .62) : 1);   // vadeando o nadando en el arroyo o en la pileta se avanza más lento
   const sp = ADMIN.on ? ADMIN.speed * (run ? 3 : 1) : (run ? 11 : 4.5) * footMult * (inv?.speedMult || 1) * wet;
   let tx = 0, tz = 0;
   if (run && l > 0) ranNow = true;
@@ -1931,6 +1946,20 @@ function updateFoot(dt){
   if (fly){   // ADMIN: volar (Espacio sube, C / Ctrl baja)
     vy = ((keys.Space ? 1 : 0) - (keys.KeyC || keys.ControlLeft ? 1 : 0)) * sp * .6;
     pos.y = Math.max(gy, pos.y + vy * dt); onGround = pos.y <= gy + .02;
+  } else if (deepPool){   // Nadando / sumergiéndose en pileta honda (Espacio sube o salta afuera, C / Ctrl sumerge)
+    const dive = !footLock && (keys.KeyC || keys.ControlLeft);
+    const up = !footLock && (keys.Space || jumpBuf > 0);
+    const surfY = plP.waterY - 1.16;   // cabeza afuera del agua
+    if (up && pos.y >= surfY - .14 && !dive){
+      jumpBuf = 0; vy = 6.4; pos.y += vy * dt; onGround = false; audio.playJump();
+    } else {
+      const targetVy = dive ? -2.3 : up ? 2.6 : (pos.y < surfY - .20 ? .32 : (surfY - pos.y) * 4.5);
+      vy += (targetVy - vy) * (1 - Math.exp(-7 * dt));
+      pos.y += vy * dt;
+      if (pos.y <= gy){ pos.y = gy; if (vy < 0) vy = 0; onGround = true; }
+      else onGround = false;
+      if (pos.y > plP.waterY - .85 && !up) pos.y = Math.min(pos.y, plP.waterY - .85);
+    }
   } else {
     if (jumpBuf > 0) jumpBuf = Math.max(0, jumpBuf - dt);
     if ((keys.Space || jumpBuf > 0) && onGround && !footLock){
@@ -1972,6 +2001,16 @@ function updateFoot(dt){
   P.armL.rotation.x = onGround ? -sw * .8 : -2.4; P.armR.rotation.x = inv?.hasRpg ? -1.42 : (onGround ? sw * .8 : -2.4);
   P.g.position.set(pos.x, pos.y + (onGround ? Math.abs(Math.cos(phase)) * amp * .08 : 0), pos.z);
   P.g.rotation.set(0, facing, 0);   // también endereza al personaje si quedó inclinado (arquero tirándose en los penales)
+  if (deepPool && !fly && pos.y > gy + .12){
+    const spSwim = performance.now() * .006 * (speed > .4 ? 1.5 : .8);
+    const kMove = Math.min(1, speed / 2.2);
+    P.g.rotation.x = .15 + kMove * .65;
+    P.armL.rotation.x = -1.7 + Math.sin(spSwim) * (.35 + kMove * .75);
+    P.armR.rotation.x = -1.7 - Math.sin(spSwim) * (.35 + kMove * .75);
+    P.armL.rotation.z = .35; P.armR.rotation.z = -.35;
+    P.legL.rotation.x = Math.sin(spSwim * 1.4) * (.25 + kMove * .45);
+    P.legR.rotation.x = -Math.sin(spSwim * 1.4) * (.25 + kMove * .45);
+  }
   if (sitting && speed < .5){ P.legL.rotation.x = P.legR.rotation.x = -1.45; P.armL.rotation.x = P.armR.rotation.x = -.5; P.g.position.y = pos.y - .36; }   // ronda de mate / truco
   // piña: el brazo derecho sale derecho para adelante y vuelve
   if (punchT < .32){ const k = Math.sin(Math.min(1, punchT / .32) * Math.PI); P.armR.rotation.x = -1.6 * k; P.armL.rotation.x = -.55 * k; }
@@ -2190,12 +2229,21 @@ function update(dt){
     if (camSide > .005) camera.position.add(new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)).multiplyScalar(camSide));   // a la derecha: el personaje queda a la izquierda de la mira
     // mirar para arriba: si la cámara toca el piso se queda ahí, pero sigue girando hacia arriba (no se traba mirando al personaje)
     const gy = groundY(camera.position.x, camera.position.z, camera.position.y + 1) + .35;
-    { const rvC = riverAt(camera.position.x, camera.position.z), baseY = ROAD_Y + ruralReliefY(camera.position.x, camera.position.z); const minY = rvC ? Math.max(gy, rvC.water + .3) : Math.max(baseY + .38, gy); if (camera.position.y < minY) camera.position.y = minY; }   // en el arroyo la cámara baja por la barranca pero no se mete abajo del agua
+    { const rvC = riverAt(camera.position.x, camera.position.z), plC = poolAt(camera.position.x, camera.position.z) || poolAt(pos.x, pos.z), baseY = ROAD_Y + ruralReliefY(camera.position.x, camera.position.z); const minY = plC ? (plC.floorY + .22) : rvC ? Math.max(gy, rvC.water + .3) : Math.max(baseY + .38, gy); if (camera.position.y < minY) camera.position.y = minY; }   // en el arroyo la cámara baja por la barranca; en la pileta se puede sumergir con el jugador
     if (isInsideComuna() && camera.position.y > 4.25) camera.position.y = 4.25;
     if (camShake > .01){ const k = camShake * .22; camera.position.x += (Math.random() - .5) * k; camera.position.y += (Math.random() - .5) * k; camera.position.z += (Math.random() - .5) * k; }   // sacudón de cordones, choques y caídas
     camera.lookAt(camera.position.x - dir.x * 30, camera.position.y - dir.y * 30, camera.position.z - dir.z * 30);
   }
 
+  const _plCam = poolAt(camera.position.x, camera.position.z);
+  underwaterFx.style.display = (_plCam && camera.position.y < _plCam.waterY) ? 'block' : 'none';
+  if (!driving && !flying && !riding && !promptEl.textContent){
+    const _plFoot = poolAt(pos.x, pos.z);
+    if (_plFoot && (_plFoot.waterY - _plFoot.floorY) > 1.0 && pos.y < _plFoot.waterY - .15){
+      promptEl.textContent = 'Espacio: subir / salir  ·  C: sumergirse';
+      promptEl.style.display = 'block';
+    }
+  }
   updateSun(pos.x, pos.z);
 }
 
