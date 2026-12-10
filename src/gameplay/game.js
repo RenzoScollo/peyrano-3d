@@ -6,6 +6,8 @@ import { createMultiplayer } from './multiplayer.js';
 import { createAutosCompartidos } from './autos_compartidos.js';
 import { createLod } from '../core/lod.js';
 import { createRaces } from './races.js';
+import { createCalles } from './calles.js';
+import { createCreador } from './creador_carreras.js';
 import { createPenales } from './penales.js';
 import { createJuegos } from './juegos.js';
 import { createSocial } from './social.js';
@@ -325,6 +327,7 @@ function setCurrent(c){
   if (nitroRowEl) nitroRowEl.style.display = (c.def.turbo || c.gameTurbo) ? '' : 'none';   // el turbo es solo de los autos más piola
 }
 let driving = false, flying = false, riding = null;
+let creador = null;   // creador de carreras, en el mostrador de la Comuna (creador_carreras.js)
 let races = null, raceLock = false, inv = null;   // carreras online (races.js) e inventario/lanzacohetes (inventory.js)
 let juegos = null, social = null;   // minijuegos (juegos.js) y plaza: gestos, mate, truco y cartel (social.js)
 let footMult = 1, footLock = false, dmgMult = 1, sitting = false, pushMult = 1;   // los minijuegos cambian la velocidad a pie, congelan al que cuenta y hacen los choques más dañinos
@@ -1393,6 +1396,15 @@ function clearAllVehicles(){
    Multijugador P2P (WebRTC sin servidor — Trystero/MQTT)
    ========================================================= */
 let mpStatusCb = null;
+// algunas carreras creadas se corren a otra hora: la cambia solo el que corre, y al terminar vuelve a la de la sala
+let raceHour = null;   // { hour, paused, at }: la hora de la sala mientras tanto
+const roomHour = () => ({ hour: (raceHour.hour + (raceHour.paused ? 0 : (performance.now() - raceHour.at) / 1000 * ctx.dayNight.state.speed)) % 24, paused: raceHour.paused });
+function setRaceHour(h){
+  const dn = ctx.dayNight; if (!dn || (h == null && !raceHour)) return;
+  if (h == null){ const q = roomHour(); raceHour = null; dn.applyHour(q.hour); dn.state.paused = q.paused; }
+  else { raceHour ||= { hour: dn.state.hour, paused: dn.state.paused, at: performance.now() }; dn.applyHour(h); dn.state.paused = true; }
+  dn.updateLamps(pos.x, pos.z); updateSun(pos.x, pos.z);
+}
 // ¿está en otra partida que yo? (uno jugando y el otro no, o dos partidas distintas). Las carreras ya se fijan solas.
 const otherGame = id => { const a = gameTag(), p = mp.getPeer(id), b = p && !p.oc.startsWith('carrera:') ? p.oc : ''; return (!!a || !!b) && a !== b; };
 const heliUid = () => heli.spawned ? (heli.uid ||= share.newUid()) : (heli.uid = '');
@@ -1474,8 +1486,8 @@ const mp = createMultiplayer({
       audio.playCrash(Math.min(1.3, kmh / 50), true);
     }
   },
-  getLocalTime: () => ctx.dayNight ? { hour: ctx.dayNight.state.hour, paused: ctx.dayNight.state.paused } : { hour: 13, paused: false },
-  onRemoteTime: (h, p) => { if (!ctx.dayNight) return; ctx.dayNight.applyHour(h); ctx.dayNight.state.paused = p; ctx.dayNight.updateLamps(pos.x, pos.z); updateSun(pos.x, pos.z); },
+  getLocalTime: () => raceHour ? roomHour() : ctx.dayNight ? { hour: ctx.dayNight.state.hour, paused: ctx.dayNight.state.paused } : { hour: 13, paused: false },
+  onRemoteTime: (h, p) => { if (!ctx.dayNight) return; if (raceHour){ raceHour = { hour: h, paused: p, at: performance.now() }; return; } ctx.dayNight.applyHour(h); ctx.dayNight.state.paused = p; ctx.dayNight.updateLamps(pos.x, pos.z); updateSun(pos.x, pos.z); },
   onStatusChange: st => mpStatusCb?.(st),
   onChatLock: (open, relock) => {
     if (open) { for (const k in keys) keys[k] = false; if (document.pointerLockElement) { skipPause = true; document.exitPointerLock?.(); } }
@@ -1692,7 +1704,7 @@ addEventListener('pointerdown', () => audio.unlock(), { passive: true });
 addEventListener('keydown', () => audio.unlock(), { passive: true });
 document.addEventListener('pointerlockchange', () => {
   if (document.pointerLockElement !== canvas && emoWheel?.isOpen && !isTouchDevice()) emoWheel.close();
-  if (document.pointerLockElement !== canvas && GS === 'play'){ if (skipPause) skipPause = false; else if (!vehMenuOpen && !paintOpen && !inv?.modalOpen && !mp.chatOpen) openPause(); }
+  if (document.pointerLockElement !== canvas && GS === 'play'){ if (skipPause) skipPause = false; else if (!vehMenuOpen && !paintOpen && !creador?.isOpen && !inv?.modalOpen && !mp.chatOpen) openPause(); }
 });
 // ---- Selector flotante de pintura / tuneo de color de vehículos (tecla C al manejar o volar) ----
 {
@@ -1752,6 +1764,7 @@ addEventListener('keydown', e => {
   if (GS !== 'play'){ if (e.code === 'Escape') menuEsc(); if (e.code === 'Space' && e.target.tagName !== 'INPUT') e.preventDefault(); return; }
   if (mp.chatOpen) return;
   if (share.menuOpen && !e.repeat && share.key(e.code)){ e.preventDefault(); return; }   // eligiendo asiento
+  if (creador?.isOpen){ if (e.code === 'Escape') creador.close(); return; }
   if (paintOpen){ if (e.code === 'Escape' || (e.code === 'KeyC' && !e.repeat)){ e.preventDefault(); closePaintMenu(true); } return; }
   if (vehMenuOpen){ if (e.code === 'Escape') closeVehMenu(); return; }
   if (inv?.modalOpen){ if (e.code === 'Escape' || (e.code === 'KeyI' && !e.repeat)){ e.preventDefault(); inv.closeModal(true); } return; }
@@ -1776,14 +1789,15 @@ addEventListener('keydown', e => {
   // 1 a 5: lugares del inventario (el mismo número otra vez o 0: puños)
   { const d = /^Digit([0-5])$/.exec(e.code);
     if (driving || flying || riding){ if (d && +d[1] >= 1 && +d[1] <= 4 && !e.repeat && !bigOpen && !juegos?.playing && !races?.racing && !races?.inCircle) share.switchSeat(+d[1] - 1); }   // arriba de un auto: cambiar de asiento
-    else if (d && !e.repeat && !bigOpen && !races?.inCircle && !races?.editor?.on){ if (+d[1] === 0) inv?.selectFists(); else inv?.select(+d[1] - 1); } }
+    else if (d && !e.repeat && !bigOpen && !races?.inCircle){ if (+d[1] === 0) inv?.selectFists(); else inv?.select(+d[1] - 1); } }
   keys[e.code] = true; if (e.code === 'KeyM') toggleBig();
-  if (e.code === 'KeyQ' && !e.repeat){ if (juegos?.playing) juegos.quit(); else if (social?.keyQ()) {} else if (pen?.playing) pen.quit(); }
+  if (e.code === 'KeyQ' && !e.repeat){ if (juegos?.playing) juegos.quit(); else if (social?.keyQ()) {} else if (pen?.playing) pen.quit(); else if (races?.testing) races.abandon(); }
   if (e.code === 'KeyE' && !e.repeat){
     if (juegos?.playing) {}   // durante un minijuego no te subís ni te bajás de nada
     else if (!driving && !flying && !riding && inv?.tryPickup()) {}   // armería de la Comisaría
     else if (juegos?.tryStart() || social?.keyE()) {}
     else if (pen?.playing || pen?.tryStart()) {}
+    else if (nearCreador()) creador.open();
     else if (!toggleComuna()) toggleVehicle();
   }
   // bocina que escuchan todos
@@ -1796,24 +1810,24 @@ let dragging = false;
 canvas.addEventListener('mousedown', e => {
   dragging = true;
   if (e.button === 0 && emoWheel?.isOpen){ emoWheel.confirm(); return; }
-  const free = GS === 'play' && !vehMenuOpen && !paintOpen && !inv?.modalOpen && !mp.chatOpen && !bigOpen && !driving && !flying && !riding;
+  const free = GS === 'play' && !vehMenuOpen && !paintOpen && !creador?.isOpen && !inv?.modalOpen && !mp.chatOpen && !bigOpen && !driving && !flying && !riding;
   if (e.button === 0 && free && document.pointerLockElement === canvas) inv?.triggerDown();
   if (e.button === 2 && free) inv?.setAim(true);   // clic derecho: apuntar
 });
 addEventListener('mouseup', e => { dragging = false; if (e.button === 0) inv?.triggerUp(); if (e.button === 2) inv?.setAim(false); });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 const lockMouse = () => { if (isTouchDevice()) return; try { const p = canvas.requestPointerLock?.(); p?.catch?.(() => {}); } catch (e) {} };
-canvas.addEventListener('click', () => { if (GS === 'play' && !vehMenuOpen && !paintOpen && !inv?.modalOpen && !mp.chatOpen && document.pointerLockElement !== canvas) lockMouse(); });
+canvas.addEventListener('click', () => { if (GS === 'play' && !vehMenuOpen && !paintOpen && !creador?.isOpen && !inv?.modalOpen && !mp.chatOpen && document.pointerLockElement !== canvas) lockMouse(); });
 addEventListener('mousemove', e => {
   if (emoWheel?.isOpen && document.pointerLockElement === canvas){ emoWheel.move(e.movementX, e.movementY); return; }   // la rueda usa el mouse
-  if (GS === 'play' && !vehMenuOpen && !paintOpen && !inv?.modalOpen && !mp.chatOpen && (document.pointerLockElement === canvas || dragging)){
+  if (GS === 'play' && !vehMenuOpen && !paintOpen && !creador?.isOpen && !inv?.modalOpen && !mp.chatOpen && (document.pointerLockElement === canvas || dragging)){
     const k = .0025 * OPT.sens * (inv?.zoom || 1);   // apuntando con zoom, el mouse va más fino
     yaw -= e.movementX * k; lastMouse = performance.now() / 1000;
     pitch = Math.min(1.35, Math.max(-1.35, pitch + e.movementY * k * (OPT.invY ? -1 : 1)));
   }
 });
 addEventListener('wheel', e => {
-  if (GS !== 'play' || vehMenuOpen || paintOpen || inv?.modalOpen || mp.chatOpen) return;
+  if (GS !== 'play' || vehMenuOpen || paintOpen || creador?.isOpen || inv?.modalOpen || mp.chatOpen) return;
   const maxD = (flying || (riding && riding.mode === 'heli')) ? 26 : 15;
   if (e.deltaY < 0 && dist <= 2.2) dist = .8;               // zoom bien cerca -> entra limpio en primera persona
   else if (e.deltaY > 0 && dist < 1.35) dist = 2.4;         // alejar desde primera persona -> vuelve a tercera persona
@@ -1824,7 +1838,7 @@ addEventListener('resize', () => { const [w, h] = viewSize(); camera.aspect = w 
 const lerpAngle = (a, b, t) => { let d = ((b - a + Math.PI) % (Math.PI*2) + Math.PI*2) % (Math.PI*2) - Math.PI; return a + d * t; };
 
 // ---- piñas entre jugadores, gestos y backflip ----
-const canEmote = () => GS === 'play' && !driving && !flying && !riding && !rag.active && !races?.inCircle && !vehMenuOpen && !paintOpen && !mp.chatOpen;
+const canEmote = () => GS === 'play' && !driving && !flying && !riding && !rag.active && !races?.inCircle && !vehMenuOpen && !paintOpen && !creador?.isOpen && !mp.chatOpen;
 // o = { dmg, reach, knock, cd } para el bate y el cuchillo (sin nada: piña de 12)
 function doPunch(o = null){
   if (punchCd > 0 || rag.active || flip) return false;
@@ -2045,7 +2059,8 @@ function update(dt){
     { const ap = inv?.prompt(); if (ap) return ap; }
     { const jp =juegos?.prompt() || social?.prompt(); if (jp) return jp; }
     { const pp = pen?.prompt(); if (pp) return pp; }
-    if (nearComunaOut()) return 'E: entrar a la Comuna de Peyrano';
+    if (nearCreador()) return 'E: crear una carrera o cargar un código';
+    if (nearComunaOut()) return 'E: entrar a la Comuna de Peyrano (adentro se crean carreras)';
     if (nearComunaIn()) return 'E: salir de la Comuna (volver a la plaza)';
     if (share.menuOpen) return '';
     if (share.pending) return 'Pidiendo el auto…';
@@ -2212,6 +2227,8 @@ const COMUNA_DOOR_IN  = [COMUNA_IX, COMUNA_IZ + 6.7];
 function isInsideComuna(){ return Math.hypot(pos.x - COMUNA_IX, pos.z - COMUNA_IZ) < 40; }
 function nearComunaOut(){ return !driving && !flying && !riding && !rag.active && Math.hypot(pos.x - COMUNA_DOOR_OUT[0], pos.z - COMUNA_DOOR_OUT[1]) < 3.6; }
 function nearComunaIn(){ return !driving && !flying && !riding && !rag.active && Math.hypot(pos.x - COMUNA_DOOR_IN[0], pos.z - COMUNA_DOOR_IN[1]) < 2.8; }
+const CREADOR_AT = [COMUNA_IX + 8.9, COMUNA_IZ + 5];   // mostrador de la Oficina de Carreras
+function nearCreador(){ return !!creador && !driving && !flying && !riding && !rag.active && Math.hypot(pos.x - CREADOR_AT[0], pos.z - CREADOR_AT[1]) < 2.3; }
 function toggleComuna(){
   if (nearComunaOut()){
     if (ADMIN.on && ADMIN.fly){ ADMIN.fly = false; vy = 0; }
@@ -2421,6 +2438,36 @@ function toggleComuna(){
   bx(g, 8.2, .96, -6.9, .45, .5, .4, '#1e2024');                    // cafetera
   addCol(IX + 6.9, IZ - 7.55, IX + 11.5, IZ - 6.25);
 
+  // ---- 5) OFICINA DE CARRERAS (rincón sudeste): mostrador donde se crean las carreras y se cargan los códigos ----
+  {
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 8; j++) bx(g, 7.35 + i * .5, .022, 3.25 + j * .5, .5, .012, .5, (i + j) % 2 ? '#15181c' : '#f4f4f2');   // piso a cuadros
+    bx(g, 10.3, 0, 5, 1, 1.02, 3.3, '#1f2a36'); bx(g, 9.78, .1, 5, .05, .8, 3.1, '#c8d94a'); bx(g, 10.28, 1.02, 5, 1.15, .07, 3.45, '#d8d2c5');
+    for (let k = 0; k < 12; k++) for (let q = 0; q < 2; q++) bx(g, 9.745, .7 + q * .13, 3.55 + k * .263, .03, .13, .263, (k + q) % 2 ? '#111111' : '#ffffff');   // guarda a cuadros
+    addNpc(11.35, 5.9, -Math.PI / 2, '#d62828');
+    bx(g, 11.35, 1.7, 5.9, .36, .1, .34, '#d62828'); bx(g, 11.1, 1.7, 5.9, .2, .04, .3, '#d62828');   // gorra
+    // computadora del mostrador, con un mapa en la pantalla
+    bx(g, 10.35, 1.09, 4.75, .3, .03, .42, '#1e2226'); bx(g, 10.4, 1.1, 4.75, .05, .24, .08, '#1e2226'); bx(g, 10.36, 1.28, 4.75, .06, .6, .98, '#1e2226'); bx(g, 9.98, 1.09, 4.75, .2, .025, .5, '#2b2f36');
+    // recorte del mapa del pueblo con un recorrido de muestra
+    const cm = document.createElement('canvas'); cm.width = 768; cm.height = 448; const q = cm.getContext('2d'), k = 768 / 1100, T = (x, z) => [(x + 550) * k, (z + 520) * k];
+    q.drawImage(off, (-550 + OFF / 2) / OSC, (-520 + OFF / 2) / OSC, 1100 / OSC, 642 / OSC, 0, 0, 768, 448);
+    const demo = [[-390, -437.5], [-97.5, -437.5], [-97.5, -242.5], [195, -242.5], [195, 50], [390, 50]]; q.lineJoin = q.lineCap = 'round';
+    for (const [col, w] of [['rgba(0,0,0,.65)', 15], ['#ff4fa3', 8]]){ q.strokeStyle = col; q.lineWidth = w; q.beginPath(); demo.forEach((p, i) => { const t = T(...p); if (i) q.lineTo(...t); else q.moveTo(...t); }); q.stroke(); }
+    demo.forEach((p, i) => { const [a, b] = T(...p); q.beginPath(); q.arc(a, b, 13, 0, 7); q.fillStyle = i ? i === 5 ? '#111' : '#1d63dc' : '#2c9d51'; q.fill(); q.strokeStyle = '#fff'; q.lineWidth = 4; q.stroke(); });
+    const mt = new THREE.CanvasTexture(cm); mt.colorSpace = THREE.SRGBColorSpace; const mm = new THREE.MeshBasicMaterial({ map: mt });
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(.92, .537), mm); scr.position.set(10.322, 1.58, 4.75); scr.rotation.y = -Math.PI / 2; g.add(scr);
+    bx(g, Wd / 2 - .22, 1.92, 5, .08, 1.86, 3.1, '#1e2226');   // pantalla grande en la pared
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(2.96, 1.727), mm); wall.position.set(Wd / 2 - .27, 2.85, 5); wall.rotation.y = -Math.PI / 2; g.add(wall);
+    signIn(g, 'OFICINA DE CARRERAS · CREÁ LA TUYA', Wd / 2 - .24, 4.12, 5, 3.9, .5, '#15181c', '#f2c21b', -Math.PI / 2);
+    // trofeos, cubiertas apiladas y banderas a cuadros
+    for (const [z, h, col] of [[3.65, .3, '#d4af37'], [3.95, .22, '#c0c6cc'], [4.18, .17, '#b87333']]){ bx(g, 10.45, 1.09, z, .15, .06, .15, '#2b1c10'); cylIn(g, 10.45, 1.15 + h / 4, z, .025, h / 2, col); cylIn(g, 10.45, 1.15 + h * .72, z, .075, h * .5, col); }
+    for (let i = 0; i < 4; i++) cylIn(g, 11.35, .12 + i * .23, 7.2, .34, .21, i % 2 ? '#e8e8e6' : '#1b1d20');
+    for (const z of [3.1, 6.95]){
+      poleIn(g, [9.7, 0, z], [9.7, 2.6, z], .025, '#d0d5da');
+      for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) bx(g, 9.79 + i * .15, 2 + j * .14, z, .15, .14, .02, (i + j) % 2 ? '#111111' : '#ffffff');
+    }
+    addCol(IX + 9.72, IZ + 3.25, IX + 11.9, IZ + 6.75); addCol(IX + 10.95, IZ + 6.8, IX + 11.8, IZ + 7.6);
+  }
+
   // Indicador visual de puerta interactiva en el exterior de la Comuna
   const extG = group(COMUNA_DOOR_OUT[0], COMUNA_DOOR_OUT[1]);
   extG.position.y = ruralReliefY(COMUNA_DOOR_OUT[0], COMUNA_DOOR_OUT[1]);
@@ -2562,21 +2609,6 @@ big.addEventListener('dblclick', () => { bigZoom = 1; bigPanX = 0; bigPanY = 0; 
     else if (e.touches.length === 0) tMode = 0;
   }, { passive: true });
 }
-// armar una carrera propia: con el editor prendido (K), cada click marca un punto del recorrido
-big.addEventListener('click', e => {
-  if (!races?.editor.on || bigDragged || !bigM) return;
-  const r = big.getBoundingClientRect(), px = (e.clientX - r.left) * big.width / r.width, py = (e.clientY - r.top) * big.height / r.height;
-  const p = bigM.inverse().transformPoint(new DOMPoint(px, py));
-  races.editor.add(p.x * OSC, p.y * OSC);
-});
-addEventListener('keydown', e => {
-  if (!bigOpen || !races || mp.chatOpen) return;
-  if (e.code === 'KeyK' && !e.repeat){ races.editor.toggle(); return; }
-  if (!races.editor.on) return;
-  if (e.code === 'Backspace'){ e.preventDefault(); races.editor.undo(); }
-  else if (e.code === 'Enter'){ e.preventDefault(); if (races.editor.publish()) toggleBig(); }
-  else { const d = /^Digit([1-4])$/.exec(e.code); if (d) races.editor.setCar(+d[1] - 1); }
-});
 const BIG_MAIN_STREETS = new Set(['Av. Centenario', 'Bv. Lavalle', 'Bv. Independencia', 'Bv. Gálvez', 'Bv. Ferrocarril', 'Chacabuco', 'Acceso a Peyrano']);
 const BIG_MAIN_PLACES = new Set(['Plaza Colón', 'Comuna', 'Estación', 'Polideportivo', 'Club Rivadavia', 'Cementerio', 'Shell', 'Monte de Eucaliptus', 'Arroyo del Medio', 'Virgen de Luján', 'Cooperativa']);
 const BIG_IMPORTANT_PLACES = new Set([...BIG_MAIN_PLACES, 'Iglesia', 'Comisaría', 'Bomberos', 'Museo', 'Escuela 186', 'Escuela Secundaria', 'Banco Macro', 'SAMCo', 'Terminal / Lo del Tío', 'Hogar de Ancianos', 'Semillero', 'Tanque de agua', 'C. T. La Posta', 'Ruta 18', 'Puente de fierro']);
@@ -2599,7 +2631,6 @@ function drawBig(){
   races?.drawMini(bc, (x, z) => [x / OSC, z / OSC], 1 / k);
   races?.drawMarkers(bc, (x, z) => [x / OSC, z / OSC], 1 / k);
   for (const [x, z, col] of juegos?.mapDots() || []){ bc.fillStyle = col; bc.strokeStyle = '#000'; bc.lineWidth = 2 / k; bc.beginPath(); bc.arc(x / OSC, z / OSC, 10 / k, 0, Math.PI * 2); bc.fill(); bc.stroke(); }
-  races?.editor.draw(bc, (x, z) => [x / OSC, z / OSC], 1 / k);
   const perdido = monteFx.state.signal < .5;   // adentro del bosque el mapa se ve, pero no dónde estás vos
   if (!perdido) drawArrow(bc, pos.x / OSC, pos.z / OSC, 10 / k);
   const M = bc.getTransform(); bigM = M;
@@ -2631,8 +2662,7 @@ function drawBig(){
     bc.fillStyle = '#222'; bc.fillText(t, p.x, p.y);
   }
   // Barra de ayuda del zoom
-  const hint = races?.editor.on ? races.editor.status() : (isTouchDevice() ? `Pellizcá: zoom (${bigZoom.toFixed(1)}x) · Arrastrá: mover · Doble toque: reiniciar` : `Rueda: zoom (${bigZoom.toFixed(1)}x) · Arrastrar: mover · Doble click: reiniciar · K: armar tu carrera`);
-  if (races?.editor.on && races.editor.msg){ bc.font = '600 12px system-ui, sans-serif'; const mw = bc.measureText(races.editor.msg).width + 18; bc.fillStyle = 'rgba(120,20,80,.85)'; bc.fillRect(s/2 - mw/2, s - 40, mw, 26); bc.fillStyle = '#fff'; bc.fillText(races.editor.msg, s/2, s - 27); }
+  const hint = (isTouchDevice() ? `Pellizcá: zoom (${bigZoom.toFixed(1)}x) · Arrastrá: mover · Doble toque: reiniciar` : `Rueda: zoom (${bigZoom.toFixed(1)}x) · Arrastrar: mover · Doble click: reiniciar · Las carreras se crean en la Comuna`);
   bc.font = '600 11px system-ui, sans-serif';
   const hw = bc.measureText(hint).width + 18;
   bc.fillStyle = 'rgba(0,0,0,.62)'; bc.fillRect(s/2 - hw/2, 10, hw, 24);
@@ -2974,7 +3004,7 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
   // click en el mapa grande = teletransporte
   big.addEventListener('click', e => {
     if (bigDragged){ bigDragged = false; return; }
-    if (!ADMIN.on || !bigM || races?.editor.on) return;
+    if (!ADMIN.on || !bigM) return;
     const r = big.getBoundingClientRect(), px = (e.clientX - r.left) * big.width / r.width, py = (e.clientY - r.top) * big.height / r.height;
     const p = bigM.inverse().transformPoint(new DOMPoint(px, py));
     teleport(p.x * OSC, p.y * OSC); toggleBig();
@@ -3565,16 +3595,39 @@ function toFootNow(){
   if (driving && cur){ cur.chassis.velocity.setZero(); cur.chassis.angularVelocity.setZero(); car.vx = car.vz = car.speed = 0; exitCar(); }
   P.g.visible = true;
 }
+const calles = createCalles(ctx);
+// ¿entra algo de radio r en (x, z)? (paredes, árboles, postes, alambrados y lo hondo del arroyo)
+const deepAt = (x, z) => { const v = riverAt(x, z); return !!v && v.water - v.ground > .6; };
+function fitsAt(x, z, r){
+  if (riverAt(x, z, r) || Math.max(Math.abs(x), Math.abs(z)) > 3200) return false;
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const b of hash.get(hk(Math.floor(x / CELL) + i, Math.floor(z / CELL) + j)) || []){
+    let dx, dz;
+    if (b.obb){ const ux = x - b.cx, uz = z - b.cz; dx = Math.max(0, Math.abs(ux * b.c - uz * b.s) - b.hx); dz = Math.max(0, Math.abs(ux * b.s + uz * b.c) - b.hz); }
+    else { dx = Math.max(b.x0 - x, 0, x - b.x1); dz = Math.max(b.z0 - z, 0, z - b.z1); }
+    if (Math.hypot(dx, dz) < r) return false;
+  }
+  return true;
+}
+// alambrados del campo: en las carreras a campo traviesa el que corre los atraviesa (si no, cada parcela tiene una sola tranquera)
+let wires = null;
+function setFences(on){
+  if (!wires){ wires = new Set(); for (const l of hash.values()) for (const b of l){ const w = b.obb ? b.hx * 2 : b.x1 - b.x0, d = b.obb ? b.hz * 2 : b.z1 - b.z0; if (b.maxY <= 1.4 && Math.min(w, d) < .4 && Math.max(w, d) > 3.5 && !inTownBox((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, 5)) wires.add(b); } }
+  for (const b of wires){ b.off = !on; if (!on && statics.has(b)){ world.removeBody(statics.get(b)); statics.delete(b); } }
+}
 races = createRaces({
-  THREE, scene, mp, segs, CAR_DEFS, off, OFF, OSC, MAPROT,
+  THREE, scene, mp, segs, CAR_DEFS, off, OFF, OSC, MAPROT, calles,
   api: {
+    fits: fitsAt, solid: (x, z) => insideCol(x, z), isAdmin: () => !!ADMIN.ok, toast, setFences, setHour: setRaceHour,
+    cars: () => cars, dropCar: c => { if (!share.hasRiders(c.uid)) removeCar(c); },
+    setDmg: m => { dmgMult = m; },
+    setTurbo: (c, t) => { c.gameTurbo = t || null; if (t) c.state.nitro = 1; if (c === cur && nitroRowEl) nitroRowEl.style.display = (c.def.turbo || c.gameTurbo) ? '' : 'none'; },
     // raceCar = el auto de la carrera (o null al terminar): todos los demás autos locales pasan a ser fantasmas
     setRaceGhosts: raceCar => { for (const c of cars) setLocalRaceGhost(c, !!raceCar && c !== raceCar); },
     // impulso de la carrera: v = multiplica la velocidad máxima, f = la fuerza del motor, fx = llamas del escape
-    setBoost: (c, v, f, fx) => { c.raceBoost = (v > 1 || f > 1) ? { v, f, fx: !!fx } : null; },
+    setBoost: (c, v, f, fx) => { c.raceBoost = (v !== 1 || f !== 1) ? { v, f, fx: !!fx } : null; },
     state: () => ({ pos, driving, cur }),
     keys: () => keys,
-    canAct: () => GS === 'play' && !mp.chatOpen && !paintOpen && !vehMenuOpen && !juegos?.playing && !social?.busy,
+    canAct: () => GS === 'play' && !mp.chatOpen && !paintOpen && !creador?.isOpen && !vehMenuOpen && !juegos?.playing && !social?.busy,
     releaseMouse: () => { if (document.pointerLockElement){ skipPause = true; document.exitPointerLock?.(); } },
     setLock: v => { raceLock = !!v; },
     // lleva al jugador a la grilla con el auto de la carrera (se baja de lo que esté usando)
@@ -3600,12 +3653,28 @@ races = createRaces({
   },
 });
 
+creador = createCreador({
+  CAR_DEFS, races, calles, off, OFF, MAPROT, mapLabels, streetNames: mapStreetNames,
+  api: {
+    solid: (x, z) => insideCol(x, z), deep: deepAt, toast,
+    release: () => { for (const k in keys) keys[k] = false; jumpBuf = 0; if (bigOpen) toggleBig(); if (document.pointerLockElement){ skipPause = true; document.exitPointerLock?.(); } },
+    relock: () => { if (GS === 'play') lockMouse(); },
+    goTo: (x, z, h) => { toFootNow(); pos.set(x, groundY(x, z), z); vel.set(0, 0); vy = 0; facing = h; yaw = h + Math.PI; lastMouse = -10; mp.sendStateNow?.(); },
+    // al terminar una prueba: de vuelta al mostrador y se abre el creador como estaba
+    back: then => setTimeout(() => {
+      if (races.racing || juegos?.playing || GS === 'menu') return;
+      toFootNow(); pos.set(CREADOR_AT[0], 0, CREADOR_AT[1]); vel.set(0, 0); vy = 0; facing = Math.PI / 2; yaw = -Math.PI / 2; pitch = .26; dist = camDist = 4; mp.sendStateNow?.();
+      if (GS === 'play') then();
+    }, 2600),
+  },
+});
+
 pen = createPenales({
   THREE, scene, lam, mp,
   api: {
     groundY: (x, z) => groundY(x, z),
     state: () => ({ pos, onFoot: !driving && !flying && !riding && !rag.active }),
-    canAct: () => GS === 'play' && !mp.chatOpen && !paintOpen && !vehMenuOpen && !juegos?.playing && !social?.busy,
+    canAct: () => GS === 'play' && !mp.chatOpen && !paintOpen && !creador?.isOpen && !vehMenuOpen && !juegos?.playing && !social?.busy,
     player: () => P,
     blocked: f => f === pen?.FIELDS[0] && !!juegos?.isBusy('futbol'),   // la cancha del Rivadavia está ocupada con el fútbol con autos
     // se baja de lo que esté usando (auto, helicóptero, de acompañante)
@@ -3652,7 +3721,7 @@ juegos = createJuegos({
   api: {
     groundY: (x, z) => groundY(x, z),
     state: () => ({ pos, onFoot: !driving && !flying && !riding && !rag.active, driving, flying, heli, car: driving ? cur : null }),
-    canAct: () => GS === 'play' && !mp.chatOpen && !paintOpen && !vehMenuOpen && !races?.racing && !pen?.playing && !social?.busy,
+    canAct: () => GS === 'play' && !mp.chatOpen && !paintOpen && !creador?.isOpen && !vehMenuOpen && !races?.racing && !pen?.playing && !social?.busy,
     otherGame: () => !!(races?.racing || pen?.playing || social?.busy),
     prepare: () => { sitting = false; toFootNow(); },
     place: placeAt,
@@ -3723,7 +3792,7 @@ inv = createInventory({
     isAdmin: () => !!ADMIN.ok,
     openArmory: () => { setRule('arm', true); toast('🔓 Abriste la armería para toda la sala'); },
     isFirstPerson,
-    canOpenModal: () => GS === 'play' && !vehMenuOpen && !paintOpen && !mp.chatOpen && !bigOpen && !juegos?.playing && !pen?.playing && !social?.busy,
+    canOpenModal: () => GS === 'play' && !vehMenuOpen && !paintOpen && !creador?.isOpen && !mp.chatOpen && !bigOpen && !juegos?.playing && !pen?.playing && !social?.busy,
     onModalOpen: () => { for (const k in keys) keys[k] = false; if (document.pointerLockElement) { skipPause = true; document.exitPointerLock?.(); } },
     onModalClose: () => { if (GS === 'play') lockMouse(); },
     faceToward: (dx, dz) => { facing = Math.atan2(dx, dz); },
@@ -3765,7 +3834,7 @@ emoWheel = createEmoteWheel({ onPick: k => doEmote(k) });
 const touch = isTouchDevice() ? createTouch({
   canvas: renderer.domElement,
   look: (dx, dy) => {
-    if (GS !== 'play' || vehMenuOpen || paintOpen || inv?.modalOpen || mp.chatOpen || bigOpen) return;
+    if (GS !== 'play' || vehMenuOpen || paintOpen || creador?.isOpen || inv?.modalOpen || mp.chatOpen || bigOpen) return;
     const k = .0055 * OPT.sens * (inv?.zoom || 1);
     yaw -= dx * k; lastMouse = performance.now() / 1000;
     pitch = Math.min(1.35, Math.max(-1.35, pitch + dy * k * (OPT.invY ? -1 : 1)));
@@ -3773,7 +3842,7 @@ const touch = isTouchDevice() ? createTouch({
   zoom: f => { if (GS === 'play') dist = Math.min((flying || (riding && riding.mode === 'heli')) ? 26 : 15, Math.max(.8, dist * f)); },
   pause: openPause,
   toggleFP: () => { if (GS === 'play') dist = dist < 1.35 ? 5.2 : .8; },
-  state: () => ({ gs: GS, driving, flying, riding: !!riding, game: !!(juegos?.playing || pen?.playing), pen: !!pen?.playing, social: !!social?.busy, racing: !!races?.racing, connected: !!mp.connected, map: bigOpen, menu: vehMenuOpen || paintOpen || !!inv?.modalOpen || !!mp.chatOpen, hasRpg: !!inv?.hasRpg, armed: !!inv?.armed, holding: !!inv?.holding, wheel: !!emoWheel?.isOpen, rag: rag.active, fp: isFirstPerson() }),
+  state: () => ({ gs: GS, testing: !!races?.testing, driving, flying, riding: !!riding, game: !!(juegos?.playing || pen?.playing), pen: !!pen?.playing, social: !!social?.busy, racing: !!races?.racing, connected: !!mp.connected, map: bigOpen, menu: vehMenuOpen || paintOpen || creador?.isOpen || !!inv?.modalOpen || !!mp.chatOpen, hasRpg: !!inv?.hasRpg, armed: !!inv?.armed, holding: !!inv?.holding, wheel: !!emoWheel?.isOpen, rag: rag.active, fp: isFirstPerson() }),
 }) : null;
 
 /* =========================================================

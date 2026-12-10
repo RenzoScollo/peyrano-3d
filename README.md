@@ -12,7 +12,7 @@ Juego web de exploración 3D de **Peyrano, Santa Fe, Argentina**, hecho con [Thr
 - **Espacio:** saltar (con bunnyhop encadenado)
 - **Mouse (clic para capturar):** mover cámara
 - **Rueda del mouse:** zoom
-- **E:** subir / bajar del vehículo · entrar / salir de la Comuna
+- **E:** subir / bajar del vehículo · entrar / salir de la Comuna · abrir el creador de carreras (adentro de la Comuna)
 - **M:** abrir mapa completo
 - **Esc:** pausa / opciones
 
@@ -82,7 +82,10 @@ Saliendo por el Acceso, al lado de la Virgen de Luján está la tranquera con el
 - Cada aro devuelve **25 % de vida** al auto. En las esquinas hay carteles con flechas del otro lado del cruce que marcan hacia dónde doblar. Los jugadores que no están en la carrera (o ya llegaron) se atraviesan y los corredores los ven medio transparentes.
 - Seguí los **aros celestes** (la flecha amarilla arriba del auto apunta al próximo; el recorrido se ve en el minimapa). La **meta** es el aro a cuadros. Si te desviás o salteás un aro, el juego avisa: mantené **`R` 3 segundos** para volver al último aro tomado. Bajarte del auto es abandonar.
 - **Vueltas a la Plaza** (Renault 12): circuito cerrado de **3 vueltas** alrededor de las plazas del centro.
-- **Armá tu carrera**: en el mapa grande (`M`) apretá `K`, hacé click en las esquinas para marcar el recorrido (`Retroceso` borra el último punto, `1`–`4` elige el auto) y `Enter` la publica para toda la sala (mínimo 300 m; si termina donde empezó es un circuito de 2 vueltas).
+- **Creá tu carrera** en la **Oficina de Carreras**, adentro de la **Comuna** (`E` en el mostrador del fondo). Marcás la largada, los puntos de control y la llegada tocando el mapa o escribiendo direcciones (`Córdoba 850`), cruces (`Córdoba y San Luis`) o lugares (`Shell`). Cada tramo va **por las calles** o **derecho a campo traviesa** (en esas carreras los alambrados del campo no frenan).
+  - Se elige: de punta a punta o circuito (hasta 10 vueltas), hasta 60 puntos con su tamaño de aro, dirección de largada, autos permitidos (cada uno elige o al azar), velocidad, turbo, hora del día, cuenta regresiva, choques, daño, reparación, rebufo, ayuda al último, carteles, color y nombre.
+  - **Probar** la corrés solo, también sin conexión (`Q` la termina). **Publicar** la pone en la sala con su círculo (hasta 4 por jugador y 16 por sala).
+  - **Código**: cada carrera es un texto `PEY1-…`. No se guarda nada en el juego: copiás el código y lo pegás en la misma oficina, en cualquier otra sala.
 
 ### Minijuegos (círculos de colores en el piso, `E` adentro para empezar con todos los del círculo · `Q` abandona)
 - **🏃 Mancha** (plazas del centro, 2 o más): el que es mancha toca a otro para pasársela (no hay "tocar de vuelta" por 3 s). En 3 minutos gana el que menos tiempo fue mancha. La mancha se ve en rojo en el mapa.
@@ -114,6 +117,7 @@ Saliendo por el Acceso, al lado de la Virgen de Luján está la tranquera con el
   - `oeste_ferrocarril_rural.js` · `plaza_se_agua.js` · `manzana_amfac_malvinas.js` · `sur_terminal_quinta.js`
 - [`src/gameplay/game.js`](./src/gameplay/game.js) — Jugador, auto (vehículo con física real de [cannon-es](https://github.com/pmndrs/cannon-es): cuerpo rígido con ruedas y suspensión, choques con chispas, daño, humo y vuelcos), bunnyhop, interior de la Comuna, opciones, minimapa, mapa grande, modo admin y loop principal.
 - [`src/gameplay/juegos.js`](./src/gameplay/juegos.js) — Minijuegos (mancha, escondidas, derby, fútbol con autos, carrera a pie, rescate).
+- [`src/gameplay/races.js`](./src/gameplay/races.js) — Carreras. El creador está en `creador_carreras.js`, el código para compartir en `carreras_datos.js` y las direcciones y caminos por las calles en `calles.js`.
 - [`src/gameplay/social.js`](./src/gameplay/social.js) — Plaza social: gestos, ronda de mate, truco y cartel de récords.
 
 ## Ejecutar localmente

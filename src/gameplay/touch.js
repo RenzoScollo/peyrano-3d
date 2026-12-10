@@ -163,7 +163,7 @@ export function createTouch({ canvas, look, zoom, pause, toggleFP, state }){
   function topFor(s){
     const b = [['pause', '⏸', 'pause'], ['KeyM', '🗺', 'tap'], ['fp', s.fp ? '👁 1P' : '👁 3P', 'fp', s.fp ? 'fp on' : 'fp']];
     if (s.connected) b.push(['KeyT', '💬', 'tap']);
-    if (s.game || s.social) b.push(['KeyQ', '✖ Salir', 'tap', 'q']);
+    if (s.game || s.social || s.testing) b.push(['KeyQ', '✖ Salir', 'tap', 'q']);
     return b;
   }
   const endHoldPtr = e => { const fn = activeHoldPtrs.get(e.pointerId); if (fn){ activeHoldPtrs.delete(e.pointerId); fn(); } };
@@ -223,7 +223,7 @@ export function createTouch({ canvas, look, zoom, pause, toggleFP, state }){
     checkRot();
     if (!show){ if (key){ releaseAll(); key = ''; joy = null; joyEl.style.display = 'none'; looks.clear(); emoEl.classList.remove('on'); } return; }
     const newMode = s.flying ? 'heli' : s.driving ? 'car' : s.riding ? 'ride' : 'foot';
-    const k = [newMode, s.map, s.racing, s.riding, s.social, s.pen, s.game, s.connected, s.armed, s.holding, s.rag, s.fp].join('|');
+    const k = [newMode, s.map, s.racing, s.testing, s.riding, s.social, s.pen, s.game, s.connected, s.armed, s.holding, s.rag, s.fp].join('|');
     if (k === key) return;
     // cambió lo que estás haciendo: se sueltan las teclas y se arman los botones de nuevo
     releaseAll(); mode = newMode; key = k; applyJoy();
