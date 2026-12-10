@@ -157,6 +157,38 @@ export function createLod({ THREE, scene, camera, renderer }) {
   }
   function mipmaps() { scene.traverse(o => { if (!o.material) return; for (const m of Array.isArray(o.material) ? o.material : [o.material]) for (const n of TEX) if (m[n]) mipmap(m[n]); }); }
 
+  // ---------- lo que no se llega a ver ----------
+  // Detrás de la niebla todo tiene el mismo color que ella, pero la placa lo dibujaba igual: desde adentro del Monte se dibujaba el pueblo
+  // entero sin que se viera nada. Tampoco se dibujan los carteles y piezas sueltas que de lejos no llegan a 4 pixeles.
+  // Se apagan con las capas (layers) y no con visible, así no se pisa con lo que prende y apaga cada cosa por su cuenta.
+  const far = [], FOG_M = 24, SMALL = .002;
+  let farAcc = 99; const farP = new THREE.Vector3(1e9, 0, 0);
+  function addFar(skip) {   // todo lo que ya está armado en el mapa, menos lo de skip
+    scene.updateMatrixWorld(true);
+    scene.traverse(o => {
+      if (skip.has(o) || !o.frustumCulled || !(o.isMesh || o.isLine) || !o.geometry?.attributes?.position) return;
+      const ms = Array.isArray(o.material) ? o.material : [o.material];
+      if (ms.some(m => !m || m.isShaderMaterial || m.fog === false)) return;
+      if (o.isInstancedMesh) { if (!o.boundingSphere) o.computeBoundingSphere(); } else if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+      const s = (o.isInstancedMesh ? o : o.geometry).boundingSphere; if (!(s.radius >= 0)) return;
+      far.push({ o, c: s.center.clone(), r: s.radius, small: !o.isInstancedMesh && ms.every(m => m.isMeshLambertMaterial) ? ms : null, mask: o.layers.mask, off: false });
+    });
+  }
+  function cullFar(dt) {
+    if ((farAcc += dt) < .1 && farP.distanceToSquared(camera.position) < 144) return;   // si saltaste a otro lugar se revisa en el momento
+    farAcc = 0; farP.copy(camera.position);
+    const p = camera.position, lim = (scene.fog ? scene.fog.far : 1e9) + FOG_M, z = Math.tan(camera.fov * Math.PI / 360) / .577 / k;
+    let n = 0;
+    for (const e of far) {
+      const m = e.o.matrixWorld.elements, c = e.c, r = e.r * Math.max(Math.hypot(m[0], m[1], m[2]), Math.hypot(m[4], m[5], m[6]), Math.hypot(m[8], m[9], m[10]));
+      const d = Math.hypot(m[0] * c.x + m[4] * c.y + m[8] * c.z + m[12] - p.x, m[1] * c.x + m[5] * c.y + m[9] * c.z + m[13] - p.y, m[2] * c.x + m[6] * c.y + m[10] * c.z + m[14] - p.z);
+      const off = d - r > lim - (e.off ? 8 : 0) || (e.small && r < d * z * SMALL * (e.off ? 1.12 : 1) && e.small.every(m => m.emissive.getHex() === 0));   // los focos prendidos se ven de lejos aunque sean chiquitos
+      if (off) n++;
+      if (off !== e.off) { e.off = off; e.o.layers.mask = off ? 0 : e.mask; }
+    }
+    stats.hidden = n;
+  }
+
   // ---------- por cuadro ----------
   function level(levels, d, cur) {
     let lv = 0;
@@ -187,5 +219,5 @@ export function createLod({ THREE, scene, camera, renderer }) {
     }
     stats.total = items.length + cars.size; stats.low = low;
   }
-  return { swap, inst, simple, tiny, join, addCar, addAvatar, remove, mipmaps, update, stats, setDetail(v) { k = v; acc = 99; }, _items: items, _cars: cars };
+  return { swap, inst, simple, tiny, join, addCar, addAvatar, remove, mipmaps, update, addFar, cullFar, stats, setDetail(v) { k = v; acc = farAcc = 99; }, _items: items, _cars: cars };
 }

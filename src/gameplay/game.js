@@ -3309,7 +3309,7 @@ const DBG = (() => {
       '',
       `Objetos en escena: ${sc.objs.toLocaleString('es-AR')}  ·  luces ${sc.lights}`,
       `Mallas: ${sc.meshes.toLocaleString('es-AR')}  (${sc.merged} fusionadas)`,
-      `LOD: ${lod.stats.low} de ${lod.stats.total} grupos en versión liviana  ·  texturas con mipmaps: ${lod.stats.tex}`,
+      `LOD: ${lod.stats.low} de ${lod.stats.total} grupos en versión liviana  ·  ${lod.stats.hidden || 0} objetos sin dibujar (niebla o muy lejos)  ·  texturas con mipmaps: ${lod.stats.tex}`,
       `Instanciadas: ${sc.inst} grupos · ${sc.instN.toLocaleString('es-AR')} copias`,
       MERGE_INFO ? `Fusión: ${MERGE_INFO.before.toLocaleString('es-AR')} piezas → ${MERGE_INFO.after} mallas  (${MERGE_INFO.moving} animadas sueltas, ${MERGE_INFO.ms.toFixed(0)} ms)` : 'Fusión: desactivada',
       `Colisiones: ${col.col.toLocaleString('es-AR')} cajas  ·  veredas/canteros (auto): ${col.car.toLocaleString('es-AR')}`,
@@ -4043,7 +4043,7 @@ function loop(){
       HELI.light.intensity = (!heli.spawned || heli.broken) ? 0 : ctx.dayNight.state.nightFactor * 75;
     }
     for (const a of anims) a(t, dt);
-    shadowTick(dt); renderer.render(scene, camera);
+    lod.cullFar(dt); shadowTick(dt); renderer.render(scene, camera);
     drawMini();
     if (bigOpen) drawBig();
   } else if (GS === 'menu'){
@@ -4057,13 +4057,17 @@ function loop(){
       HELI.light.intensity = (!heli.spawned || heli.broken) ? 0 : ctx.dayNight.state.nightFactor * 75;
     }
     for (const a of anims) a(t, dt);
-    shadowTick(dt); renderer.render(scene, camera);
+    lod.cullFar(dt); shadowTick(dt); renderer.render(scene, camera);
   } else if (pauseDirty){   // pausa: el mundo queda quieto; se redibuja solo si cambia algo (opciones, tamaño de ventana)
-    renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); pauseDirty = false;
+    lod.cullFar(1); renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); pauseDirty = false;
   }
   touch?.update();
   DBG.frame();
   requestAnimationFrame(loop);
+}
+{ // el piso grande, los personajes y los vehículos no entran: se mueven o hacen de horizonte
+  const skip = new Set(); for (const r of [P.g, HELI.g, ctx.ground, ...cars.map(c => c.model.g)]) r?.traverse(o => skip.add(o));
+  lod.addFar(skip);
 }
 showMenu('menu');
 loop();
