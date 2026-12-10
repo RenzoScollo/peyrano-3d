@@ -81,6 +81,7 @@ const CENT_EAST_POLY =[[13, -234.5], [53, -234.5], [53, -152.5], [13, -152.5]]; 
 const AMFAC_INT_POLY = [[13, -234.5], [90, -234.5], [90, -152.5], [13, -152.5]];   // manzana completa de AMFAC / Peghi / Soc. Italiana (frentes e interior armados a mano)
 const ESC186_POLY = [[-89.6, -300], [-55.5, -300], [-55.5, -250.5], [-89.6, -250.5]];   // Escuela Primaria N° 186 + Escuela Taller N° 167 (sin cajas sueltas de Overture en el patio)
 const CORRIENTES_25MAYO_POLY = [[-486, 540], [-392, 540], [-392, 633], [-486, 633]];   // manzana completa Gran Av. 25 de Mayo / Corrientes / Buenos Aires / Av. 3 de Febrero (armada a mano)
+const POLIDEPORTIVO_POLY = [[-353, 378], [-231, 378], [-231, 504], [-353, 504]];   // Polideportivo Gral. San Martín (predio completo armado a mano)
 
 // rebajes de cordón: zonas [x0, z0, x1, z1] donde la vereda no frena al auto (entrada a la Shell)
 const CAR_OPEN = [[8.8, -624.5, 13.7, -586],
@@ -203,5 +204,6 @@ export {
   AMFAC_INT_POLY,
   ESC186_POLY,
   CORRIENTES_25MAYO_POLY,
+  POLIDEPORTIVO_POLY,
   CAR_OPEN
 };

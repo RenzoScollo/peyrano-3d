@@ -26,7 +26,7 @@ export function createPenales(env) {
   };
   const FIELDS = [
     mkField('Cancha del Club Rivadavia', 110.5, 108.5, 1, 0),
-    mkField('Cancha del Polideportivo', -290 + 32 * Math.cos(.26), 455 - 32 * Math.sin(.26), -Math.cos(.26), Math.sin(.26)),
+    mkField('Cancha del Polideportivo', -258, 460, -1, 0),
   ];
   const W = (f, s, y, d) => [f.gx + f.fx * d + f.rx * s, y + f.y0, f.gz + f.fz * d + f.rz * s];
   const CIRC_D = 17, CIRC_R = 3.2;
