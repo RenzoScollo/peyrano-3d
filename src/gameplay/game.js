@@ -617,12 +617,26 @@ function streamStatics(x, z, force = false, x2 = null, z2 = null){
 // ---- Relieve físico dinámico (Heightfield de 72 m) para autos, helicóptero, ragdoll, huellas del Monte y Arroyo del Medio ----
 // Mantiene parches mínimos no redundantes alrededor de los vehículos activos y el ragdoll: si varios autos están juntos
 // (playón de la Shell, grilla de largada) comparten el mismo parche. Todos ignoran PLANE (grupo 2) y usan el relieve real.
+// Piletas: el relieve baja hasta el fondo y los costados son rampas (~27°) que arrancan justo
+// en el borde de la vereda: los vehículos se caen al agua y el que todavía anda puede salir.
+const poolAt = (x, z) => { for (const p of swimPools || []) if (x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1) return p; return null; };
+for (const p of swimPools || []){
+  const E = .15, x0 = p.x0 - E, x1 = p.x1 + E, z0 = p.z0 - E, z1 = p.z1 + E, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, hx = (x1 - x0) / 2, hz = (z1 - z0) / 2, T = .25;
+  const add = (sx, sy, sz, x, y, z, ax, a) => { const b = new CANNON.Body({ mass: 0, material: matGround }); b.addShape(new CANNON.Box(new CANNON.Vec3(sx, sy, sz))); b.position.set(x, y, z); if (ax) b.quaternion.setFromAxisAngle(ax, a); b.kind = 'piso'; world.addBody(b); };
+  add(hx, T, hz, cx, p.floorY - T, cz);
+  const top = p.waterY + .15, H = top - p.floorY, A = Math.atan(.5), L = H / Math.sin(A) / 2 + .1, run = Math.cos(A) * L, drop = Math.sin(A) * L, ox = Math.sin(A) * T, oy = Math.cos(A) * T;
+  const X = new CANNON.Vec3(1, 0, 0), Z = new CANNON.Vec3(0, 0, 1);
+  for (const s of [-1, 1]){   // s = de qué lado está el borde; la cara de arriba de la caja va del borde al fondo
+    add(L, T, hz, cx + s * (hx - run + ox), top - drop - oy, cz, Z, s * A);
+    add(hx, T, L, cx, top - drop - oy, cz + s * (hz - run + ox), X, -s * A);
+  }
+}
 const HF_SIZE = 72, HF_ES = 1.5, HF_N = Math.round(HF_SIZE / HF_ES) + 1;
 const _wfwd = new CANNON.Vec3();
 const terrainPatches = [];   // [{ hf, x, z, used }]
 function createTerrainPatch(cx, cz){
   const x0 = cx - HF_SIZE / 2, zTop = cz + HF_SIZE / 2, data = [];
-  for (let i = 0; i < HF_N; i++){ const col = []; for (let j = 0; j < HF_N; j++){ const X = x0 + i * HF_ES, Z = zTop - j * HF_ES; const sy = nearTrail(X, Z) && !riverAt(X, Z) ? senderoY(X, Z) : -1; col.push(Math.max(carGroundY(X, Z, ROAD_Y), sy > -.03 ? ruralReliefY(X, Z) + sy : -99)); } data.push(col); }
+  for (let i = 0; i < HF_N; i++){ const col = []; for (let j = 0; j < HF_N; j++){ const X = x0 + i * HF_ES, Z = zTop - j * HF_ES; const pl = poolAt(X, Z); if (pl){ col.push(pl.floorY - .1); continue; } const sy = nearTrail(X, Z) && !riverAt(X, Z) ? senderoY(X, Z) : -1; col.push(Math.max(carGroundY(X, Z, ROAD_Y), sy > -.03 ? ruralReliefY(X, Z) + sy : -99)); } data.push(col); }
   // pendiente máxima ~38° para los autos: se rellena el pie de las barrancas altas (como una rampa) para que suban y bajen sin trabarse
   const D = HF_ES * .78, Dd = D * Math.SQRT2;
   for (let pass = 0; pass < 2; pass++){
@@ -658,7 +672,7 @@ function syncAllTerrainPatches(){
 }
 function riverCar(c, dt){
   const ch = c.chassis, s = c.state, x = ch.position.x, z = ch.position.z;
-  const rv = riverAt(x, z);
+  const pl = poolAt(x, z), rv = pl ? { water: pl.waterY } : riverAt(x, z);   // arroyo o pileta
   if (!rv){ c.wet = 0; return; }
   const sub = rv.water - ch.position.y;          // cuánto está el centro del auto debajo del agua
   c.wet = Math.max(0, Math.min(1, (sub + .7) / 1.1));
@@ -667,7 +681,7 @@ function riverCar(c, dt){
     ch.velocity.x *= k; ch.velocity.z *= k; if (ch.velocity.y > 0) ch.velocity.y *= Math.exp(-.8 * c.wet * dt);
   }
   // motor ahogado: en lo más hondo se apaga y no arranca más (sin humo); la Ranger respira por el snorkel
-  if (!s.broken && sub > (c.def.snorkel ? 1.15 : .05) && !(ADMIN.on && ADMIN.inf)){
+  if (!s.broken && sub > (c.def.snorkel ? 1.15 : pl ? .3 : .05) && !(ADMIN.on && ADMIN.inf)){
     s.broken = true; s.drowned = true;
     if (c === cur && driving) audio.playClick?.(3, .09, 90);
   }
@@ -1288,7 +1302,7 @@ function afterStep(c, dt, me){
   if (me){
     // marcas de las gomas y chirrido cuando patinan o con el freno de mano
     const slide = vh.wheelInfos[2].skidInfo < .6 || vh.wheelInfos[3].skidInfo < .6;
-    const skidding = driving && (slide || (c.hand && Math.abs(speed) > 4)) && vh.wheelInfos[2].isInContact;
+    const skidding = driving && (slide || (c.hand && Math.abs(speed) > 4)) && vh.wheelInfos[2].isInContact && !c.wet;   // en el agua no quedan marcas
     c.skidLvl = skidding ? Math.min(1, (Math.abs(s.slip) * .16 + (c.hand ? .55 : .25)) * Math.min(1, Math.abs(speed) / 6)) : 0;
     if (skidding){
       const ang = Math.atan2(s.vx, s.vz), sp = Math.hypot(s.vx, s.vz);
@@ -1631,14 +1645,6 @@ if (!savedLook) applyLook(THREE, lam, P, { ...LOOK_DEFAULT, topCol: mp.playerCol
 mp.setLook?.(encodeLook(P.look));
 streamStatics(pos.x, pos.z, true, heli.x, heli.z);
 
-const poolAt = (x, z) => {
-  if (!swimPools) return null;
-  for (let i = 0; i < swimPools.length; i++){
-    const p = swimPools[i];
-    if (x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1) return p;
-  }
-  return null;
-};
 const underwaterFx = document.createElement('div');
 underwaterFx.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:5;display:none;background:radial-gradient(circle,rgba(32,162,226,.24),rgba(10,84,142,.52));';
 document.body.appendChild(underwaterFx);
@@ -3724,7 +3730,7 @@ function toFootNow(){
 }
 const calles = createCalles(ctx);
 // ¿entra algo de radio r en (x, z)? (paredes, árboles, postes, alambrados y lo hondo del arroyo)
-const deepAt = (x, z) => { const v = riverAt(x, z); return !!v && v.water - v.ground > .6; };
+const deepAt = (x, z) => { if (poolAt(x, z)) return true; const v = riverAt(x, z); return !!v && v.water - v.ground > .6; };
 function fitsAt(x, z, r){
   if (riverAt(x, z, r) || Math.max(Math.abs(x), Math.abs(z)) > 3200) return false;
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const b of hash.get(hk(Math.floor(x / CELL) + i, Math.floor(z / CELL) + j)) || []){

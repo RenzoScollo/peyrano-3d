@@ -1079,6 +1079,7 @@ civic(-33.540797, -60.806948, { w: 18, d: 12, h: 3.8, wall: '#fff3d6', trim: '#f
     const archGeo = new THREE.ExtrudeGeometry(sh, { depth: .42, bevelEnabled: false });
     archGeo.translate(0, 0, -.21);
     const archMesh = new THREE.Mesh(archGeo, lam({ color: CREAM }));
+    archMesh.userData.noCol = true;   // sus choques son los muros de abajo: la caja automática tapaba el paso del arco
     archMesh.castShadow = archMesh.receiveShadow = true; pg.add(archMesh);
 
     for (const wx of [-3.65, 3.15]) {
@@ -1350,9 +1351,8 @@ diffuseColor.rgb = mix(vec3(.14, .64, .88), vec3(.52, .88, .98), caus * .55);`);
         const wm = new THREE.Mesh(new THREE.PlaneGeometry(pw - .12, pd - .12).rotateX(-Math.PI / 2), poolWaterMat);
         wm.position.set(pcx, waterY, pcz); wm.renderOrder = -2; wm.userData.noRelief = true; wm.userData.noMerge = true; poolGrp.add(wm);
 
-        // 5) Registrar pileta nadable (sin addCol para que el jugador se tire; addCarCol solo para autos)
+        // 5) Registrar pileta nadable (sin choques: la gente se tira y los vehículos se caen adentro, ver "Piletas" en game.js)
         swimPools.push({ x0: ax + .15, z0: az + .15, x1: bx2 - .15, z1: bz - .15, waterY: poolBaseY + waterY, floorY: poolBaseY + floorY });
-        addCarCol(ax, az, bx2, bz);
         mapRects.push([ax, az, bx2, bz, lanes ? '#2c94ca' : '#65c4ea']);
       };
 

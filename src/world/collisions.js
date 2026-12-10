@@ -63,7 +63,7 @@ export function buildMissingCollisions(ctx) {
   let addedAABB = 0, addedOBB = 0;
 
   scene.traverse(obj => {
-    if (!obj.isMesh || obj.isInstancedMesh || obj === ground || !obj.visible) return;
+    if (!obj.isMesh || obj.isInstancedMesh || obj === ground || !obj.visible || obj.userData.noCol) return;
     const geo = obj.geometry;
     if (!geo) return;
     const gtype = geo.type || '';
