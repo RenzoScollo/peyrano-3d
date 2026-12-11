@@ -3,11 +3,12 @@
 // (sus huellas apuntan para el otro lado: parece que se fue para donde vino) y un sombrero de paja aludo. Pita un charuto.
 // Anda de noche sin hacer ruido, imita a los pájaros y silba: si lo escuchás cerca es porque está lejos, y si lo escuchás lejos es porque está cerca.
 // Cómo pasa (muy de vez en cuando, de noche, a pie y bien adentro del Monte; nunca en la hora de La Llorona):
-//  1) Silba: se te va acercando por atrás sin que lo veas. Los silbidos se oyen cada vez más bajitos, con eco y apagados... porque está
-//     cada vez más cerca. A veces imita un pájaro que de noche no tendría que cantar. Va dejando huellas al revés.
+//  1) Silba: se te va acercando por atrás. Los silbidos se oyen cada vez más bajitos, con eco y apagados... porque está cada vez más cerca.
+//     A veces imita un pájaro que de noche no tendría que cantar. Va dejando huellas al revés. Dos veces lo ves pasar corriendo entre
+//     los arbustos, adelante tuyo, y se vuelve a perder.
 //  2) Aparece: agachado atrás tuyo, con los ojitos brillando bajo el sombrero y la brasa del charuto. Se ríe bajito.
-//  3) Si lo mirás (o si tardás mucho en darte vuelta), desaparece, te silba en la oreja (ya está lejos) y te hace perder: aparecés en otro
-//     lado del Monte. Si te alejás corriendo cuando aparece, te deja tranquilo.
+//  3) Si lo mirás (o si tardás mucho en darte vuelta): screamer con su cara y un chiflido ensordecedor, y te hace perder: cuando se va la
+//     cara estás en otro lado del Monte. Si te alejás corriendo cuando aparece, te deja tranquilo.
 // En una sala es el mismo para todos (monte_net.js): todos lo ven, ven sus huellas y lo escuchan, cada uno desde donde está (y al revés).
 import { semilla } from './monte_net.js';
 import { horaLlorona } from './llorona.js';
@@ -85,23 +86,36 @@ export function createPomberito({ THREE, scene, net, enMonte, hondo, libre, grou
     h.m.position.set(x + px, groundY(x + px, z + pz) + .03, z + pz); h.m.rotation.y = rumbo; h.t = 75; h.m.visible = true;
   };
 
-  // ---------- pantalla negra cuando te hace perder ----------
-  let negro = null;
-  const fundido = () => {
-    if (!negro){ negro = document.createElement('div'); negro.style.cssText = 'position:fixed;inset:0;z-index:46;background:#000;opacity:0;pointer-events:none;transition:opacity .8s'; document.body.appendChild(negro); }
-    negro.style.transition = 'opacity .8s'; negro.style.opacity = '1';
-    setTimeout(() => { negro.style.transition = 'opacity 2.6s'; negro.style.opacity = '0'; }, 1700);
+  // ---------- screamer cuando te hace perder ----------
+  const IMG = new URL('../../assets/pomberito.webp', import.meta.url).href;
+  let pant = null, cara = null, gritoT = 0;
+  const DUR = 1.9;
+  const preparar = () => {   // la foto se baja recién cuando puede hacer falta
+    if (pant) return;
+    pant = document.createElement('div'); pant.style.cssText = 'position:fixed;inset:0;z-index:47;background:#000;overflow:hidden;display:none;pointer-events:none';
+    cara = document.createElement('div'); cara.style.cssText = `position:absolute;inset:-4%;background:#000 url("${IMG}") 55% 42%/cover no-repeat;transform-origin:56% 46%`;
+    pant.appendChild(cara); document.body.appendChild(pant);
+    const im = new Image(); im.src = IMG; preparar.im = im;
+  };
+  const screamer = () => { preparar(); gritoT = DUR; pant.style.opacity = '1'; pant.style.display = 'block'; animarGrito(1e-3); };
+  const animarGrito = dt => {   // se te viene encima temblando; al final se apaga y ya estás en otro lado
+    if (gritoT <= 0) return;
+    gritoT -= dt;
+    if (gritoT <= 0){ pant.style.display = 'none'; return; }
+    const q = 1 - gritoT / DUR, z = 1 + .6 * (1 - Math.pow(1 - Math.min(1, q * 3), 3)) + .2 * q, tb = 1.8 * (1 - q * .5);
+    cara.style.transform = `translate(${R(-tb, tb).toFixed(2)}%,${R(-tb, tb).toFixed(2)}%) scale(${z.toFixed(3)}) rotate(${R(-1.5, 1.5).toFixed(2)}deg)`;
+    pant.style.opacity = q > .72 ? ((1 - q) / .28).toFixed(2) : '1';
   };
 
   // ---------- estado compartido ----------
   // fase 0: no está · 1: silba y se acerca sin que lo veas · 2: aparece atrás de vic
-  const S = { on: false, fase: 0, x: 0, z: 0, ry: 0, vic: '' };
-  let cool = R(150, 270), chkT = 20, fT = 0, silT = 0, aveT = 0, aveN = 0, risT = 0, sendT = 0, rxT = 0, visto = false, mirado = 0, avisado = false;
+  const S = { on: false, fase: 0, x: 0, z: 0, ry: 0, vic: '', corre: 0 };   // corre: lo ves pasar corriendo entre los arbustos
+  let corT = 0, corDir = 0, vistN = 0, cool = R(150, 270), chkT = 20, fT = 0, silT = 0, aveT = 0, aveN = 0, risT = 0, sendT = 0, rxT = 0, visto = false, mirado = 0, avisado = false;
   let vx = 0, vz = 0, vry = 0, vis = 0, t = 0, nuevo = true;
   const f2 = v => Math.round(v * 100) / 100;
-  const emitir = () => { sendT = .25; net.send('pbe', { o: S.on ? 1 : 0, f: S.fase, x: f2(S.x), z: f2(S.z), r: f2(S.ry), v: S.vic }); };
+  const emitir = () => { sendT = .25; net.send('pbe', { o: S.on ? 1 : 0, f: S.fase, x: f2(S.x), z: f2(S.z), r: f2(S.ry), v: S.vic, c: S.corre }); };
   const sonar = (e, a) => { const o = { e, x: f2(S.x), z: f2(S.z), s: semilla(), ...(a ? { a } : {}) }; net.send('pb', o); onSonido('pb', o); };
-  const fin = c => { S.on = false; S.fase = 0; S.vic = ''; cool = c; emitir(); };
+  const fin = c => { S.on = false; S.fase = 0; S.vic = ''; S.corre = 0; cool = c; emitir(); };
   const apto = q => q.foot && enMonte(q.x, q.z) && hondo(q.x, q.z) > 14 && q.y - groundY(q.x, q.z) < 6;
   const lugar = (q, d0, d1, minH) => {
     for (let k = 0; k < 40; k++){ const a = R(0, Math.PI * 2), d = R(d0, d1), x = q.x + Math.sin(a) * d, z = q.z + Math.cos(a) * d; if (enMonte(x, z) && hondo(x, z) > minH && libre(x, z)) return [x, z]; }
@@ -112,12 +126,12 @@ export function createPomberito({ THREE, scene, net, enMonte, hondo, libre, grou
     fin(R(300, 540)); net.send('pbt', o); aplicarTrampa(o);
   }
   function aplicarTrampa(o){
-    S.on = false; S.fase = 0;
+    S.on = false; S.fase = 0; S.corre = 0;
     const yo = o.v === net.myId();
     onSonido('pb', { e: 'trampa', x: +o.px || 0, z: +o.pz || 0, s: o.s | 0, yo });
     if (!yo) return;
-    fundido();
-    setTimeout(() => onPerder(o.x != null ? +o.x : null, o.z != null ? +o.z : null, +o.r || 0), 1000);
+    screamer();
+    setTimeout(() => onPerder(o.x != null ? +o.x : null, o.z != null ? +o.z : null, +o.r || 0), 900);   // te mueve mientras tenés la cara encima
   }
   // ---- cerebro: solo en la compu del director ----
   function cerebro(dt, P, nf, hora, lloOn){
@@ -128,13 +142,25 @@ export function createPomberito({ THREE, scene, net, enMonte, hondo, libre, grou
       const E = P.filter(apto); if (!E.length || Math.random() > .3) return;
       const q = pick(E), p = lugar(q, 50, 65, 6); if (!p) return;
       Object.assign(S, { on: true, fase: 1, x: p[0], z: p[1], ry: Math.atan2(q.x - p[0], q.z - p[1]), vic: q.id });
-      fT = 0; silT = 1.5; aveN = Math.random() < .7 ? 1 : 2; aveT = R(7, 14); visto = false; emitir(); return;
+      fT = 0; silT = 1.5; aveN = Math.random() < .7 ? 1 : 2; aveT = R(7, 14); visto = false; vistN = 0; S.corre = 0; emitir(); return;
     }
     const q = P.find(p => p.id === S.vic);
     if (!q || !noche || !q.foot || !enMonte(q.x, q.z)){ fin(R(200, 360)); return; }   // se subió a algo, salió del Monte o se hizo de día
     fT += dt;
     const dq = Math.hypot(q.x - S.x, q.z - S.z);
-    if (S.fase === 1){
+    if (S.fase === 1 && S.corre){   // pasa corriendo de costado, adelante de vos, y se vuelve a esconder
+      const nx = S.x + Math.sin(corDir) * 7.5 * dt, nz = S.z + Math.cos(corDir) * 7.5 * dt;
+      if (enMonte(nx, nz)){ S.x = nx; S.z = nz; } S.ry = corDir;
+      if ((corT -= dt) <= 0){ S.corre = 0; emitir(); }
+    } else if (S.fase === 1 && vistN < 2 && fT > (vistN ? 17 : 8)){
+      vistN++;
+      for (let k = 0; k < 30; k++){
+        const a = q.fw + R(-.6, .6), d = R(13, 20), px = q.x + Math.sin(a) * d, pz = q.z + Math.cos(a) * d, dir = a + (Math.random() < .5 ? 1 : -1) * Math.PI / 2;
+        const sx = px - Math.sin(dir) * 5.2, sz = pz - Math.cos(dir) * 5.2, ex = px + Math.sin(dir) * 5.2, ez = pz + Math.cos(dir) * 5.2;
+        if (!enMonte(sx, sz) || !enMonte(ex, ez) || !libre(px, pz)) continue;
+        S.x = sx; S.z = sz; S.ry = corDir = dir; S.corre = 1; corT = 1.4; emitir(); sonar('mata'); break;
+      }
+    } else if (S.fase === 1){
       const bx = q.x - Math.sin(q.fw) * 4.5, bz = q.z - Math.cos(q.fw) * 4.5, dx = bx - S.x, dz = bz - S.z, d = Math.hypot(dx, dz);
       const v = Math.max(1.4, Math.min(7, d / Math.max(3, 30 - fT))), a = Math.atan2(dx, dz) + (d > 8 ? .5 * Math.sin(fT * .7) : 0), paso = Math.min(d, v * dt);
       const nx = S.x + Math.sin(a) * paso, nz = S.z + Math.cos(a) * paso;
@@ -142,7 +168,7 @@ export function createPomberito({ THREE, scene, net, enMonte, hondo, libre, grou
       if ((silT -= dt) <= 0){ silT = R(3.5, 6.5); sonar('silbo'); }
       if (aveN > 0 && (aveT -= dt) <= 0){ aveN--; aveT = R(9, 15); sonar('ave', pick(['benteveo', 'zorzal', 'torcaza', 'hornero'])); }
       if (dq > 90) fin(R(120, 240));
-      else if ((d < 1.5 && fT > 12) || fT > 45){ S.fase = 2; fT = 0; risT = .6; visto = false; S.ry = Math.atan2(q.x - S.x, q.z - S.z); emitir(); }
+      else if ((d < 1.5 && fT > 22) || fT > 48){ S.fase = 2; fT = 0; risT = .6; visto = false; S.ry = Math.atan2(q.x - S.x, q.z - S.z); emitir(); }
     } else {
       S.ry = Math.atan2(q.x - S.x, q.z - S.z);
       if ((risT -= dt) <= 0){ risT = R(2.4, 3.8); sonar('risa'); }
@@ -156,7 +182,7 @@ export function createPomberito({ THREE, scene, net, enMonte, hondo, libre, grou
     if (!net.acepta(id)) return;
     rxT = 0;
     if (e.o && !S.on) nuevo = true;
-    Object.assign(S, { on: !!e.o, fase: e.fase ?? (e.f | 0), x: +e.x || 0, z: +e.z || 0, ry: +e.r || 0, vic: String(e.v || '') });
+    Object.assign(S, { on: !!e.o, fase: e.f | 0, x: +e.x || 0, z: +e.z || 0, ry: +e.r || 0, vic: String(e.v || ''), corre: e.c ? 1 : 0 });
     if (S.fase === 2 && fT === 0) fT = .01;
   });
   net.on('pb', (e, id) => { if (net.acepta(id)) onSonido('pb', e); });
@@ -167,22 +193,24 @@ export function createPomberito({ THREE, scene, net, enMonte, hondo, libre, grou
   // ---------- por cuadro (en todas las compus) ----------
   // me: { x, z } · cam: posición de la cámara · yaw: para dónde mira la cámara · nf: cuán de noche · hora · lloOn: está La Llorona
   function update(dt, me, cam, yaw, nf, hora, lloOn){
-    t += dt;
+    t += dt; animarGrito(dt);
+    if (S.on) preparar();
     for (const h of huellas) if (h.t > 0){ h.t -= dt; h.m.material.opacity = Math.min(1, h.t / 20) * .85; if (h.t <= 0) h.m.visible = false; }
     if (net.director()) cerebro(dt, net.players(), nf, hora, lloOn);
     else if (S.on && (rxT += dt) > 3){ S.on = false; S.fase = 0; }
-    if (!S.on){ hx = null; mirado = 0; avisado = false; vis = Math.max(0, vis - dt * 4); if (vis <= 0){ g.visible = false; return; } }
-    if (S.on && nuevo){ nuevo = false; vx = S.x; vz = S.z; vry = S.ry; }
+    if (!S.on){ hx = null; mirado = 0; avisado = false; vis = Math.max(0, vis - dt * 6); if (vis <= 0){ g.visible = false; return; } }
+    if (S.on && (nuevo || Math.hypot(S.x - vx, S.z - vz) > 6)){ nuevo = false; vx = S.x; vz = S.z; vry = S.ry; hx = null; }   // apareció o saltó a otro lado sin que lo vean
     if (S.on){
-      const q = 1 - Math.exp(-6 * dt); vx += (S.x - vx) * q; vz += (S.z - vz) * q;
+      if (S.corre && !net.director()){ const nx = S.x + Math.sin(S.ry) * 7.5 * dt, nz = S.z + Math.cos(S.ry) * 7.5 * dt; if (enMonte(nx, nz)){ S.x = nx; S.z = nz; } }   // la corrida es derecha y pareja: cada uno la sigue solo
+      const q = S.corre ? 1 - Math.exp(-25 * dt) : 1 - Math.exp(-6 * dt); vx += (S.x - vx) * q; vz += (S.z - vz) * q;
       let a = S.ry - vry; a = Math.atan2(Math.sin(a), Math.cos(a)); vry += a * (1 - Math.exp(-7 * dt));
       // huellas: cada 0,65 m de camino, con los dedos para atrás
       if (hx === null){ hx = vx; hz = vz; }
       const dh = Math.hypot(vx - hx, vz - hz);
       if (dh > .65){ pisar(vx, vz, Math.atan2(vx - hx, vz - hz)); hx = vx; hz = vz; }
     }
-    const quiere = S.on && S.fase === 2 ? 1 : 0;
-    vis += (quiere - vis) * (1 - Math.exp(-(quiere ? 2.2 : 6) * dt));
+    const quiere = S.on && (S.fase === 2 || S.corre) ? 1 : 0;
+    vis += (quiere - vis) * (1 - Math.exp(-(quiere ? (S.corre ? 9 : 2.2) : 6) * dt));
     // si te marcó a vos y lo mirás, se da cuenta
     if (S.on && S.fase === 2 && S.vic === net.myId() && !avisado){
       const dx = vx - cam.x, dz = vz - cam.z, d = Math.hypot(dx, dz) || 1, look = -(dx * Math.sin(yaw) + dz * Math.cos(yaw)) / d;
@@ -193,9 +221,16 @@ export function createPomberito({ THREE, scene, net, enMonte, hondo, libre, grou
     if (!g.visible) return;
     g.position.set(vx, groundY(vx, vz), vz); g.rotation.y = vry;
     // agachado, hamacándose; los dedos se le mueven solos; la brasa del charuto respira
+    if (S.corre){   // corriendo agachado, a los saltitos, con los brazos largos para atrás
+      cuerpo.rotation.set(.32, 0, .06 * Math.sin(t * 22)); cuerpo.position.y = .03 + .08 * Math.abs(Math.sin(t * 11));
+      cabeza.rotation.set(-.25, 0, 0);
+      for (const b of brazos){ b.h.rotation.set(.45 + .75 * Math.sin(t * 11 + (b.s > 0 ? Math.PI : 0)), 0, b.s * .2); b.c.rotation.set(-.3, 0, 0); }
+    } else {
     cuerpo.rotation.set(.18 + .04 * Math.sin(t * 1.3), 0, .05 * Math.sin(t * .9)); cuerpo.position.y = -.04 + .02 * Math.sin(t * 2.1);
     cabeza.rotation.set(.1 + .05 * Math.sin(t * .7), .25 * Math.sin(t * .37), .22 + .05 * Math.sin(t * 1.1));
-    for (const b of brazos){ b.h.rotation.set(-.15 + .06 * Math.sin(t * 1.7 + b.s), 0, b.s * .14); b.c.rotation.set(-.25 + .08 * Math.sin(t * 1.3 + b.s * 2), 0, 0); b.dedos.forEach((d, k) => d.rotation.x = -.2 - .35 * Math.max(0, Math.sin(t * 6 + k * 1.3 + b.s))); }
+    for (const b of brazos){ b.h.rotation.set(-.15 + .06 * Math.sin(t * 1.7 + b.s), 0, b.s * .14); b.c.rotation.set(-.25 + .08 * Math.sin(t * 1.3 + b.s * 2), 0, 0); }
+    }
+    for (const b of brazos){ b.dedos.forEach((d, k) => d.rotation.x = -.2 - .35 * Math.max(0, Math.sin(t * 6 + k * 1.3 + b.s))); }
     const pita = .5 + .5 * Math.max(0, Math.sin(t * .8)); brasa.scale.setScalar(.01 + .007 * pita); brasaM.color.setRGB(1, .25 + .25 * pita, .05);
     const parpa = (t % 3.7) < .12 ? .1 : 1; for (const o of ojos) o.scale.y = .011 * parpa;
     for (const m of mats) m.opacity = m.userData.op * vis;

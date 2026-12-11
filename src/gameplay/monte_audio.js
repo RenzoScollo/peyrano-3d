@@ -281,6 +281,22 @@ export function createMonteAudio(ac, out, noiseBuf, brownBuf, fuerte = out){   /
     const v = voice(AZ(), vol, wet, 3), t = T(), f1 = filt('bandpass', 2600, 6), f2 = filt('bandpass', 340, 5); f1.connect(v); f2.connect(v);
     for (let k = 0, n = 4 + Math.floor(R(0, 3)); k < n; k++){ const f = R(300, 360) * (1 - k * .03), o = k * R(.12, .16); for (const fl of [f1, f2]) tone(fl, t + o, 'sawtooth', [[0, f * 1.1], [.08, f]], [[.01, .9], [.09, 0]], 20, 30); hiss(v, t + o, 'highpass', 3500, 1, [[.01, .25], [.06, 0]]); }
   };
+  const chiflido = () => {   // screamer: chiflido con los dedos en la boca, pegado a la oreja, saturado (sale por la salida del grito, no por la de ambiente)
+    const t = T(), g = ac.createGain(), sh = ac.createWaveShaper(), c = new Float32Array(513); for (let i = 0; i < 513; i++) c[i] = Math.tanh((i / 256 - 1) * 4);
+    sh.curve = c; g.gain.value = .75; sh.connect(g); g.connect(fuerte);
+    const am = [[.012, 1], [.25, .95], [1.25, .9], [1.7, 0]], fs = [[0, 2300], [.14, 3500], [.32, 3300], [1.1, 3450], [1.7, 2600]];
+    for (const [m, v] of [[1, 1], [1.006, .7], [2, .25]]) tone(sh, t, 'sine', fs.map(([o, f]) => [o, f * m]), am.map(([o, a]) => [o, a * v]), 55, 9);
+    hiss(sh, t, 'bandpass', 3400, 2, am.map(([o, a]) => [o, a * .9]));                     // el aire del chiflido
+    tone(g, t, 'sine', [[0, 110], [.45, 32]], [[.006, 1], [.6, 0]]); hiss(g, t, 'lowpass', 300, 1, [[.004, 1.1], [.3, 0]], brownBuf);   // golpe
+    later(3, () => { g.disconnect(); sh.disconnect(); });
+    for (let i = 0; i < 8; i++) later(1.6 + i * .7, () => latido(.5 - i * .05));
+  };
+  const mata = vol => {   // algo que pasa rápido entre los arbustos: hojas y ramitas
+    const v = voice(AZ(), vol, .7, 2.5), t = T();
+    hiss(v, t, 'bandpass', 1800, .7, [[.08, .8], [.9, .7], [1.4, 0]], noiseBuf, 2600);
+    for (let k = 0; k < 9; k++) hiss(v, t + R(0, 1.3), 'bandpass', R(1500, 4500), 2, [[.002, R(.3, .8)], [.03, 0]]);
+    for (let k = 0; k < 5; k++) pisada(AZ(), vol * .8);
+  };
   const alReves = d => { const q = sstep(6, 55, d); return { vk: .1 + .9 * q, wet: 3.4 - 3 * q, az: d < 14 ? R(0, PI2) : null }; };   // cerca → bajito y con eco · lejos → fuerte y seco
 
   // avisos de afuera: monte_fx.js (figura, ruidos), llorona.js (grito) y pomberito.js
@@ -303,11 +319,12 @@ export function createMonteAudio(ac, out, noiseBuf, brownBuf, fuerte = out){   /
       if (CALLA.has(o.e) && d < 70){ calla = Math.max(calla, 4 + (+o.dl || 0) + R(1, 3)); later(+o.dl || 0, play); } else if (o.dl) later(+o.dl, play); else play();
     } else if (k === 'pb' && o){   // el Pomberito
       const d = Math.hypot(o.x - lx, o.z - lz), seed = rng(o.s | 0);
-      if (o.e === 'trampa' && o.yo){ con({ rnd: seed, vk: 1, az: yaw + Math.PI / 2 }, () => { silbo(.55, .05); later(1.4, () => risita(.3, .2)); }); calla = 14; return; }   // en la oreja: se fue lejos
+      if (o.e === 'trampa' && o.yo){ con({ rnd: seed, vk: 1, az: yaw + Math.PI / 2 }, () => { chiflido(); later(2.6, () => risita(.3, .2)); }); calla = 16; return; }   // en la oreja: se fue lejos
       if (d > 120) return;
       const r = alReves(d);
       if (o.e === 'silbo' || o.e === 'trampa') con({ rnd: seed, vk: r.vk, az: r.az ?? Math.atan2(o.x - lx, o.z - lz) }, () => silbo(.32, r.wet));
       else if (o.e === 'risa') con({ rnd: seed, vk: r.vk, az: r.az ?? Math.atan2(o.x - lx, o.z - lz) }, () => risita(.22, r.wet));
+      else if (o.e === 'mata') desde(o.x, o.z, 15, () => mata(.35), seed);   // lo ves pasar corriendo (este ruido no va al revés)
       else if (o.e === 'ave' && aves[o.a]) desde(o.x, o.z, 18, () => aves[o.a](), seed);   // imita pájaros... de noche
       if (d < 70) calla = Math.max(calla, 6);
     }

@@ -1,0 +1,18 @@
+// Registro de novedades: se ve en el panel Admin (º / F2) para saber si tenés la última versión.
+// Cada vez que se sube algo al juego, agregar una línea ARRIBA de todo (la versión es la cantidad de líneas).
+export const NOVEDADES = [
+  ['11/12', 'El Pomberito ahora tiene screamer con chiflido, y a veces lo ves pasar corriendo entre los arbustos. Registro de novedades en el panel Admin'],
+  ['10/12', 'Monte compartido: en una sala todos ven la misma Llorona, los mismos ojos y sombras, y escuchan los mismos ruidos. Llega el Pomberito'],
+  ['10/12', 'Club Rivadavia rehecho como en Street View: gimnasio de la esquina, ala azul, galpones sobre La Rioja, fondo sobre Mendoza y tapiales'],
+  ['10/12', 'Polideportivo: los vehículos se caen a la pileta y se puede pasar por el arco de la entrada'],
+  ['10/12', 'Autos y motos se pintan solo en Los Ruanos Custom (la C queda para el helicóptero)'],
+  ['10/12', 'Los Ruanos Custom: taller en la Shell para arreglar y pintar autos y motos, con grúa'],
+  ['10/12', 'Más fps en el Monte: no se dibuja lo que tapa la niebla'],
+  ['10/12', 'Tres motos para dos en el taller de Mario: Wave 110, R6 y Tornado off-road'],
+  ['10/12', 'Polideportivo: pileta para nadar y bucear, duchas, baños, kiosko y parrilleros'],
+  ['10/12', 'Creador de carreras en la Comuna, con código para compartirlas'],
+  ['10/12', 'Polideportivo Gral. San Martín rehecho por completo'],
+  ['10/12', 'Online para 12 jugadores, autos compartidos con asientos y armería cerrada'],
+  ['09/12', 'Mapa del juego con las calles en su color real y zoom táctil en el celu'],
+];
+export const VERSION = NOVEDADES.length;

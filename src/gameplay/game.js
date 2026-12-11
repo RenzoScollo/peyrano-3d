@@ -22,6 +22,7 @@ import { createMonteFx } from './monte_fx.js';
 import { createLlorona } from './llorona.js';
 import { createPomberito } from './pomberito.js';
 import { createMonteNet } from './monte_net.js';
+import { NOVEDADES, VERSION } from './novedades.js';
 import { createEmoteWheel } from './emotes.js';
 import { buildAvatar, applyLook, decodeLook, encodeLook, LOOK_DEFAULT } from './avatar.js';
 import { createCustomizer } from './customize.js';
@@ -2863,7 +2864,7 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
     ...(heli.spawned ? [['Helicóptero', heli.x + 4, heli.z + 4]] : []),
     ...mapLabels.map(([x, z, t]) => [t, x, z]),
   ];
-  el.innerHTML = `<div class="adBar"><b>🛠 MODO ADMIN</b> <small>(º / F2)</small><span class="adBtns"><button class="adMin" title="Minimizar">–</button><button class="adRst" title="Volver a su lugar">❐</button><button class="adX" title="Cerrar">✕</button></span></div>
+  el.innerHTML = `<div class="adBar"><b>🛠 MODO ADMIN</b> <small>(º / F2) · v${VERSION}</small><span class="adBtns"><button class="adMin" title="Minimizar">–</button><button class="adRst" title="Volver a su lugar">❐</button><button class="adX" title="Cerrar">✕</button></span></div>
     <div class="adBody">
     <label><input type="checkbox" id="adFly"> Volar <small>[V]</small></label><br>
     <label><input type="checkbox" id="adClip"> Noclip (atravesar todo) <small>[N]</small></label><br>
@@ -2890,6 +2891,8 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
     <button id="adFix" style="width:100%;margin-top:4px">🔧 Reparar vehículos</button>
     <button id="adClearVeh" style="width:100%;margin-top:4px;background:#7f2320;color:#fff;border:1px solid #c94642;border-radius:4px;cursor:pointer;padding:2px 6px">🗑 Borrar todos los vehículos</button>
     <div id="adPos" style="font:11px monospace;opacity:.85;margin-top:6px;white-space:pre"></div>
+    <details style="margin:6px 0"><summary style="cursor:pointer;color:#f2c21b;font-weight:700">📋 Novedades · versión ${VERSION} (${NOVEDADES[0][0]})</summary>
+      <div style="max-height:180px;overflow-y:auto;font-size:11.5px;line-height:1.35;margin-top:4px">${NOVEDADES.map(([d, t], i) => `<div style="margin-bottom:4px${i ? ';opacity:.8' : ''}"><b>v${VERSION - i}</b> <small style="opacity:.7">${d}</small> · ${t}</div>`).join('')}</div></details>
     <small style="opacity:.75">Volando: Espacio sube, C baja, Shift x3 · [B] Menú de vehículos.<br>Con el mapa grande (M) abierto, hacé click para teletransportarte.</small></div>`;
   document.body.appendChild(el);
   const $ = id => el.querySelector('#' + id);
