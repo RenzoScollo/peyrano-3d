@@ -20,6 +20,8 @@ import { ruralReliefY } from '../world/terrain.js';
 import { senderoY, nearTrail } from '../world/sendero.js';
 import { createMonteFx } from './monte_fx.js';
 import { createLlorona } from './llorona.js';
+import { createPomberito } from './pomberito.js';
+import { createMonteNet } from './monte_net.js';
 import { createEmoteWheel } from './emotes.js';
 import { buildAvatar, applyLook, decodeLook, encodeLook, LOOK_DEFAULT } from './avatar.js';
 import { createCustomizer } from './customize.js';
@@ -31,22 +33,43 @@ export function startGame(ctx) {
 
 const audio = createAudioEngine();
 const lod = createLod({ THREE, scene, camera, renderer });   // modelos livianos de lejos y mipmaps (core/lod.js)
-const monteFx = createMonteFx({ THREE, scene, MONTE_POLY: ctx.MONTE_POLY, inPoly: ctx.inPoly, distToPolyline: ctx.distToPolyline, maleza: ctx.monteMaleza, onEvent: k => audio.monteEvent(k) });
-// La Llorona (easter egg del Monte, de 3:33 a 5:00)
-const llorona = createLlorona({
-  THREE, scene, hondo: monteFx.hondo,
-  enMonte: (x, z) => ctx.inPoly(x, z, monteFx.RAY_POLY),
-  libre: (x, z) => {   // ni en el arroyo ni pegada a un tronco
+// El Monte compartido: en una sala todos ven y escuchan lo mismo (La Llorona, el Pomberito, los ojos, la figura y los ruidos)
+const monteNet = createMonteNet({
+  getMp: () => mp, enMonte: (x, z) => ctx.inPoly(x, z, monteFx.RAY_POLY),
+  getMe: () => ({ x: pos.x, y: pos.y, z: pos.z, foot: !driving && !flying && !riding && !rag.active, fw: yaw + Math.PI }),
+});
+const monteFx = createMonteFx({ THREE, scene, MONTE_POLY: ctx.MONTE_POLY, inPoly: ctx.inPoly, distToPolyline: ctx.distToPolyline, maleza: ctx.monteMaleza, net: monteNet, onEvent: (k, o) => audio.monteEvent(k, o) });
+monteNet.on('so', (o, id) => { if (monteNet.acepta(id)) audio.monteEvent('so', o); });   // ruidos de noche que eligió el director
+monteNet.on('sp', o => audio.monteEvent('so', o));                                         // los pasos que lo seguían a otro
+const monteLibre = (x, z) => {   // ni en el arroyo ni pegado a un tronco
     if (riverAt(x, z, 1)) return false;
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const b of hash.get(hk(Math.floor(x / CELL) + i, Math.floor(z / CELL) + j)) || []){
       if (b.obb ? Math.hypot(x - b.cx, z - b.cz) < Math.hypot(b.hx, b.hz) + .5 : x > b.x0 - .6 && x < b.x1 + .6 && z > b.z0 - .6 && z < b.z1 + .6) return false;
     }
     return true;
-  },
+};
+// La Llorona (easter egg del Monte, de 3:33 a 5:00)
+const llorona = createLlorona({
+  THREE, scene, net: monteNet, hondo: monteFx.hondo,
+  enMonte: (x, z) => ctx.inPoly(x, z, monteFx.RAY_POLY), libre: monteLibre,
   groundY: (x, z) => groundY(x, z),
+  onFar: (x, z) => audio.monteEvent('gritoLejos', { x, z }),
   onScream: (kx, kz) => {
     audio.monteEvent('grito'); navigator.vibrate?.([300, 60, 500]);
     camShake = 1.2; inv?.flashDamage(1.5); hurtPlayer(50, kx, kz);
+  },
+});
+// El Pomberito (duende del Monte, de noche): silba al revés, deja huellas al revés y te hace perder en el Monte
+const pomberito = createPomberito({
+  THREE, scene, net: monteNet, hondo: monteFx.hondo, libre: monteLibre,
+  enMonte: (x, z) => ctx.inPoly(x, z, monteFx.RAY_POLY),
+  groundY: (x, z) => groundY(x, z),
+  onSonido: (k, o) => audio.monteEvent(k, o),
+  onPerder: (x, z, r) => {   // aparecés en otro lado del Monte, mirando para cualquier lado
+    if (driving || flying || riding || rag.active) return;
+    if (x != null){ pos.set(x, groundY(x, z), z); vel.set(0, 0); vy = 0; }
+    yaw = r; facing = r + Math.PI; lastMouse = -10; camShake = .5;
+    mp.sendStateNow?.(); toast('El Pomberito te hizo perder en el Monte');
   },
 });
 
@@ -1498,6 +1521,7 @@ const mp = createMultiplayer({
   onRace: (e, id) => races?.onNet(e, id),
   onPen: (e, id) => pen?.onNet(e, id),
   onJuego: (e, id) => { juegos?.onNet(e, id); social?.onNet(e, id); },
+  onMonte: (e, id) => monteNet.recv(e, id),
   // los que juegan un minijuego y los que no, se atraviesan: nadie les arruina la partida a los demás
   isGhost: id => !!races?.isGhost(id) || otherGame(id),
   ghostLook: id => !!races?.ghostLook(id) || (!!gameTag() && otherGame(id)),
@@ -2220,7 +2244,7 @@ function update(dt){
     monte: {
       k: mfx.aud, water: mfx.water, gust: mfx.gust, nf: ctx.dayNight ? ctx.dayNight.state.nightFactor : 0, yaw,
       flying, driving: driving || !!riding, onFoot: !driving && !flying && !riding && !rag.active && onGround, speed: vel.length(),
-      llorona: llorona.state,
+      llorona: llorona.state, x: pos.x, z: pos.z,
       hamaca: ham ? { d: Math.hypot(ham[0] - pos.x, ham[1] - pos.z), az: Math.atan2(ham[0] - pos.x, ham[1] - pos.z) } : null,
     },
   });
@@ -4069,8 +4093,11 @@ function loop(){
     update(dt);
     if (ctx.dayNight) {
       ctx.dayNight.update(dt, pos.x, pos.z);
-      llorona.update(dt, pos, ctx.dayNight.state.hour, !driving && !flying && !riding && !rag.active);
+      monteNet.tick();
+      llorona.update(dt, pos, ctx.dayNight.state.hour);
       monteFx.state.llorona = llorona.state.on;
+      pomberito.update(dt, pos, camera.position, yaw, ctx.dayNight.state.nightFactor, ctx.dayNight.state.hour, llorona.state.on);
+      for (const o of audio.monteTomar()) monteNet.send('sp', o);
       monteFx.update(dt, camera.position, pos, yaw, ctx.dayNight.state.nightFactor, OPT.view);
       cullMonteChunks(dt);
       carHeadlight.intensity = (!car || car.broken) ? 0 : ctx.dayNight.state.nightFactor * 42;
@@ -4081,7 +4108,7 @@ function loop(){
     drawMini();
     if (bigOpen) drawBig();
   } else if (GS === 'menu'){
-    llorona.hide();
+    llorona.hide(); pomberito.hide();
     if (monteFx.state.k > 0){ monteFx.hide(); scene.fog.near = Math.min(250, OPT.view * .15); scene.fog.far = OPT.view; }
     cineFrame(dt);
     if (ctx.dayNight) {

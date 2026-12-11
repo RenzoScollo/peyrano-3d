@@ -64,7 +64,7 @@ export function createMultiplayer(env) {
   const {
     THREE, CANNON, lam, scene, world, matChassis, logoTex, CAR_DEFS,
     getLocalState, onRemoteTime, getLocalTime, onStatusChange, onChatLock,
-    onRemoteHit, onRemoteExplode, onRace, onPen, onJuego, isGhost, ghostLook, audio,
+    onRemoteHit, onRemoteExplode, onRace, onPen, onJuego, onMonte, isGhost, ghostLook, audio,
     getParked, parkedGhost,
     onPeerGone, onVeh, onRules, onAdmin, getRules, getVehExtra, gameTag, myVehicle, findVehicle, lod, motos,   // autos compartidos, reglas de la sala y LOD
     makeWeapon, onPunch, onRemoteRocket, onShot,   // arma en la mano de los demás, piñas, cohetes y tiros de los otros
@@ -778,6 +778,8 @@ export function createMultiplayer(env) {
           onPen?.(e, id);
         } else if (e.t === 'jg' || e.t === 'so') {
           onJuego?.(e, id);
+        } else if (e.t === 'mt') {
+          onMonte?.(e, id);   // el Monte compartido (monte_net.js)
         } else if (e.t === 'pch') {
           // piña: todos ven el brazo; si me la pegaron a mí, el juego me saca vida y me empuja
           p.punchT = 0;

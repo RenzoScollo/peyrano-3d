@@ -1,13 +1,14 @@
 // Easter egg: La Llorona. Entre las 3:33 y las 5:00, si andás a pie por el Monte de Eucaliptus, aparece cerca tuyo, de espaldas y llorando
 // con la cara entre las manos. El llanto viene de donde está ella (monte_audio.js). Si te acercás se calla, baja las manos y se da vuelta;
 // si seguís, se queda mirándote unos segundos y recién ahí screamer y 50 de vida menos (te salvás solo si salís corriendo). Después desaparece y al rato vuelve a llorar en otro lado.
+// En una sala es la misma para todos (monte_net.js): la ven todos en el mismo lugar y el grito se escucha de lejos.
 export const LLORONA_H0 = 3 + 33 / 60, LLORONA_H1 = 5;
 export const horaLlorona = h => h >= LLORONA_H0 && h < LLORONA_H1;
 const D_CALLA = 9, D_GRITO = 4.2, D_LEJOS = 48, D_ESCAPE = 26;
 // suspenso (segundos): quieta de espaldas → se da vuelta despacio → te mira fijo → grito. Desde que entrás a D_GRITO pasan al menos T_MIN
 const T_QUIETA = 1.3, T_GIRO = 3.9, T_GRITO = 5.2, T_MIN = 2.6;
 
-export function createLlorona({ THREE, scene, enMonte, hondo, libre, groundY, onScream }){
+export function createLlorona({ THREE, scene, net, enMonte, hondo, libre, groundY, onScream, onFar = () => {} }){
   const R = (a, b) => a + Math.random() * (b - a), sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
   // ---------- modelo (frente = +z) ----------
@@ -86,49 +87,85 @@ export function createLlorona({ THREE, scene, enMonte, hondo, libre, groundY, on
     pant.style.opacity = q > .8 ? ((1 - q) / .2).toFixed(2) : '1';
   };
 
-  // ---------- por cuadro ----------
-  const st = { on: false, d: 999, az: 0, cry: 0, sus: 0 };   // lo lee monte_audio.js
-  let t = 0, espera = 5, vis = 0, gira = 0, yendose = false, sus = 0, marcado = 0;
-  const lugar = pl => {   // cerca tuyo, adentro del Monte, sin pisar troncos ni el arroyo
+  // ---------- estado compartido: lo decide el director (monte_net.js) y lo copian todos ----------
+  // on · x, z: dónde está · ry: para dónde mira · gira: 0 de espaldas → 1 mirándote · cry: llora · sus: suspenso · vic: a quién marcó · yendo: se desvanece
+  const S = { on: false, x: 0, z: 0, ry: 0, gira: 0, cry: 1, sus: 0, vic: '', yendo: false };
+  const st = { on: false, d: 999, az: 0, cry: 0, sus: 0 };   // lo lee monte_audio.js (desde donde estás vos)
+  let t = 0, espera = 5, vis = 0, sus = 0, marcado = 0, yendoT = 0, sendT = 0, rxT = 0, ryV = 0, giraV = 0, nueva = true;
+  const lugar = pl => {   // cerca de alguien, adentro del Monte, sin pisar troncos ni el arroyo
     for (let k = 0; k < 60; k++){
       const a = R(0, Math.PI * 2), d = R(17, 26), x = pl.x + Math.sin(a) * d, z = pl.z + Math.cos(a) * d;
       if (enMonte(x, z) && (k > 40 || hondo(x, z) > 3) && libre(x, z)) return [x, z];
     }
     return null;
   };
-  const quitar = e => { st.on = false; st.cry = st.sus = 0; st.d = 999; sus = marcado = 0; g.visible = false; vis = gira = 0; yendose = false; espera = e; };
-  function hide(){ if (st.on) quitar(6); if (gritoT > 0){ gritoT = 0; pant.style.display = 'none'; } }
-  // aPie: caminando (no en vehículo, volando ni desmayado)
-  function update(dt, pl, hora, aPie){
-    t += dt; animarGrito(dt);
-    const activa = horaLlorona(hora) && aPie && enMonte(pl.x, pl.z) && (pl.y - groundY(pl.x, pl.z)) < 12;
-    if (!st.on){
-      if (!activa){ if (!horaLlorona(hora)) espera = Math.min(espera, 5); return; }
-      preparar();
+  const f2 = v => Math.round(v * 100) / 100;
+  const emitir = () => { sendT = .2; net.send('ll', { o: S.on ? 1 : 0, x: f2(S.x), z: f2(S.z), r: f2(S.ry), g: f2(S.gira), c: S.cry ? 1 : 0, s: f2(S.sus), v: S.vic, y: S.yendo ? 1 : 0 }); };
+  const fin = e => { S.on = false; S.vic = ''; S.yendo = false; S.cry = 1; S.sus = S.gira = 0; sus = marcado = yendoT = 0; espera = e; emitir(); };
+  // ---- cerebro: solo en la compu del director ----
+  const apto = q => q.foot && enMonte(q.x, q.z) && (q.y - groundY(q.x, q.z)) < 12;
+  function cerebro(dt, P, hora){
+    const hay = horaLlorona(hora), E = hay ? P.filter(apto) : [];
+    if (!S.on){
+      if (!E.length){ if (!hay) espera = Math.min(espera, 5); return; }
       if ((espera -= dt) > 0) return;
-      const p = lugar(pl); if (!p){ espera = 1; return; }
-      g.position.set(p[0], groundY(p[0], p[1]), p[1]); g.rotation.y = Math.atan2(p[0] - pl.x, p[1] - pl.z) + R(-.5, .5);
-      st.on = true; vis = gira = 0; yendose = false;
+      const q = E[Math.floor(Math.random() * E.length)], p = lugar(q); if (!p){ espera = 1; return; }
+      Object.assign(S, { on: true, x: p[0], z: p[1], ry: Math.atan2(p[0] - q.x, p[1] - q.z) + R(-.5, .5), gira: 0, cry: 1, sus: 0, vic: '', yendo: false });
+      sus = marcado = yendoT = 0; nueva = true; emitir(); return;
     }
-    const dx = pl.x - g.position.x, dz = pl.z - g.position.z, d = Math.hypot(dx, dz);
-    st.d = d; st.az = Math.atan2(-dx, -dz);
-    if (!activa || d > D_LEJOS) yendose = true;                     // amaneció, te fuiste del Monte o te alejaste mucho
-    vis += ((yendose ? 0 : 1) - vis) * (1 - Math.exp(-(yendose ? 3 : 1.1) * dt));
-    if (yendose){ st.cry = st.sus = 0; if (vis < .03){ quitar(6); return; } }
+    let pl = null, d = 1e9;   // le presta atención al más cercano (o al que ya marcó)
+    for (const q of E){ const dd = Math.hypot(q.x - S.x, q.z - S.z); if (S.vic ? q.id === S.vic : dd < d){ pl = q; d = dd; } }
+    if (!pl || d > D_LEJOS) S.yendo = true;                                       // amaneció, se fueron todos o se alejaron mucho
+    if (S.yendo){ S.cry = 0; S.sus = 0; if ((yendoT += dt) > 1.6){ fin(6); return; } }
     else {
-      if (marcado || d < D_GRITO) marcado += dt;                      // ya te vio: no hay vuelta atrás, salvo correr
+      if (marcado || d < D_GRITO){ if (!S.vic) S.vic = pl.id; marcado += dt; }   // ya te vio: no hay vuelta atrás, salvo correr
       const cerca = marcado > 0 || d < D_CALLA;
       sus = cerca ? Math.min(T_GRITO, sus + dt) : Math.max(0, sus - dt * 1.5);
-      st.cry = cerca || sus > T_QUIETA ? 0 : 1; st.sus = cerca ? sus / T_GRITO : 0; gira = sstep(T_QUIETA, T_GIRO, sus);
-      if (marcado && d > D_ESCAPE) yendose = true;
+      S.cry = cerca || sus > T_QUIETA ? 0 : 1; S.sus = cerca ? sus / T_GRITO : 0; S.gira = sstep(T_QUIETA, T_GIRO, sus);
+      if (marcado && d > D_ESCAPE) S.yendo = true;
       else if (marcado >= T_MIN && sus >= T_GRITO){
-        const n = d || 1; quitar(R(35, 55));
-        gritoT = DUR; pant.style.opacity = '1'; pant.style.display = 'block'; animarGrito(1e-3);
-        onScream(dx / n, dz / n); return;
+        const n = d || 1, o = { v: S.vic, kx: f2((pl.x - S.x) / n), kz: f2((pl.z - S.z) / n), x: f2(S.x), z: f2(S.z) };
+        fin(R(35, 55)); net.send('llg', o); grito(o); return;
       }
+      if (S.gira > 0){ let a = Math.atan2(pl.x - S.x, pl.z - S.z) - S.ry; a = Math.atan2(Math.sin(a), Math.cos(a)); S.ry += a * (1 - Math.exp(-3.2 * S.gira * dt)); }
     }
-    if (gira > 0){ let a = Math.atan2(dx, dz) - g.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); g.rotation.y += a * (1 - Math.exp(-3.2 * gira * dt)); }
-    const k = gira * gira * (3 - 2 * gira), sollozo = (1 - k) * Math.max(0, Math.sin(t * 7.5)) * Math.max(0, Math.sin(t * 1.3));
+    if ((sendT -= dt) <= 0) emitir();
+  }
+  // ---- lo que llega de la red ----
+  net.on('ll', (e, id) => {
+    if (!net.acepta(id)) return;
+    rxT = 0;
+    if (e.o && (!S.on || Math.hypot(e.x - S.x, e.z - S.z) > 3)) nueva = true;
+    Object.assign(S, { on: !!e.o, x: +e.x || 0, z: +e.z || 0, ry: +e.r || 0, gira: +e.g || 0, cry: e.c ? 1 : 0, sus: +e.s || 0, vic: String(e.v || ''), yendo: !!e.y });
+    if (!S.on){ sus = marcado = yendoT = 0; espera = Math.max(espera, 30); } else { marcado = S.vic ? Math.max(marcado, T_MIN) : 0; sus = S.sus * T_GRITO; }   // por si me toca ser director
+  });
+  net.on('llg', (e, id) => { if (net.acepta(id)) grito(e); });
+  // el grito: al marcado le sale el screamer y le saca vida; los demás lo escuchan desde donde están
+  function grito(o){
+    if (o.v === net.myId()){
+      preparar(); gritoT = DUR; pant.style.opacity = '1'; pant.style.display = 'block'; animarGrito(1e-3);
+      onScream(+o.kx || 0, +o.kz || 0);
+    } else onFar(+o.x || 0, +o.z || 0);
+  }
+  function hide(){ g.visible = false; vis = 0; st.on = false; st.cry = st.sus = 0; if (gritoT > 0){ gritoT = 0; pant.style.display = 'none'; } }
+
+  // ---------- por cuadro (en todas las compus) ----------
+  // me: { x, y, z } donde estás vos · hora del día
+  function update(dt, me, hora){
+    t += dt; animarGrito(dt);
+    if (net.director()) cerebro(dt, net.players(), hora);
+    else if (S.on && (rxT += dt) > 3){ S.on = false; S.vic = ''; S.yendo = false; espera = 6; }   // el director se fue sin avisar
+    if (S.on && horaLlorona(hora)) preparar();
+    const quiere = S.on && !S.yendo ? 1 : 0;
+    if (S.on && nueva){ nueva = false; vis = 0; ryV = S.ry; giraV = S.gira; g.position.set(S.x, groundY(S.x, S.z), S.z); }
+    vis += (quiere - vis) * (1 - Math.exp(-(quiere ? 1.1 : 3) * dt));
+    if (!S.on && vis < .03){ vis = 0; g.visible = false; st.on = false; st.cry = st.sus = 0; st.d = 999; return; }
+    const dx = me.x - S.x, dz = me.z - S.z, d = Math.hypot(dx, dz);
+    st.on = true; st.d = d; st.az = Math.atan2(-dx, -dz); st.cry = quiere ? S.cry : 0;
+    st.sus = quiere && (S.vic === net.myId() || (!S.vic && d < D_CALLA + 2)) ? S.sus : 0;   // el corazón te late a vos si te está por agarrar
+    let a = S.ry - ryV; a = Math.atan2(Math.sin(a), Math.cos(a)); ryV += a * (1 - Math.exp(-8 * dt)); giraV += (S.gira - giraV) * (1 - Math.exp(-6 * dt));
+    g.rotation.y = ryV;
+    const k = giraV * giraV * (3 - 2 * giraV), sollozo = (1 - k) * Math.max(0, Math.sin(t * 7.5)) * Math.max(0, Math.sin(t * 1.3));
     pose(k);
     cabeza.rotation.set(.5 * (1 - k) + .05 * sollozo, 0, .42 * k);   // gacha llorando → ladeada mirándote
     cuerpo.position.y = .05 + .035 * Math.sin(t * 1.1) + .015 * sollozo; cuerpo.rotation.set(.1 * (1 - k) + .03 * sollozo, 0, .03 * Math.sin(t * .8));
@@ -136,5 +173,5 @@ export function createLlorona({ THREE, scene, enMonte, hondo, libre, groundY, on
     g.visible = true;
   }
   pose(0);
-  return { update, hide, state: st, g, brazos, cabeza, pose };
+  return { update, hide, state: st, shared: S, g, brazos, cabeza, pose };
 }

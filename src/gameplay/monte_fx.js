@@ -5,11 +5,13 @@
 // · Bruma: verdosa de día, negra y cerrada de noche
 // · Ráfagas de viento (mueven la maleza y suenan a la vez en monte_audio.js)
 // · De noche: ojos que brillan entre los yuyos y, muy de vez en cuando, alguien parado a lo lejos
+// · Los ruidos de noche (cuáles, dónde y cuándo); monte_audio.js los hace sonar. En una sala todo esto es igual para todos (monte_net.js)
 import { RIVER } from '../world/arroyo.js';
 import { BOSQUE } from '../world/sendero.js';
 import { ruralReliefY } from '../world/terrain.js';
+import { rng, semilla } from './monte_net.js';
 
-export function createMonteFx({ THREE, scene, MONTE_POLY, inPoly, distToPolyline, maleza, onEvent = () => {} }){
+export function createMonteFx({ THREE, scene, MONTE_POLY, inPoly, distToPolyline, maleza, net = null, onEvent = () => {} }){
   const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   // el lado del campo es el borde del Monte; el lado del arroyo se corre hasta la barranca (telón) o hasta el medio del agua (bruma)
   const field = [...MONTE_POLY.slice(24), ...MONTE_POLY.slice(0, 9)], lip = [], mid = [];
@@ -107,7 +109,7 @@ export function createMonteFx({ THREE, scene, MONTE_POLY, inPoly, distToPolyline
   for (let k = 0; k < 3; k++){
     const g = new THREE.Group();
     for (const x of [-.085, .085]){ const m = new THREE.Mesh(eyeGeo, eyeMat); m.position.x = x; g.add(m); }
-    g.visible = false; scene.add(g); eyes.push({ g, t: 3 + k * 6, on: false, bl: 0 });
+    g.visible = false; scene.add(g); eyes.push({ g, t: 3 + k * 6, on: false, bl: 0, r: Math.random });
   }
   const fig = new THREE.Group();
   {
@@ -120,39 +122,75 @@ export function createMonteFx({ THREE, scene, MONTE_POLY, inPoly, distToPolyline
     for (const s of [-1, 1]) add(new THREE.CylinderGeometry(.045, .04, 1.15, 5), s * .28, 1.15, s * .09);
     fig.visible = false; scene.add(fig);
   }
+  // Lo decide el director (monte_net.js) y lo ven todos igual: dónde salen los ojos, cuándo parpadean (con semilla) y la figura.
   let figT = 45 + Math.random() * 50, figSeen = 0, figLife = 0;
-  const spotNear = (cam, yaw, d0, d1, spread) => {   // un lugar adentro del Monte, más o menos adelante
+  const spotNear = (q, d0, d1, spread) => {   // un lugar adentro del Monte, más o menos adelante de alguien
     for (let k = 0; k < 14; k++){
-      const a = yaw + Math.PI + (Math.random() - .5) * spread, d = d0 + Math.random() * (d1 - d0), x = cam.x + Math.sin(a) * d, z = cam.z + Math.cos(a) * d;
+      const a = q.fw + (Math.random() - .5) * spread, d = d0 + Math.random() * (d1 - d0), x = q.x + Math.sin(a) * d, z = q.z + Math.cos(a) * d;
       if (inPoly(x, z, RAY_POLY)) return [x, z];
     }
     return null;
   };
+  const metidos = (P, d = 8) => P.filter(q => q.y - ruralReliefY(q.x, q.z) < 15 && inPoly(q.x, q.z, FOG_POLY) && hondo(q.x, q.z) > d);
+  const pick = a => a[Math.floor(Math.random() * a.length)], r1 = v => Math.round(v * 10) / 10;
+  const ojosOn = (e, o) => { e.on = true; e.t = +o.l || 6; e.r = rng(o.s | 0); e.bl = 1 + e.r() * 2; e.g.position.set(+o.x, +o.y, +o.z); };
+  const figOn = o => { fig.position.set(+o.x, ruralReliefY(+o.x, +o.z), +o.z); fig.visible = true; figSeen = 0; figLife = +o.l || 14; };
+  const figOff = sonar => { if (!fig.visible) return; fig.visible = false; if (sonar) onEvent('seFue', { x: fig.position.x, z: fig.position.z }); };
+  if (net){
+    net.on('oj', (o, id) => { const e = eyes[o.i | 0]; if (e && net.acepta(id)) ojosOn(e, o); });
+    net.on('fg', (o, id) => { if (net.acepta(id)) figOn(o); });
+    net.on('fgx', () => figOff(true));
+  }
   function night(dt, cam, pl, yaw, active){
-    for (const e of eyes){
+    const P = net ? net.players() : [{ x: pl.x, y: pl.y, z: pl.z, fw: yaw + Math.PI }], dir = !net || net.director(), E = dir && active ? metidos(P) : [];
+    for (let i = 0; i < eyes.length; i++){
+      const e = eyes[i];
       e.t -= dt;
       if (!e.on){
         if (e.t > 0) continue;
         e.t = 5 + Math.random() * 12;
-        const p = active ? spotNear(cam, yaw, 13, 27, 2.2) : null;
-        if (p){ e.on = true; e.t = 4 + Math.random() * 6; e.bl = 1 + Math.random() * 2; e.g.position.set(p[0], ruralReliefY(p[0], p[1]) + .5 + Math.random() * 1.3, p[1]); }
+        if (!E.length) continue;
+        const p = spotNear(pick(E), 13, 27, 2.2);
+        if (p){ const o = { i, x: r1(p[0]), y: r1(ruralReliefY(p[0], p[1]) + .5 + Math.random() * 1.3), z: r1(p[1]), l: r1(4 + Math.random() * 6), s: semilla() }; net?.send('oj', o); ojosOn(e, o); }
         continue;
       }
-      e.bl -= dt; if (e.bl < -.14) e.bl = .8 + Math.random() * 3;   // parpadeo
-      e.g.visible = e.bl > 0; e.g.rotation.y = Math.atan2(cam.x - e.g.position.x, cam.z - e.g.position.z);
-      if (!active || e.t <= 0 || Math.hypot(pl.x - e.g.position.x, pl.z - e.g.position.z) < 9){ e.on = false; e.g.visible = false; e.t = 4 + Math.random() * 11; }
+      e.bl -= dt; if (e.bl < -.14) e.bl = .8 + e.r() * 3;   // parpadeo (misma semilla, mismo parpadeo en todas las compus)
+      e.g.visible = active && e.bl > 0; e.g.rotation.y = Math.atan2(cam.x - e.g.position.x, cam.z - e.g.position.z);
+      if (e.t <= 0 || P.some(q => Math.hypot(q.x - e.g.position.x, q.z - e.g.position.z) < 9)){ e.on = false; e.g.visible = false; e.t = 4 + Math.random() * 11; }
     }
     if (!fig.visible){
-      if (active && !st.llorona && (figT -= dt) <= 0){
-        const p = spotNear(cam, yaw, 15, 21, 1.1); figT = 8;
-        if (p){ fig.position.set(p[0], ruralReliefY(p[0], p[1]), p[1]); fig.visible = true; figSeen = 0; figLife = 14; figT = 75 + Math.random() * 110; }
+      if (E.length && !st.llorona && (figT -= dt) <= 0){
+        const p = spotNear(pick(E), 15, 21, 1.1); figT = 8;
+        if (p){ const o = { x: r1(p[0]), z: r1(p[1]), l: 14 }; net?.send('fg', o); figOn(o); figT = 75 + Math.random() * 110; }
       }
       return;
     }
     const dx = fig.position.x - cam.x, dz = fig.position.z - cam.z, d = Math.hypot(dx, dz) || 1, look = -(dx * Math.sin(yaw) + dz * Math.cos(yaw)) / d;
     fig.rotation.y = Math.atan2(-dx, -dz); figLife -= dt;
-    if (look > .965){ if (figSeen === 0) onEvent('visto'); figSeen += dt; }
-    if (!active || figLife <= 0 || figSeen > 1.5 || d < 10){ if (active && figSeen > 0) onEvent('seFue'); fig.visible = false; }
+    if (active && look > .965){ if (figSeen === 0) onEvent('visto'); figSeen += dt; }
+    if (figLife <= 0){ figOff(false); return; }
+    // la miraste fijo o alguien se le acercó: se va corriendo, y todos escuchan las ramas y los pasos
+    if (figSeen > 1.5 || P.some(q => Math.hypot(q.x - fig.position.x, q.z - fig.position.z) < 10)){ net?.send('fgx', {}); figOff(true); }
+  }
+
+  // ---------- ruidos de noche: los elige el director, con lugar y semilla, y suenan iguales para todos ----------
+  const TERROR = ['quiebre', 'quiebre', 'quiebre', 'pasos', 'pasos', 'pasos', 'crujido', 'crujido', 'lechuza', 'lechuza', 'aullido', 'silbido', 'susurro', 'respira', 'golpes'], TERROR_AGUA = [...TERROR, 'llanto', 'llanto'];
+  const CALLA = new Set(['pasos', 'silbido', 'susurro', 'respira', 'golpes', 'llanto']);   // antes de estos se callan los grillos
+  let terT = 12, dentro = 0, lastE = '';
+  function ruidos(dt, nf){
+    if (net && !net.director()){ dentro = 0; terT = Math.max(terT, 8); return; }
+    const E = nf < .7 ? [] : metidos(net ? net.players() : [], 0);
+    if (!E.length){ dentro = 0; terT = Math.max(terT, 8); return; }
+    dentro += dt;
+    if (st.llorona){ terT = Math.max(terT, 9); return; }   // con ella cerca no suena nada más
+    if ((terT -= dt) > 0) return;
+    terT = 13 + Math.random() * 14 - Math.min(1, dentro / 240) * (5 + Math.random() * 6);
+    const q = pick(E), agua = distToPolyline(q.x, q.z, mid) < 34;
+    let e = pick(agua ? TERROR_AGUA : TERROR); if (e === lastE) e = pick(TERROR); lastE = e;
+    const [d0, d1, sp] = e === 'susurro' || e === 'respira' ? [2.5, 4, 1.8] : e === 'pasos' ? [7, 11, 6.3] : [14, 40, 6.3];
+    const a = q.fw + (Math.random() - .5) * sp, d = d0 + Math.random() * (d1 - d0);
+    const o = { e, x: r1(q.x + Math.sin(a) * d), z: r1(q.z + Math.cos(a) * d), cx: r1(q.x), cz: r1(q.z), s: semilla(), dl: CALLA.has(e) ? r1(1.3 + Math.random() * 1.3) : 0 };
+    net?.send('so', o); onEvent('so', o);
   }
 
   // ---------- por cuadro ----------
@@ -205,7 +243,8 @@ export function createMonteFx({ THREE, scene, MONTE_POLY, inPoly, distToPolyline
       uni.uK.value = wallK; uni.uFog.value.copy(fog.color); uni.uLeaf.value.copy(leafDay).lerp(leafNight, nf); uni.uC.value = .62 - .2 * nf;
     }
     night(dt, cam, pl, yaw, nf > .75 && st.aud > .9);
+    ruidos(dt, nf);
     return st;
   }
-  return { update, hide, state: st, RAY_POLY, FOG_POLY, exitD, hondo };
+  return { update, hide, state: st, RAY_POLY, FOG_POLY, exitD, hondo, eyes, fig };
 }

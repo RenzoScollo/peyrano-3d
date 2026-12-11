@@ -5,8 +5,14 @@
 //   troncos que crujen, lechuza, aullidos lejanos, un silbido, susurros, respiración, golpes y, cerca del agua, un llanto.
 //   Antes de algo feo, los grillos se callan. Cuanto más tiempo pasás adentro, más seguido pasa.
 // Cada sonido puntual viene de un rumbo del mapa: según para dónde mirás, suena en un oído, en el otro o atrás.
+import { rng } from './monte_net.js';
+// Los ruidos de noche, el grito de La Llorona y el Pomberito vienen de un lugar del mapa (los decide el director, ver monte_net.js):
+// cada uno los escucha desde donde está, más fuerte cuanto más cerca, y con la misma semilla suenan igual para todos.
 export function createMonteAudio(ac, out, noiseBuf, brownBuf, fuerte = out){   // fuerte: salida del grito (no depende del volumen de ambiente)
-  const R = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)], SR = ac.sampleRate, PI2 = Math.PI * 2;
+  // C: con qué azar, desde qué rumbo (null = cualquiera) y con cuánto volumen suena lo que se está armando ahora
+  let C = { rnd: Math.random, vk: 1, az: null };
+  const con = (c, fn) => { const o = C; C = c; try { fn(); } finally { C = o; } };
+  const R = (a, b) => a + C.rnd() * (b - a), pick = a => a[Math.floor(C.rnd() * a.length)], SR = ac.sampleRate, PI2 = Math.PI * 2;
   const bus = ac.createGain(); bus.gain.value = 0; bus.connect(out);
   // eco de bosque (impulso generado: cola de ruido que se apaga)
   const rev = ac.createConvolver();
@@ -46,12 +52,12 @@ export function createMonteAudio(ac, out, noiseBuf, brownBuf, fuerte = out){   /
 
   // ---------- piezas para los sonidos puntuales ----------
   let yaw = 0, now = 0;
-  const queue = [], later = (d, fn) => queue.push([now + d, fn]);
+  const queue = [], later = (d, fn) => { const c = C; queue.push([now + d, () => con(c, fn)]); };
   const panOf = az => Math.sin(az) * Math.cos(yaw) - Math.cos(az) * Math.sin(yaw);
   const behind = az => Math.max(0, Math.sin(az) * Math.sin(yaw) + Math.cos(az) * Math.cos(yaw));   // 1 = justo atrás de la cámara
   const voice = (az, vol, wet, life) => {   // salida con lugar: paneo, más apagada si está atrás, y eco
     const g = ac.createGain(), p = panner(panOf(az) * .9), f = filt('lowpass', 15000 - 9500 * behind(az), .7), w = ac.createGain();
-    g.gain.value = vol; w.gain.value = wet * .35;
+    g.gain.value = vol * C.vk; w.gain.value = wet * .35;
     g.connect(f); f.connect(p); p.connect(bus); f.connect(w); w.connect(rev);
     later(life + 1, () => { g.disconnect(); f.disconnect(); p.disconnect(); w.disconnect(); });
     return g;
@@ -70,7 +76,7 @@ export function createMonteAudio(ac, out, noiseBuf, brownBuf, fuerte = out){   /
     if (f2){ fl.frequency.setValueAtTime(f, t); fl.frequency.linearRampToValueAtTime(f2, t + len); }
     env(g, t, amps); s.connect(fl); fl.connect(g); g.connect(dst); s.start(t, Math.random() * 1.8); s.stop(t + len + .05);
   };
-  const T = () => ac.currentTime + .03, AZ = () => R(0, PI2);
+  const T = () => ac.currentTime + .03, AZ = () => C.az ?? R(0, PI2);
 
   // ---------- pájaros ----------
   const aves = {
@@ -123,13 +129,14 @@ export function createMonteAudio(ac, out, noiseBuf, brownBuf, fuerte = out){   /
   const terror = {
     quiebre(){ quiebre(AZ(), R(.35, .6), Math.random() < .4 ? 2 : 1); },
     crujido(){ crujido(AZ(), R(.25, .4)); },
-    pasos(){   // alguien camina alrededor tuyo, apura y frena en seco
-      let az = AZ(), o = 0; const dir = pick([-1, 1]), n = 7 + Math.floor(R(0, 7)), corre = Math.random() < .35;
-      for (let k = 0; k < n; k++){ const q = k / n; later(o, () => { az += dir * .07; pisada(az, .12 + .3 * q); }); o += corre ? .3 - .08 * q : .62 - .12 * q; }
-      if (Math.random() < .55) later(o + .5, () => quiebre(az, .5));
+    pasos(o){   // alguien camina alrededor de uno, apura y frena en seco
+      const cx = o ? o.cx : 0, cz = o ? o.cz : 0, r = o ? Math.max(3, Math.hypot(o.x - cx, o.z - cz)) : 9; let a = o ? Math.atan2(o.x - cx, o.z - cz) : R(0, PI2), t = 0;
+      const dir = pick([-1, 1]), n = 7 + Math.floor(R(0, 7)), corre = C.rnd() < .35, paso = vol => { const x = cx + Math.sin(a) * r, z = cz + Math.cos(a) * r; desde(x, z, r, () => pisada(AZ(), vol)); };
+      for (let k = 0; k < n; k++){ const q = k / n; later(t, () => { a += dir * .07 / Math.max(.4, r / 9); o ? paso(.12 + .3 * q) : pisada(AZ(), .12 + .3 * q); }); t += corre ? .3 - .08 * q : .62 - .12 * q; }
+      if (C.rnd() < .55) later(t + .5, () => o ? (() => { const x = cx + Math.sin(a) * r, z = cz + Math.cos(a) * r; desde(x, z, r, () => quiebre(AZ(), .5)); })() : quiebre(AZ(), .5));
     },
     susurro(){
-      const v = voice(yaw + R(-.9, .9), .16, .5, 4), t = T(); let o = 0;
+      const v = voice(AZ(), .16, .5, 4), t = T(); let o = 0;
       for (let k = 0, n = 6 + Math.floor(R(0, 5)); k < n; k++){
         const l = R(.09, .24), f = pick([[700, 1150], [420, 2000], [320, 2350], [500, 900]]);
         hiss(v, t + o, 'bandpass', f[0], 6, [[l * .3, .9], [l, 0]], noiseBuf, f[0] * R(.85, 1.2)); hiss(v, t + o, 'bandpass', f[1], 9, [[l * .3, .9], [l, 0]], noiseBuf, f[1] * R(.85, 1.2));
@@ -137,7 +144,7 @@ export function createMonteAudio(ac, out, noiseBuf, brownBuf, fuerte = out){   /
         o += l + (Math.random() < .25 ? .22 : .03);
       }
     },
-    respira(){ const v = voice(yaw + R(-.5, .5), .22, .2, 7), t = T(); for (let k = 0; k < 3; k++){ hiss(v, t + k * 2, 'bandpass', 900, 1.4, [[.55, .35], [.8, 0]], noiseBuf, 1500); hiss(v, t + k * 2 + .95, 'bandpass', 800, 1.2, [[.2, .6], [.95, 0]], noiseBuf, 380); } },
+    respira(){ const v = voice(AZ(), .22, .2, 7), t = T(); for (let k = 0; k < 3; k++){ hiss(v, t + k * 2, 'bandpass', 900, 1.4, [[.55, .35], [.8, 0]], noiseBuf, 1500); hiss(v, t + k * 2 + .95, 'bandpass', 800, 1.2, [[.2, .6], [.95, 0]], noiseBuf, 380); } },
     lechuza(){
       const v = voice(AZ(), R(.14, .24), 1.5, 4), t = T();
       if (Math.random() < .55) for (const [o, l] of [[0, .28], [.55, .16], [.8, .7]]) tone(v, t + o, 'sine', [[0, 375], [l * .3, 410], [l, 360]], [[l * .2, .8], [l * .7, .6], [l, 0]], 5, 7);
@@ -157,7 +164,6 @@ export function createMonteAudio(ac, out, noiseBuf, brownBuf, fuerte = out){   /
     },
     golpes(){ const v = voice(AZ(), .5, 2, 4), t = T(); for (let k = 0; k < 3; k++){ hiss(v, t + k * .62, 'bandpass', 330, 4, [[.003, 1.6], [.09, 0]]); tone(v, t + k * .62, 'sine', [[0, 150], [.12, 80]], [[.004, .6], [.16, 0]]); } },   // tres golpes en un tronco
   };
-  const TERROR = ['quiebre', 'quiebre', 'quiebre', 'pasos', 'pasos', 'pasos', 'crujido', 'crujido', 'lechuza', 'lechuza', 'aullido', 'silbido', 'susurro', 'respira', 'golpes'], TERROR_AGUA = [...TERROR, 'llanto', 'llanto'];
   const CALLA = new Set(['pasos', 'silbido', 'susurro', 'respira', 'golpes', 'llanto']);   // antes de estos se callan los grillos
   const rana = () => { const v = voice(AZ(), R(.03, .07), .6, 1.5), t = T(), f = pick([210, 260, 1150, 1400]); for (let k = 0, n = 2 + Math.floor(R(0, 4)); k < n; k++) tone(v, t + k * .19, 'sawtooth', [[0, f], [.09, f * 1.25]], [[.015, .7], [.11, 0]], f * .3, 55); };
   const latido = vol => { const v = voice(yaw + Math.PI, vol, 0, 1), t = T(); for (const [o, a] of [[0, 1], [.23, .7]]) tone(v, t + o, 'sine', [[0, 68], [.13, 40]], [[.012, a], [.17, 0]]); };
@@ -211,16 +217,22 @@ export function createMonteAudio(ac, out, noiseBuf, brownBuf, fuerte = out){   /
     calla = 12; for (let i = 0; i < 9; i++) later(1.5 + i * .72, () => latido(.55 - i * .05));
   };
 
-  let aveT = 1, ramaT = 4, ranaT = 3, terT = 12, calla = 0, dentro = 0, last = '', plDist = 0, seguir = 0, segT = 25, moving = false, quieto = 0, hamT = 1;
+  let aveT = 1, ramaT = 4, ranaT = 3, calla = 0, plDist = 0, seguir = 0, segT = 25, moving = false, quieto = 0, hamT = 1, lx = 0, lz = 0;
+  const compartir = [];   // lo que sonó solo acá pero tienen que escuchar los demás (los pasos que te siguen): game.js lo manda a la sala
   const set = (g, v, tc = .4) => g.gain.setTargetAtTime(v, ac.currentTime, tc);
-  // st: { k (presencia 0-1), water, gust, nf, yaw, speed (a pie), onFoot, flying, driving, hamaca: { d, az } }
+  // hace sonar fn como si viniera del punto (x, z); r0: a qué distancia lo pensó el director (a esa distancia suena "normal")
+  const desde = (x, z, r0, fn, rnd = C.rnd) => {
+    const d = Math.hypot(x - lx, z - lz); if (d > 110) return false;
+    con({ rnd, vk: Math.min(1.4, (r0 + 4) / (d + 4)) * (1 - Math.max(0, d - 70) / 40), az: Math.atan2(x - lx, z - lz) }, fn); return true;
+  };
+  // st: { k (presencia 0-1), water, gust, nf, yaw, x, z (dónde estás), speed (a pie), onFoot, flying, driving, hamaca: { d, az } }
   function update(dt, st){
-    now += dt; yaw = st.yaw || 0;
+    now += dt; yaw = st.yaw || 0; lx = st.x || 0; lz = st.z || 0;
     for (let i = queue.length - 1; i >= 0; i--) if (queue[i][0] <= now) queue.splice(i, 1)[0][1]();
     const k = st.flying ? 0 : st.k, nf = st.nf, day = 1 - nf, G = st.gust;
     set(bus, k * (st.driving ? .5 : 1), .3);
     const hayLlorona = llorona(dt, k < .01 ? null : st.llorona);
-    if (k < .01){ dentro = 0; return; }
+    if (k < .01) return;
     calla = Math.max(0, calla - dt);
     const t = ac.currentTime, gr = calla > 0 ? .02 : 1, hj = (.012 + .085 * G * G) * (1 - .45 * nf);
     hojaF[0].frequency.setTargetAtTime(2500 + G * 1900, t, .5); hojaF[1].frequency.setTargetAtTime(3300 + G * 2000, t, .5);
@@ -236,40 +248,70 @@ export function createMonteAudio(ac, out, noiseBuf, brownBuf, fuerte = out){   /
     if (st.water > .15 && nf > .4 && calla <= 0 && (ranaT -= dt) <= 0){ ranaT = R(.6, 3.5); rana(); }
     if (st.hamaca && st.hamaca.d < 26 && (hamT -= dt) <= 0){ hamT = 3.88; crujido(st.hamaca.az, .05 * (1 - st.hamaca.d / 26) * (1 + nf)); }   // soga de la hamaca
 
-    if (nf < .7 || k < .6){ dentro = 0; terT = Math.max(terT, 8); seguir = 0; return; }
-    dentro += dt;
-    if (hayLlorona){ terT = Math.max(terT, 9); seguir = 0; return; }   // con ella cerca no suena nada más
-    if ((terT -= dt) <= 0){
-      terT = R(13, 27) - Math.min(1, dentro / 240) * R(5, 11);
-      let e = pick(st.water > .3 ? TERROR_AGUA : TERROR); if (e === last) e = pick(TERROR); last = e;
-      if (CALLA.has(e)){ calla = R(5, 9); later(R(1.3, 2.6), terror[e]); } else terror[e]();
-    }
-    // los pasos que te siguen: pisan justo después que vos y, cuando frenás, dan uno o dos de más
+    // (los ruidos de noche los elige monte_fx.js y llegan por event('so'))
+    if (nf < .7 || k < .6 || hayLlorona){ seguir = 0; return; }
+    // los pasos que te siguen: pisan justo después que vos y, cuando frenás, dan uno o dos de más (y los demás también los oyen)
     if (!st.onFoot){ seguir = 0; moving = false; return; }
+    const tuya = (az, vol, d = 1.6) => { pisada(az, vol); compartir.push({ e: 'pisada', x: +(lx + Math.sin(az) * d).toFixed(1), z: +(lz + Math.cos(az) * d).toFixed(1) }); };
     if (seguir > 0) seguir -= dt; else if ((segT -= dt) <= 0){ segT = R(35, 80); seguir = R(14, 26); }
     if (st.speed > .8){
       quieto = 0; moving = true; plDist += st.speed * dt;
-      if (plDist > (st.speed > 6 ? 2.8 : 1.9)){ plDist = 0; if (seguir > 0) later(.21, () => pisada(yaw + R(-.35, .35), .2)); }
+      if (plDist > (st.speed > 6 ? 2.8 : 1.9)){ plDist = 0; if (seguir > 0) later(.21, () => tuya(yaw + R(-.35, .35), .2)); }
     } else if (moving && (quieto += dt) > .12){
       moving = false; plDist = 0;
       if (seguir > 0){
         seguir = 0; calla = Math.max(calla, 4);
-        later(.3, () => pisada(yaw + .2, .26)); if (Math.random() < .7) later(.85, () => pisada(yaw - .1, .32));
-        if (Math.random() < .3) later(2.2, terror.respira);
+        later(.3, () => tuya(yaw + .2, .26)); if (Math.random() < .7) later(.85, () => tuya(yaw - .1, .32));
+        if (Math.random() < .3) later(2.2, () => { const s = 1 + Math.floor(Math.random() * 1e9), x = +(lx + Math.sin(yaw) * 2).toFixed(1), z = +(lz + Math.cos(yaw) * 2).toFixed(1); con({ rnd: rng(s), vk: 1, az: yaw }, terror.respira); compartir.push({ e: 'respira', x, z, cx: lx, cz: lz, s }); });
       }
     }
   }
-  // avisos de monte_fx.js: miraste a la figura / la figura desapareció
-  function event(k){
+
+  // ---------- El Pomberito (pomberito.js) ----------
+  // Su silbido va al revés: si lo escuchás cerca es porque está lejos, y si lo escuchás lejos (bajito, con eco, apagado) es porque está cerca.
+  const sstep = (a, b, x) => { const q = Math.max(0, Math.min(1, (x - a) / (b - a))); return q * q * (3 - 2 * q); };
+  const silbo = (vol, wet) => {   // "fiú... fiuuuú": uno corto que sube y uno largo que sube y se cae; silbido de persona (con aire)
+    const b = R(.94, 1.07), v = voice(AZ(), vol, wet, 3), t = T();
+    for (const [o, fs, l] of [[0, [[0, 1500], [.2, 2250]], .24], [.42, [[0, 1750], [.25, 2500], [.8, 2380], [1.25, 1350]], 1.25]]){
+      tone(v, t + o, 'sine', fs.map(([q, f]) => [q, f * b]), [[.04, .8], [l * .8, .65], [l, 0]], 14, 6.5);
+      hiss(v, t + o, 'bandpass', 2000 * b, 3, [[.04, .16], [l, 0]]);
+    }
+  };
+  const risita = (vol, wet) => {   // "ji ji ji ji", bajito y ronco
+    const v = voice(AZ(), vol, wet, 3), t = T(), f1 = filt('bandpass', 2600, 6), f2 = filt('bandpass', 340, 5); f1.connect(v); f2.connect(v);
+    for (let k = 0, n = 4 + Math.floor(R(0, 3)); k < n; k++){ const f = R(300, 360) * (1 - k * .03), o = k * R(.12, .16); for (const fl of [f1, f2]) tone(fl, t + o, 'sawtooth', [[0, f * 1.1], [.08, f]], [[.01, .9], [.09, 0]], 20, 30); hiss(v, t + o, 'highpass', 3500, 1, [[.01, .25], [.06, 0]]); }
+  };
+  const alReves = d => { const q = sstep(6, 55, d); return { vk: .1 + .9 * q, wet: 3.4 - 3 * q, az: d < 14 ? R(0, PI2) : null }; };   // cerca → bajito y con eco · lejos → fuerte y seco
+
+  // avisos de afuera: monte_fx.js (figura, ruidos), llorona.js (grito) y pomberito.js
+  function event(k, o){
     if (k === 'visto'){
       calla = 9; const v = voice(yaw + Math.PI, .16, 1.6, 4), t = T();
       for (const f of [185, 196, 277, 294]) tone(v, t, 'sawtooth', [[0, f], [2.2, f * 1.03]], [[1.3, .22], [1.5, .05], [2.4, 0]], 3, 9);
       for (let i = 0; i < 6; i++) later(i * .82, () => latido(.5 - i * .05));
     } else if (k === 'grito') grito();
-    else if (k === 'seFue'){
-      const az = yaw + Math.PI + R(-.5, .5); quiebre(az, .6, 2);
-      for (let i = 0; i < 6; i++) later(.15 + i * .2, () => pisada(az, .34 - i * .05));
+    else if (k === 'gritoLejos' && o){   // a otro lo agarró La Llorona: se escucha desde donde está ella
+      desde(o.x, o.z, 12, () => { const v = voice(AZ(), .5, 3, 4), t = T(), f = filt('bandpass', 1300, 2); f.connect(v); for (const m of [1, 1.49]) tone(f, t, 'sawtooth', [[0, 620 * m], [.12, 1180 * m], [.9, 1050 * m], [1.6, 560 * m]], [[.02, .8], [1.1, .6], [1.6, 0]], 80, 40); });
+      if (Math.hypot(o.x - lx, o.z - lz) < 90) calla = Math.max(calla, 10);
+    } else if (k === 'seFue'){
+      const sale = () => { const az = AZ(); quiebre(az, .6, 2); for (let i = 0; i < 6; i++) later(.15 + i * .2, () => pisada(az, .34 - i * .05)); };
+      if (o) desde(o.x, o.z, 15, sale); else con({ ...C, az: yaw + Math.PI + R(-.5, .5) }, sale);
+    } else if (k === 'so' && o && (terror[o.e] || o.e === 'pisada')){   // un ruido de noche que eligió el director
+      const r0 = o.cx != null ? Math.hypot(o.x - o.cx, o.z - o.cz) : 10, d = Math.hypot(o.x - lx, o.z - lz), seed = rng(o.s | 0);
+      if (o.e === 'pisada'){ desde(o.x, o.z, 1.6, () => pisada(AZ(), .2)); return; }
+      const play = () => desde(o.x, o.z, r0, () => terror[o.e](o), seed);
+      if (CALLA.has(o.e) && d < 70){ calla = Math.max(calla, 4 + (+o.dl || 0) + R(1, 3)); later(+o.dl || 0, play); } else if (o.dl) later(+o.dl, play); else play();
+    } else if (k === 'pb' && o){   // el Pomberito
+      const d = Math.hypot(o.x - lx, o.z - lz), seed = rng(o.s | 0);
+      if (o.e === 'trampa' && o.yo){ con({ rnd: seed, vk: 1, az: yaw + Math.PI / 2 }, () => { silbo(.55, .05); later(1.4, () => risita(.3, .2)); }); calla = 14; return; }   // en la oreja: se fue lejos
+      if (d > 120) return;
+      const r = alReves(d);
+      if (o.e === 'silbo' || o.e === 'trampa') con({ rnd: seed, vk: r.vk, az: r.az ?? Math.atan2(o.x - lx, o.z - lz) }, () => silbo(.32, r.wet));
+      else if (o.e === 'risa') con({ rnd: seed, vk: r.vk, az: r.az ?? Math.atan2(o.x - lx, o.z - lz) }, () => risita(.22, r.wet));
+      else if (o.e === 'ave' && aves[o.a]) desde(o.x, o.z, 18, () => aves[o.a](), seed);   // imita pájaros... de noche
+      if (d < 70) calla = Math.max(calla, 6);
     }
   }
-  return { update, event };
+  return { update, event, tomar: () => compartir.splice(0) };
+
 }

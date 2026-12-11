@@ -546,7 +546,8 @@ export function createAudioEngine() {
       applyMaster();
     },
     setPaused(p) { paused = !!p; if (paused && hornActive) setHorn(false); applyMaster(); },
-    monteEvent(k) { if (ready && monte) monte.event(k); },
+    monteEvent(k, o) { if (ready && monte) monte.event(k, o); },
+    monteTomar() { return ready && monte ? monte.tomar() : []; },   // pasos que te siguen: los demás también los escuchan
     setHorn,
     playCrash,
     playBump,
