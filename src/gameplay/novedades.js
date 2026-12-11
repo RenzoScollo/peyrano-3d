@@ -1,6 +1,7 @@
 // Registro de novedades: se ve en el panel Admin (º / F2) para saber si tenés la última versión.
 // Cada vez que se sube algo al juego, agregar una línea ARRIBA de todo (la versión es la cantidad de líneas).
 export const NOVEDADES = [
+  ['11/12', 'Club Rivadavia: frente sobre Entre Ríos como en las fotos (puertita y portón doble para entrar a la cancha), el edificio llega hasta la cancha con galería, y alambrado alrededor con lugar para ver el partido'],
   ['11/12', 'El Pomberito ahora tiene screamer con chiflido, y a veces lo ves pasar corriendo entre los arbustos. Registro de novedades en el panel Admin'],
   ['10/12', 'Monte compartido: en una sala todos ven la misma Llorona, los mismos ojos y sombras, y escuchan los mismos ruidos. Llega el Pomberito'],
   ['10/12', 'Club Rivadavia rehecho como en Street View: gimnasio de la esquina, ala azul, galpones sobre La Rioja, fondo sobre Mendoza y tapiales'],
