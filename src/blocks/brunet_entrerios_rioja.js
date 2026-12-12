@@ -437,8 +437,8 @@ export function buildBrunetEntreRiosRioja(ctx) {
     cx.textAlign = 'center';
     cx.textBaseline = 'middle';
     cx.font = 'bold 26px sans-serif';
-    cx.fillText('PARTIDO', 128, 24);
-    cx.fillText('JUSTICIALISTA', 128, 52);
+    cx.fillText('GVP 🏝️', 128, 24);
+    cx.fillText('2027', 128, 52);
     cx.font = 'italic 18px serif';
     cx.fillText('Peyrano', 128, 78);
   });
