@@ -15,6 +15,7 @@ import { buildParqueEstacion } from './parque_estacion.js';
 import { buildMonteEucaliptus } from './monte_eucaliptus.js';
 import { buildAccesoPosta } from './acceso_posta.js';
 import { buildCorrientes25Mayo } from './corrientes_25mayo.js';
+import { buildCordobaLavalleSfMong } from './cordoba_lavalle_sf_mong.js';
 
 export function buildAllBlocks(ctx) {
   buildNorteIriondoShell(ctx);
@@ -33,4 +34,5 @@ export function buildAllBlocks(ctx) {
   buildMonteEucaliptus(ctx);
   buildAccesoPosta(ctx);
   buildCorrientes25Mayo(ctx);
+  buildCordobaLavalleSfMong(ctx);
 }

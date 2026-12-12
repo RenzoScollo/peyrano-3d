@@ -82,6 +82,7 @@ const AMFAC_INT_POLY = [[13, -234.5], [90, -234.5], [90, -152.5], [13, -152.5]];
 const ESC186_POLY = [[-89.6, -300], [-55.5, -300], [-55.5, -250.5], [-89.6, -250.5]];   // Escuela Primaria N° 186 + Escuela Taller N° 167 (sin cajas sueltas de Overture en el patio)
 const CORRIENTES_25MAYO_POLY = [[-486, 540], [-392, 540], [-392, 633], [-486, 633]];   // manzana completa Gran Av. 25 de Mayo / Corrientes / Buenos Aires / Av. 3 de Febrero (armada a mano)
 const POLIDEPORTIVO_POLY = [[-353, 378], [-231, 378], [-231, 504], [-353, 504]];   // Polideportivo Gral. San Martín (predio completo armado a mano)
+const CORDOBA_LAVALLE_SF_MONG_POLY = [[-188, -430.5], [-104.5, -430.5], [-104.5, -349.5], [-188, -349.5]];   // manzana completa Córdoba / Bv. Lavalle / Santa Fe / Monguillot (armada a mano)
 
 // rebajes de cordón: zonas [x0, z0, x1, z1] donde la vereda no frena al auto (entrada a la Shell)
 const CAR_OPEN = [[8.8, -624.5, 13.7, -586],
@@ -123,7 +124,11 @@ const CAR_OPEN = [[8.8, -624.5, 13.7, -586],
   // portones de San Luis lado sur y Córdoba lado este (San Luis a Jujuy)
   [-43.8, -238.5, -36.8, -234.0], [-48.2, -238.5, -44.8, -234.0], [-60.5, -238.5, -54.5, -234.0], [-72.8, -238.5, -69.8, -234.0],
   [-94.0, -216.4, -89.0, -213.2], [-94.0, -203.8, -89.0, -200.6], [-94.0, -191.2, -89.0, -187.4], [-94.0, -177.8, -89.0, -175.4], [-94.0, -168.4, -89.0, -165.2],
-  [424.5, -543.5, 428.5, -539.5], [441, -543.5, 445.5, -539.5], [394.5, -577.5, 398.5, -573.5]];   // portones de la cuadra del Hogar de Ancianos (Bolívar y San Juan)   // tranqueras de la planta de acopio sobre Buenos Aires   // tranquera con camino de ripio de la esquina 25 de Mayo y Bv. Lavalle
+  [424.5, -543.5, 428.5, -539.5], [441, -543.5, 445.5, -539.5], [394.5, -577.5, 398.5, -573.5],   // portones de la cuadra del Hogar de Ancianos (Bolívar y San Juan)
+  // entradas vehiculares de manzana Córdoba / Bv. Lavalle / Santa Fe / Monguillot
+  [-191.5, -364.8, -186.5, -355.0], [-191.5, -371.8, -186.5, -367.6], [-191.5, -389.0, -186.5, -385.8],   // Santa Fe: galpón parabólico, portón blanco chapa y entrada SUV
+  [-179.0, -351.0, -173.8, -347.5], [-151.0, -351.0, -147.2, -347.5], [-145.6, -351.0, -141.4, -347.5], [-135.6, -351.0, -130.8, -347.5], [-130.5, -351.0, -126.6, -347.5],   // Bv. Lavalle: galpón parabólico, garaje ladrillo, casa piedra, portón negro y casa beige
+  [-106.5, -370.2, -101.5, -364.2], [-106.5, -390.2, -101.5, -384.6], [-106.5, -421.1, -101.5, -415.8]];   // Córdoba: esquina hormigón, garaje/túnel casa crema y galpón ladrillo
 
 export {
   ACC_PTS,
@@ -205,5 +210,6 @@ export {
   ESC186_POLY,
   CORRIENTES_25MAYO_POLY,
   POLIDEPORTIVO_POLY,
+  CORDOBA_LAVALLE_SF_MONG_POLY,
   CAR_OPEN
 };
