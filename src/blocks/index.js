@@ -16,6 +16,7 @@ import { buildMonteEucaliptus } from './monte_eucaliptus.js';
 import { buildAccesoPosta } from './acceso_posta.js';
 import { buildCorrientes25Mayo } from './corrientes_25mayo.js';
 import { buildCordobaLavalleSfMong } from './cordoba_lavalle_sf_mong.js';
+import { buildBrunetEntreRiosRioja } from './brunet_entrerios_rioja.js';
 
 export function buildAllBlocks(ctx) {
   buildNorteIriondoShell(ctx);
@@ -35,4 +36,5 @@ export function buildAllBlocks(ctx) {
   buildAccesoPosta(ctx);
   buildCorrientes25Mayo(ctx);
   buildCordobaLavalleSfMong(ctx);
+  buildBrunetEntreRiosRioja(ctx);
 }

@@ -83,6 +83,7 @@ const ESC186_POLY = [[-89.6, -300], [-55.5, -300], [-55.5, -250.5], [-89.6, -250
 const CORRIENTES_25MAYO_POLY = [[-486, 540], [-392, 540], [-392, 633], [-486, 633]];   // manzana completa Gran Av. 25 de Mayo / Corrientes / Buenos Aires / Av. 3 de Febrero (armada a mano)
 const POLIDEPORTIVO_POLY = [[-353, 378], [-231, 378], [-231, 504], [-353, 504]];   // Polideportivo Gral. San Martín (predio completo armado a mano)
 const CORDOBA_LAVALLE_SF_MONG_POLY = [[-188, -430.5], [-104.5, -430.5], [-104.5, -349.5], [-188, -349.5]];   // manzana completa Córdoba / Bv. Lavalle / Santa Fe / Monguillot (armada a mano)
+const BRUNET_ER_RIOJA_POLY = [[32.0, -40.5], [90.5, -40.5], [90.5, 43.0], [44.0, 43.0], [44.0, 18.0], [38.0, 18.0], [38.0, -25.0], [32.0, -25.0]];   // manzana Dr. Brunet / Entre Ríos / La Rioja (resto este junto a Av. Centenario armada a mano)
 
 // rebajes de cordón: zonas [x0, z0, x1, z1] donde la vereda no frena al auto (entrada a la Shell)
 const CAR_OPEN = [[8.8, -624.5, 13.7, -586],
@@ -128,7 +129,11 @@ const CAR_OPEN = [[8.8, -624.5, 13.7, -586],
   // entradas vehiculares de manzana Córdoba / Bv. Lavalle / Santa Fe / Monguillot
   [-191.5, -364.8, -186.5, -355.0], [-191.5, -371.8, -186.5, -367.6], [-191.5, -389.0, -186.5, -385.8],   // Santa Fe: galpón parabólico, portón blanco chapa y entrada SUV
   [-179.0, -351.0, -173.8, -347.5], [-151.0, -351.0, -147.2, -347.5], [-145.6, -351.0, -141.4, -347.5], [-135.6, -351.0, -130.8, -347.5], [-130.5, -351.0, -126.6, -347.5],   // Bv. Lavalle: galpón parabólico, garaje ladrillo, casa piedra, portón negro y casa beige
-  [-106.5, -370.2, -101.5, -364.2], [-106.5, -390.2, -101.5, -384.6], [-106.5, -421.1, -101.5, -415.8]];   // Córdoba: esquina hormigón, garaje/túnel casa crema y galpón ladrillo
+  [-106.5, -370.2, -101.5, -364.2], [-106.5, -390.2, -101.5, -384.6], [-106.5, -421.1, -101.5, -415.8],   // Córdoba: esquina hormigón, garaje/túnel casa crema y galpón ladrillo
+  // entradas vehiculares de manzana Dr. Brunet / Entre Ríos / La Rioja (mitad este)
+  [37.8, -43.5, 41.0, -39.0], [46.0, -43.5, 49.2, -39.0], [62.0, -43.5, 65.2, -39.0], [66.0, -43.5, 69.0, -39.0], [79.0, -43.5, 81.8, -39.0],   // Dr. Brunet sur
+  [89.0, -21.0, 93.5, -18.0], [89.0, -5.8, 93.5, -2.6], [89.0, 7.6, 93.5, 11.0], [89.0, 16.2, 93.5, 18.8], [89.0, 29.2, 93.5, 33.4],   // Entre Ríos oeste
+  [44.0, 41.5, 46.8, 46.0], [62.4, 41.5, 64.8, 46.0], [75.8, 41.5, 78.2, 46.0]];   // La Rioja norte
 
 export {
   ACC_PTS,
@@ -211,5 +216,6 @@ export {
   CORRIENTES_25MAYO_POLY,
   POLIDEPORTIVO_POLY,
   CORDOBA_LAVALLE_SF_MONG_POLY,
+  BRUNET_ER_RIOJA_POLY,
   CAR_OPEN
 };
