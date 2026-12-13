@@ -44,13 +44,6 @@ export function buildCaceriaMapa(env, seed){
   const mats = [], disp = [];
   const vmat = () => { const m = lam({ vertexColors: true }); mats.push(m); return m; };
   const anims = [];
-  let faroTex = null;
-  const faroMat = () => {
-    if (!faroTex){ const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-      gr.addColorStop(0, 'rgba(255,220,150,1)'); gr.addColorStop(.18, 'rgba(255,170,70,.9)'); gr.addColorStop(.5, 'rgba(255,120,30,.25)'); gr.addColorStop(1, 'rgba(255,100,20,0)');
-      x.fillStyle = gr; x.fillRect(0, 0, 64, 64); faroTex = new THREE.CanvasTexture(cv); disp.push(faroTex); }
-    const m = new THREE.SpriteMaterial({ map: faroTex, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }); mats.push(m); return m;
-  };
 
   // ---------- colisiones propias (se sacan todas al terminar) ----------
   const cols = [];
@@ -358,9 +351,16 @@ export function buildCaceriaMapa(env, seed){
         anims.push((dt, t, cam) => { if ((T -= dt) <= 0){ T = R(14, 30); obj = cam ? Math.atan2(cam.x - X, cam.z - Z) - ry : R(-1.5, 1.5); } giro += (obj - giro) * Math.min(1, dt * 7); cg.rotation.y = giro; }); },
     };
     LUG[nombre](m, w);
-    { // farolito: un puntito de luz cálida que se ve de lejos entre los árboles (así se encuentran los lugares)
-      const sp = new THREE.Sprite(faroMat()); sp.position.set(R(-2, 2), R(2.2, 3), R(-2, 2)); sp.scale.setScalar(2.6); g.add(sp);
-      const f0 = R(0, 9); anims.push((dt, t) => { sp.material.opacity = .55 + .25 * Math.sin(t * 7.3 + f0) * Math.sin(t * 2.1 + f0 * 2); });
+    { // farol de kerosene colgado de una estaca torcida: de lejos es un puntito cálido entre los árboles
+      const fx = R(-1, 1) > 0 ? 3.2 : -3.2, fz = R(2.5, 3.5), fm = merger(THREE);
+      fm.box(fx, 1.1, fz, .1, 2.2, .1, '#4a3a2a', .1, 0, .05); fm.box(fx + .22, 2.12, fz, .5, .06, .06, '#4a3a2a');
+      fm.box(fx + .42, 1.86, fz, .2, .03, .2, '#2c2a26'); fm.box(fx + .42, 1.6, fz, .2, .03, .2, '#2c2a26'); fm.cyl(fx + .42, 1.98, fz, .03, .2, '#2c2a26');
+      for (const [ax, az] of [[-.09, -.09], [.09, -.09], [-.09, .09], [.09, .09]]) fm.box(fx + .42 + ax, 1.73, fz + az, .02, .26, .02, '#2c2a26');
+      const fmesh = new THREE.Mesh(fm.geo(), vmat()); g.add(fmesh); disp.push(fmesh.geometry);
+      const vid = new THREE.Mesh(new THREE.BoxGeometry(.15, .22, .15), new THREE.MeshBasicMaterial({ color: 0xffa640, fog: false, transparent: true, opacity: .9 }));
+      vid.position.set(fx + .42, 1.73, fz); g.add(vid); disp.push(vid.geometry, vid.material);
+      const f0 = R(0, 9), cA = new THREE.Color(0xffb54a), cB = new THREE.Color(0xc8661c);
+      anims.push((dt, t) => { const k = .5 + .5 * Math.sin(t * 9.1 + f0) * Math.sin(t * 3.7 + f0 * 2); vid.material.color.copy(cB).lerp(cA, k); });
     }
     const mesh = new THREE.Mesh(m.geo(), vmat()); mesh.castShadow = true; mesh.receiveShadow = true; g.add(mesh); disp.push(mesh.geometry);
   }
@@ -396,7 +396,7 @@ export function buildCaceriaMapa(env, seed){
   }
 
   // ---------- más lugares para ofrendas y rosarios (además de los de los lugares): al pie de árboles, troncos y matas ----------
-  for (let k = 0; k < 26; k++){ const p = punto(10, 3, 60); if (!p) continue; ocupados.push([p[0], p[1], 3]); spot(p[0], relief(p[0], p[1]) + .05, p[1], ''); }
+  for (let k = 0; k < 70; k++){ const p = punto(10, 3, 60); if (!p) continue; ocupados.push([p[0], p[1], 3]); spot(p[0], relief(p[0], p[1]) + .05, p[1], ''); }
   // altares: 3 claros posibles, bien separados
   for (let k = 0; k < 40 && altares.length < 3; k++){
     const p = punto(30, 10, 200, (x, z) => altares.every(a => Math.hypot(a.x - x, a.z - z) > 160) && despejado(x, z, 4)); if (!p) continue;

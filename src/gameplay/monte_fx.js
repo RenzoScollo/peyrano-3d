@@ -58,7 +58,7 @@ export function createMonteFx({ THREE, scene, MONTE_POLY, inPoly, distToPolyline
   geo.setAttribute('uv', new THREE.BufferAttribute(uA, 2));
   geo.setAttribute('aA', new THREE.BufferAttribute(aA, 1).setUsage(THREE.DynamicDrawUsage));
   geo.setIndex(ix);
-  const uni = { map: { value: tex }, uFog: { value: new THREE.Color() }, uLeaf: { value: new THREE.Color() }, uK: { value: 0 }, uC: { value: .5 } };
+  const uni = { map: { value: tex }, uFog: { value: new THREE.Color() }, uLeaf: { value: new THREE.Color() }, uK: { value: 0 }, uC: { value: .5 }, uS: { value: 0 } };   // uS: telón macizo abajo (Cacería)
   // (el juego usa profundidad logarítmica: sin los trozos logdepthbuf el telón quedaba "al fondo de todo" y los campos se dibujaban encima)
   const VS = `#include <common>
     #include <logdepthbuf_pars_vertex>
@@ -70,11 +70,11 @@ export function createMonteFx({ THREE, scene, MONTE_POLY, inPoly, distToPolyline
     uniforms: uni, vertexShader: VS, side: THREE.DoubleSide, forceSinglePass: true, transparent: true, depthWrite: false,
     fragmentShader: `#include <common>
       #include <logdepthbuf_pars_fragment>
-      uniform sampler2D map; uniform vec3 uFog; uniform vec3 uLeaf; uniform float uK; uniform float uC;
+      uniform sampler2D map; uniform vec3 uFog; uniform vec3 uLeaf; uniform float uK; uniform float uC; uniform float uS;
       varying vec2 vUv; varying float vA; varying float vR;
       void main(){
         #include <logdepthbuf_fragment>
-        vec4 t = texture2D(map, vUv); float a = t.a * vA * uK; if (a < .01) discard;
+        vec4 t = texture2D(map, vUv); float a = max(t.a, uS * step(vUv.y, .55)) * vA * uK; if (a < .01) discard;
         gl_FragColor = vec4(mix(uFog, uLeaf, clamp(t.r * uC * mix(1.5, .75, vR), 0.0, 1.0)), a);
         #include <colorspace_fragment>
       }`,
@@ -84,10 +84,10 @@ export function createMonteFx({ THREE, scene, MONTE_POLY, inPoly, distToPolyline
     uniforms: uni, vertexShader: VS, side: THREE.DoubleSide, forceSinglePass: true, transparent: true, depthWrite: true, colorWrite: false,
     fragmentShader: `#include <common>
       #include <logdepthbuf_pars_fragment>
-      uniform sampler2D map; uniform float uK; varying vec2 vUv; varying float vA;
+      uniform sampler2D map; uniform float uK; uniform float uS; varying vec2 vUv; varying float vA;
       void main(){
         #include <logdepthbuf_fragment>
-        if (texture2D(map, vUv).a * vA * uK < .6) discard; gl_FragColor = vec4(0.0); }`,
+        if (max(texture2D(map, vUv).a, uS * step(vUv.y, .55)) * vA * uK < .6) discard; gl_FragColor = vec4(0.0); }`,
   });
   const wall = new THREE.Mesh(geo, colMat), wallZ = new THREE.Mesh(geo, depMat);
   for (const [m, o] of [[wall, -2], [wallZ, -1]]){ m.frustumCulled = false; m.renderOrder = o; m.visible = false; scene.add(m); }
@@ -227,10 +227,13 @@ export function createMonteFx({ THREE, scene, MONTE_POLY, inPoly, distToPolyline
     }
 
     const inRay = dep > 0 && inPoly(x, z, RAY_POLY);
-    wallK += ((inRay ? alt * (cz ? 1 : sstep(10, 42, dep)) : 0) - wallK) * (1 - Math.exp(-4 * dt));
+    // Cacería: el telón va siempre (también contra los bordes y con la cámara afuera), macizo y pegado a la niebla: no se ve nada atrás
+    wallK += ((cz ? 1 : inRay ? alt * sstep(10, 42, dep) : 0) - wallK) * (1 - Math.exp(-(cz ? 12 : 4) * dt));
+    uni.uS.value = cz ? 1 : 0;
     const vis = wallK > .01; wall.visible = wallZ.visible = vis;
     if (vis){
-      if (inRay && (tick += dt) > .1){
+      if (cz){ const r = Math.min(RMAX, cz.far + 2); for (let i = 0; i < SEG; i++){ radT[i] = r; alpT[i] = 1; } }
+      else if (inRay && (tick += dt) > .1){
         tick = 0;
         for (let i = 0; i < SEG; i++){ const d = exitD(x, z, cs[i][0], cs[i][1]); radT[i] = Math.max(7, Math.min(RMAX, d - 1.5)); alpT[i] = sstep(9, 21, d); }
       }

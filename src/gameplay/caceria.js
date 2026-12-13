@@ -6,7 +6,7 @@
 //   el puente de fierro o las dos (1/3 cada una): hay 2 minutos para escapar. El que no sale queda encerrado.
 // · Humanos: arrancan sin nada. Ofrendas (tabaco, miel, caña y, con 6 o más, un charuto) para llevar al altar: cada una adelanta
 //   30 s la apertura; con todas, se abren las dos salidas y el Pombero no se enfurece. Rosarios (25 % en cada escondite, salen
-//   después del minuto 2): aturden al Pombero 3 s a menos de 6 m. Escondites (ropero, auto, sábanas, cajón): hasta 12 s.
+//   después del minuto 1): aturden al Pombero 3 s a menos de 6 m. Escondites (ropero, auto, sábanas, cajón): hasta 12 s.
 //   Atrapado → atado a un árbol: grita "¡ayuda!" cada 15 s y otro lo desata (E 4 s); si nadie lo rescata en 90 s, o si lo
 //   atrapan dos veces, queda de fantasma.
 // · Pombero: ve en la oscuridad, ve ondas donde corren los humanos, paso silencioso y acecho (a los humanos cerca les suenan
@@ -216,9 +216,9 @@ export function createCaceria(env){
     // ofrendas: en lugares distintos (casi siempre en los lugares nuevos); rosarios: 25 % en cada escondite posible
     const nOf = e.pl.length >= 6 ? 4 : 3, sp = map.spots.filter(s => !s.ros).slice();
     const tomarSpot = pref => { const L = sp.filter(s => pref ? s.lugar : !s.lugar); const arr = L.length ? L : sp; const s = arr[Math.floor(R0() * arr.length)]; sp.splice(sp.indexOf(s), 1); return s; };
-    const of = []; for (let i = 0; i < nOf; i++){ const s = tomarSpot(R0() < .7); of.push({ s: 0, by: '', x: s.x, y: s.y, z: s.z }); }
-    const rosC = [...map.spots.filter(s => s.ros)]; while (rosC.length < 12 && sp.length) rosC.push(tomarSpot(R0() < .5));
-    M.ros = rosC.filter(s => of.every(o => Math.hypot(o.x - s.x, o.z - s.z) > 3)).slice(0, 12).filter(() => R0() < .25).slice(0, 4).map(s => ({ x: s.x, y: s.y, z: s.z }));
+    const of = []; for (let i = 0; i < nOf; i++){ const s = tomarSpot(R0() < .35); of.push({ s: 0, by: '', x: s.x, y: s.y, z: s.z }); }
+    const rosC = [...map.spots.filter(s => s.ros)]; while (rosC.length < 24 && sp.length) rosC.push(tomarSpot(R0() < .3));
+    M.ros = rosC.filter(s => of.every(o => Math.hypot(o.x - s.x, o.z - s.z) > 3)).slice(0, 24).filter(() => R0() < .3).slice(0, 7).map(s => ({ x: s.x, y: s.y, z: s.z }));
     M.altOrden = [0, 1, 2];
     S = { ph: 'intro', tl: CZ.INTRO, el: 0, of, alt: Math.floor(R0() * 3), ros: 0, ex: 0, fur: 0, P: {}, ord: [], allOf: 0 };
     for (const [id] of e.pl) S.P[id] = { s: 'libre', c: 0, pt: 0, tr: -1, ro: 0, es: -1 };
@@ -398,7 +398,7 @@ export function createCaceria(env){
         if (todas && S.ph === 'noche') abrirSalidas(true);
         return;
       }
-      case 'ros': { const r = M.ros[e.i]; if (!P || P.s !== 'libre' || !r || (S.ros & (1 << e.i)) || P.ro || S.el < 120) return; avisar({ e: 'ros', i: e.i, id: from }); return; }
+      case 'ros': { const r = M.ros[e.i]; if (!P || P.s !== 'libre' || !r || (S.ros & (1 << e.i)) || P.ro || S.el < 60) return; avisar({ e: 'ros', i: e.i, id: from }); return; }
       case 'usoRos': {
         if (!P || !P.ro || P.s !== 'libre' || !pf) return;
         const pb = M.pb.find(id => { const q = posDe(id); return q && dist2(q, pf) < 7.5; }); if (!pb) return;
@@ -674,7 +674,7 @@ export function createCaceria(env){
     const a = M.map.altares[S.alt];
     if (lleva >= 0 && a && Math.hypot(api.pos.x - a.x, api.pos.z - a.z) < 4) return [`E: dejar ${OFR[lleva].n} en el altar`, () => pedir({ a: 'deliver' })];
     if (lleva < 0) for (let i = 0; i < S.of.length; i++){ const o = S.of[i]; if ((o.s === 0 || o.s === 2) && cerca(o, 2.1)) return [`E: agarrar ${OFR[i].n}`, () => pedir({ a: 'take', i })]; }
-    if (!P.ro && S.el >= 120) for (let i = 0; i < M.ros.length; i++){ if (!(S.ros & (1 << i)) && cerca(M.ros[i], 2)) return ['E: agarrar el rosario', () => pedir({ a: 'ros', i })]; }
+    if (!P.ro && S.el >= 60) for (let i = 0; i < M.ros.length; i++){ if (!(S.ros & (1 << i)) && cerca(M.ros[i], 2)) return ['E: agarrar el rosario', () => pedir({ a: 'ros', i })]; }
     for (const id of humanos()){ if (id === yo() || S.P[id].s !== 'perdido') continue; const q = posDe(id); if (q && Math.hypot(q.x - api.pos.x, q.z - api.pos.z) < 2.6) return [`Mantené E: desatar a ${nombre(id)}`, null, id]; }
     if (ME.escCd <= 0) for (let i = 0; i < M.map.escondites.length; i++){ const ec = M.map.escondites[i]; if (Math.hypot(api.pos.x - ec.x, api.pos.z - ec.z) < 2 && !Object.values(S.P).some(q => q.s === 'escondido' && q.es === i)) return [`E: esconderte en ${ec.txt}`, () => pedir({ a: 'hide', i })]; }
     return null;
@@ -943,8 +943,8 @@ export function createCaceria(env){
       if (visible){ g.position.set(o.x, o.y + .12 + .04 * Math.sin(t * 2 + i), o.z); g.rotation.y = t * .6; const d = Math.hypot(cam.x - o.x, cam.z - o.z); g.userData.gl.material.opacity = Math.max(0, 1 - d / 18) * (.6 + .3 * Math.sin(t * 3 + i)); }
     });
     if (ME.rol === 'hu' && (ME.tinT -= dt) <= 0){ ME.tinT = 3; for (const o of S.of) if ((o.s === 0 || o.s === 2) && Math.hypot(api.pos.x - o.x, api.pos.z - o.z) < 12) snd('tintin', { x: o.x, z: o.z, bajito: 1 }); }
-    // rosarios: después del minuto 2, con un destellito de cerca
-    M.ros.forEach((r, i) => { const g = M.rosM[i]; const on = S.el >= 120 && !(S.ros & (1 << i)); g.visible = on; if (on){ const d = Math.hypot(cam.x - r.x, cam.z - r.z); g.userData.gl.material.opacity = Math.max(0, 1 - d / 10) * (.4 + .6 * Math.max(0, Math.sin(t * 4 + i))); } });
+    // rosarios: después del minuto 1, con un destellito de cerca
+    M.ros.forEach((r, i) => { const g = M.rosM[i]; const on = S.el >= 60 && !(S.ros & (1 << i)); g.visible = on; if (on){ const d = Math.hypot(cam.x - r.x, cam.z - r.z); g.userData.gl.material.opacity = Math.max(0, 1 - d / 10) * (.4 + .6 * Math.max(0, Math.sin(t * 4 + i))); } });
     // altar: el de ahora, con las velas que se ven de lejos
     M.altM.forEach((a, i) => {
       a.g.visible = i === S.alt && S.ph !== 'intro';
