@@ -1,6 +1,7 @@
 // Registro de novedades: se ve en el panel Admin (º / F2) para saber si tenés la última versión.
 // Cada vez que se sube algo al juego, agregar una línea ARRIBA de todo (la versión es la cantidad de líneas).
 export const NOVEDADES = [
+  ['13/12', 'Turbo: con menos del 25 % no se puede volver a tirar, hay que esperar a que cargue (la barra se pone gris). Crear carreras: ahora se pueden hacer carreras de motos (Wave, R6 y Tornado), solas o mezcladas con autos'],
   ['13/12', 'Cacería: faroles de kerosene en vez de las luces, el telón de árboles tapa todo también contra los bordes (no se ve más adentro del monte), y más ofrendas y rosarios desparramados por todo el monte (los rosarios desde el minuto 1)'],
   ['13/12', 'Cacería: más lugares en el monte (9 a 11) con un farolito que se ve de lejos, el altar se marca solo cuando llevás una ofrenda, y las salidas ya no se pisan con el alambrado'],
   ['13/12', 'Cacería: arreglado que alejando la cámara contra el borde se veía todo el monte. Modo espectador para fantasmas y los que escaparon (E/clic), el altar marcado con un haz de luz (y flecha si llevás una ofrenda), las salidas marcadas 10 s al abrirse, y latido del corazón cuando el Pombero está cerca'],

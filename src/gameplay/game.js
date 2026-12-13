@@ -1198,8 +1198,9 @@ function controlCar(c, dt, me){
   s.flipInput = me && !dead && _up.y < .7 && ch.velocity.length() < 6 && wheelsOn < 3 ? (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) : 0;
   s.flipping = Math.max(0, s.flipping - dt);
   const noFuel = s.fuel <= 0;
-  // turbo: solo los autos que lo tienen; recarga ágil (8 s) y destraba al 15 %
-  if (s.nitro <= 0) s.nitroLock = true; else if (s.nitro >= .15) s.nitroLock = false;
+  // turbo: solo los autos que lo tienen; recarga ágil (8 s). Con menos del 25 % no se puede volver a tirar:
+  // si ya venías tirando sigue hasta vaciarse, pero para arrancar otra vez hay que esperar a que pase el 25 %
+  if (s.nitro <= 0) s.nitroLock = true; else if (s.nitro >= .25) s.nitroLock = false; else if (!s.turbo) s.nitroLock = true;
   const td = c.gameTurbo || d.turbo;   // los minijuegos pueden darle turbo a un auto que no lo trae (fútbol con autos)
   const turbo = !!(td && ctl && (keys.ShiftLeft || keys.ShiftRight) && thr > 0 && s.nitro > 0 && !s.nitroLock && !noFuel);
   s.turbo = turbo;

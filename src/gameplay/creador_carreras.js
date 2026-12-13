@@ -266,13 +266,13 @@ export function createCreador({ CAR_DEFS, races, calles, off, OFF, MAPROT, mapLa
           : `<p class="h">Tocá el mapa o escribí una dirección arriba. El primer punto es la largada y el último la llegada; los del medio son los puntos de control.</p><p class="h">Para ir por el medio del campo, tocá directamente ahí. Arrastrá un punto para moverlo, tocá la línea para meter otro en el medio y usá clic derecho para quitarlo.</p>
           <h4>O partí de una carrera que ya existe</h4><select data-base><option value="">Elegir…</option>${races.RACES.filter(r => !r.hidden).map(r => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}</select>`}`;
     } else if (tab === 'rules') {
-      body.innerHTML = `<h4>Autos permitidos (uno o varios)</h4><div class="row">${CARS.map(k => `<button data-car="${k}" style="flex:1 1 45%" class="${spec.cars.includes(k) ? 'on' : ''}">${CAR_DEFS[k].icon} ${esc(CAR_DEFS[k].name.replace(' de la Comuna', ''))}</button>`).join('')}</div>
+      body.innerHTML = `<h4>Vehículos permitidos (uno o varios): autos o motos</h4><div class="row">${CARS.map(k => `<button data-car="${k}" style="flex:1 1 45%" class="${spec.cars.includes(k) ? 'on' : ''}">${CAR_DEFS[k].icon} ${esc(CAR_DEFS[k].name.replace(' de la Comuna', ''))}</button>`).join('')}</div>
         ${spec.cars.length > 1 ? `<div class="row" style="margin-top:7px"><button data-set="pick" data-v="0" class="${spec.pick ? '' : 'on'}">Cada uno elige</button><button data-set="pick" data-v="1" class="${spec.pick ? 'on' : ''}">Al azar</button></div>` : ''}
-        <h4>Velocidad de los autos</h4>${opts('speed', SPEEDS.map(s => s[0]))}
+        <h4>Velocidad de los vehículos</h4>${opts('speed', SPEEDS.map(s => s[0]))}
         <h4>Turbo</h4>${opts('turbo', TURBOS)}
         <h4>Hora del día (solo la ven los que corren)</h4>${opts('hour', HOURS.map(s => s[0]))}
         <h4>Cuenta regresiva</h4>${opts('count', COUNTS.map(s => s + ' s'))}
-        <h4>Reglas</h4>${chk('crash', 'Los autos se chocan entre sí')}${chk('dmg', 'Los choques rompen el auto')}${chk('heal', 'Cada aro repara un poco el auto')}${chk('draft', 'Rebufo: ir pegado atrás de otro da impulso')}${chk('last', 'El último va un poco más rápido')}${chk('signs', 'Carteles en las esquinas y banderines en el campo')}
+        <h4>Reglas</h4>${chk('crash', 'Los vehículos se chocan entre sí')}${chk('dmg', 'Los choques rompen el vehículo')}${chk('heal', 'Cada aro repara un poco el vehículo')}${chk('draft', 'Rebufo: ir pegado atrás de otro da impulso')}${chk('last', 'El último va un poco más rápido')}${chk('signs', 'Carteles en las esquinas y banderines en el campo')}
         <h4>Color</h4><div class="cols">${COLORS.map(k => `<button data-col="${k}" aria-label="Color ${k}" style="background:${k}" class="${spec.color === k ? 'on' : ''}"></button>`).join('')}</div>
         <h4>Descripción (opcional)</h4><input type="text" data-txt="desc" maxlength="${DESC_MAX}" value="${esc(spec.desc)}" placeholder="Lo que leen los demás en el círculo">`;
     } else {
@@ -323,7 +323,7 @@ export function createCreador({ CAR_DEFS, races, calles, off, OFF, MAPROT, mapLa
     else if (d.p) { const i = +d.p; sel = sel === i ? -1 : i; if (sel >= 0) { const [a, q] = toScr(spec.pts[i].x, spec.pts[i].z); if (a < 40 || q < 60 || a > W - 40 || q > H - 60) { view.x = spec.pts[i].x; view.z = spec.pts[i].z; } } changed(); }
     else if (d.set) set(() => { spec[d.set] = +d.v; if (d.set === 'closed' && !+d.v) spec.laps = 1; });
     else if (d.lap) set(() => { spec.laps = Math.max(1, Math.min(MAX_LAPS, spec.laps + +d.lap)); });
-    else if (d.car) set(() => { const has = spec.cars.includes(d.car); if (has && spec.cars.length === 1) { msg('Tiene que quedar al menos un auto'); return; } spec.cars = CARS.filter(k => k === d.car ? !has : spec.cars.includes(k)); });
+    else if (d.car) set(() => { const has = spec.cars.includes(d.car); if (has && spec.cars.length === 1) { msg('Tiene que quedar al menos un vehículo'); return; } spec.cars = CARS.filter(k => k === d.car ? !has : spec.cars.includes(k)); });
     else if (d.col) set(() => { spec.color = d.col; });
     else if (d.leg && p) { set(() => { p.s = +d.leg; }); const g2 = legs[(sel || legs.length) - 1]; if (p.s && g2 && !g2.street) msg('Alguno de los dos puntos está lejos de las calles: el tramo queda a campo'); }
     else if (d.size && p) set(() => { p.r = +d.size; });

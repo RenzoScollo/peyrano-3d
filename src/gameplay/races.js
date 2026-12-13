@@ -511,11 +511,11 @@ export function createRaces(env) {
     const times = [...roomTimes[r.id]].sort((a, b) => a[1] - b[1]).slice(0, 8);
     const def = CAR_DEFS[r.car], multi = r.cars.length > 1, o = r.opt;
     const rules = r.custom ? [o.speed !== 1 && `velocidad ${Math.round(o.speed * 100)} %`, o.turbo && TURBOS[o.turbo].toLowerCase().replace('infinito', 'turbo infinito'), !o.crash && 'sin choques entre autos', !o.dmg && 'sin daño', !o.heal && 'los aros no reparan', !o.draft && 'sin rebufo', !o.last && 'sin ayuda al último', o.hour != null && HOURS[r.spec.hour][0].toLowerCase()].filter(Boolean).join(' · ') : '';
-    const pickCar = multi && !r.pick ? `<b class="t">ELEGÍ TU AUTO</b><div class="rl-cars">${r.cars.map(k => `<button class="rl-car${k === myCar ? ' sel' : ''}" data-car="${k}">${CAR_DEFS[k].icon} ${esc(CAR_DEFS[k].name.split(' ').slice(1, 2).join(' '))}</button>`).join('')}</div>` : '';
+    const pickCar = multi && !r.pick ? `<b class="t">ELEGÍ TU VEHÍCULO</b><div class="rl-cars">${r.cars.map(k => `<button class="rl-car${k === myCar ? ' sel' : ''}" data-car="${k}">${CAR_DEFS[k].icon} ${esc(CAR_DEFS[k].name.split(' ').slice(1, 2).join(' '))}</button>`).join('')}</div>` : '';
     let act = '';
     if (race && race.r === r) act = `<div class="rl-box">Carrera en curso…</div>`;
     else if (lobbyStage === 'idle') act = `<button class="rl-btn" data-a="ready">LISTO</button><div class="rl-hint">Tecla L · Salí del círculo para cancelar</div>`;
-    else if (lobbyStage === 'color') act = `<div class="rl-box">${pickCar}<b class="t">ELEGÍ EL COLOR DE TU AUTO</b><div class="rl-sws">${RACE_COLORS.map(([n, c], i) => `<button class="rl-sw${c === myColor ? ' sel' : ''}${taken.has(c) ? ' taken' : ''}" title="${n} (${i + 1})" data-c="${c}" style="background:${c}"></button>`).join('')}</div></div>
+    else if (lobbyStage === 'color') act = `<div class="rl-box">${pickCar}<b class="t">ELEGÍ TU COLOR</b><div class="rl-sws">${RACE_COLORS.map(([n, c], i) => `<button class="rl-sw${c === myColor ? ' sel' : ''}${taken.has(c) ? ' taken' : ''}" title="${n} (${i + 1})" data-c="${c}" style="background:${c}"></button>`).join('')}</div></div>
       <button class="rl-btn" data-a="confirm"${myColor ? '' : ' disabled style="opacity:.5"'}>CONFIRMAR</button><div class="rl-hint">Teclas 1–9 para el color · L para confirmar</div>`;
     else act = `<div class="rl-box">✅ Listo. ${mem.length > 1 ? 'Esperando que estén todos listos…' : 'Largando…'}</div><button class="rl-btn gray" data-a="cancel">CANCELAR</button>`;
     return `<h3>🏁 ${esc(r.name)}</h3>
