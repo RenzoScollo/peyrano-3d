@@ -4,10 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>PEYRANO</title>
+<link rel="icon" href="./assets/escudo-peyrano.png" type="image/png">
 <link rel="stylesheet" href="./styles/main.css">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/","cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"}}</script>
 </head>
 <body>
+<div id="loading" style="position:fixed;inset:0;z-index:99999;background:linear-gradient(180deg,#f7c600 0%,#f7c600 8%,#1fae2b 50%,#0f6a1d 92%,#0f6a1d 100%);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:system-ui,sans-serif;transition:opacity .6s">
+  <div style="display:flex;flex-direction:column;align-items:center;background:rgba(8,20,12,.72);border:2px solid rgba(255,255,255,.35);border-radius:22px;padding:28px clamp(18px,5vw,44px) 24px;box-shadow:0 14px 50px rgba(0,0,0,.45);backdrop-filter:blur(4px);max-width:90vw;box-sizing:border-box">
+  <img src="./assets/escudo-peyrano.png" alt="Escudo de Peyrano" draggable="false" style="width:140px;height:140px;filter:drop-shadow(0 8px 24px #000a)">
+  <div style="font-size:clamp(34px,8vw,64px);font-weight:900;letter-spacing:.14em;margin-top:14px;text-shadow:0 4px 16px #000a">PEYRANO <span style="color:#f5c518">3D</span></div>
+  <div id="loadPct" style="opacity:.85;margin:4px 0 28px;letter-spacing:.25em;font-size:15px;font-weight:700">CARGANDO… 0%</div>
+  <div style="width:min(320px,70vw);height:10px;background:#ffffff22;border-radius:6px;overflow:hidden"><div id="loadBar" style="height:100%;width:3%;background:#f5c518;border-radius:6px;transition:width .25s"></div></div>
+  <div id="loadMsg" style="margin-top:14px;font-size:14px;opacity:.8">Cargando librerías…</div>
+  </div>
+</div>
+
 <canvas id="game"></canvas>
 <div id="hud">
   <b>WASD</b> / flechas: moverse · <b>Shift</b>: correr · <b>Espacio</b>: saltar<br>
@@ -43,7 +54,7 @@
 <div id="cineCap"></div>
 <div id="menu" class="title">
   <div class="card" id="mainCard">
-    <h1>PEYRANO</h1><div class="sub">SANTA FE · ARGENTINA</div>
+    <div class="brand"><img src="./assets/escudo-peyrano.png" alt="Escudo de Peyrano" class="logo" draggable="false"><div><h1>PEYRANO <span class="d3">3D</span></h1><div class="sub">SANTA FE · ARGENTINA</div></div></div>
     <button class="mb" id="mPlay">JUGAR</button>
     <button class="mb" id="mMp">MULTIJUGADOR</button>
     <button class="mb" id="mOpts">OPCIONES</button>

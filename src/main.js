@@ -1,39 +1,33 @@
-// Punto de entrada de Peyrano 3D (arquitectura modular)
-import { ctx } from './core/engine.js';
-import { buildRoads } from './world/roads.js';
-import { buildPlazas } from './world/plazas.js';
-import { buildCivic } from './world/civic.js';
-import { buildAllBlocks } from './blocks/index.js';
-import { buildAutofill } from './world/autofill.js';
-import { buildArroyo, inRiver } from './world/arroyo.js';
-import { buildMissingCollisions } from './world/collisions.js';
-import { applyWorldRelief } from './world/terrain.js';
-import { initDayNight } from './world/daynight.js';
-import { startGame } from './gameplay/game.js';
-
-// 1. Infraestructura base y plazas
-buildRoads(ctx);
-buildPlazas(ctx);
-buildCivic(ctx);
-
-// 2. Manzanas y cuadras modeladas a mano (cada zona en su propio archivo en src/blocks/)
-ctx.inRiver = inRiver;   // los bloques no ponen árboles adentro del cauce del Arroyo del Medio
-buildAllBlocks(ctx);
-
-// 2b. Arroyo del Medio con agua, barrancas, puente de fierro del ferrocarril y puentes de las calles
-buildArroyo(ctx);
-
-// 3. Relleno Overture/OSM, patios/medianeras en lotes restantes, arbolado y anti z-fighting
-buildAutofill(ctx);
-
-// 4. Auditoría y generación de colisiones faltantes (AABB + OBB rotadas) antes de fusionar mallas
-buildMissingCollisions(ctx);
-
-// 4b. Adaptar todas las construcciones, plazas, senderos del Monte y carteles al relieve real Copernicus
-applyWorldRelief(ctx);
-
-// 5. Ciclo Día / Tarde / Noche (cielo, sol/luna, estrellas, faroles)
-initDayNight(ctx);
-
-// 6. Jugador, auto, interior de la Comuna, HUD, minimapa y loop principal
-startGame(ctx);
+// Punto de entrada de Peyrano 3D con pantalla de carga
+const bar = document.getElementById('loadBar'), msg = document.getElementById('loadMsg'), pctEl = document.getElementById('loadPct');
+const setPct = p => { if (bar) bar.style.width = p + '%'; if (pctEl) pctEl.textContent = 'CARGANDO… ' + p + '%'; };
+const step = async (pct, text, fn) => {
+  setPct(pct);
+  if (msg) msg.textContent = text;
+  await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))); // deja pintar la pantalla
+  return fn();
+};
+try {
+  const { ctx } = await step(5, 'Cargando motor…', () => import('./core/engine.js'));
+  const m = await step(15, 'Cargando módulos…', () => Promise.all([
+    import('./world/roads.js'), import('./world/plazas.js'), import('./world/civic.js'),
+    import('./blocks/index.js'), import('./world/autofill.js'), import('./world/arroyo.js'),
+    import('./world/collisions.js'), import('./world/terrain.js'), import('./world/daynight.js'),
+    import('./gameplay/game.js')]));
+  const [roads, plazas, civic, blocks, autofill, arroyo, colls, terrain, dn, game] = m;
+  await step(30, 'Construyendo calles…', () => roads.buildRoads(ctx));
+  await step(38, 'Plazas y edificios públicos…', () => { plazas.buildPlazas(ctx); civic.buildCivic(ctx); });
+  await step(50, 'Levantando manzanas…', () => { ctx.inRiver = arroyo.inRiver; blocks.buildAllBlocks(ctx); });
+  await step(68, 'Arroyo del Medio…', () => arroyo.buildArroyo(ctx));
+  await step(76, 'Arbolado y terrenos…', () => autofill.buildAutofill(ctx));
+  await step(86, 'Colisiones…', () => colls.buildMissingCollisions(ctx));
+  await step(92, 'Relieve del terreno…', () => terrain.applyWorldRelief(ctx));
+  await step(96, 'Ciclo día/noche…', () => dn.initDayNight(ctx));
+  await step(99, 'Preparando jugador…', () => game.startGame(ctx));
+  setPct(100);
+} catch (e) {
+  if (msg) msg.textContent = 'Error al cargar: ' + e.message;
+  throw e;
+}
+const L = document.getElementById('loading');
+if (L) { L.style.opacity = '0'; setTimeout(() => L.remove(), 700); }

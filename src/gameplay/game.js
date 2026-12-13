@@ -3406,7 +3406,7 @@ const CINE = (() => {
   const cen = P => [P.reduce((s, p) => s + p[0], 0) / P.length, P.reduce((s, p) => s + p[1], 0) / P.length];
   const defs = [
     { p: lab('Polideportivo'), txt: 'Polideportivo Gral. San Martín', r: 60, h: 24, ty: 3, tR: 30 },
-    { p: [MX, MZ - 25], txt: 'Plazas de la Avenida Centenario', r: 70, h: 30, ty: 2, tR: 45, noTrees: true },
+    { p: [MX, MZ - 25], txt: 'Plaza Colón', r: 70, h: 30, ty: 2, tR: 45, noTrees: true },
     { acc: true, txt: 'Cartel de acceso a Peyrano' },
     { p: [-500, -32.5], txt: 'Semillero "Don Enrique"', r: 40, h: 13, ty: 4, tR: 9, pref: Math.PI / 2 + .15 },
     { p: cen(PLAZA_INM), txt: 'Plazoleta del Inmigrante', r: 30, h: 14, ty: 1, tR: 18, noTrees: true },
@@ -3460,7 +3460,7 @@ const CINE = (() => {
       const bxs = boxes.filter(b => Math.hypot((b.x0 + b.x1) / 2 - px, (b.z0 + b.z1) / 2 - pz) < 60 && Math.hypot((b.x0 + b.x1) / 2 - px, (b.z0 + b.z1) / 2 - pz) > 10);
       const trs = trees.filter(t => Math.hypot(t[0] - px, t[2] - pz) < 60);
       let best = null;
-      for (const s of [1, -1]){
+      for (const s of [-1]){   // siempre del lado de la Ruta 18 (local -z), donde están las letras amarillas
         const dx = Math.sin(pa) * s, dz = Math.cos(pa) * s;
         const P = u => [px + dx * (26 - 10 * u), 5.6 + .8 * u, pz + dz * (26 - 10 * u)];
         const sc = score([P(0), P(.5), P(1)], T, bxs, trs, 6, false);
