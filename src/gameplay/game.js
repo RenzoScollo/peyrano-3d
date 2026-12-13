@@ -383,7 +383,7 @@ const carCircles = () => cars.filter(c => !c.raceGhost).flatMap(c => { const s =
 // golpe fuerte en moto: el conductor sale volando y la moto queda tirada (el acompañante lo ve tirado y se cae también)
 function fallOff(imp){
   const c = cur, vx = car.vx, vz = car.vz;
-  c.state.down = true;
+  c.state.down = true; c.state.fell = true;   // fell: se cayó por un choque (las carreras te devuelven a la moto)
   exitCar(true);
   triggerRagdoll(vx * .7, 3.4 + Math.min(4, imp * .18), vz * .7, 9);
   hurtPlayer(Math.min(60, (imp - 5) * 3));
@@ -453,7 +453,7 @@ function exitPassenger(silent = false){
     if (bailSpd > 13.5) triggerRagdoll(bailVx * .85, 3.0, bailVz * .85, 8);
   }
 }
-function enterCar(c){ setCurrent(c); c.lastUse = performance.now(); driving = true; P.g.visible = false; c.state.down = false; if (!c.def.bike) { dist = Math.max(dist, c.def.len > 5 ? 9 : 8); audio.playDoor(true); } else dist = Math.max(dist, 5.5); }
+function enterCar(c){ setCurrent(c); c.lastUse = performance.now(); driving = true; P.g.visible = false; c.state.down = false; c.state.fell = false; if (!c.def.bike) { dist = Math.max(dist, c.def.len > 5 ? 9 : 8); audio.playDoor(true); } else dist = Math.max(dist, 5.5); }
 function enterHeli(){ flying = true; P.g.visible = false; dist = Math.max(dist, 13.5); audio.playDoor(true); }
 // saca un auto mío del mundo (se lo llevó otro, se recicló o se limpió)
 function removeCar(c){
@@ -3787,6 +3787,20 @@ races = createRaces({
     setLock: v => { raceLock = !!v; },
     // lleva al jugador a la grilla con el auto de la carrera (se baja de lo que esté usando)
     takeCar: takeCarAt,
+    // carreras de motos: te caíste y volás de vuelta a la moto, parada en el último aro
+    remount: (c, x, z, h) => {
+      if (rag.active) endRagdoll();
+      if (riding) exitPassenger(true);
+      if (flying) exitHeli(true);
+      if (driving && cur !== c) exitCar();
+      c.chassis.velocity.setZero(); c.chassis.angularVelocity.setZero();
+      placeCar(x, Math.max(ROAD_Y + ruralReliefY(x, z), groundY(x, z)), z, h, c);
+      c.state.down = false; c.state.fell = false; c.state.flip = 0;
+      if (!driving) enterCar(c);
+      yaw = h + Math.PI; lastMouse = -10;
+      mp.sendStateNow?.();
+      audio.playSpawn();
+    },
     setTempPaint: (c, hex) => { c.raceColor = hex || null; refreshCarPaint(c); },
     heal: (c, pct) => { c.state.hp = Math.min(100, c.state.hp + pct); if (c.state.hp > 0 && !c.state.drowned) c.state.broken = false; refreshCarPaint(c); },
     respawnCar: (c, x, z, h) => {

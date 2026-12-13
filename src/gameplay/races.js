@@ -626,7 +626,8 @@ export function createRaces(env) {
     if (k >= 0 && from.lo){ x += -from.d[1] * from.lo; z += from.d[0] * from.lo; }   // en bulevares: al carril derecho, no arriba del cantero
     let h = Math.atan2(nx[0] - x, nx[1] - z);
     if (r.custom){ const L = r.cps[race.cp].leg.line, q = along(L, 8); h = k >= 0 ? Math.atan2(q.p[0] - L[0][0], q.p[1] - L[0][1]) : r.h0; }   // mirando para donde sigue el recorrido
-    api.respawnCar(c, x, z, h);
+    const st = api.state();
+    if (c.def.bike && api.remount && !(st.driving && st.cur === c)) api.remount(c, x, z, h); else api.respawnCar(c, x, z, h);
     if (race){ race.respawnGhostT = 2.5; for (const q of race.ids) race.ghostSet.add(q); }
     warnTxt = ''; holdR = 0;
   }
@@ -687,6 +688,14 @@ export function createRaces(env) {
     const inCar = st2.driving && st2.cur === c;
     if (inCar){
       if (race.outT > 0){ race.outT = 0; outEl.style.display = 'none'; }
+      race.fallT = 0;
+    } else if (c.def.bike && s.fell && race.phase === 'run' && api.remount){
+      // en moto, si te caés no te descalifica: a los 1,6 s volvés a la moto en el último aro
+      race.fallT = (race.fallT || 0) + dt;
+      race.outT = 0;
+      outEl.style.display = 'block';
+      outEl.innerHTML = `<b>¡Te caíste!</b><span>Volviendo al último punto de control…</span>`;
+      if (race.fallT >= 1.6){ race.fallT = 0; outEl.style.display = 'none'; respawn(); }
     } else {
       const prevLeft = Math.ceil(FUERA_DEL_AUTO_S - race.outT);
       race.outT += dt;
