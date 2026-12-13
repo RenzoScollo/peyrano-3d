@@ -12,12 +12,13 @@ import { createCreador } from './creador_carreras.js';
 import { createRuanos } from './ruanos_custom.js';
 import { createPenales } from './penales.js';
 import { createJuegos } from './juegos.js';
+import { createCaceria } from './caceria.js';
 import { createSocial } from './social.js';
 import { createInventory } from './inventory.js';
 import { WEAPONS, mountWeapon } from './weapons.js';
 import { riverAt, carGroundY } from '../world/arroyo.js';
 import { ruralReliefY } from '../world/terrain.js';
-import { senderoY, nearTrail } from '../world/sendero.js';
+import { senderoY, nearTrail, BOSQUE } from '../world/sendero.js';
 import { createMonteFx } from './monte_fx.js';
 import { createLlorona } from './llorona.js';
 import { createPomberito } from './pomberito.js';
@@ -45,6 +46,7 @@ monteNet.on('sp', o => audio.monteEvent('so', o));                              
 const monteLibre = (x, z) => {   // ni en el arroyo ni pegado a un tronco
     if (riverAt(x, z, 1)) return false;
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const b of hash.get(hk(Math.floor(x / CELL) + i, Math.floor(z / CELL) + j)) || []){
+      if (b.off) continue;
       if (b.obb ? Math.hypot(x - b.cx, z - b.cz) < Math.hypot(b.hx, b.hz) + .5 : x > b.x0 - .6 && x < b.x1 + .6 && z > b.z0 - .6 && z < b.z1 + .6) return false;
     }
     return true;
@@ -55,6 +57,7 @@ const llorona = createLlorona({
   enMonte: (x, z) => ctx.inPoly(x, z, monteFx.RAY_POLY), libre: monteLibre,
   groundY: (x, z) => groundY(x, z),
   onFar: (x, z) => audio.monteEvent('gritoLejos', { x, z }),
+  bloqueado: () => !!caceria?.active,
   onScream: (kx, kz) => {
     audio.monteEvent('grito'); navigator.vibrate?.([300, 60, 500]);
     camShake = 1.2; inv?.flashDamage(1.5); hurtPlayer(50, kx, kz);
@@ -66,6 +69,7 @@ const pomberito = createPomberito({
   enMonte: (x, z) => ctx.inPoly(x, z, monteFx.RAY_POLY),
   groundY: (x, z) => groundY(x, z),
   onSonido: (k, o) => audio.monteEvent(k, o),
+  bloqueado: () => !!caceria?.active,
   onPerder: (x, z, r) => {   // aparecés en otro lado del Monte, mirando para cualquier lado
     if (driving || flying || riding || rag.active) return;
     if (x != null){ pos.set(x, groundY(x, z), z); vel.set(0, 0); vy = 0; }
@@ -359,8 +363,9 @@ let ruanos = null;   // "Los Ruanos Custom", el taller de la Shell (ruanos_custo
 const uiOpen = () => !!(creador?.isOpen || ruanos?.isOpen);   // menús que ocupan la pantalla
 let creador = null;   // creador de carreras, en el mostrador de la Comuna (creador_carreras.js)
 let races = null, raceLock = false, inv = null;   // carreras online (races.js) e inventario/lanzacohetes (inventory.js)
-let juegos = null, social = null;   // minijuegos (juegos.js) y plaza: gestos, mate, truco y cartel (social.js)
-let footMult = 1, footLock = false, dmgMult = 1, sitting = false, pushMult = 1;   // los minijuegos cambian la velocidad a pie, congelan al que cuenta y hacen los choques más dañinos
+let juegos = null, social = null, caceria = null;   // caceria: "El Pombero sos vos" (caceria.js)   // minijuegos (juegos.js) y plaza: gestos, mate, truco y cartel (social.js)
+let footMult = 1, footLock = false, dmgMult = 1, sitting = false, pushMult = 1;
+let footCfg = null, hideMe = false;   // la Cacería: velocidades propias a pie (el Pombero) y esconder tu personaje (Pombero, escondido)   // los minijuegos cambian la velocidad a pie, congelan al que cuenta y hacen los choques más dañinos
 let pen = null;   // penales en las canchas (penales.js)
 let share = null;   // autos de todos: pedirlos, asientos y limpieza (autos_compartidos.js)
 let protT = 0;      // segundos sin recibir daño de otros (al entrar a la sala y al levantarte)
@@ -1521,7 +1526,7 @@ const mp = createMultiplayer({
   onRemoteExplode: (x, y, z) => { explodeAt(x, y, z, false); if (!gameTag() && !races?.racing) inv?.blast(x, y, z); },   // los cohetes de otros también dañan tus autos y tu helicóptero
   onRace: (e, id) => races?.onNet(e, id),
   onPen: (e, id) => pen?.onNet(e, id),
-  onJuego: (e, id) => { juegos?.onNet(e, id); social?.onNet(e, id); },
+  onJuego: (e, id) => { if (e.t === 'cz') { caceria?.onNet(e, id); return; } juegos?.onNet(e, id); social?.onNet(e, id); },
   onMonte: (e, id) => monteNet.recv(e, id),
   // los que juegan un minijuego y los que no, se atraviesan: nadie les arruina la partida a los demás
   isGhost: id => !!races?.isGhost(id) || otherGame(id),
@@ -1599,7 +1604,7 @@ share = createAutosCompartidos({
     me: () => ({ pos, driving, flying, riding, cur }),
     isGhost: id => !!races?.isGhost(id) || otherGame(id),
     parkedGhost: () => !!races?.racing,
-    canEnter: () => GS !== 'menu' && !rag.active && !juegos?.playing && !pen?.playing && !social?.busy && !races?.racing,
+    canEnter: () => !caceria?.playing && GS !== 'menu' && !rag.active && !juegos?.playing && !pen?.playing && !social?.busy && !races?.racing,
     toast,
     sit: (v, seat) => enterPassenger(v, seat),
     leaveSeat: () => { riding = null; },
@@ -1744,6 +1749,7 @@ function pushOut(pos, r, H = hash){
       const l = H.get(hk(i, j)); if (!l) continue;
       for (const b of l){
         // Si el jugador está volando o saltando por encima de la altura real de esta caja, no se traba en el aire
+        if (b.off) continue;
         if (py >= (b.maxY || 7.5) + ty) continue;
         if (b.minY !== undefined && py + 1.5 < b.minY + ty) continue;   // por debajo (ej.: nadando abajo del puente de fierro)
         if (b.obb){
@@ -1876,6 +1882,7 @@ addEventListener('keydown', e => {
     if (d && !e.repeat){ e.preventDefault(); emoWheel.pickNum(+d[1]); return; }
     if (e.code === 'KeyG'){ e.preventDefault(); if (!e.repeat) emoWheel.confirm(); return; }
   }
+  if (caceria?.key(e)){ e.preventDefault(); keys[e.code] = true; return; }   // la Cacería (sala de espera y habilidades)
   if (e.code === 'Escape' && document.pointerLockElement !== canvas){ openPause(); return; }
   if (e.code === 'KeyT' && !e.repeat && mp.connected){ e.preventDefault(); mp.openChat(); return; }
   if (e.code === 'KeyC' && !e.repeat && flying && !races?.racing){ e.preventDefault(); openPaintMenu(); return; }
@@ -1896,6 +1903,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyE' && !e.repeat){
     if (juegos?.playing) {}   // durante un minijuego no te subís ni te bajás de nada
     else if (!driving && !flying && !riding && inv?.tryPickup()) {}   // armería de la Comisaría
+    else if (caceria?.keyE()) {}
     else if (juegos?.tryStart() || social?.keyE()) {}
     else if (pen?.playing || pen?.tryStart()) {}
     else if (nearCreador()) creador.open();
@@ -1914,6 +1922,7 @@ canvas.addEventListener('mousedown', e => {
   dragging = true;
   if (e.button === 0 && emoWheel?.isOpen){ emoWheel.confirm(); return; }
   const free = GS === 'play' && !vehMenuOpen && !paintOpen && !uiOpen() && !inv?.modalOpen && !mp.chatOpen && !bigOpen && !driving && !flying && !riding;
+  if (e.button === 0 && free && caceria?.playing){ caceria.click(); return; }   // Pombero: atrapar
   if (e.button === 0 && free && document.pointerLockElement === canvas) inv?.triggerDown();
   if (e.button === 2 && free) inv?.setAim(true);   // clic derecho: apuntar
 });
@@ -2009,7 +2018,7 @@ function updateFoot(dt){
   const run = (keys.ShiftLeft || keys.ShiftRight) && (ADMIN.on || !stTired), fly = ADMIN.on && ADMIN.fly;   // sin stamina no se puede correr
   const plP = poolAt(pos.x, pos.z), inPool = !!(plP && pos.y < plP.waterY - .12), deepPool = !!(inPool && (plP.waterY - plP.floorY) > 1.0);
   const rvP = riverAt(pos.x, pos.z), wet = inPool ? (deepPool ? .58 : .68) : (rvP && pos.y < rvP.water - .2 ? (pos.y < rvP.water - 1.1 ? .48 : .62) : 1);   // vadeando o nadando en el arroyo o en la pileta se avanza más lento
-  const sp = ADMIN.on ? ADMIN.speed * (run ? 3 : 1) : (run ? 11 : 4.5) * footMult * (inv?.speedMult || 1) * wet;
+  const sp = ADMIN.on ? ADMIN.speed * (run ? 3 : 1) : (run ? (footCfg?.run ?? 11) : (footCfg?.walk ?? 4.5)) * footMult * (inv?.speedMult || 1) * wet;
   let tx = 0, tz = 0;
   if (run && l > 0) ranNow = true;
   if (l > 0){ dx /= l; dz /= l; tx = dx * sp; tz = dz * sp; if (!flip) facing = lerpAngle(facing, Math.atan2(dx, dz), 1 - Math.exp(-12 * dt)); }
@@ -2156,6 +2165,7 @@ function update(dt){
   races?.update(dt);
   pen?.update(dt);
   juegos?.update(dt);
+  caceria?.update(dt);
   social?.update(dt);
   protT = Math.max(0, protT - dt);
   share.update(dt);
@@ -2186,12 +2196,13 @@ function update(dt){
   else updateFoot(dt);
   social?.applyLocal(P, dt, !driving && !flying && !riding && !rag.active);
   // stamina (correr gasta, ~5 s a full; si llegás a 0 no corrés hasta recuperar un 35 %) y vida (se recupera sola si no te pegan por 6 s)
-  if (ranNow && !ADMIN.on){ plSt = Math.max(0, plSt - 20 * dt); if (plSt <= 0) stTired = true; }
-  else { plSt = Math.min(100, plSt + (stTired ? 14 : 24) * dt); if (stTired && plSt >= 35) stTired = false; }
+  if (ranNow && !ADMIN.on){ plSt = Math.max(0, plSt - (footCfg?.drain ?? 20) * dt); if (plSt <= 0) stTired = true; }
+  else { plSt = Math.min(100, plSt + (stTired ? 14 : footCfg?.regen ?? 24) * dt); if (stTired && plSt >= 35) stTired = false; }
   if (hpCalmT > 0) hpCalmT -= dt; else if (plHp > 0 && plHp < 100 && !rag.active) plHp = Math.min(100, plHp + 5 * dt);
   inv?.update(dt);
   updateFx(dt);
   const footPrompt = () => {
+    { const cp = caceria?.prompt(); if (cp || caceria?.playing) return cp || ''; }
     if (pen?.playing || juegos?.playing) return '';
     { const ap = inv?.prompt(); if (ap) return ap; }
     { const jp =juegos?.prompt() || social?.prompt(); if (jp) return jp; }
@@ -2291,7 +2302,7 @@ function update(dt){
   promptEl.style.display = promptEl.textContent ? 'block' : 'none';
   // cámara (primera persona automática al acercar el zoom por debajo de 1.35 m)
   const fp = isFirstPerson();
-  if (!driving && !flying && !riding && !rag.active) P.g.visible = !fp;
+  if (!driving && !flying && !riding && !rag.active) P.g.visible = !fp && !hideMe;
   // arriba de la moto se los ve sentados (en primera persona se esconde tu cuerpo para que no tape)
   if (!rag.active && driving && cur?.def.bike){ P.g.visible = !fp; motos.pose(P, cur.def, 0, CAR.g.position, CAR.g.quaternion); }
   else if (!rag.active && riding?.bike && ridePeer?.q){ P.g.visible = true; motos.pose(P, riding.bike, riding.seat, ridePeer.pos, ridePeer.q); }
@@ -3937,6 +3948,26 @@ juegos = createJuegos({
   },
 });
 for (const d of juegos.DEFS) mapLabels.push([d.spot[0], d.spot[1], d.name]);
+const dropStatic = b => { if (statics.has(b)){ world.removeBody(statics.get(b)); statics.delete(b); } };
+caceria = createCaceria({
+  THREE, scene, lam, mp, audio, camera, canvas, monteFx,
+  mapEnv: { THREE, scene, lam, inPoly: ctx.inPoly, distToPolyline: ctx.distToPolyline, BOSQUE, relief: ruralReliefY, groundY: (x, z) => groundY(x, z), libre: monteLibre, hash, walkHash, CELL, hk, dropStatic },
+  api: {
+    pos, facing: () => facing, camYaw: () => yaw, groundY: (x, z) => groundY(x, z),
+    state: () => ({ onFoot: !driving && !flying && !riding && !rag.active }),
+    prepare: () => { sitting = false; toFootNow(); inv?.selectFists?.(); },
+    place: (x, z, f, y) => { placeAt(x, z, f, y); lastMouse = -10; mp.sendStateNow?.(); },
+    setFoot: (m, lock) => { footMult = m; footLock = !!lock; },
+    setFootCfg: c => { footCfg = c || null; },
+    setHour: h => setRaceHour(h),
+    setHideMe: v => { hideMe = !!v; },
+    myLook: () => encodeLook(P.look),
+    isAdmin: () => ADMIN.on,
+    vitals: () => ({ speed: vel.length() }),
+    key: c => !!keys[c],
+  },
+});
+mapLabels.push([caceria.CARTEL[0], caceria.CARTEL[1], 'Cacería']);
 const toastEl = Object.assign(document.createElement('div'), { id: 'soToast' }); toastEl.style.cssText = 'position:fixed;left:50%;bottom:120px;transform:translateX(-50%);background:rgba(12,18,26,.88);color:#fff;font-weight:700;padding:8px 16px;border-radius:9px;z-index:41;pointer-events:none;display:none'; document.body.appendChild(toastEl); let toastTo = 0;
 social = createSocial({
   THREE, scene, lam, mp, juegos, races, penResults: [],
@@ -3965,13 +3996,13 @@ inv = createInventory({
     cars: () => cars,
     heli: () => heli,
     remoteMarkers: () => mp.getRemoteMarkers(),
-    canUseWeapon: () => GS === 'play' && !driving && !flying && !riding && !rag.active && !bigOpen && !juegos?.playing && !pen?.playing && !social?.busy && !sitting,
+    canUseWeapon: () => !caceria?.playing && GS === 'play' && !driving && !flying && !riding && !rag.active && !bigOpen && !juegos?.playing && !pen?.playing && !social?.busy && !sitting,
     isEmoting: () => !!social?.emoting,
     armoryOpen: () => !!RULES.arm,
     isAdmin: () => !!ADMIN.ok,
     openArmory: () => { setRule('arm', true); toast('🔓 Abriste la armería para toda la sala'); },
     isFirstPerson,
-    canOpenModal: () => GS === 'play' && !vehMenuOpen && !paintOpen && !uiOpen() && !mp.chatOpen && !bigOpen && !juegos?.playing && !pen?.playing && !social?.busy,
+    canOpenModal: () => !caceria?.playing && GS === 'play' && !vehMenuOpen && !paintOpen && !uiOpen() && !mp.chatOpen && !bigOpen && !juegos?.playing && !pen?.playing && !social?.busy,
     onModalOpen: () => { for (const k in keys) keys[k] = false; if (document.pointerLockElement) { skipPause = true; document.exitPointerLock?.(); } },
     onModalClose: () => { if (GS === 'play') lockMouse(); },
     faceToward: (dx, dz) => { facing = Math.atan2(dx, dz); },
@@ -4135,5 +4166,5 @@ function loop(){
 }
 showMenu('menu');
 loop();
-window.__game = { pos, get car(){ return car; }, get chassis(){ return chassis; }, get vehicle(){ return vehicle; }, cars, SHELL_BAYS, getOrSpawnCar, clearAllVehicles, setCurrent, placeCar, CAR_DEFS, heli, placeHeli, despawnHeli, heliBody, repairHeli, openVehMenu, audio, mp, races, get pen(){ return pen; }, get juegos(){ return juegos; }, get social(){ return social; }, get inv(){ return inv; }, insideCol, groundY, mapRoads, mapLabels, streetAt, pointOnRoad, TUNE, segs, houses: walls.list.length, trees: trunks.list.length, view: (p, d, y) => { pitch = p; dist = d; yaw = y; } };
+window.__game = { pos, get car(){ return car; }, get chassis(){ return chassis; }, get vehicle(){ return vehicle; }, cars, SHELL_BAYS, getOrSpawnCar, clearAllVehicles, setCurrent, placeCar, CAR_DEFS, heli, placeHeli, despawnHeli, heliBody, repairHeli, openVehMenu, audio, mp, races, get pen(){ return pen; }, get juegos(){ return juegos; }, get caceria(){ return caceria; }, get social(){ return social; }, get inv(){ return inv; }, insideCol, groundY, mapRoads, mapLabels, streetAt, pointOnRoad, TUNE, segs, houses: walls.list.length, trees: trunks.list.length, view: (p, d, y) => { pitch = p; dist = d; yaw = y; } };
 }

@@ -299,8 +299,32 @@ export function createMonteAudio(ac, out, noiseBuf, brownBuf, fuerte = out){   /
   };
   const alReves = d => { const q = sstep(6, 55, d); return { vk: .1 + .9 * q, wet: 3.4 - 3 * q, az: d < 14 ? R(0, PI2) : null }; };   // cerca → bajito y con eco · lejos → fuerte y seco
 
+  // ---------- la Cacería (caceria.js) ----------
+  const campana = (f, vol, n = 1, sep = 1.6) => { for (let k = 0; k < n; k++) later(k * sep, () => { const v = voice(yaw + Math.PI * .7, vol, 2.2, 7), t = T(); for (const [m, a, l] of [[1, 1, 4.5], [2, .5, 3], [2.4, .35, 2.6], [3, .3, 2], [4.2, .18, 1.4], [.5, .4, 5]]) tone(v, t, 'sine', [[0, f * m], [l, f * m * .998]], [[.004, a], [l, 0]]); hiss(v, t, 'bandpass', f * 6, 3, [[.002, .3], [.05, 0]]); }); };
+  const czSon = {
+    latido: o => latido(+o.v || .4),
+    tintin: o => desde(o.x, o.z, o.fuerte ? 9 : o.bajito ? 2.5 : 5, () => { const v = voice(AZ(), o.bajito ? .05 : .12, .6, 2), t = T(); for (let k = 0; k < 3; k++){ const f = R(2500, 3600); tone(v, t + k * R(.08, .16), 'sine', [[0, f], [.25, f * .996]], [[.002, .8], [.3, 0]]); tone(v, t + k * .12, 'sine', [[0, f * 2.76], [.12, f * 2.75]], [[.002, .25], [.14, 0]]); } }),
+    ayuda: o => desde(o.x, o.z, 12, () => {   // "¡a-yu-da!" gritado de lejos
+      const v = voice(AZ(), .3, 2.4, 3), t = T(), b = R(165, 205), F = [[850, 1300, 2600], [300, 900, 2300], [800, 1250, 2500]];
+      [[0, .22, 1.25, 0], [.25, .24, 1.45, 1], [.52, .5, 1.2, 2]].forEach(([o0, l, pm, vi]) => { for (let j = 0; j < 3; j++){ const f = filt('bandpass', F[vi][j], [6, 9, 10][j]); f.connect(v); tone(f, t + o0, 'sawtooth', [[0, b * pm], [l * .4, b * pm * 1.06], [l, b * pm * (vi === 2 ? .7 : .95)]], [[.03, [1.6, .9, .4][j]], [l * .8, [1.3, .7, .3][j]], [l, 0]], 6, 5.5); later(2, () => f.disconnect()); } });
+      hiss(v, t + .23, 'highpass', 3000, 1, [[.01, .1], [.04, 0]]);
+    }),
+    campana: () => { campana(196, .45, 3, 1.7); calla = Math.max(calla, 8); },
+    campanita: () => campana(880, .12, 1),
+    chillido: o => desde(o.x, o.z, 6, () => { const v = voice(AZ(), .45, 1.2, 2), t = T(), f = filt('bandpass', 1500, 2); f.connect(v); for (const m of [1, 1.5]) tone(f, t, 'sawtooth', [[0, 900 * m], [.12, 1700 * m], [.5, 1300 * m], [.8, 650 * m]], [[.02, .9], [.6, .7], [.8, 0]], 140, 38); later(2, () => f.disconnect()); }),
+    soga: o => desde(o.x, o.z, 4, () => crujido(AZ(), .14)),
+    puerta: o => desde(o.x, o.z, 5, () => { const v = voice(AZ(), .2, 1, 2), t = T(), f = filt('bandpass', 700, 5); f.connect(v); tone(f, t, 'sawtooth', [[0, 210], [.35, 330], [.7, 260]], [[.05, .8], [.6, .6], [.75, 0]], 24, 19); hiss(v, t + .72, 'lowpass', 300, 1, [[.003, .8], [.09, 0]], brownBuf); later(2, () => f.disconnect()); }),
+    remolino: o => desde(o.x, o.z, 10, () => { const v = voice(AZ(), .3, 1.5, 4), t = T(), L = o.llega ? 1.4 : 2.2; hiss(v, t, 'bandpass', 380, 1.2, [[L * .4, .9], [L, 0]], noiseBuf, 1900); hiss(v, t, 'highpass', 3800, 1, [[L * .5, .35], [L, 0]]); for (let k = 0; k < 10; k++) hiss(v, t + R(0, L), 'bandpass', R(1500, 4200), 2, [[.002, R(.2, .5)], [.03, 0]]); if (!o.llega) later(.6, () => risita(.22, .8)); }),
+    rosario: o => desde(o.x, o.z, 6, () => { const v = voice(AZ(), .2, 2, 4), t = T(); for (let k = 0; k < 9; k++){ const f = R(1800, 4200); tone(v, t + R(0, .9), 'sine', [[0, f], [.6, f]], [[.003, .5], [.7, 0]]); } for (const f of [262, 330, 392]) tone(v, t, 'sine', [[0, f], [1.8, f]], [[.4, .25], [1.8, 0]], 3, 5); }),
+    grito: o => desde(o.x, o.z, 12, () => { const v = voice(AZ(), .4, 2.6, 3), t = T(), f = filt('bandpass', 1100, 2); f.connect(v); for (const m of [1, 1.26]) tone(f, t, 'sawtooth', [[0, 380 * m], [.1, 760 * m], [.7, 620 * m], [1.1, 300 * m]], [[.02, .8], [.8, .6], [1.1, 0]], 40, 9); later(3, () => f.disconnect()); }),
+    mata: o => desde(o.x, o.z, 10, () => mata(.4)),
+    risa: o => desde(o.x, o.z, 8, () => risita(.25, .6)),
+    sala: () => { const v = voice(yaw + Math.PI, .12, 1.5, 4), t = T(); for (const f of [73, 110, 116.5]) tone(v, t, 'sawtooth', [[0, f], [2.5, f]], [[.8, .3], [2.5, 0]], 2, 4); },
+    inicio: () => { const v = voice(yaw + Math.PI, .3, 2, 7), t = T(); for (const f of [55, 82.4, 87.3, 130.8, 138.6]) tone(v, t, 'sawtooth', [[0, f], [4, f * .97]], [[2.2, .3], [3.2, .26], [4.2, 0]], 2, 3); hiss(v, t + 3.2, 'lowpass', 160, 1, [[.01, 2], [1.2, 0]], brownBuf); tone(v, t + 3.2, 'sine', [[0, 70], [1, 30]], [[.01, 1], [1.2, 0]]); calla = Math.max(calla, 10); },
+  };
   // avisos de afuera: monte_fx.js (figura, ruidos), llorona.js (grito) y pomberito.js
   function event(k, o){
+    if (k === 'cz' && o){ const f = czSon[o.e]; if (f) f(o); return; }
     if (k === 'visto'){
       calla = 9; const v = voice(yaw + Math.PI, .16, 1.6, 4), t = T();
       for (const f of [185, 196, 277, 294]) tone(v, t, 'sawtooth', [[0, f], [2.2, f * 1.03]], [[1.3, .22], [1.5, .05], [2.4, 0]], 3, 9);

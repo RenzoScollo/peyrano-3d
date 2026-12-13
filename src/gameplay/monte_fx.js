@@ -195,7 +195,8 @@ export function createMonteFx({ THREE, scene, MONTE_POLY, inPoly, distToPolyline
 
   // ---------- por cuadro ----------
   const fogDark = new THREE.Color(0x06080a), fogDay = new THREE.Color(0x73826a), leafDay = new THREE.Color(0x1c2a14), leafNight = new THREE.Color(0x010202);
-  const st = { k: 0, aud: 0, water: 0, gust: .3, time: 0, signal: 1, llorona: false };   // llorona: está La Llorona, la figura del sombrero no sale
+  const st = { k: 0, aud: 0, water: 0, gust: .3, time: 0, signal: 1, llorona: false, cz: null };   // cz: { near, far, col } durante la Cacería
+  const czCol = new THREE.Color();   // llorona: está La Llorona, la figura del sombrero no sale
   let wallK = 0, tick = 9;
   function hide(){ wall.visible = wallZ.visible = fig.visible = false; for (const e of eyes){ e.on = false; e.g.visible = false; } st.k = wallK = 0; }
   function update(dt, cam, pl, yaw, nf, view){
@@ -204,7 +205,8 @@ export function createMonteFx({ THREE, scene, MONTE_POLY, inPoly, distToPolyline
     const alt = 1 - sstep(15, 30, cam.y - camGy);   // volando por arriba del Monte no hay bruma ni telón
     const inside = box && inPoly(x, z, FOG_POLY), dF = box ? distToPolyline(x, z, field) : 999, dW = box ? distToPolyline(x, z, mid) : 999;
     const ease = 1 - Math.exp(-2.5 * dt), dep = box ? hondo(x, z) : 0;
-    st.k += (Math.max(0, Math.min(1, (dep - 8) / 37)) * alt - st.k) * ease;
+    const cz = st.cz && box && inPoly(x, z, FOG_POLY) ? st.cz : null;   // Cacería: oscuro parejo en todo el monte, también contra los bordes
+    st.k += ((cz ? 1 : Math.max(0, Math.min(1, (dep - 8) / 37))) * alt - st.k) * (cz ? 1 - Math.exp(-6 * dt) : ease);
     // señal del minimapa: se va cortando al entrar al bosque y vuelve al salir a los caminos de alrededor (o volando por arriba)
     st.signal = 1 - sstep(3, 24, box ? hondo(pl.x, pl.z) : 0) * (1 - sstep(14, 28, pl.y - plGy));
     st.aud += ((inside ? 1 : Math.max(0, 1 - Math.min(dF, dW) / 45)) * alt - st.aud) * ease;
@@ -218,13 +220,14 @@ export function createMonteFx({ THREE, scene, MONTE_POLY, inPoly, distToPolyline
     fog.color.copy(scene.background);
     if (st.k < .002){ fog.near = nearB; fog.far = view; }
     else {
-      const far = Math.min(view, 108 + (38 - 108) * nf), near = Math.min(nearB, 16 + (2 - 16) * nf);   // de día ~108 m, de noche ~38 m
+      const far = cz ? cz.far : Math.min(view, 108 + (38 - 108) * nf), near = cz ? cz.near : Math.min(nearB, 16 + (2 - 16) * nf);   // de día ~108 m, de noche ~38 m
       fog.far = view + (far - view) * k; fog.near = nearB + (near - nearB) * k;
       fog.color.lerp(fogDay, k * .8 * (1 - nf)).lerp(fogDark, k * Math.min(1, nf * 1.3));
+      if (cz && cz.col != null) fog.color.lerp(czCol.setHex(cz.col), k);
     }
 
     const inRay = dep > 0 && inPoly(x, z, RAY_POLY);
-    wallK += ((inRay ? alt * sstep(10, 42, dep) : 0) - wallK) * (1 - Math.exp(-4 * dt));
+    wallK += ((inRay ? alt * (cz ? 1 : sstep(10, 42, dep)) : 0) - wallK) * (1 - Math.exp(-4 * dt));
     const vis = wallK > .01; wall.visible = wallZ.visible = vis;
     if (vis){
       if (inRay && (tick += dt) > .1){

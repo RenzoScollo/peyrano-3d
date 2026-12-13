@@ -8,7 +8,7 @@ const D_CALLA = 9, D_GRITO = 4.2, D_LEJOS = 48, D_ESCAPE = 26;
 // suspenso (segundos): quieta de espaldas → se da vuelta despacio → te mira fijo → grito. Desde que entrás a D_GRITO pasan al menos T_MIN
 const T_QUIETA = 1.3, T_GIRO = 3.9, T_GRITO = 5.2, T_MIN = 2.6;
 
-export function createLlorona({ THREE, scene, net, enMonte, hondo, libre, groundY, onScream, onFar = () => {} }){
+export function createLlorona({ THREE, scene, net, enMonte, hondo, libre, groundY, onScream, onFar = () => {}, bloqueado = () => false }){   // bloqueado: hay una Cacería (caceria.js)
   const R = (a, b) => a + Math.random() * (b - a), sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
   // ---------- modelo (frente = +z) ----------
@@ -153,7 +153,7 @@ export function createLlorona({ THREE, scene, net, enMonte, hondo, libre, ground
   // me: { x, y, z } donde estás vos · hora del día
   function update(dt, me, hora){
     t += dt; animarGrito(dt);
-    if (net.director()) cerebro(dt, net.players(), hora);
+    if (net.director() && !bloqueado()) cerebro(dt, net.players(), hora);
     else if (S.on && (rxT += dt) > 3){ S.on = false; S.vic = ''; S.yendo = false; espera = 6; }   // el director se fue sin avisar
     if (S.on && horaLlorona(hora)) preparar();
     const quiere = S.on && !S.yendo ? 1 : 0;

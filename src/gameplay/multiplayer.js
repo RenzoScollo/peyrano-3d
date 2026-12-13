@@ -776,7 +776,7 @@ export function createMultiplayer(env) {
           onRace?.(e, id);
         } else if (e.t === 'pen') {
           onPen?.(e, id);
-        } else if (e.t === 'jg' || e.t === 'so') {
+        } else if (e.t === 'jg' || e.t === 'so' || e.t === 'cz') {
           onJuego?.(e, id);
         } else if (e.t === 'mt') {
           onMonte?.(e, id);   // el Monte compartido (monte_net.js)

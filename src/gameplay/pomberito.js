@@ -13,11 +13,10 @@
 import { semilla } from './monte_net.js';
 import { horaLlorona } from './llorona.js';
 
-export function createPomberito({ THREE, scene, net, enMonte, hondo, libre, groundY, onSonido = () => {}, onPerder = () => {} }){
-  const R = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
+// ---------- piezas que también usa la Cacería (caceria.js) ----------
+// buildPombero: el modelo (frente = +z, ~1,1 m con sombrero) y pose(t, dt, modo, vis): modo 'quieto' | 'corre' | 'camina'
+export function buildPombero(THREE){
   const hs = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
-
-  // ---------- modelo (frente = +z, mide ~1,1 m con sombrero) ----------
   const g = new THREE.Group(), cuerpo = new THREE.Group(); g.add(cuerpo);
   const mats = [], mat = (o, op = 1) => { const m = new THREE.MeshBasicMaterial({ transparent: true, ...o }); m.userData.op = op; mats.push(m); return m; };
   const peloM = mat({ vertexColors: true }), pielM = mat({ color: 0x3b2a1f }), pajaM = mat({ vertexColors: true, side: THREE.DoubleSide }), unaM = mat({ color: 0x1a120c });
@@ -66,9 +65,34 @@ export function createPomberito({ THREE, scene, net, enMonte, hondo, libre, grou
     add(cuerpo, bola, pielM, s * .11, .035, -.07, .06, .035, .12);
     for (let k = 0; k < 4; k++) add(cuerpo, bola, pielM, s * .11 + (k - 1.5) * .022, .025, -.185, .012, .012, .02);
   }
-  g.visible = false; scene.add(g);
+  g.visible = false;
 
-  // ---------- huellas al revés ----------
+  let t = 0;
+  function pose(dt, modo = 'quieto', vis = 1){
+    t += dt;
+    if (modo === 'corre'){   // corriendo agachado, a los saltitos, con los brazos largos para atrás
+      cuerpo.rotation.set(.32, 0, .06 * Math.sin(t * 22)); cuerpo.position.y = .03 + .08 * Math.abs(Math.sin(t * 11));
+      cabeza.rotation.set(-.25, 0, 0);
+      for (const b of brazos){ b.h.rotation.set(.45 + .75 * Math.sin(t * 11 + (b.s > 0 ? Math.PI : 0)), 0, b.s * .2); b.c.rotation.set(-.3, 0, 0); }
+    } else if (modo === 'camina'){   // agachado, a pasitos, hamacándose
+      cuerpo.rotation.set(.26, 0, .08 * Math.sin(t * 9)); cuerpo.position.y = -.02 + .04 * Math.abs(Math.sin(t * 4.5));
+      cabeza.rotation.set(.05, .2 * Math.sin(t * .6), .1);
+      for (const b of brazos){ b.h.rotation.set(.1 + .35 * Math.sin(t * 4.5 + (b.s > 0 ? Math.PI : 0)), 0, b.s * .16); b.c.rotation.set(-.25, 0, 0); }
+    } else {
+      cuerpo.rotation.set(.18 + .04 * Math.sin(t * 1.3), 0, .05 * Math.sin(t * .9)); cuerpo.position.y = -.04 + .02 * Math.sin(t * 2.1);
+      cabeza.rotation.set(.1 + .05 * Math.sin(t * .7), .25 * Math.sin(t * .37), .22 + .05 * Math.sin(t * 1.1));
+      for (const b of brazos){ b.h.rotation.set(-.15 + .06 * Math.sin(t * 1.7 + b.s), 0, b.s * .14); b.c.rotation.set(-.25 + .08 * Math.sin(t * 1.3 + b.s * 2), 0, 0); }
+    }
+    for (const b of brazos){ b.dedos.forEach((d, k) => d.rotation.x = -.2 - .35 * Math.max(0, Math.sin(t * 6 + k * 1.3 + b.s))); }
+    const pita = .5 + .5 * Math.max(0, Math.sin(t * .8)); brasa.scale.setScalar(.01 + .007 * pita); brasaM.color.setRGB(1, .25 + .25 * pita, .05);
+    const parpa = (t % 3.7) < .12 ? .1 : 1; for (const o of ojos) o.scale.y = .011 * parpa;
+    for (const m of mats) m.opacity = m.userData.op * vis;
+  }
+  return { g, cuerpo, cabeza, brazos, ojos, brasa, brasaM, mats, pose };
+}
+
+// huellas al revés: pisar(x, z, rumbo) deja una (los dedos apuntan para el otro lado del rumbo); update(dt) las va borrando
+export function createHuellas(THREE, scene, groundY, n = 40){
   const huellaTex = (() => {
     const cv = document.createElement('canvas'); cv.width = 64; cv.height = 128; const c = cv.getContext('2d'); c.fillStyle = '#ffffff';
     c.beginPath(); c.ellipse(32, 98, 15, 22, 0, 0, Math.PI * 2); c.fill(); c.beginPath(); c.ellipse(33, 58, 17, 24, 0, 0, Math.PI * 2); c.fill();
@@ -76,17 +100,24 @@ export function createPomberito({ THREE, scene, net, enMonte, hondo, libre, grou
     return new THREE.CanvasTexture(cv);
   })();
   const huellaGeo = new THREE.PlaneGeometry(.17, .34).rotateX(-Math.PI / 2), huellas = [];
-  for (let i = 0; i < 40; i++){
+  for (let i = 0; i < n; i++){
     const m = new THREE.Mesh(huellaGeo, new THREE.MeshBasicMaterial({ color: 0x140e09, alphaMap: huellaTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
     m.visible = false; m.renderOrder = 1; scene.add(m); huellas.push({ m, t: 0 });
   }
-  let hIdx = 0, hLado = 1, hx = null, hz = 0;
+  let hIdx = 0, hLado = 1;
   const pisar = (x, z, rumbo) => {   // rumbo: para dónde camina; los dedos apuntan para el otro lado
     const h = huellas[hIdx++ % huellas.length], px = Math.cos(rumbo) * .09 * hLado, pz = -Math.sin(rumbo) * .09 * hLado; hLado = -hLado;
     h.m.position.set(x + px, groundY(x + px, z + pz) + .03, z + pz); h.m.rotation.y = rumbo; h.t = 75; h.m.visible = true;
   };
 
-  // ---------- screamer cuando te hace perder ----------
+  function update(dt){ for (const h of huellas) if (h.t > 0){ h.t -= dt; h.m.material.opacity = Math.min(1, h.t / 20) * .85; if (h.t <= 0) h.m.visible = false; } }
+  function clear(){ for (const h of huellas){ h.t = 0; h.m.visible = false; } }
+  return { huellas, pisar, update, clear };
+}
+
+// screamer con la cara del Pomberito: show() y anim(dt) en cada cuadro; prep() baja la foto antes de que haga falta
+export function createScreamer(){
+  const R = (a, b) => a + Math.random() * (b - a);
   const IMG = new URL('../../assets/pomberito.webp', import.meta.url).href;
   let pant = null, cara = null, gritoT = 0;
   const DUR = 1.9;
@@ -107,6 +138,17 @@ export function createPomberito({ THREE, scene, net, enMonte, hondo, libre, grou
     pant.style.opacity = q > .72 ? ((1 - q) / .28).toFixed(2) : '1';
   };
 
+  return { show: screamer, anim: animarGrito, prep: preparar, get on(){ return gritoT > 0; } };
+}
+
+export function createPomberito({ THREE, scene, net, enMonte, hondo, libre, groundY, onSonido = () => {}, onPerder = () => {}, bloqueado = () => false }){   // bloqueado: hay una Cacería (caceria.js)
+  const R = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
+  const hs = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
+
+  const P0 = buildPombero(THREE), { g, cuerpo, cabeza, brazos, ojos, brasa, brasaM, mats } = P0; scene.add(g);
+  const H = createHuellas(THREE, scene, groundY), huellas = H.huellas, pisar = H.pisar;
+  let hx = null, hz = 0;   // dónde dejó la última huella
+  const SC = createScreamer(), screamer = SC.show, animarGrito = SC.anim, preparar = SC.prep;
   // ---------- estado compartido ----------
   // fase 0: no está · 1: silba y se acerca sin que lo veas · 2: aparece atrás de vic
   const S = { on: false, fase: 0, x: 0, z: 0, ry: 0, vic: '', corre: 0 };   // corre: lo ves pasar corriendo entre los arbustos
@@ -195,8 +237,8 @@ export function createPomberito({ THREE, scene, net, enMonte, hondo, libre, grou
   function update(dt, me, cam, yaw, nf, hora, lloOn){
     t += dt; animarGrito(dt);
     if (S.on) preparar();
-    for (const h of huellas) if (h.t > 0){ h.t -= dt; h.m.material.opacity = Math.min(1, h.t / 20) * .85; if (h.t <= 0) h.m.visible = false; }
-    if (net.director()) cerebro(dt, net.players(), nf, hora, lloOn);
+    H.update(dt);
+    if (net.director() && !bloqueado()) cerebro(dt, net.players(), nf, hora, lloOn);
     else if (S.on && (rxT += dt) > 3){ S.on = false; S.fase = 0; }
     if (!S.on){ hx = null; mirado = 0; avisado = false; vis = Math.max(0, vis - dt * 6); if (vis <= 0){ g.visible = false; return; } }
     if (S.on && (nuevo || Math.hypot(S.x - vx, S.z - vz) > 6)){ nuevo = false; vx = S.x; vz = S.z; vry = S.ry; hx = null; }   // apareció o saltó a otro lado sin que lo vean
@@ -220,20 +262,7 @@ export function createPomberito({ THREE, scene, net, enMonte, hondo, libre, grou
     g.visible = vis > .01;
     if (!g.visible) return;
     g.position.set(vx, groundY(vx, vz), vz); g.rotation.y = vry;
-    // agachado, hamacándose; los dedos se le mueven solos; la brasa del charuto respira
-    if (S.corre){   // corriendo agachado, a los saltitos, con los brazos largos para atrás
-      cuerpo.rotation.set(.32, 0, .06 * Math.sin(t * 22)); cuerpo.position.y = .03 + .08 * Math.abs(Math.sin(t * 11));
-      cabeza.rotation.set(-.25, 0, 0);
-      for (const b of brazos){ b.h.rotation.set(.45 + .75 * Math.sin(t * 11 + (b.s > 0 ? Math.PI : 0)), 0, b.s * .2); b.c.rotation.set(-.3, 0, 0); }
-    } else {
-    cuerpo.rotation.set(.18 + .04 * Math.sin(t * 1.3), 0, .05 * Math.sin(t * .9)); cuerpo.position.y = -.04 + .02 * Math.sin(t * 2.1);
-    cabeza.rotation.set(.1 + .05 * Math.sin(t * .7), .25 * Math.sin(t * .37), .22 + .05 * Math.sin(t * 1.1));
-    for (const b of brazos){ b.h.rotation.set(-.15 + .06 * Math.sin(t * 1.7 + b.s), 0, b.s * .14); b.c.rotation.set(-.25 + .08 * Math.sin(t * 1.3 + b.s * 2), 0, 0); }
-    }
-    for (const b of brazos){ b.dedos.forEach((d, k) => d.rotation.x = -.2 - .35 * Math.max(0, Math.sin(t * 6 + k * 1.3 + b.s))); }
-    const pita = .5 + .5 * Math.max(0, Math.sin(t * .8)); brasa.scale.setScalar(.01 + .007 * pita); brasaM.color.setRGB(1, .25 + .25 * pita, .05);
-    const parpa = (t % 3.7) < .12 ? .1 : 1; for (const o of ojos) o.scale.y = .011 * parpa;
-    for (const m of mats) m.opacity = m.userData.op * vis;
+    P0.pose(dt, S.corre ? 'corre' : 'quieto', vis);
   }
   return { update, hide, state: S, g, huellas, forzar: () => { cool = chkT = 0; } };   // forzar: para probarlo sin esperar
 }
