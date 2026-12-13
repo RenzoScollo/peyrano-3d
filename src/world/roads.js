@@ -293,6 +293,29 @@ function drawSeg(s){
       const hit = node.A.find(a => (sg < 0 ? Math.abs(a.s1 - s.v) < .6 : Math.abs(a.s0 - s.v) < .6) && ST[a.type].sw && !a.nosw);
       return hit ? swWidthOf(hit.type) : 0;
     };
+    // ancho de vereda de la calle perpendicular que sale del nodo hacia el lado sg (para esquinas redondeadas)
+    const perpSwAny = (node, sg) => {
+      if (!node) return 0;
+      const arr = horiz ? node.A : node.B;
+      const hit = arr.find(a => (sg < 0 ? Math.abs(a.s1 - s.v) < .6 : Math.abs(a.s0 - s.v) < .6));
+      return !hit ? 0 : (ST[hit.type].sw && !hit.nosw) ? swWidthOf(hit.type) : -1;   // 0 = no hay calle, -1 = calle sin vereda
+    };
+    const CURB_GRAY = '#a9aaa8', CURB_YEL = '#e2b818', YEL_LEN = 5;
+    // Esquina redondeada: cordón en arco amarillo + relleno de calzada que recorta la punta de la vereda.
+    // Solo la dibujan las calles horizontales (las verticales solo acortan su cordón) para no duplicar.
+    const cornerArc = (uK, eu, sg, Rr, h, node) => {
+      const edge = st.w / 2, cu = uK - eu * Rr, co = sg * (edge + Rr);
+      const at = (t, r) => P(cu + eu * Math.sin(t) * r, co - sg * Math.cos(t) * r);
+      const N = 10, K = P(uK, sg * edge);
+      const rcol = node && node.best ? node.best.c : st.c;
+      for (let i = 0; i < N; i++){
+        const t0 = i / N * Math.PI / 2, t1 = (i + 1) / N * Math.PI / 2;
+        roadLayer.addPoly([K, at(t0, Rr + .04), at(t1, Rr + .04)], .5, rcol);
+        const [x0, z0] = at(t0, Rr - .06), [x1, z1] = at(t1, Rr - .06), dx = x1 - x0, dz = z1 - z0;
+        trims.add((x0 + x1) / 2, -.04, (z0 + z1) / 2, Math.hypot(dx, dz) + .04, h + .04, .12, Math.atan2(-dz, dx), CURB_YEL);
+        if (i % 2 === 0) addCarCol(Math.min(x0, x1) - .1, Math.min(z0, z1) - .1, Math.max(x0, x1) + .1, Math.max(z0, z1) + .1);
+      }
+    };
     const swStrip = (off, w, a0, a1, col) => {
       const lo = c + off - w/2, hi = c + off + w/2;
       const clipRail = (ext0 || ext1) ? s.reg : false;
@@ -302,6 +325,9 @@ function drawSeg(s){
     for (const sg of [-1, 1]){
       // En cruces en T, el lado cerrado (sin calle perpendicular) mantiene la vereda y el cordón continuos
       const open0 = hasPerpOnSide(n0, sg), open1 = hasPerpOnSide(n1, sg);
+      const pw0 = (!ext0 && open0) ? perpSwAny(n0, sg) : 0, pw1 = (!ext1 && open1) ? perpSwAny(n1, sg) : 0;
+      const rc = pw => pw > 0 ? Math.min(3, swW - .3, pw - .3) : pw < 0 ? Math.min(3, swW - .3) : 0;
+      const Rc0 = rc(pw0), Rc1 = rc(pw1);
       const swExt = horiz ? 12 : 6;
       const sw0 = ext0 ? (u0 - swExt) : (u0 + (open0 ? (trim0 || crossH(Math.round(s.s0))) : 0));
       const sw1 = ext1 ? (u1 + swExt) : (u1 - (open1 ? (trim1 || crossH(Math.round(s.s1))) : 0));
@@ -321,6 +347,19 @@ function drawSeg(s){
       const curbHitsDiag = u => { const [px, pz] = P(u, sg * (st.w/2 + .06)); return nearDiagRoad(px, pz, 4.6) || inPoly(px, pz, RAIL_YARD_POLY); };
       if (ext0){ while (c0 < c1 && curbHitsDiag(c0)) c0 += .25; }
       if (ext1){ while (c1 > c0 && curbHitsDiag(c1)) c1 -= .25; }
+      // esquina redondeada: el cordón recto termina R antes de la esquina y el arco lo une con la calle perpendicular
+      if (Rc0 > .3) c0 = sw0 + Rc0;
+      if (Rc1 > .3) c1 = sw1 - Rc1;
+      if (sw1 > sw0 + 1){   // si las dos calles tienen vereda, el arco lo dibuja la horizontal; si la otra no tiene, lo dibuja esta
+        if (Rc0 > .3 && (horiz || pw0 < 0)) cornerArc(sw0, -1, sg, Rc0, .112, n0);
+        if (Rc1 > .3 && (horiz || pw1 < 0)) cornerArc(sw1, 1, sg, Rc1, .112, n1);
+      }
+      const yA = Rc0 > .3 ? c0 + YEL_LEN : -Infinity, yB = Rc1 > .3 ? c1 - YEL_LEN : Infinity;
+      // cordón gris, pintado de amarillo en los últimos metros antes de cada esquina
+      const curbPainted = (off, w, h, a0, a1) => {
+        const parts = [[a0, Math.min(a1, yA), CURB_YEL], [Math.max(a0, yA), Math.min(a1, yB), CURB_GRAY], [Math.max(a0, yB), a1, CURB_YEL]];
+        for (const [p0, p1, col] of parts) if (p1 > p0 + .05) curb(off, w, h, p0, p1, col);
+      };
       if (sw1 > sw0 + 1){
         // vereda con cordón; en los huecos de las bocacalles el cordón dobla y cierra la punta
         const run = (a0, a1, endA, endB) => {
@@ -328,11 +367,11 @@ function drawSeg(s){
           const ca0 = Math.max(a0, c0), ca1 = Math.min(a1, c1);
           if (sa1 > sa0 + .1) swStrip(sg * (st.w/2 + swW/2), swW, sa0, sa1, '#bdb6a8');
           if (ca1 > ca0 + .1){
-            curb(sg * (st.w/2 + .06), .12, .112, ca0, ca1, '#cbc5b8');
+            curbPainted(sg * (st.w/2 + .06), .12, .112, ca0, ca1);
             carBlock(oLo, oHi, ca0, ca1);
           }
-          if (endA && !(horiz && s.v === 234 && sg === 1)) curbEnd(a0 + .1, oLo, oHi, .112, '#cbc5b8');
-          if (endB && !(horiz && s.v === 234 && sg === 1)) curbEnd(a1 - .1, oLo, oHi, .112, '#cbc5b8');
+          if (endA && !(horiz && s.v === 234 && sg === 1)) curbEnd(a0 + .1, oLo, oHi, .112, CURB_GRAY);
+          if (endB && !(horiz && s.v === 234 && sg === 1)) curbEnd(a1 - .1, oLo, oHi, .112, CURB_GRAY);
         };
         let cur = sw0, afterGap = false;
         for (const [g0, g1] of swGaps){
