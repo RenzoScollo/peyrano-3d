@@ -19,9 +19,9 @@ import { buildPombero, createHuellas, createScreamer } from './pomberito.js';
 import { applyLook, decodeLook } from './avatar.js';
 import { rng } from './monte_net.js';
 
-export const CZ = { NOCHE: 360, HUIDA: 120, INTRO: 4.5, ESPERA: 20, PERDIDO: 90, ESC_MAX: 12, OFR_SEG: 30, MIN: 3 };
+export const CZ = { NOCHE: 360, HUIDA: 120, INTRO: 4.5, ESPERA: 30, PERDIDO: 120, DESATAR: 3, AYUDA: 10, ESC_MAX: 12, OFR_SEG: 30, MIN: 3 };
 const OFR = [{ k: 'tabaco', n: 'el tabaco', c: '#6b4a2a', ic: '🍂' }, { k: 'miel', n: 'la miel', c: '#e0a12a', ic: '🍯' }, { k: 'cana', n: 'la caña', c: '#c9d6d2', ic: '🍶' }, { k: 'charuto', n: 'el charuto', c: '#4a2e1a', ic: '🚬' }];
-const CD = { silbo: 50, remo: 60, disf: 75, imit: 25, burst: 30, atrapar: 8 };
+const CD = { silbo: 65, remo: 75, disf: 90, imit: 25, burst: 30, atrapar: 10 };   // nerf: más espera entre habilidades
 const fmt = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
@@ -63,6 +63,8 @@ export function createCaceria(env){
   #czVig{position:fixed;inset:0;z-index:24;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 45%,rgba(30,0,0,.92) 100%)}
   #czBar{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);width:220px;height:10px;border-radius:5px;background:rgba(0,0,0,.6);z-index:27;display:none;overflow:hidden;border:1px solid #fff4}
   #czBar i{display:block;height:100%;background:#e8c46a;width:0}
+  .czAt{position:fixed;left:0;top:0;z-index:28;pointer-events:none;transform:translate(-50%,-50%);color:#ffe27a;font:800 13px Arial,sans-serif;text-shadow:0 1px 3px #000,0 0 2px #000;white-space:nowrap;text-align:center}
+  .czAt b{display:block;font-size:22px;line-height:1}
   #czMsg{position:fixed;left:50%;top:30%;transform:translate(-50%,-50%);z-index:30;pointer-events:none;color:#fff;font:900 42px Georgia,serif;text-shadow:0 3px 14px #000,0 0 3px #000;text-align:center;display:none}
   #czMsg small{display:block;font:700 18px system-ui,sans-serif}
   body.nohud #czHud,body.nohud #czSk{display:none !important}`;
@@ -209,7 +211,7 @@ export function createCaceria(env){
     busy = { m: e.m, pl: e.pl, t: performance.now() };
     if (M) limpiar();
     const map = buildCaceriaMapa(mapEnv, e.seed >>> 0);
-    M = { m: e.m, seed: e.seed >>> 0, pl: e.pl, pb: e.pb, solo: !!e.solo, map, mine, ps: new Map(), HS: {}, t: 0, pbM: new Map(), tags: new Map(), sil: [], rip: [], marks: [], fin: false };
+    M = { m: e.m, seed: e.seed >>> 0, pl: e.pl, pb: e.pb, solo: !!e.solo, map, mine, ps: new Map(), HS: {}, t: 0, pbM: new Map(), tags: new Map(), sil: [], rip: [], marks: [], atM: new Map(), fin: false };
     const R0 = rng(M.seed ^ 0x5bd1e995);
     // ofrendas: en lugares distintos (casi siempre en los lugares nuevos); rosarios: 25 % en cada escondite posible
     const nOf = e.pl.length >= 6 ? 4 : 3, sp = map.spots.filter(s => !s.ros).slice();
@@ -298,7 +300,7 @@ export function createCaceria(env){
   // ---------- marcas que solo ve el Pombero: siluetas rojas, ondas, desatando ----------
   const rojoMat = new THREE.MeshBasicMaterial({ color: 0xff1a1a, transparent: true, opacity: .6, depthTest: false, depthWrite: false, fog: false });
   const silGeo = (() => { const a = new THREE.CapsuleGeometry(.28, 1.05, 3, 8).translate(0, .82, 0), b = new THREE.SphereGeometry(.2, 8, 6).translate(0, 1.72, 0); return [a, b]; })();
-  function silueta(x, y, z){ const g = new THREE.Group(); for (const geo of silGeo){ const m = new THREE.Mesh(geo, rojoMat.clone()); m.renderOrder = 999; g.add(m); } g.position.set(x, y, z); scene.add(g); M.sil.push({ g, t: 4 }); }
+  function silueta(x, y, z){ const g = new THREE.Group(); for (const geo of silGeo){ const m = new THREE.Mesh(geo, rojoMat.clone()); m.renderOrder = 999; g.add(m); } g.position.set(x, y, z); scene.add(g); M.sil.push({ g, t: 3 }); }
   const ondaGeo = new THREE.RingGeometry(.8, 1, 28).rotateX(-Math.PI / 2);
   function onda(x, y, z){ const m = new THREE.Mesh(ondaGeo, rojoMat.clone()); m.renderOrder = 999; m.position.set(x, y + .1, z); scene.add(m); M.rip.push({ m, t: 0 }); }
   function marca(x, z, t = 1.6){ const m = new THREE.Mesh(new THREE.CylinderGeometry(.35, .35, 30, 10, 1, true), rojoMat.clone()); m.renderOrder = 999; m.position.set(x, api.groundY(x, z) + 15, z); scene.add(m); M.marks.push({ m, t }); }
@@ -313,7 +315,7 @@ export function createCaceria(env){
     api.prepare();
     api.setHour(23.2);
     monteFx.state.cz = ME.rol === 'pb' ? { near: 5, far: 52, col: 0x1c241a } : { near: 2, far: 24, col: null };
-    if (ME.rol === 'pb'){ api.setFootCfg({ walk: 6, run: 13, drain: 28, regen: 26 }); canvas.style.filter = 'sepia(.8) hue-rotate(38deg) saturate(1.25) brightness(1.65) contrast(1.08)'; }
+    if (ME.rol === 'pb'){ api.setFootCfg(pbCfg()); canvas.style.filter = 'sepia(.8) hue-rotate(38deg) saturate(1.25) brightness(1.65) contrast(1.08)'; }
     else api.setFootCfg(null);
     for (const [id] of M.pl) if (id !== yo()) mp.setPeerHidden?.(id, true);   // sin los nombres de siempre: se ven de cerca (más abajo)
     const sp = ME.rol === 'pb' ? M.map.pombero : M.map.salida, k = M.pl.findIndex(p => p[0] === yo());
@@ -347,6 +349,7 @@ export function createCaceria(env){
     for (const [, t] of M.tags) scene.remove(t);
     for (const s of M.sil) scene.remove(s.g); for (const r of M.rip) scene.remove(r.m); for (const m of M.marks) scene.remove(m.m);
     for (const [, s] of M.sogas) scene.remove(s);
+    for (const [, a] of M.atM){ scene.remove(a.haz); a.el.remove?.(); }
     huellas.clear();
     objs.clear();
     try { M.map.dispose(); } catch (err) { console.warn('[caceria]', err); }
@@ -580,7 +583,7 @@ export function createCaceria(env){
     if (c === 'KeyE') return pbEsconder();
     if (!puede() || ME.hid) return;
     if (c === 'KeyQ' && ME.cd.silbo <= 0){
-      ME.cd.silbo = furia() ? CD.silbo / 2 : CD.silbo; ME.st.silbos++;
+      ME.cd.silbo = furia() ? CD.silbo * .7 : CD.silbo; ME.st.silbos++;
       fx({ e: 'silbo', x: +api.pos.x.toFixed(1), z: +api.pos.z.toFixed(1), s: Math.floor(Math.random() * 1e9) });
       for (const id of humanos()){ const P = S.P[id], q = posDe(id); if (q && (P.s === 'libre' || P.s === 'escondido')) silueta(q.x, api.groundY(q.x, q.z), q.z); }
     } else if (c === 'KeyR' && ME.cd.remo <= 0){
@@ -618,7 +621,8 @@ export function createCaceria(env){
     if (best){ ME.cd.atrapar = CD.atrapar; pedir({ a: 'catch', id: best, emb: ME.salioHideT < 2.5 ? 1 : 0, dz: ME.disf ? 1 : 0 }); if (ME.disf) { ME.disf = ''; api.setFootCfg(pbCfg()); } return; }
     if (ei >= 0){ ME.cd.atrapar = 2; pedir({ a: 'pull', i: ei }); }
   }
-  const pbCfg = () => furia() ? { walk: 6.6, run: 14.3, drain: 28, regen: 26 } : { walk: 6, run: 13, drain: 28, regen: 26 };
+  // nerf: corre apenas más que un humano (11) y se cansa rápido; furioso, un 5 % más
+  function pbCfg(){ return furia() ? { walk: 5.8, run: 12.6, drain: 34, regen: 22 } : { walk: 5.5, run: 12, drain: 34, regen: 22 }; }
   function pbPs(ya){ if (!ya && (ME.psT -= 1 / 60) > 0) return; ME.psT = .2; send({ k: 'ps', m: M.m, h: ME.hid, d: ME.disf, st: ME.stun > 0 ? 1 : 0, rm: ME.remoT > 0 ? 1 : 0 }); }
 
   function pbTick(dt){
@@ -684,12 +688,12 @@ export function createCaceria(env){
     const a = P.s === 'libre' ? huAccion() : null;
     if (a && a[2] && api.key('KeyE')){
       if (ME.holdId !== a[2]){ ME.holdId = a[2]; ME.holdT = 0; }
-      ME.holdT += dt; barEl.style.display = 'block'; barEl.firstChild.style.width = Math.min(100, ME.holdT / 4 * 100) + '%';
+      ME.holdT += dt; barEl.style.display = 'block'; barEl.firstChild.style.width = Math.min(100, ME.holdT / CZ.DESATAR * 100) + '%';
       if ((ME.desT -= dt) <= 0){ ME.desT = .9; pedir({ a: 'desata' }); const q = posDe(a[2]); if (q) fx({ e: 'desata', x: +q.x.toFixed(1), z: +q.z.toFixed(1) }); }
-      if (ME.holdT >= 4){ pedir({ a: 'free', id: a[2] }); ME.holdT = 0; ME.holdId = ''; }
+      if (ME.holdT >= CZ.DESATAR){ pedir({ a: 'free', id: a[2] }); ME.holdT = 0; ME.holdId = ''; }
     } else { ME.holdT = 0; ME.holdId = ''; barEl.style.display = 'none'; }
     // perdido: grita "¡ayuda!" cada 15 s
-    if (P.s === 'perdido'){ api.setFoot(0, true); if ((ME.ayudaT -= dt) <= 0){ ME.ayudaT = 15; ME.st.ayudas++; fx({ e: 'ayuda', x: +api.pos.x.toFixed(1), z: +api.pos.z.toFixed(1) }); } }
+    if (P.s === 'perdido'){ api.setFoot(0, true); if ((ME.ayudaT -= dt) <= 0){ ME.ayudaT = CZ.AYUDA; ME.st.ayudas++; fx({ e: 'ayuda', x: +api.pos.x.toFixed(1), z: +api.pos.z.toFixed(1) }); } }
     if (P.s === 'escondido'){ ME.escT = (ME.escT || 0) + dt; ME.st.hideT += dt; }
     // escapar
     if (P.s === 'libre' && S.ph === 'huida' && !ME.escapePed) M.map.SAL.forEach((s, k) => { if ((S.ex & (1 << k)) && Math.hypot(api.pos.x - s.x, api.pos.z - s.z) < 5){ ME.escapePed = true; pedir({ a: 'escape', s: k }); later(1.5, () => { ME.escapePed = false; }); } });
@@ -846,8 +850,41 @@ export function createCaceria(env){
     hudEl.innerHTML = `<div class="r">${esc(ph)}</div><div class="t">${fmt(S.tl)}</div><div class="r">${esc(r)}</div><div class="r" style="opacity:.45;font-size:10px">mantené X: abandonar</div>`;
   }
   // dibujar lo de la partida para todos (también para los que miran de afuera)
+  // atados: un haz de luz amarilla que se ve de lejos (atraviesa la niebla) y una flecha en pantalla con el nombre, la distancia y el tiempo
+  const hazGeo = new THREE.CylinderGeometry(.18, .5, 40, 8, 1, true).translate(0, 20, 0), vProj = new THREE.Vector3();
+  function marcarAtados(){
+    const veo = M.mine && ME.rol === 'hu' || !M.mine && !!busy;   // los humanos (y los fantasmas); el Pombero ya sabe dónde los dejó
+    for (const id of humanos()){
+      const P = S.P[id], q = posDe(id), on = veo && id !== yo() && P.s === 'perdido' && !!q;
+      let a = M.atM.get(id);
+      if (!on){ if (a){ a.haz.visible = false; a.el.style.display = 'none'; } continue; }
+      if (!a){
+        const haz = new THREE.Mesh(hazGeo, new THREE.MeshBasicMaterial({ color: 0xffd34a, transparent: true, opacity: .32, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+        haz.renderOrder = 998; scene.add(haz);
+        const el = document.createElement('div'); el.className = 'czAt'; document.body.appendChild(el);
+        a = { haz, el }; M.atM.set(id, a);
+      }
+      const y = api.groundY(q.x, q.z);
+      a.haz.visible = true; a.haz.position.set(q.x, y, q.z); a.haz.material.opacity = .22 + .12 * Math.sin(t * 4);
+      const d = Math.hypot(q.x - api.pos.x, q.z - api.pos.z);
+      vProj.set(q.x, y + 1.8, q.z).project(camera);
+      const W = innerWidth, H = innerHeight, atras = vProj.z > 1;
+      let sx = (vProj.x * .5 + .5) * W, sy = (-vProj.y * .5 + .5) * H;
+      if (atras){ sx = W - sx; sy = H - sy; }
+      const m = 46, fuera = atras || sx < m || sx > W - m || sy < m || sy > H - m;
+      if (fuera){   // pegada al borde, apuntando para donde está
+        const cx = W / 2, cy = H / 2; let dx = sx - cx, dy = sy - cy; if (atras && Math.abs(dy) < 1) dy = 1;
+        const k = Math.min((W / 2 - m) / Math.max(1e-3, Math.abs(dx)), (H / 2 - m) / Math.max(1e-3, Math.abs(dy)));
+        sx = cx + dx * k; sy = cy + dy * k;
+      }
+      const ang = fuera ? Math.atan2(sy - H / 2, sx - W / 2) * 180 / Math.PI + 90 : 180;
+      a.el.style.display = 'block'; a.el.style.left = sx + 'px'; a.el.style.top = sy + 'px';
+      a.el.innerHTML = `<b style="transform:rotate(${ang.toFixed(0)}deg)">▲</b>🪢 ${esc(nombre(id))} · ${Math.round(d)} m<br><span style="color:#ff9a7a">${Math.ceil(P.pt)} s</span>`;
+    }
+  }
   function dibujar(dt){
     const cam = camera.position, now = performance.now();
+    marcarAtados();
     // ofrendas: brillan de cerca y tintinean bajito (a menos de 12 m)
     S.of.forEach((o, i) => {
       const g = M.ofM[i]; if (!g) return;

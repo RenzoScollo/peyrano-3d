@@ -1,4 +1,4 @@
-// Jugador, auto, helicóptero, motor de sonido, físicas/bunnyhop, interior de la Comuna, opciones, minimapa, mapa grande, modo admin y loop principal
+// Jugador, auto, helicóptero, motor de sonido, físicas, interior de la Comuna, opciones, minimapa, mapa grande, modo admin y loop principal
 import * as CANNON from 'cannon-es';
 import { createHelicopter } from './helicopter.js';
 import { createAudioEngine } from './audio.js';
@@ -133,7 +133,7 @@ let vy = 0, onGround = true, facing = SPAWN[2], phase = 0;
 // vida y stamina a pie (HUD de abajo a la derecha): correr gasta stamina; las piñas, explosiones y atropellos sacan vida
 let plHp = 100, plSt = 100, stTired = false, hpCalmT = 0, ranNow = false;
 let punchT = 9, punchCd = 0, flip = null, emoWheel = null;   // piña (animación y espera), backflip en curso y rueda de gestos (G)
-let landT = -9; const BHOP_MAX = 150 / 3.6;   // bunnyhop: momento del último aterrizaje y tope de 150 km/h
+let landT = -9;   // momento del último aterrizaje
 const bhopHud = document.createElement('div');
 bhopHud.style.cssText = 'position:fixed;left:50%;bottom:70px;transform:translateX(-50%);font:bold 22px Arial,sans-serif;text-shadow:0 2px 4px #000;pointer-events:none;display:none;z-index:20';
 document.body.appendChild(bhopHud);
@@ -2023,20 +2023,10 @@ function updateFoot(dt){
   if (run && l > 0) ranNow = true;
   if (l > 0){ dx /= l; dz /= l; tx = dx * sp; tz = dz * sp; if (!flip) facing = lerpAngle(facing, Math.atan2(dx, dz), 1 - Math.exp(-12 * dt)); }
   if ((isFirstPerson() || inv?.armed) && !flip){ facing = lerpAngle(facing, yaw + Math.PI, 1 - Math.exp(-16 * dt)); }
-  // BUNNYHOP: en el aire se conserva la velocidad (las teclas solo doblan la dirección); si saltás apenas tocás el piso
-  // (o dejás apretado Espacio) no frena y cada salto suma un 10 %, hasta 150 km/h. Si no saltás enseguida, frena normal.
-  const now = performance.now() / 1000, hs = Math.hypot(vel.x, vel.y);
-  const air = !onGround && !fly, grace = onGround && !fly && now - landT < .15 && hs > sp;
-  if (air && hs > .5){
-    if (l > 0){
-      const a = lerpAngle(Math.atan2(vel.x, vel.y), Math.atan2(dx, dz), 1 - Math.exp(-4 * dt));
-      const ns = hs < sp ? hs + (sp - hs) * (1 - Math.exp(-2 * dt)) : hs;
-      vel.x = Math.sin(a) * ns; vel.y = Math.cos(a) * ns;
-    }
-  } else if (!grace){
-    const k = 1 - Math.exp(-(onGround || fly ? 10 : 2) * dt);
-    vel.x += (tx - vel.x) * k; vel.y += (tz - vel.y) * k;
-  }
+  // sin bunnyhop: saltar no suma velocidad; en el aire se controla menos (k más bajo)
+  const now = performance.now() / 1000;
+  { const k = 1 - Math.exp(-(onGround || fly ? 10 : 2) * dt);
+    vel.x += (tx - vel.x) * k; vel.y += (tz - vel.y) * k; }
   // a mucha velocidad se mueve en pasitos para no atravesar paredes
   const steps = Math.max(1, Math.ceil(Math.hypot(vel.x, vel.y) * dt / .3));
   for (let i = 0; i < steps; i++){ pos.x += vel.x * dt / steps; pos.z += vel.y * dt / steps; if (!(ADMIN.on && ADMIN.noclip)) collide(); }
@@ -2064,12 +2054,6 @@ function updateFoot(dt){
       jumpBuf = 0;
       vy = 6.5; onGround = false;
       audio.playJump();
-      const hv = Math.hypot(vel.x, vel.y);
-      if (now - landT < .2 && hv > 3){   // salto encadenado: bunnyhop
-        const ns = Math.min(BHOP_MAX, Math.max(hv, sp) * 1.1 + .3);
-        const ux = l > 0 ? dx : vel.x / hv, uz = l > 0 ? dz : vel.y / hv;
-        vel.x = ux * ns; vel.y = uz * ns;
-      }
     }
     if (onGround && gy > pos.y && gy <= pos.y + .55){
       // Subida automática de cordones, veredas, canteros centrales y escalones
@@ -2085,9 +2069,6 @@ function updateFoot(dt){
     // caída larga (tirarte del helicóptero, de un techo alto...): pasás a ragdoll en el aire y seguís así hasta tocar el piso
     if (!onGround && vy < -14 && !flip && !(ADMIN.on && ADMIN.noclip)){ triggerRagdoll(vel.x, vy, vel.y, 4); return; }
   }
-  { const v = Math.hypot(vel.x, vel.y) * 3.6;   // velocímetro del bunnyhop
-    if (v > 45 && !fly){ bhopHud.style.display = 'block'; bhopHud.textContent = `🐇 ${Math.round(v)} km/h`; bhopHud.style.color = `hsl(${Math.max(0, 120 - v * .8)}, 90%, 60%)`; }
-    else bhopHud.style.display = 'none'; }
 
   // animación
   const speed = vel.length();

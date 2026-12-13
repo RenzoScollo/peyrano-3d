@@ -639,7 +639,7 @@ export function createJuegos(env) {
   });
 
   // ================================================================
-  // CARRERA A PIE (con bunnyhop) alrededor de la plaza de la Iglesia: 3 vueltas, aros en las esquinas y a mitad de cuadra.
+  // CARRERA A PIE alrededor de la plaza de la Iglesia: 3 vueltas, aros en las esquinas y a mitad de cuadra.
   // ================================================================
   const PIE_CPS = [[-30, -332], [-11, -332], [-11, -290], [-11, -248], [-51, -248], [-92, -248], [-92, -290], [-92, -332], [-60, -332]];
   const PIE_LAPS = 3;
@@ -653,7 +653,7 @@ export function createJuegos(env) {
   }
   DEFS.push({
     id: 'pie', name: 'Carrera a pie', icon: '🐇', color: '#5ec8ff', spot: [-52, -370], min: 1, max: 12, blockE: true,
-    desc: '3 vueltas corriendo alrededor de la plaza de la Iglesia, pasando por todos los aros. Usá el bunnyhop (saltá apenas tocás el piso) para ir más rápido',
+    desc: '3 vueltas corriendo alrededor de la plaza de la Iglesia, pasando por todos los aros',
     start(G){
       const i = G.pl.findIndex(p => p[0] === selfId());
       api.place(-66 - Math.floor(i / 3) * 2.5, -332 + (i % 3 - 1) * 2.2, Math.PI / 2);
