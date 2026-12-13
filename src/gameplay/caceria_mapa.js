@@ -44,6 +44,13 @@ export function buildCaceriaMapa(env, seed){
   const mats = [], disp = [];
   const vmat = () => { const m = lam({ vertexColors: true }); mats.push(m); return m; };
   const anims = [];
+  let faroTex = null;
+  const faroMat = () => {
+    if (!faroTex){ const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gr.addColorStop(0, 'rgba(255,220,150,1)'); gr.addColorStop(.18, 'rgba(255,170,70,.9)'); gr.addColorStop(.5, 'rgba(255,120,30,.25)'); gr.addColorStop(1, 'rgba(255,100,20,0)');
+      x.fillStyle = gr; x.fillRect(0, 0, 64, 64); faroTex = new THREE.CanvasTexture(cv); disp.push(faroTex); }
+    const m = new THREE.SpriteMaterial({ map: faroTex, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }); mats.push(m); return m;
+  };
 
   // ---------- colisiones propias (se sacan todas al terminar) ----------
   const cols = [];
@@ -82,7 +89,9 @@ export function buildCaceriaMapa(env, seed){
   };
   const SAL = [pasoCerca(1008, 601), pasoCerca(1580, 1353)].map((b, k) => ({ ...b, k, nombre: k ? 'el puente de fierro' : 'la tranquera', abierta: false, cols: [], hojas: [], luces: [] }));
   const HUECO = 4.2;   // medio ancho del paso
-  const enHueco = (x, z) => SAL.some(s => Math.hypot(x - s.x, z - s.z) < HUECO);
+  const CORTE = HUECO + 1.4;   // el alambrado se corta un poco más allá del portón (las alas del portón tapan el resto)
+  const enHueco = (x, z) => SAL.some(s => Math.hypot(x - s.x, z - s.z) < CORTE);
+  const segHueco = (x0, z0, x1, z1) => SAL.some(s => { const dx = x1 - x0, dz = z1 - z0, L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((s.x - x0) * dx + (s.z - z0) * dz) / L2)); return Math.hypot(x0 + dx * t - s.x, z0 + dz * t - s.z) < CORTE; });
 
   // ---------- cerca especial ----------
   {
@@ -96,10 +105,10 @@ export function buildCaceriaMapa(env, seed){
         if (chance(.18)) cintas.push([x, z, ry]);
       }
       // hilos de púa en tramos, salteando el hueco de las salidas
-      const m = Math.max(1, Math.ceil(L / 7));
+      const m = Math.max(1, Math.ceil(L / 1.75));   // tramos cortos: el corte de las salidas queda justo (sin huecos)
       for (let k = 0; k < m; k++){
         const t0 = k / m, t1 = (k + 1) / m, x0 = a[0] + dx * t0, z0 = a[1] + dz * t0, x1 = a[0] + dx * t1, z1 = a[1] + dz * t1, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
-        if (enHueco(mx, mz) || enHueco(x0, z0) || enHueco(x1, z1)) continue;
+        if (segHueco(x0, z0, x1, z1)) continue;
         const sl = Math.atan2(relief(x1, z1) - relief(x0, z0), L / m);
         for (const h of [.45, .95, 1.45, 1.85]) hilos.push([mx, relief(mx, mz) + h + R(-.05, .05), mz, L / m + .05, ry, sl + R(-.03, .03)]);
         col(mx, mz, L / m / 2 + .05, .2, ry, 6);
@@ -129,6 +138,15 @@ export function buildCaceriaMapa(env, seed){
       const hm2 = new THREE.Mesh(mh.geo(), vmat()); hm2.castShadow = true; hoja.add(hm2); disp.push(hm2.geometry); s.hojas.push({ hoja, sg });
       // farol a cada lado: rojo cerrado, cálido abierto
       const luz = new THREE.Mesh(new THREE.SphereGeometry(.13, 8, 6), new THREE.MeshBasicMaterial({ color: 0x8a1408, fog: false })); luz.position.set(sg * (HUECO + .15), 2.85, 0); g.add(luz); s.luces.push(luz); disp.push(luz.geometry, luz.material);
+    }
+    { // alas: un tramo de alambrado derecho a cada lado, que cierra contra el cerco
+      const ma = merger(THREE), c = Math.cos(g.rotation.y), sn = Math.sin(g.rotation.y), A0 = HUECO + .3, A1 = CORTE + 1.6;
+      for (const sg of [-1, 1]){
+        for (const xp of [A0 + .55, (A0 + A1) / 2 + .3, A1]) ma.box(sg * xp, .95, 0, .15, 1.9, .15, '#3b2e24');
+        for (const h of [.45, .95, 1.45, 1.85]) ma.box(sg * (A0 + A1) / 2, h, 0, A1 - A0, .025, .025, '#6d6a66');
+        const lx = sg * (A0 + A1) / 2; col(s.x + lx * c, s.z - lx * sn, (A1 - A0) / 2 + .05, .2, g.rotation.y, 6);
+      }
+      const am = new THREE.Mesh(ma.geo(), vmat()); g.add(am); disp.push(am.geometry);
     }
     // cartel arriba del paso
     const cv = document.createElement('canvas'); cv.width = 512; cv.height = 96; const x = cv.getContext('2d');
@@ -315,7 +333,7 @@ export function buildCaceriaMapa(env, seed){
   };
 
   // ---------- armar 6 a 8 lugares en claros distintos ----------
-  const elegidos = CZ_LUGARES.slice().sort(() => R0() - .5).slice(0, 6 + Math.floor(R0() * 3));
+  const elegidos = CZ_LUGARES.slice().sort(() => R0() - .5).slice(0, 9 + Math.floor(R0() * 3));   // 9 a 11 de 12: el monte es enorme
   const sabanasMats = [];
   for (const nombre of elegidos){
     const p = punto(25, 22, 600, (x, z) => despejado(x, z, 6)) || punto(20, 16, 300); if (!p) continue;
@@ -340,6 +358,10 @@ export function buildCaceriaMapa(env, seed){
         anims.push((dt, t, cam) => { if ((T -= dt) <= 0){ T = R(14, 30); obj = cam ? Math.atan2(cam.x - X, cam.z - Z) - ry : R(-1.5, 1.5); } giro += (obj - giro) * Math.min(1, dt * 7); cg.rotation.y = giro; }); },
     };
     LUG[nombre](m, w);
+    { // farolito: un puntito de luz cálida que se ve de lejos entre los árboles (así se encuentran los lugares)
+      const sp = new THREE.Sprite(faroMat()); sp.position.set(R(-2, 2), R(2.2, 3), R(-2, 2)); sp.scale.setScalar(2.6); g.add(sp);
+      const f0 = R(0, 9); anims.push((dt, t) => { sp.material.opacity = .55 + .25 * Math.sin(t * 7.3 + f0) * Math.sin(t * 2.1 + f0 * 2); });
+    }
     const mesh = new THREE.Mesh(m.geo(), vmat()); mesh.castShadow = true; mesh.receiveShadow = true; g.add(mesh); disp.push(mesh.geometry);
   }
 

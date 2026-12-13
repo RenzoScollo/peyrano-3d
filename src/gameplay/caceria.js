@@ -883,7 +883,7 @@ export function createCaceria(env){
   // dibujar lo de la partida para todos (también para los que miran de afuera)
   // marcas para los humanos: un haz de luz que atraviesa la niebla y una flecha en pantalla (pegada al borde si queda fuera de vista)
   //  · atados (amarillo): nombre, distancia y tiempo que les queda
-  //  · altar (celeste): el haz siempre; la flecha solo si llevás una ofrenda
+  //  · altar (celeste): solo mientras llevás una ofrenda
   //  · salidas (verde): los primeros 10 s después de abrirse, y se van apagando
   const hazGeo = new THREE.CylinderGeometry(.18, .5, 40, 8, 1, true).translate(0, 20, 0), vProj = new THREE.Vector3();
   function marca1(key, x, z, col, alfa, txt){
@@ -924,10 +924,8 @@ export function createCaceria(env){
       }
       const vivo = !M.mine || P0 && (P0.s === 'libre' || P0.s === 'escondido');
       const al = M.map.altares[S.alt];
-      if (al && vivo && (S.ph === 'noche' || S.ph === 'huida') && S.of.some(o => o.s !== 3)){
-        const lleva = S.of.findIndex(o => o.s === 1 && o.by === yo());
-        marca1('alt', al.x, al.z, 0x8fd3ff, .9, lleva >= 0 ? `⛪ Altar · {d} m` : '');
-      }
+      const lleva = S.of.findIndex(o => o.s === 1 && o.by === yo());
+      if (al && vivo && lleva >= 0 && (S.ph === 'noche' || S.ph === 'huida')) marca1('alt', al.x, al.z, 0x8fd3ff, .9, `⛪ Altar · {d} m`);   // solo con una ofrenda en la mano
       if (S.ph === 'huida' && M.salT != null){
         const e = M.t - M.salT, alfa = e < 7 ? 1 : Math.max(0, 1 - (e - 7) / 3);
         if (alfa > 0) for (let k = 0; k < 2; k++) if (S.ex & (1 << k)){ const sl = M.map.SAL[k]; marca1('sal' + k, sl.x, sl.z, 0x7dff8a, alfa, `🚪 ${sl.nombre[0].toUpperCase() + sl.nombre.slice(1)} · {d} m`); }
