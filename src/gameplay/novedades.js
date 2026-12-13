@@ -1,6 +1,7 @@
 // Registro de novedades: se ve en el panel Admin (º / F2) para saber si tenés la última versión.
 // Cada vez que se sube algo al juego, agregar una línea ARRIBA de todo (la versión es la cantidad de líneas).
 export const NOVEDADES = [
+  ['13/12', 'Cacería: arreglado que alejando la cámara contra el borde se veía todo el monte. Modo espectador para fantasmas y los que escaparon (E/clic), el altar marcado con un haz de luz (y flecha si llevás una ofrenda), las salidas marcadas 10 s al abrirse, y latido del corazón cuando el Pombero está cerca'],
   ['13/12', 'Chau bunnyhop. Cacería: los atados se marcan con un haz de luz y una flecha en pantalla, se desatan en 3 s, gritan más seguido y aguantan 2 min. Pombero más lento y con más espera entre habilidades'],
   ['13/12', 'Cacería "El Pombero sos vos": cartel en la entrada del Monte, sala de espera, uno es el Pombero (silbido que marca en rojo, tocón, remolino, disfraz, imitar) y el resto busca ofrendas, rosarios y escondites, rescata a los atados y escapa por la tranquera o el puente. Monte cercado y distinto en cada partida, con títulos de broma al final'],
   ['11/12', 'Club Rivadavia: frente sobre Entre Ríos como en las fotos (puertita y portón doble para entrar a la cancha), el edificio llega hasta la cancha con galería, y alambrado alrededor con lugar para ver el partido'],

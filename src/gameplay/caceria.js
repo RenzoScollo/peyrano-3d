@@ -309,11 +309,11 @@ export function createCaceria(env){
   const ME = { rol: '', cd: { silbo: 0, remo: 0, disf: 0, imit: 0, burst: 0, atrapar: 0 }, hid: 0, hidT: 0, rehide: 0, burstT: 0, disf: '', disfT: 0, remoT: 0, noHab: 0, stun: 0, esperaT: 0, holdT: 0, holdId: '', desT: 0, ayudaT: 0, salioHideT: 99, escCd: 0, stAcc: 0, ondaT: 0, tinT: 0, ramT: 0, latT: 0, escapePed: false, arriba: false, st: null, enganos: [], psT: 0, lastPos: null, visit: new Set() };
   function entrarComoJugador(){
     ME.rol = isPb(yo()) ? 'pb' : 'hu';
-    Object.assign(ME, { hid: 0, hidT: 0, rehide: 0, burstT: 0, disf: '', disfT: 0, remoT: 0, noHab: 0, stun: 0, holdT: 0, holdId: '', ayudaT: 15, salioHideT: 99, escCd: 0, escapePed: false, arriba: false, enganos: [], lastPos: null, visit: new Set() });
+    Object.assign(ME, { spec: "", hid: 0, hidT: 0, rehide: 0, burstT: 0, disf: '', disfT: 0, remoT: 0, noHab: 0, stun: 0, holdT: 0, holdId: '', ayudaT: 15, salioHideT: 99, escCd: 0, escapePed: false, arriba: false, enganos: [], lastPos: null, visit: new Set() });
     for (const k in ME.cd) ME.cd[k] = 0;
     ME.st = { dist: 0, idle: 0, chased: 0, near: 0, stalk: 0, eng: 0, abr: 0, hideT: 0, treeT: 0, vis: 0, rosHeld: 0, ayudas: 0, silbos: 0, remos: 0 };
     api.prepare();
-    api.setHour(23.2);
+    api.setHour(23.2); api.setCamMax?.(5.5);   // la cámara no se puede alejar tanto (desde afuera del cerco se veía todo)
     monteFx.state.cz = ME.rol === 'pb' ? { near: 5, far: 52, col: 0x1c241a } : { near: 2, far: 24, col: null };
     if (ME.rol === 'pb'){ api.setFootCfg(pbCfg()); canvas.style.filter = 'sepia(.8) hue-rotate(38deg) saturate(1.25) brightness(1.65) contrast(1.08)'; }
     else api.setFootCfg(null);
@@ -328,7 +328,7 @@ export function createCaceria(env){
   }
   function salirComoJugador(){
     api.setFootCfg(null); api.setFoot(1, false); api.setHideMe(false); api.setHour(null);
-    canvas.style.filter = ''; monteFx.state.cz = null;
+    canvas.style.filter = ''; monteFx.state.cz = null; api.setCamMax?.(null); api.setSpec?.(null); ME.spec = '';
     mp.unhideAll?.();
     hudEl.style.display = 'none'; skEl.style.display = 'none'; vigEl.style.opacity = 0; barEl.style.display = 'none'; black(null);
     ME.rol = '';
@@ -477,6 +477,7 @@ export function createCaceria(env){
         if (e.ph === 'noche'){ S.el = 0; if (M.mine){ ME.esperaT = ME.rol === 'pb' ? CZ.ESPERA : 0; black(null); msg(ME.rol === 'pb' ? 'Esperá...' : '¡Escondete!', ME.rol === 'pb' ? 'Los humanos se están dispersando' : `El Pombero sale en ${CZ.ESPERA} segundos`, 3); } }
         if (e.ph === 'huida'){
           for (let k = 0; k < 2; k++) if (S.ex & (1 << k)) M.map.abrir(k);
+          M.salT = M.t;
           snd('campana');
           if (M.mine){ const q = S.ex === 3 ? 'la tranquera y el puente de fierro' : S.ex === 1 ? 'la tranquera' : 'el puente de fierro';
             msg(S.ex === 3 && S.allOf ? '¡Las ofrendas lo calmaron!' : '¡Sonó la campana!', ME.rol === 'pb' ? (S.fur ? `Se abrió ${q}. Estás furioso: más rápido y silbás más seguido` : `Se abrió ${q}`) : `Se abrió ${q}: tenés 2 minutos para escapar`, 4); }
@@ -573,6 +574,7 @@ export function createCaceria(env){
   function click(){
     if (!M || !M.mine || !ME.rol) return false;
     if (ME.rol === 'pb' && !M.fin) pbAtrapar();
+    else if (puedeMirar()) mirar(ME.spec ? 1 : 0);
     return true;
   }
 
@@ -677,7 +679,31 @@ export function createCaceria(env){
     if (ME.escCd <= 0) for (let i = 0; i < M.map.escondites.length; i++){ const ec = M.map.escondites[i]; if (Math.hypot(api.pos.x - ec.x, api.pos.z - ec.z) < 2 && !Object.values(S.P).some(q => q.s === 'escondido' && q.es === i)) return [`E: esconderte en ${ec.txt}`, () => pedir({ a: 'hide', i })]; }
     return null;
   }
+  // ---------- espectador (fantasmas y los que escaparon) ----------
+  const puedeMirar = () => { const P = S?.P[yo()]; return !!(M?.mine && ME.rol === 'hu' && P && (P.s === 'fantasma' || P.s === 'escapo') && !M.fin); };
+  const mirables = () => M.pl.map(p => p[0]).filter(id => id !== yo() && activo(id) && (isPb(id) || ['libre', 'escondido', 'perdido'].includes(S.P[id]?.s)));
+  function mirar(paso){
+    const L = mirables(); if (!L.length){ dejarMirar(); msg('No queda nadie para mirar', '', 1.5); return; }
+    let i = L.indexOf(ME.spec); i = i < 0 ? 0 : (i + paso + L.length) % L.length;
+    ME.spec = L[i];
+    api.setSpec?.(() => { const q = ME.spec && posDe(ME.spec); return q ? { x: q.x, y: q.y, z: q.z } : null; });
+    api.setFoot(0, true); api.setHideMe(true); api.setHour(23.2);
+    monteFx.state.cz = { near: 4, far: 40, col: null };
+  }
+  function dejarMirar(){
+    if (!ME.spec) return;
+    ME.spec = ''; api.setSpec?.(null); api.setHideMe(false);
+    const P = S?.P[yo()];
+    if (P?.s === 'escapo'){ api.setHour(null); monteFx.state.cz = null; api.setFoot(1, false); }
+    else { monteFx.state.cz = { near: 2, far: 24, col: null }; api.setFoot(1.4, false); }
+  }
   function huKey(c){
+    if (puedeMirar()){
+      if (c === 'KeyE') return mirar(ME.spec ? 1 : 0);
+      if (c === 'KeyQ' && ME.spec) return mirar(-1);
+      if (c === 'KeyR') return dejarMirar();
+      return;
+    }
     if (c === 'KeyE'){ const a = huAccion(); if (a && a[1]) a[1](); }
     if (c === 'KeyF'){ const P = S.P[yo()]; if (P && P.ro && P.s === 'libre'){ const pb = M.pb.map(posDe).filter(Boolean).some(q => Math.hypot(q.x - api.pos.x, q.z - api.pos.z) < 6.5); if (pb) pedir({ a: 'usoRos' }); else msg('Todavía no', 'El rosario sirve con el Pombero a menos de 6 m', 1.6); } }
   }
@@ -712,7 +738,9 @@ export function createCaceria(env){
       if (dmin < 15 && pbq.sp > 5){ const vx = Math.sin(pbq.f), vz = Math.cos(pbq.f); if (-(dx * vx + dz * vz) / (dmin || 1) > .5) ME.st.chased += dt; }
       if (ps?.d && dmin < 2.5) ME.st.abr = 1;
     }
-    if (acecho > 0){ ME.st.stalk += dt; if ((ME.latT -= dt) <= 0){ ME.latT = 1.1 - .6 * acecho; snd('latido', { v: .25 + .5 * acecho }); } }
+    if (acecho > 0) ME.st.stalk += dt;
+    { const ps = pbq && M.ps.get(pbq.id), cerca = pbq && vivo && S.ph !== 'intro' && !ps?.d && dmin < 24 ? 1 - dmin / 24 : 0;   // latido: más fuerte y rápido cuanto más cerca (sin pasarse)
+      if (cerca > 0){ if ((ME.latT -= dt) <= 0){ ME.latT = 1.25 - .7 * cerca; snd('latido', { v: .18 + .5 * cerca + .12 * acecho }); } } else ME.latT = .3; }
     vigEl.style.opacity = (acecho * .85).toFixed(2);
     // engañado por Imitar: si fuiste para donde sonó
     for (const g of ME.enganos){ g.t -= dt; const d = Math.hypot(api.pos.x - g.x, api.pos.z - g.z); if (!g.ok && g.d0 - d > 8){ g.ok = 1; ME.st.eng++; pedir({ a: 'eng', pb: g.pb }); } }
@@ -838,8 +866,11 @@ export function createCaceria(env){
     if (ME.rol === 'hu'){
       const lleva = S.of.findIndex(o => o.s === 1 && o.by === yo());
       if (P.s === 'perdido') r = `Atado a un árbol · te lleva en ${Math.ceil(P.pt)} s`;
-      else if (P.s === 'fantasma') r = 'Sos un fantasma';
-      else if (P.s === 'escapo') r = '¡Escapaste!';
+      else if (P.s === 'fantasma' || P.s === 'escapo'){
+        r = P.s === 'fantasma' ? 'Sos un fantasma' : '¡Escapaste!';
+        if (ME.spec && !mirables().includes(ME.spec)) mirar(1);
+        r += ME.spec ? ` · 👁 mirando a ${nombre(ME.spec)}${isPb(ME.spec) ? ' (Pombero)' : ''} · E/clic: otro · Q: anterior · R: dejar` : ' · E: mirar a los demás';
+      }
       else if (P.s === 'escondido') r = `Escondido · ${Math.max(0, CZ.ESC_MAX - (ME.escT || 0)).toFixed(0)} s`;
       else { if (lleva >= 0) r += ` · llevás ${OFR[lleva].n}`; if (P.ro) r += ' · 📿 rosario (F)'; }
       const atados = humanos().filter(id => S.P[id].s === 'perdido').length; if (atados) r += ` · ${atados} atado${atados > 1 ? 's' : ''}`;
@@ -850,37 +881,59 @@ export function createCaceria(env){
     hudEl.innerHTML = `<div class="r">${esc(ph)}</div><div class="t">${fmt(S.tl)}</div><div class="r">${esc(r)}</div><div class="r" style="opacity:.45;font-size:10px">mantené X: abandonar</div>`;
   }
   // dibujar lo de la partida para todos (también para los que miran de afuera)
-  // atados: un haz de luz amarilla que se ve de lejos (atraviesa la niebla) y una flecha en pantalla con el nombre, la distancia y el tiempo
+  // marcas para los humanos: un haz de luz que atraviesa la niebla y una flecha en pantalla (pegada al borde si queda fuera de vista)
+  //  · atados (amarillo): nombre, distancia y tiempo que les queda
+  //  · altar (celeste): el haz siempre; la flecha solo si llevás una ofrenda
+  //  · salidas (verde): los primeros 10 s después de abrirse, y se van apagando
   const hazGeo = new THREE.CylinderGeometry(.18, .5, 40, 8, 1, true).translate(0, 20, 0), vProj = new THREE.Vector3();
-  function marcarAtados(){
-    const veo = M.mine && ME.rol === 'hu' || !M.mine && !!busy;   // los humanos (y los fantasmas); el Pombero ya sabe dónde los dejó
-    for (const id of humanos()){
-      const P = S.P[id], q = posDe(id), on = veo && id !== yo() && P.s === 'perdido' && !!q;
-      let a = M.atM.get(id);
-      if (!on){ if (a){ a.haz.visible = false; a.el.style.display = 'none'; } continue; }
-      if (!a){
-        const haz = new THREE.Mesh(hazGeo, new THREE.MeshBasicMaterial({ color: 0xffd34a, transparent: true, opacity: .32, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
-        haz.renderOrder = 998; scene.add(haz);
-        const el = document.createElement('div'); el.className = 'czAt'; document.body.appendChild(el);
-        a = { haz, el }; M.atM.set(id, a);
-      }
-      const y = api.groundY(q.x, q.z);
-      a.haz.visible = true; a.haz.position.set(q.x, y, q.z); a.haz.material.opacity = .22 + .12 * Math.sin(t * 4);
-      const d = Math.hypot(q.x - api.pos.x, q.z - api.pos.z);
-      vProj.set(q.x, y + 1.8, q.z).project(camera);
-      const W = innerWidth, H = innerHeight, atras = vProj.z > 1;
-      let sx = (vProj.x * .5 + .5) * W, sy = (-vProj.y * .5 + .5) * H;
-      if (atras){ sx = W - sx; sy = H - sy; }
-      const m = 46, fuera = atras || sx < m || sx > W - m || sy < m || sy > H - m;
-      if (fuera){   // pegada al borde, apuntando para donde está
-        const cx = W / 2, cy = H / 2; let dx = sx - cx, dy = sy - cy; if (atras && Math.abs(dy) < 1) dy = 1;
-        const k = Math.min((W / 2 - m) / Math.max(1e-3, Math.abs(dx)), (H / 2 - m) / Math.max(1e-3, Math.abs(dy)));
-        sx = cx + dx * k; sy = cy + dy * k;
-      }
-      const ang = fuera ? Math.atan2(sy - H / 2, sx - W / 2) * 180 / Math.PI + 90 : 180;
-      a.el.style.display = 'block'; a.el.style.left = sx + 'px'; a.el.style.top = sy + 'px';
-      a.el.innerHTML = `<b style="transform:rotate(${ang.toFixed(0)}deg)">▲</b>🪢 ${esc(nombre(id))} · ${Math.round(d)} m<br><span style="color:#ff9a7a">${Math.ceil(P.pt)} s</span>`;
+  function marca1(key, x, z, col, alfa, txt){
+    let a = M.atM.get(key);
+    if (!a){
+      const haz = new THREE.Mesh(hazGeo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .3, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+      haz.renderOrder = 998; scene.add(haz);
+      const el = document.createElement('div'); el.className = 'czAt'; el.style.color = '#' + col.toString(16).padStart(6, '0'); document.body.appendChild(el);
+      a = { haz, el }; M.atM.set(key, a);
     }
+    a.usado = true;
+    const y = api.groundY(x, z);
+    a.haz.visible = alfa > .01; a.haz.position.set(x, y, z); a.haz.material.opacity = alfa * (.22 + .1 * Math.sin(t * 4));
+    if (!txt || alfa < .05){ a.el.style.display = 'none'; return; }
+    const d = Math.hypot(x - api.pos.x, z - api.pos.z);
+    vProj.set(x, y + 1.8, z).project(camera);
+    const W = innerWidth, H = innerHeight, atras = vProj.z > 1;
+    let sx = (vProj.x * .5 + .5) * W, sy = (-vProj.y * .5 + .5) * H;
+    if (atras){ sx = W - sx; sy = H - sy; }
+    const m = 46, fuera = atras || sx < m || sx > W - m || sy < m || sy > H - m;
+    if (fuera){
+      const cx = W / 2, cy = H / 2, dx = sx - cx; let dy = sy - cy; if (atras && Math.abs(dy) < 1) dy = 1;
+      const k = Math.min((W / 2 - m) / Math.max(1e-3, Math.abs(dx)), (H / 2 - m) / Math.max(1e-3, Math.abs(dy)));
+      sx = cx + dx * k; sy = cy + dy * k;
+    }
+    const ang = fuera ? Math.atan2(sy - H / 2, sx - W / 2) * 180 / Math.PI + 90 : 180;
+    a.el.style.display = 'block'; a.el.style.opacity = Math.min(1, alfa).toFixed(2); a.el.style.left = sx + 'px'; a.el.style.top = sy + 'px';
+    a.el.innerHTML = `<b style="transform:rotate(${ang.toFixed(0)}deg)">▲</b>${txt.replace('{d}', Math.round(d))}`;
+  }
+  function marcarAtados(){
+    for (const [, a] of M.atM) a.usado = false;
+    const P0 = S.P[yo()];
+    const veo = M.mine && ME.rol === 'hu' || !M.mine && !!busy;   // los humanos (y los de afuera); el Pombero ya sabe dónde los dejó
+    if (veo){
+      for (const id of humanos()){
+        const P = S.P[id], q = posDe(id);
+        if (id !== yo() && P.s === 'perdido' && q) marca1('at' + id, q.x, q.z, 0xffd34a, 1, `🪢 ${esc(nombre(id))} · {d} m<br><span style="color:#ff9a7a">${Math.ceil(P.pt)} s</span>`);
+      }
+      const vivo = !M.mine || P0 && (P0.s === 'libre' || P0.s === 'escondido');
+      const al = M.map.altares[S.alt];
+      if (al && vivo && (S.ph === 'noche' || S.ph === 'huida') && S.of.some(o => o.s !== 3)){
+        const lleva = S.of.findIndex(o => o.s === 1 && o.by === yo());
+        marca1('alt', al.x, al.z, 0x8fd3ff, .9, lleva >= 0 ? `⛪ Altar · {d} m` : '');
+      }
+      if (S.ph === 'huida' && M.salT != null){
+        const e = M.t - M.salT, alfa = e < 7 ? 1 : Math.max(0, 1 - (e - 7) / 3);
+        if (alfa > 0) for (let k = 0; k < 2; k++) if (S.ex & (1 << k)){ const sl = M.map.SAL[k]; marca1('sal' + k, sl.x, sl.z, 0x7dff8a, alfa, `🚪 ${sl.nombre[0].toUpperCase() + sl.nombre.slice(1)} · {d} m`); }
+      }
+    }
+    for (const [, a] of M.atM) if (!a.usado){ a.haz.visible = false; a.el.style.display = 'none'; }
   }
   function dibujar(dt){
     const cam = camera.position, now = performance.now();

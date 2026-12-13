@@ -202,10 +202,10 @@ export function createMonteFx({ THREE, scene, MONTE_POLY, inPoly, distToPolyline
   function update(dt, cam, pl, yaw, nf, view){
     const x = cam.x, z = cam.z, box = x > 820 && x < 1590 && z > 545 && z < 1450;
     const camGy = ruralReliefY(x, z), plGy = ruralReliefY(pl.x, pl.z);
-    const alt = 1 - sstep(15, 30, cam.y - camGy);   // volando por arriba del Monte no hay bruma ni telón
+    const alt = st.cz ? 1 : 1 - sstep(15, 30, cam.y - camGy);   // volando por arriba del Monte no hay bruma ni telón (en la Cacería, siempre)
     const inside = box && inPoly(x, z, FOG_POLY), dF = box ? distToPolyline(x, z, field) : 999, dW = box ? distToPolyline(x, z, mid) : 999;
     const ease = 1 - Math.exp(-2.5 * dt), dep = box ? hondo(x, z) : 0;
-    const cz = st.cz && box && inPoly(x, z, FOG_POLY) ? st.cz : null;   // Cacería: oscuro parejo en todo el monte, también contra los bordes
+    const cz = st.cz || null;   // Cacería: oscuro parejo en todo el monte, también contra los bordes y con la cámara afuera del cerco
     st.k += ((cz ? 1 : Math.max(0, Math.min(1, (dep - 8) / 37))) * alt - st.k) * (cz ? 1 - Math.exp(-6 * dt) : ease);
     // señal del minimapa: se va cortando al entrar al bosque y vuelve al salir a los caminos de alrededor (o volando por arriba)
     st.signal = 1 - sstep(3, 24, box ? hondo(pl.x, pl.z) : 0) * (1 - sstep(14, 28, pl.y - plGy));

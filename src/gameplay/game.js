@@ -365,7 +365,7 @@ let creador = null;   // creador de carreras, en el mostrador de la Comuna (crea
 let races = null, raceLock = false, inv = null;   // carreras online (races.js) e inventario/lanzacohetes (inventory.js)
 let juegos = null, social = null, caceria = null;   // caceria: "El Pombero sos vos" (caceria.js)   // minijuegos (juegos.js) y plaza: gestos, mate, truco y cartel (social.js)
 let footMult = 1, footLock = false, dmgMult = 1, sitting = false, pushMult = 1;
-let footCfg = null, hideMe = false;   // la Cacería: velocidades propias a pie (el Pombero) y esconder tu personaje (Pombero, escondido)   // los minijuegos cambian la velocidad a pie, congelan al que cuenta y hacen los choques más dañinos
+let footCfg = null, hideMe = false, camMax = null, specFn = null;   // camMax: tope de la cámara (Cacería) · specFn: () => {x,y,z} para mirar a otro (espectador)   // la Cacería: velocidades propias a pie (el Pombero) y esconder tu personaje (Pombero, escondido)   // los minijuegos cambian la velocidad a pie, congelan al que cuenta y hacen los choques más dañinos
 let pen = null;   // penales en las canchas (penales.js)
 let share = null;   // autos de todos: pedirlos, asientos y limpieza (autos_compartidos.js)
 let protT = 0;      // segundos sin recibir daño de otros (al entrar a la sala y al levantarte)
@@ -2282,7 +2282,8 @@ function update(dt){
   if (Math.abs(camera.fov - fov) > .05){ camera.fov += (fov - camera.fov) * (1 - Math.exp(-(inv?.aiming > .02 ? 16 : 5) * dt)); camera.updateProjectionMatrix(); }
   promptEl.style.display = promptEl.textContent ? 'block' : 'none';
   // cámara (primera persona automática al acercar el zoom por debajo de 1.35 m)
-  const fp = isFirstPerson();
+  const spec = specFn?.() || null;
+  const fp = isFirstPerson() && !spec;
   if (!driving && !flying && !riding && !rag.active) P.g.visible = !fp && !hideMe;
   // arriba de la moto se los ve sentados (en primera persona se esconde tu cuerpo para que no tape)
   if (!rag.active && driving && cur?.def.bike){ P.g.visible = !fp; motos.pose(P, cur.def, 0, CAR.g.position, CAR.g.quaternion); }
@@ -2291,7 +2292,7 @@ function update(dt){
   if (driving && performance.now() / 1000 - lastMouse > 1.2 && car.speed > 1) yaw = lerpAngle(yaw, car.h + Math.PI, 1 - Math.exp(-2.5 * dt));
   if (flying && performance.now() / 1000 - lastMouse > 1.3 && heli.speed > 3) yaw = lerpAngle(yaw, heli.h + Math.PI, 1 - Math.exp(-2.2 * dt));
   if (ridePeer && performance.now() / 1000 - lastMouse > 1.2 && Math.abs(ridePeer.speed) > 1.5) yaw = lerpAngle(yaw, ridePeer.h + Math.PI, 1 - Math.exp(-2.4 * dt));
-  const tgt = new THREE.Vector3(pos.x, pos.y + (rag.active ? .75 : (flying || ridingHeli) ? 1.85 : (driving || ridingCar) ? 1.3 : 1.6), pos.z);
+  const tgt = spec ? new THREE.Vector3(spec.x, spec.y + 1.6, spec.z) : new THREE.Vector3(pos.x, pos.y + (rag.active ? .75 : (flying || ridingHeli) ? 1.85 : (driving || ridingCar) ? 1.3 : 1.6), pos.z);
   const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
   if (fp){
     if (driving && cur){
@@ -2311,7 +2312,8 @@ function update(dt){
     const armed = !driving && !flying && !riding && !rag.active && !!inv?.armed, ads = armed ? inv.aiming : 0;
     camSide += ((armed ? .55 + ads * .1 : 0) - camSide) * (1 - Math.exp(-10 * dt));
     tgt.y += armed ? .05 : 0;
-    let cd = isInsideComuna() ? Math.min(dist, 5.2) : dist;   // la cámara no se mete adentro de las paredes ni atraviesa el techo de la Comuna
+    let cd = isInsideComuna() ? Math.min(dist, 5.2) : dist;
+    if (camMax != null) cd = Math.min(cd, spec ? 8 : camMax);   // la cámara no se mete adentro de las paredes ni atraviesa el techo de la Comuna
     if (armed) cd = Math.min(cd, 3.6) + (1.6 - Math.min(cd, 3.6)) * ads;
     // interiores de bloques (ctx.interiors: p. ej. el galpón grande junto al comedor): cámara más cerca y techo escondido
     { let inn = null; for (const f of (ctx.interiors || [])){ const inside = !inn && f.test(pos.x, pos.z); if (inside) inn = f; if (f._in !== inside){ f._in = inside; f.setInside(inside); } } if (inn) cd = Math.min(cd, inn.cam); }
@@ -3942,6 +3944,8 @@ caceria = createCaceria({
     setFootCfg: c => { footCfg = c || null; },
     setHour: h => setRaceHour(h),
     setHideMe: v => { hideMe = !!v; },
+    setCamMax: n => { camMax = n ?? null; },
+    setSpec: f => { specFn = f || null; },
     myLook: () => encodeLook(P.look),
     isAdmin: () => ADMIN.on,
     vitals: () => ({ speed: vel.length() }),
