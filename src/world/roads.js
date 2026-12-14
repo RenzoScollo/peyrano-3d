@@ -245,8 +245,10 @@ function drawSeg(s){
     return runs;
   };
   // cordón: caja con cara vertical dividida en tramos de <= 9 m e inclinada a la pendiente real del terreno
-  const curb = (off, w, h, a0, a1, col) => {
-    for (const [r0, r1] of freeRuns(off - w/2, off + w/2, a0, a1)){
+  // En los cortes de CAR_OPEN (entradas vehiculares) genera rampa inclinada de hormigón para tapar el hueco con el pasto
+  const curb = (off, w, h, a0, a1, col, rampSg = 0) => {
+    const runs = freeRuns(off - w/2, off + w/2, a0, a1);
+    for (const [r0, r1] of runs){
       const span = r1 - r0, n = Math.max(1, Math.ceil(span / 9)), step = span / n;
       for (let k = 0; k < n; k++){
         const u0 = r0 + k * step, u1 = u0 + step;
@@ -255,6 +257,23 @@ function drawSeg(s){
         const rx = horiz ? 0 : -Math.atan2(dy, step);
         const rz = horiz ? Math.atan2(dy, step) : 0;
         trims.add(x, -.04, z, horiz ? step + .02 : w, h + .04, horiz ? w : step + .02, 0, col, rx, rz);
+      }
+    }
+    if (rampSg){
+      let cur = a0;
+      const gaps = [];
+      for (const [r0, r1] of runs){ if (r0 > cur + .2) gaps.push([cur, r0]); cur = Math.max(cur, r1); }
+      if (a1 > cur + .2) gaps.push([cur, a1]);
+      for (const [g0, g1] of gaps){
+        const span = g1 - g0, n = Math.max(1, Math.ceil(span / 9)), step = span / n;
+        for (let k = 0; k < n; k++){
+          const u0 = g0 + k * step, u1 = u0 + step;
+          // borde vertical de cierre bajo la vereda + rampa suave hacia la calle (tapa el pasto)
+          const [x, z] = P((u0 + u1) / 2, off + rampSg * .08);
+          trims.add(x, -.04, z, horiz ? step + .02 : .32, .25, horiz ? .32 : step + .02, 0, '#b5b2aa');
+          const [xr, zr] = P((u0 + u1) / 2, off - rampSg * .14);
+          trims.add(xr, -.02, zr, horiz ? step + .02 : .24, .12, horiz ? .24 : step + .02, 0, '#a8a59e');
+        }
       }
     }
   };
@@ -358,7 +377,7 @@ function drawSeg(s){
       // cordón gris, pintado de amarillo en los últimos metros antes de cada esquina
       const curbPainted = (off, w, h, a0, a1) => {
         const parts = [[a0, Math.min(a1, yA), CURB_YEL], [Math.max(a0, yA), Math.min(a1, yB), CURB_GRAY], [Math.max(a0, yB), a1, CURB_YEL]];
-        for (const [p0, p1, col] of parts) if (p1 > p0 + .05) curb(off, w, h, p0, p1, col);
+        for (const [p0, p1, col] of parts) if (p1 > p0 + .05) curb(off, w, h, p0, p1, col, sg);
       };
       if (sw1 > sw0 + 1){
         // vereda con cordón; en los huecos de las bocacalles el cordón dobla y cierra la punta

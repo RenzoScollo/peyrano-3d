@@ -368,12 +368,12 @@ export function buildCordobaLavalleSfMong(ctx) {
   flat.quad([-116.5, -348.6], [-114.6, -348.6], [-110.2, -356.2], [-112.0, -356.2], 0.213, '#c6c5bf');
 
   // Entradas y caminos en vereda de Córdoba (y = 0.213 -> 0.228)
-  flat.rect(-108.5, -369.8, -102.1, -364.4, 0.213, '#cbc8c0');   // acceso cocheras casa hormigón C1
-  flat.rect(-105.5, -379.5, -102.1, -371.6, 0.213, '#cfc2a8');   // vereda embaldosada crema C2
-  flat.rect(-109.0, -390.0, -102.1, -380.6, 0.213, '#d4c9b2');   // explanada embaldosada + garaje C3
+  flat.rect(-108.5, -369.8, -102.0, -364.4, 0.213, '#cbc8c0');   // acceso cocheras casa hormigón C1
+  flat.rect(-105.5, -379.5, -102.0, -371.6, 0.213, '#cfc2a8');   // vereda embaldosada crema C2
+  flat.rect(-109.0, -390.0, -102.0, -380.6, 0.213, '#d4c9b2');   // explanada embaldosada + garaje C3
   flat.rect(-105.6, -401.6, -104.2, -392.2, 0.213, '#bdb9b0');   // vereda gris frente murete C4
-  flat.rect(-104.2, -397.7, -102.1, -396.3, 0.213, '#b8b4ab');   // sendero acceso vereda C4
-  flat.rect(-105.6, -406.5, -102.1, -405.4, 0.213, '#beb9ae');   // caminito peatonal al portón verde C5
+  flat.rect(-104.2, -397.7, -102.0, -396.3, 0.213, '#b8b4ab');   // sendero acceso vereda C4
+  flat.rect(-105.6, -406.5, -102.0, -405.4, 0.213, '#beb9ae');   // caminito peatonal al portón verde C5
   flat.rect(-111.5, -397.8, -105.6, -396.0, 0.068, '#b9654f');   // rampa acceso terracota C4
   flat.rect(-105.6, -408.2, -102.1, -407.1, 0.213, '#b9b5ac');   // sendero peatonal reja C5
   flat.rect(-111.4, -408.4, -109.8, -405.8, 0.072, '#dbd7cd');   // piso galería C5
@@ -528,39 +528,48 @@ export function buildCordobaLavalleSfMong(ctx) {
     winZ(c, 0.45, 0.85, 0.01, 0.95, 1.2, { grille: '#26292d' });
     // Pilar blanco del medidor
     bx(c, 1.1, 0, 0.6, 0.5, 1.55, 0.42, '#ebe9e3');
-    // Garaje de ladrillo visto (lx 1.2..4.6 -> x -150.6..-147.2)
-    bx(c, 2.9, 0, -4.4, 3.4, 2.85, 8.8, '#8d6452');
+    // Garaje de ladrillo visto con textura real + marco negro + portón vertical blanco acanalado (sv_g5, lx 1.2..4.6)
+    texBox(c, 2.9, 0, -4.4, 3.4, 2.85, 8.8, brickTex, 0xd8c8be);
     bx(c, 2.9, 2.85, -4.4, 3.55, 0.14, 9.0, '#96989b');
-    bx(c, 2.9, 0, 0.04, 2.55, 2.35, 0.08, '#e3e5e6'); // portón vertical blanco
-    for (let px = 1.75; px < 4.1; px += 0.22) bx(c, px, 0.02, 0.09, 0.025, 2.3, 0.02, '#b9bdc2');
-    bx(c, 2.25, 1.65, 0.09, 0.28, 0.34, 0.02, '#2d3740'); // ventanita puerta izq
-    // Cerco blanco vertical a la derecha del garaje
-    bx(c, 5.4, 0, -0.4, 1.6, 2.0, 0.12, '#dfe2e5');
+    bx(c, 2.9, 0.20, 0.03, 2.70, 2.28, 0.06, '#23262a');                 // marco negro del portón
+    bx(c, 2.9, 0.22, 0.06, 2.54, 2.20, 0.04, '#e6e8e9');                 // portón vertical blanco
+    for (let px = 1.75; px < 4.1; px += 0.20) bx(c, px, 0.24, 0.09, 0.025, 2.16, 0.02, '#b9bdc2');
+    bx(c, 2.25, 1.72, 0.09, 0.26, 0.34, 0.02, '#2d3740');                // ventanita puerta izq
+    // Cerco blanco vertical acanalado a la derecha del garaje
+    bx(c, 5.4, 0, -0.4, 1.6, 2.0, 0.10, '#dfe2e5');
+    for (let px = 4.72; px <= 6.08; px += 0.18) bx(c, px, 0.04, -0.34, 0.025, 1.94, 0.02, '#b8bec4');
     colLocal(c, -6.0, -10.4, 4.6, 0, '#e5e3dd');
   }
   addBareTree(-153.2, -350.0, 1.15, false, ['#3f6b2a', '#4b7a30']);
   addUtilityPole(-146.4, -351.0, 7.6, '#695645', 0.1, 0);
 
-  // L4 — Casa de piedra laja y cerámicos damero (x ∈ [-145.6, -135.6])
+  // L4 — Casa de piedra laja y cerámicos damero con galería central REMETIDA real (sv_g4, x ∈ [-145.6, -135.6])
   {
     const c = group(-140.6, -353.8);
-    bx(c, 0, 0, -5.2, 10.0, 3.55, 10.4, '#b8a995');
-    // Cenefa superior damero y delantales debajo de ventanas
+    // Cuerpo dividido para dejar la galería central realmente hundida (lx -0.05..+2.45, lz -1.55..0)
+    bx(c, -2.55, 0, -5.2, 4.9, 3.55, 10.4, '#b8a995');                   // ala izquierda (portón oxidado)
+    bx(c, 3.72, 0, -5.2, 2.55, 3.55, 10.4, '#b8a995');                   // ala derecha (ventana derecha)
+    bx(c, 1.20, 0, -5.98, 2.65, 3.55, 8.85, '#b8a995');                  // fondo detrás de la galería
+    bx(c, 1.20, 2.75, -0.78, 2.65, 0.80, 1.56, '#b8a995');               // dintel superior galería
+    bx(c, 1.20, 0, -0.78, 2.65, 0.24, 1.56, '#c8bba8');                  // piso galería
+    // Cenefa superior damero continua + damero sobre portón, arriba y abajo de ventana central y bajo ventana derecha
     texBox(c, 0, 2.75, 0.04, 10.05, 0.78, 0.08, checkeredTex);
-    texBox(c, 0.65, 0, 0.03, 1.35, 0.85, 0.06, checkeredTex);
-    texBox(c, 3.75, 0, 0.03, 1.45, 0.85, 0.06, checkeredTex);
+    texBox(c, -2.5, 2.38, 0.03, 3.25, 0.37, 0.06, checkeredTex);         // damero sobre portón oxidado
+    texBox(c, 0.65, 0.22, -1.52, 1.35, 0.66, 0.05, checkeredTex);        // delantal damero ventana galería
+    texBox(c, 0.65, 2.18, -1.52, 1.35, 0.56, 0.05, checkeredTex);        // paño damero arriba ventana galería
+    texBox(c, 3.75, 0.22, 0.03, 1.45, 0.66, 0.06, checkeredTex);         // delantal damero ventana derecha
     // Pilares y laterales de piedra laja
     for (const [px, pw] of [[-4.55, 0.9], [-0.45, 0.9], [2.75, 0.65], [4.65, 0.7]]) {
       texBox(c, px, 0, 0.05, pw, 2.75, 0.12, stoneTex);
     }
-    // Portón blanco oxidado a la izquierda
-    texBox(c, -2.5, 0, 0.03, 3.2, 2.45, 0.06, rustyGateTex);
-    // Galería central metida + ventana + puerta blanca
-    bx(c, 1.3, 0, -0.6, 2.8, 2.75, 1.2, '#b9a892');
-    winZ(c, 0.65, 0.85, -0.02, 1.25, 1.35, { grille: '#eceae4', rollerCol: '#dcd9d0' });
-    doorZ(c, 2.0, 0, -0.02, 0.92, 2.15, '#eceae4', '#d4d0c8', true);
-    // Ventana derecha con reja
-    winZ(c, 3.75, 0.85, 0.03, 1.35, 1.35, { grille: '#eceae4' });
+    // Portón blanco oxidado a la izquierda con 2 ventanitas cuadradas arriba
+    texBox(c, -2.5, 0.20, 0.03, 3.2, 2.18, 0.06, rustyGateTex);
+    for (const vx of [-2.95, -2.05]) bx(c, vx, 1.62, 0.075, 0.34, 0.34, 0.02, '#4a545e');
+    // Interior de la galería remetida: ventana blanca con reja + puerta blanca con vidriecito
+    winZ(c, 0.65, 0.88, -1.52, 1.25, 1.30, { grille: '#eceae4', rollerCol: '#dcd9d0' });
+    doorZ(c, 1.95, 0.24, -1.52, 0.92, 2.12, '#f0efea', '#d4d0c8', true);
+    // Ventana derecha con reja blanca
+    winZ(c, 3.75, 0.88, 0.03, 1.35, 1.30, { grille: '#eceae4', rollerCol: '#e4e2da' });
     cylIn(c, 1.5, 4.1, -6.0, 0.45, 0.9, '#9da2a6');
     colLocal(c, -5.0, -10.4, 5.0, 0, '#b8a995');
   }
@@ -1046,16 +1055,19 @@ export function buildCordobaLavalleSfMong(ctx) {
       poleIn(mg, [-0.4, 0.6, -0.1], [-1.05, 1.15, -0.5], 0.035, '#5a4a39');
       addCol(-124.6, -426.8, -121.0, -423.6, 1.3);
     }
-    // Casilla blanca atrás con portón gris, ladrillo en costado oeste, techo de chapa y tanque
+    // Casilla/garaje blanco atrás (sv_g1): frente norte blanco largo, costado OESTE de ladrillo visto con portón gris-azulado acanalado, techo chapa y tanque blanco
     {
       const cs = group(-125.5, -421.2);
-      bx(cs, 0, 0, 0, 6.2, 2.85, 5.2, '#e5e5e2');
-      bx(cs, -2.55, 0, 0, 1.1, 2.85, 5.22, '#966650');          // esquina oeste de ladrillo visto
-      bx(cs, -0.8, 0, -2.62, 2.8, 2.45, 0.06, '#566069');        // portón gris en frente norte
+      bx(cs, 0, 0, 0, 6.2, 2.85, 5.2, '#e6e6e2');
+      texBox(cs, -3.12, 0, 0, 0.12, 2.85, 5.22, brickTex, 0xd4c4b8);     // muro oeste de ladrillo visto
+      bx(cs, -3.20, 0.20, -0.2, 0.08, 2.38, 2.95, '#596672');            // portón gris-azulado mirando al oeste
+      for (let pz = -1.55; pz <= 1.15; pz += 0.22) bx(cs, -3.25, 0.24, pz, 0.02, 2.30, 0.03, '#414c56');
       bx(cs, 0, 2.85, 0, 6.45, 0.14, 5.45, '#9a9ea2');
-      cylIn(cs, 2.1, 3.45, 1.2, 0.55, 1.0, '#eceee9');          // tanque blanco arriba
+      cylIn(cs, -2.2, 3.45, -1.6, 0.52, 1.02, '#eceee9');                // tanque blanco esquina NO
       addCol(-128.6, -423.8, -122.4, -418.6, 2.9);
     }
+    // Tapial blanco largo al fondo del patio de Monguillot (sv_g1)
+    bx(g, -133.5, 0, -413.5, 10.5, 2.05, 0.22, '#ecece8');
 
     // Colisiones reales de los muros (DEJANDO TOTALMENTE LIBRE el vano de entrada z = -428.45..-425.7!)
     addCol(-120.3, -421.5, -106.3, -421.1, H);
@@ -1079,11 +1091,11 @@ export function buildCordobaLavalleSfMong(ctx) {
     [-134.2, -427.2, 0.9], [-136.5, -426.8, 0.8], [-126.2, -424.5, 0.7]
   ]) addBush(bx2, bz2, bs, 0);
   addTree(-133.5, -420.5, 1.45, false, ['#355c27', '#426d30']);
-  // Sauce llorón dorado en ramas bajas y colgantes (en M2a, x = -137.0)
+  // Sauce llorón verde en ramas bajas y colgantes (en M2a, x = -137.0)
   {
     const sx = -137.0, sz = -425.2;
     trunks.add(sx, 0, sz, 0.36, 2.3, 0.36, 0.2, '#645240');
-    const sc = ['#c7993c', '#b48730', '#a08434', '#d1a44a'];
+    const sc = ['#4c7a32', '#5b8a3a', '#3f6b2a', '#689442'];
     for (const [dx, dy, dz, rx, ry, rz, ci] of [
       [0, 3.6, 0, 2.2, 1.4, 2.2, 0],
       [-1.1, 2.7, 0.5, 1.2, 1.5, 1.2, 1],
@@ -1100,7 +1112,7 @@ export function buildCordobaLavalleSfMong(ctx) {
   {
     const sx = -147.6, sz = -426.2;
     trunks.add(sx, 0, sz, 0.32, 2.2, 0.32, -0.3, '#62503e');
-    const sc = ['#c5973b', '#b0822d', '#9c7e32', '#cea046'];
+    const sc = ['#4c7a32', '#5b8a3a', '#3f6b2a', '#689442'];
     for (const [dx, dy, dz, rx, ry, rz, ci] of [
       [0, 3.5, 0, 1.9, 1.3, 1.9, 0],
       [0.85, 2.6, 0.4, 1.05, 1.4, 1.05, 1],
@@ -1116,16 +1128,18 @@ export function buildCordobaLavalleSfMong(ctx) {
   poleIn(g, [-149.2, 1.85, -429.2], [-149.2, 5.8, -429.2], 0.045, '#7a7e82');
   {
     const c = group(-155.6, -423.75, Math.PI); // +Z = Monguillot (-Z), -X = este (+X, hacia entrada garage), +X = oeste (-X)
-    // Cuerpo blanco-crema de techo plano escalonado con cenefas rojo-naranja
-    bx(c, 0, 0, 0, 7.6, 3.05, 8.5, '#eceae3');
-    bx(c, 0, 2.95, 0, 7.9, 0.26, 8.8, '#cf5634');          // cenefa rojo-naranja perimetral
-    bx(c, 0.5, 3.21, -0.8, 5.8, 0.75, 5.4, '#e8e5dc');     // volumen alto superior (clerestorio)
+    // Cuerpo blanco-crema de techo plano escalonado con cenefas rojo-naranja y HUECO REAL del porche/garaje este (sv_g3)
+    bx(c, 1.35, 0, 0, 4.9, 3.05, 8.5, '#eceae3');                        // cuerpo principal oeste
+    bx(c, -2.45, 0, -0.92, 2.7, 3.05, 6.65, '#eceae3');                  // fondo detrás del porche este
+    bx(c, -2.45, 2.68, 3.32, 2.7, 0.37, 1.86, '#eceae3');                // techo del porche este
+    bx(c, 0, 2.95, 0, 7.9, 0.26, 8.8, '#cf5634');                        // cenefa rojo-naranja perimetral
+    bx(c, 0.5, 3.21, -0.8, 5.8, 0.75, 5.4, '#e8e5dc');                   // volumen alto superior (clerestorio)
     bx(c, 0.5, 3.92, -0.8, 6.0, 0.20, 5.6, '#cf5634');
-    bx(c, -1.6, 3.2, 1.6, 0.55, 1.65, 0.55, '#c9482a');    // chimenea roja
-    // Porche metido lado este (lx -3.8..-0.9, lz 3.1..4.3) + puerta blanca vidriada + ventana con postigos mirando a la cochera
-    bx(c, -2.35, 0, 3.7, 2.9, 0.08, 1.3, '#c8c3b8');
-    bx(c, -3.72, 0, 4.18, 0.16, 2.95, 0.16, '#eceae3');
-    doorZ(c, -2.35, 0.08, 3.15, 1.0, 2.15, '#ecebe7', '#7b432b', true);
+    bx(c, -1.6, 3.2, 1.6, 0.55, 1.65, 0.55, '#c9482a');                  // chimenea roja
+    // Porche abierto real lado este (lx -3.8..-1.1, lz +2.4..+4.25) + columna fina blanca + puerta blanca al fondo
+    bx(c, -2.45, 0, 3.32, 2.7, 0.22, 1.86, '#c8c3b8');
+    bx(c, -3.72, 0.22, 4.16, 0.14, 2.48, 0.14, '#f2f1ec');
+    doorZ(c, -2.45, 0.22, 2.42, 1.0, 2.12, '#f0efeb', '#7b432b', true);
     winZ(c, 1.6, 0.9, 4.26, 1.35, 1.2, { frame: '#7a492b', grille: '#2a2d32' });
     // Ventana lateral con postigos de madera mirando al pasillo de entrada garage (lx = -3.8)
     bx(c, -3.82, 0.95, 1.2, 0.05, 1.15, 1.4, '#2f3d47');
