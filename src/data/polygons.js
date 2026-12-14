@@ -88,9 +88,9 @@ const BRUNET_ER_RIOJA_POLY = [[32.0, -40.5], [90.5, -40.5], [90.5, 43.0], [44.0,
 
 // rebajes de cordón: zonas [x0, z0, x1, z1] donde la vereda no frena al auto (entrada a la Shell)
 const CAR_OPEN = [[8.8, -624.5, 13.7, -586],
-  [-464.2, -153.5, -459.8, -149], [-398.5, -203.4, -394, -199.6], [-398.5, -225.2, -394, -220.4], [-398.5, -193.2, -394, -190.6],   // entradas de la manzana 25 de Mayo / Jujuy / Buenos Aires / San Luis
-  [-422.2, -141, -418.8, -136.5], [-462.6, -141, -459.4, -136.5], [-471.2, -141, -467.8, -136.5], [-432.9, -56, -430.1, -51.8],   // garajes de Jujuy y Dr. Brunet (manzana 25 de Mayo)
-  [-398.5, -68.7, -394, -65.5], [-398.5, -74.7, -394, -71.3], [-398.5, -104.7, -394, -98.3],   // garajes de Buenos Aires entre Dr. Brunet y Jujuy
+  [-464.2, -153.5, -459.8, -149], [-398.5, -204.2, -394, -200.8], [-398.5, -225.2, -394, -220.4], [-398.5, -195.8, -394, -192.8],   // entradas de la manzana 25 de Mayo / Jujuy / Buenos Aires / San Luis
+  [-425.6, -141, -422, -136.5], [-455.3, -141, -451.7, -136.5], [-465.3, -141, -462.1, -136.5], [-471.6, -141, -468.4, -136.5], [-431.9, -56, -429.3, -51.8],   // garajes de Jujuy y Dr. Brunet (manzana 25 de Mayo)
+  [-398.5, -68.7, -394, -65.5], [-398.5, -74.7, -394, -71.3], [-398.5, -106.2, -394, -98.9],   // garajes de Buenos Aires entre Dr. Brunet y Jujuy
   [-14, -604.6, -8.5, -600.2], [-14, -615, -8.5, -612.2], [-45.6, -629, -41, -624],   // garajes y portón de la casa de ladrillo de enfrente de la Shell
   [-14, -589.8, -8.5, -580.3], [-14, -573, -8.5, -568.6],   // portón verde con la cochera de la casa moderna y portón blanco (Av. Centenario oeste)
   [-14, -486.4, -8.5, -482.3], [-14, -503.2, -8.5, -498.3], [-26.8, -531.0, -23.4, -526.5],   // portón madera casa naranja, entrada galpón y garaje casa rosada Bolívar (Av. Centenario oeste Monguillot-Bolívar)
