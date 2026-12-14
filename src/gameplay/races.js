@@ -112,15 +112,7 @@ export function createRaces(env) {
     const last = cps[cps.length - 1]; last.finish = true; last.R = Math.max(last.R, 4.4);
     // flechas: en cada esquina donde se dobla, una fila de carteles del otro lado del cruce (en la calle que sigue derecho)
     // apuntando hacia donde hay que doblar
-    const chevrons = [];
-    for (let k = 1; k < W.length - 1; k++){
-      const ei = E[k - 1], eo = E[k], turn = Math.acos(Math.max(-1, Math.min(1, ei.dx * eo.dx + ei.dz * eo.dz)));
-      if (turn < 1) continue;
-      const [rx, rz] = right(ei.dx, ei.dz), side = Math.sign(eo.dx * rx + eo.dz * rz);   // +1 dobla a la derecha
-      const ahead = eo.hw + 2.5, cx = W[k][0] + ei.dx * ahead, cz = W[k][1] + ei.dz * ahead;
-      const lats = []; for (let l = -ei.hw + 1.1; l <= ei.hw - 1.1 + 1e-6; l += 2.3) lats.push(l);
-      chevrons.push({ x: cx, z: cz, rx, rz, lats, face: Math.atan2(-ei.dx, -ei.dz), side });
-    }
+    const { chev: chevrons, pre: preSigns } = turnSigns(W, def.laps > 1);
     // grilla de largada detrás de la línea: dos por fila (en calles angostas lado a lado; en bulevares uno por carril), filas amplias para evitar choques al spawnear
     const e0 = E[0], start = P[0].p;
     const perRow = 2, gap = Math.min(3.8, e0.lane / 2), [rx, rz] = right(e0.dx, e0.dz);
@@ -128,7 +120,7 @@ export function createRaces(env) {
       return { x: start[0] - e0.dx * back + rx * lat, z: start[1] - e0.dz * back + rz * lat, h: Math.atan2(e0.dx, e0.dz), row }; };
     const circle = [start[0] - e0.dx * 52 + rx * e0.laneOff, start[1] - e0.dz * 52 + rz * e0.laneOff];   // atrás de la grilla (en el carril derecho si hay cantero)
     let len = 0; for (const e of E) len += e.L;
-    return { ...def, cars: [def.car], count: CUENTA_S, opt: BASE_OPT, E, start, cps, slot, circle, chevrons, len, path: P.map(q => q.p), h0: Math.atan2(e0.dx, e0.dz) };
+    return { ...def, cars: [def.car], count: CUENTA_S, opt: BASE_OPT, E, start, cps, slot, circle, chevrons, preSigns, len, path: P.map(q => q.p), h0: Math.atan2(e0.dx, e0.dz) };
   }
   // ---------- carreras creadas por los jugadores: cualquier punto del mapa, por las calles o a campo traviesa ----------
   const BASE_OPT = { speed: 1, turbo: 0, hour: null, crash: 1, dmg: 1, heal: 1, draft: 1, last: 1 };
@@ -140,6 +132,59 @@ export function createRaces(env) {
       d -= l;
     }
   };
+  // ---------- carteles de giro ----------
+  // Recorre la línea que se maneja (con las vueltas, si es circuito) y en cada curva de más de ~30° pone:
+  //  · una fila de chevrones del otro lado de la esquina, de frente al que llega, apuntando para donde se dobla
+  //    (ninguno adentro de una casa o un tapial: si no entra, se arrima a la esquina o se saltea)
+  //  · un cartel de aviso con la flecha doblada ~35 m antes, a la derecha de la calle
+  // Las curvas con varios quiebres seguidos cuentan como una sola. Devuelve { chev, pre }
+  function turnSigns(line, wrap){
+    const pts = []; for (const q of line) if (!pts.length || Math.hypot(q[0] - pts[pts.length - 1][0], q[1] - pts[pts.length - 1][1]) > .5) pts.push(q);
+    if (pts.length < 3) return { chev: [], pre: [] };
+    const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    const total = cum[cum.length - 1];
+    const at = d => { d = wrap ? ((d % total) + total) % total : Math.max(0, Math.min(total, d)); let i = 1; while (i < cum.length - 1 && cum[i] < d) i++;
+      const a = pts[i - 1], b = pts[i], l = cum[i] - cum[i - 1] || 1, t = (d - cum[i - 1]) / l; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; };
+    const dirOf = (p, q) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [(q[0] - p[0]) / l, (q[1] - p[1]) / l]; };
+    const wAt = (x, z) => Math.max(7, Math.min(22, calles.nearest(x, z, 14)?.w || 10));
+    const cands = [];
+    for (let i = wrap ? 0 : 1; i < pts.length - (wrap ? 1 : 1); i++){
+      const d = cum[i], K = pts[i], a = dirOf(at(d - 12), K), b = dirOf(K, at(d + 12));
+      const cr = a[0] * b[1] - a[1] * b[0], ang = Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1])));
+      if (ang < .52) continue;
+      if (!wrap && (d < 15 || d > total - 8)) continue;   // ni en la largada ni pegado a la llegada
+      cands.push({ d, K, ang, cr });
+    }
+    // quiebres a menos de 18 m: una sola curva (la del giro más fuerte)
+    const turns = [];
+    for (const c of cands){ const t = turns[turns.length - 1]; if (t && c.d - t.d < 18){ if (c.ang > t.ang) turns[turns.length - 1] = c; } else turns.push(c); }
+    const chev = [], pre = [];
+    for (const t of turns){
+      const d = t.d, K = t.K, a = dirOf(at(d - 14), K), b = dirOf(K, at(d + 14));
+      const rx = -a[1], rz = a[0], side = Math.sign(b[0] * rx + b[1] * rz) || 1;   // +1: dobla a la derecha
+      const wi = wAt(...at(d - 10)), wo = wAt(...at(d + 10));
+      // fila de chevrones del otro lado del cruce; en curvas suaves solo del lado de afuera
+      const sharp = t.ang > 1.05;
+      let lats = []; for (let l = -wi / 2 + 1.2; l <= wi / 2 - 1.2 + 1e-6; l += 2.4) lats.push(l);
+      if (!sharp) lats = lats.filter(l => l * side <= .1);   // del lado de afuera de la curva (al revés de para donde dobla)
+      if (!lats.length) lats = [-side * wi / 4];
+      for (const ahead of [wo / 2 + 2.2, wo / 2 + 1, wo / 2 - .2, 2.5]){
+        const cx = K[0] + a[0] * ahead, cz = K[1] + a[1] * ahead;
+        const ok = lats.filter(l => { const x = cx + rx * l, z = cz + rz * l; return !api.solid(x, z) && !api.solid(x + a[0] * .6, z + a[1] * .6); });
+        if (ok.length >= Math.min(2, lats.length)){ chev.push({ x: cx, z: cz, rx, rz, lats: ok, face: Math.atan2(-a[0], -a[1]), side }); break; }
+      }
+      // aviso antes de la esquina: a la derecha del que llega, sobre la vereda (o el borde de la calle si hay pared)
+      const back = Math.min(35, Math.max(12, (d - (turns[turns.indexOf(t) - 1]?.d ?? -1e9)) * .55));
+      if (!wrap && d - back < 6) continue;
+      const P = at(d - back), A = dirOf(at(d - back - 6), at(d - back + 6)), w2 = wAt(P[0], P[1]) / 2;
+      const R = right(A[0], A[1]);
+      for (const off of [w2 + 1.1, w2 + .3, w2 - .6]){
+        const px = P[0] + R[0] * off, pz = P[1] + R[1] * off;
+        if (!api.solid(px, pz)){ pre.push({ x: px, z: pz, face: Math.atan2(-A[0], -A[1]), side }); break; }
+      }
+    }
+    return { chev, pre };
+  }
   const lineLen = L => { let s = 0; for (let i = 1; i < L.length; i++) s += Math.hypot(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1]); return s; };
   // tramos entre puntos de control: [{ line, street, len }] (también los usa el creador para dibujar el mapa)
   function legsOf(spec){
@@ -177,21 +222,14 @@ export function createRaces(env) {
     });
     let cps = []; for (let k = 0; k < spec.laps; k++) for (const q of one) cps.push({ ...q, lap: k });
     cps[cps.length - 1].finish = true;
-    if (spec.signs) for (const g of legs){
-      const L = g.line;
-      if (g.street) for (let i = 1; i < L.length - 1 && chevrons.length < 60; i++){   // carteles de flecha en cada esquina donde se dobla
-        const a = along([L[i - 1], L[i]], 0).d, b = along([L[i], L[i + 1]], 0).d;
-        if (Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1]))) < 1) continue;
-        const wi = calles.nearest((L[i - 1][0] + L[i][0]) / 2, (L[i - 1][1] + L[i][1]) / 2, 12)?.w || 9, wo = calles.nearest((L[i + 1][0] + L[i][0]) / 2, (L[i + 1][1] + L[i][1]) / 2, 12)?.w || 9;
-        const rx = -a[1], rz = a[0], lats = []; for (let l = -wi / 2 + 1.1; l <= wi / 2 - 1.1 + 1e-6; l += 2.3) lats.push(l);
-        chevrons.push({ x: L[i][0] + a[0] * (wo / 2 + 2.5), z: L[i][1] + a[1] * (wo / 2 + 2.5), rx, rz, lats, face: Math.atan2(-a[0], -a[1]), side: Math.sign(b[0] * rx + b[1] * rz) || 1 });
-      } else for (let d = 45; d < g.len - 25 && flags.length < 160; d += 45) flags.push(along(L, d));   // a campo: banderines que marcan el rumbo
-    }
+    if (spec.signs) for (const g of legs) if (!g.street) for (let d = 45; d < g.len - 25 && flags.length < 160; d += 45) flags.push(along(g.line, d));   // a campo: banderines que marcan el rumbo
     const len1 = legs.reduce((s, g) => s + g.len, 0), grid = gridOf(p0.x, p0.z, h0), path = legs.flatMap((g, i) => i ? g.line.slice(1) : g.line);
+    let preSigns = [];
+    if (spec.signs){ const t = turnSigns(path, spec.closed && spec.laps > 1); chevrons.push(...t.chev.slice(0, 80)); preSigns = t.pre.slice(0, 80); }   // carteles en todas las curvas
     const r = { id, code, spec, custom: true, owner: o.owner || '', by: o.by || '', hidden: !!o.hidden, name: spec.name || `Carrera de ${o.by || 'un vecino'}`, color: spec.color, laps: spec.laps,
       car: spec.cars[0], cars: spec.cars, pick: spec.pick, count: COUNTS[spec.count], sub: spec.desc || `Creada por ${o.by || 'un vecino'}`,
       opt: { speed: SPEEDS[spec.speed][1], turbo: spec.turbo, hour: HOURS[spec.hour][1], crash: spec.crash, dmg: spec.dmg, heal: spec.heal, draft: spec.draft, last: spec.last },
-      field: legs.some(g => !g.street), start: [p0.x, p0.z], cps, chevrons, flags, len: len1 * spec.laps, path, h0, slot: q => grid[q % grid.length] };
+      field: legs.some(g => !g.street), start: [p0.x, p0.z], cps, chevrons, preSigns, flags, len: len1 * spec.laps, path, h0, slot: q => grid[q % grid.length] };
     r.circle = circleOf(p0.x, p0.z, h0, r);
     return r;
   }
@@ -305,14 +343,30 @@ export function createRaces(env) {
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
   const chevMat = { 1: new THREE.MeshBasicMaterial({ map: chevTex(1), side: THREE.DoubleSide }), [-1]: new THREE.MeshBasicMaterial({ map: chevTex(-1), side: THREE.DoubleSide }) };
   const flagGeo = new THREE.PlaneGeometry(.9, .55).translate(.45, 2.1, 0), flagPost = new THREE.BoxGeometry(.06, 2.4, .06).translate(0, 1.2, 0);
-  const chevGeo = new THREE.PlaneGeometry(1.5, 1.1), postGeo = new THREE.BoxGeometry(.08, 1, .08), postMat = new THREE.MeshBasicMaterial({ color: 0x3b4046 });
+  const chevGeo = new THREE.PlaneGeometry(2.1, 1.5), postGeo = new THREE.BoxGeometry(.1, 1, .1), postMat = new THREE.MeshBasicMaterial({ color: 0x3b4046 });
+  // aviso antes de la esquina: rombo amarillo con la flecha doblada para el lado del giro
+  const preTex = dir => { const c = document.createElement('canvas'); c.width = 128; c.height = 128; const x = c.getContext('2d');
+    x.translate(64, 64); x.rotate(Math.PI / 4); x.fillStyle = '#f2c21b'; x.fillRect(-42, -42, 84, 84); x.strokeStyle = '#111'; x.lineWidth = 5; x.strokeRect(-39, -39, 78, 78); x.setTransform(1, 0, 0, 1, 0, 0);
+    const X = v => dir > 0 ? v : 128 - v;   // dibujada para la derecha; para la izquierda, espejada
+    x.strokeStyle = '#111'; x.lineWidth = 11; x.lineJoin = 'round'; x.lineCap = 'butt';
+    x.beginPath(); x.moveTo(X(50), 100); x.lineTo(X(50), 62); x.quadraticCurveTo(X(50), 46, X(66), 46); x.lineTo(X(78), 46); x.stroke();
+    x.fillStyle = '#111'; x.beginPath(); x.moveTo(X(98), 46); x.lineTo(X(76), 27); x.lineTo(X(76), 65); x.closePath(); x.fill();
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const preMat = { 1: new THREE.MeshBasicMaterial({ map: preTex(1), transparent: true, alphaTest: .5, side: THREE.DoubleSide }), [-1]: new THREE.MeshBasicMaterial({ map: preTex(-1), transparent: true, alphaTest: .5, side: THREE.DoubleSide }) };
+  const preGeo = new THREE.PlaneGeometry(1.9, 1.9);
   function setupChev(r){
     const g = new THREE.Group(); g.visible = false; scene.add(g); r.chevG = g;
     for (const c of r.chevrons) for (const l of c.lats){
       const bx = c.x + c.rx * l, bz = c.z + c.rz * l;
       const b = new THREE.Group(); b.position.set(bx, ruralReliefY(bx, bz), bz); b.rotation.y = c.face;
-      const pl = new THREE.Mesh(chevGeo, chevMat[c.side]); pl.position.y = 1.35;
-      const po = new THREE.Mesh(postGeo, postMat); po.position.y = .5;
+      const pl = new THREE.Mesh(chevGeo, chevMat[c.side]); pl.position.y = 1.75;
+      const po = new THREE.Mesh(postGeo, postMat); po.scale.y = 1.05; po.position.y = .52;
+      b.add(pl, po); g.add(b);
+    }
+    for (const c of r.preSigns || []){
+      const b = new THREE.Group(); b.position.set(c.x, ruralReliefY(c.x, c.z), c.z); b.rotation.y = c.face;
+      const pl = new THREE.Mesh(preGeo, preMat[c.side]); pl.position.y = 2.35;
+      const po = new THREE.Mesh(postGeo, postMat); po.scale.y = 1.6; po.position.y = .8;
       b.add(pl, po); g.add(b);
     }
     if (r.flags?.length){   // banderines de los tramos a campo, del color de la carrera
@@ -505,6 +559,12 @@ export function createRaces(env) {
     for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++){ c.fillStyle = (i + j) % 2 ? '#111' : '#fff'; c.fillRect(sa - 2 * s + i * s, sb - 2 * s + j * s, s, s); }
     c.strokeStyle = '#000'; c.lineWidth = px; c.strokeRect(sa - 2 * s, sb - 2 * s, 4 * s, 4 * s);
   }
+  // tabla de la última carrera que corriste (en la sala, al volver a la largada)
+  function lastResHtml(r){
+    if (!lastRes || lastRes.rid !== r.id) return '';
+    const t = document.createElement('div'); lastRes.draw(t);
+    return `<div class="rl-box"><b class="t">TU ÚLTIMA CARRERA</b>${t.querySelector('table')?.outerHTML || ''}<div class="rl-hint">${t.lastElementChild?.textContent || ''}</div></div>`;
+  }
   function lobbyHtml(r){
     if (BEST[r.id]) noteTime(r.id, mp.playerName, BEST[r.id]);
     const mem = lobbyMembers(r), taken =new Set(mem.filter(m => !m.me && m.color).map(m => m.color));
@@ -514,7 +574,9 @@ export function createRaces(env) {
     const pickCar = multi && !r.pick ? `<b class="t">ELEGÍ TU VEHÍCULO</b><div class="rl-cars">${r.cars.map(k => `<button class="rl-car${k === myCar ? ' sel' : ''}" data-car="${k}">${CAR_DEFS[k].icon} ${esc(CAR_DEFS[k].name.split(' ').slice(1, 2).join(' '))}</button>`).join('')}</div>` : '';
     let act = '';
     if (race && race.r === r) act = `<div class="rl-box">Carrera en curso…</div>`;
-    else if (lobbyStage === 'idle') act = `<button class="rl-btn" data-a="ready">LISTO</button><div class="rl-hint">Tecla L · Salí del círculo para cancelar</div>`;
+    else if (lobbyStage === 'idle') act = lastRes?.rid === r.id
+      ? `<button class="rl-btn" data-a="again">🔁 VOLVER A CORRER</button><div class="rl-hint">Tecla L · Para irte, salí del círculo</div>`
+      : `<button class="rl-btn" data-a="ready">LISTO</button><div class="rl-hint">Tecla L · Salí del círculo para cancelar</div>`;
     else if (lobbyStage === 'color') act = `<div class="rl-box">${pickCar}<b class="t">ELEGÍ TU COLOR</b><div class="rl-sws">${RACE_COLORS.map(([n, c], i) => `<button class="rl-sw${c === myColor ? ' sel' : ''}${taken.has(c) ? ' taken' : ''}" title="${n} (${i + 1})" data-c="${c}" style="background:${c}"></button>`).join('')}</div></div>
       <button class="rl-btn" data-a="confirm"${myColor ? '' : ' disabled style="opacity:.5"'}>CONFIRMAR</button><div class="rl-hint">Teclas 1–9 para el color · L para confirmar</div>`;
     else act = `<div class="rl-box">✅ Listo. ${mem.length > 1 ? 'Esperando que estén todos listos…' : 'Largando…'}</div><button class="rl-btn gray" data-a="cancel">CANCELAR</button>`;
@@ -524,7 +586,7 @@ export function createRaces(env) {
       <div class="rl-box"><b class="t">EN EL CÍRCULO (${mem.length})</b>${mem.map(m => `<div><span class="rl-dot" style="background:${m.color || 'transparent'}"></span>${esc(m.name)}${m.me ? ' (vos)' : ''}${multi && !r.pick && m.car ? ' ' + CAR_DEFS[m.car].icon : ''} ${m.ready ? '✅' : '⏳'}</div>`).join('')}</div>
       <div class="rl-box"><b class="t">TIEMPOS EN LA SALA</b>${times.length ? `<table>${times.map(([n, t], i) => `<tr><td>${i + 1}. ${esc(n)}</td><td>${fmt(t)}</td></tr>`).join('')}</table>` : '<div class="rl-hint">Todavía nadie corrió esta carrera.</div>'}
       ${BEST[r.id] ? `<div class="rl-hint" style="margin-top:4px">Tu mejor tiempo: <b>${fmt(BEST[r.id])}</b></div>` : ''}</div>
-      ${act}`;
+      ${lastResHtml(r)}${act}`;
   }
   const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   function refreshLobby(){
@@ -536,6 +598,7 @@ export function createRaces(env) {
   lobbyEl.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || !inCircle) return;
     if (b.dataset.a === 'ready') pressReady();
+    else if (b.dataset.a === 'again'){ pressReady(); confirmColor(); }   // mismo color que la vez anterior, derecho a LISTO
     else if (b.dataset.a === 'confirm') confirmColor();
     else if (b.dataset.a === 'cancel'){ lobbyStage = 'color'; }
     else if (b.dataset.car){ myCar = b.dataset.car; lobT = 0; }
@@ -546,7 +609,7 @@ export function createRaces(env) {
   function confirmColor(){ if (lobbyStage === 'color' && myColor){ lobT = 0; const taken = lobbyMembers(inCircle).some(m => !m.me && m.color === myColor && m.id < selfId()); if (!taken) lobbyStage = 'ready'; } }
   addEventListener('keydown', e => {
     if (!inCircle || race || !api.canAct()) return;
-    if (e.code === 'KeyL' && !e.repeat){ if (lobbyStage === 'idle') pressReady(); else if (lobbyStage === 'color') confirmColor(); lobbyDirty = true; refreshLobby(); }
+    if (e.code === 'KeyL' && !e.repeat){ if (lobbyStage === 'idle'){ pressReady(); if (lastRes?.rid === inCircle.id) confirmColor(); } else if (lobbyStage === 'color') confirmColor(); lobbyDirty = true; refreshLobby(); }
     const n = /^Digit([1-9])$/.exec(e.code);
     if (n && lobbyStage === 'color'){ const c = RACE_COLORS[+n[1] - 1][1]; if (!lobbyMembers(inCircle).some(m => !m.me && m.color === c)) myColor = c; lobbyDirty = true; refreshLobby(); }
   });
@@ -558,15 +621,18 @@ export function createRaces(env) {
     const idx = uIds.indexOf(selfId());
     if (idx < 0) return;
     const sl = r.slot(idx), key = r.cars.length < 2 ? r.car : r.pick ? r.cars[hash(sid + selfId()) % r.cars.length] : r.cars.includes(myCar) ? myCar : r.car;
+    const had = new Set(api.cars());
     const c = api.takeCar(key, sl.x, sl.z, sl.h);
     if (!c) return;
+    const keep = had.has(c);   // llegaste con ese mismo vehículo: es tuyo y al terminar vuelve con vos
     api.setTempPaint(c, cols[selfId()] || myColor || r.color);
     c.state.nitro = sl.row === 0 ? .35 : sl.row === 1 ? .65 : 1;   // los de adelante largan con menos turbo
     c.state.nitroLock = false;
     const racers = new Map(uIds.map(id => [id, { id, name: nameOf(id), color: okColor(cols[id]) || '#fff', cp: 0, ms: null, done: false, out: false }]));
     for (const q of uIds) activeRacers.set(q, sid);
     race = { r, sid, ids: uIds, racers, car: c, phase: 'count', goAt: isFinite(goAt) ? goAt : Date.now() + r.count * 1000, run: 0, t0: 0, cp: 0, last: -1, ms: null, respawnGhostT: 0, ghostSet: new Set(uIds),
-      outT: 0, draft: 0, draftT: 0, catchUp: false };
+      outT: 0, draft: 0, draftT: 0, catchUp: false, keep };
+    homeGo = null; lastRes = null;
     if (r.custom){
       api.setDmg(r.opt.dmg ? 1 : 0); api.setHour(r.opt.hour); if (r.field) api.setFences(false);
       if (r.opt.turbo === 2) api.setTurbo(c, c.def.turbo || { vmax: c.def.vmax * 1.2, k: 1.5 });
@@ -603,7 +669,7 @@ export function createRaces(env) {
     if (reason === 'abandon') send({ k: 'ab', r: race.r.id, sid: race.sid });
     activeRacers.delete(selfId());
     api.setLock(false);
-    const c = race.car, r = race.r, test = race.test; r.lastCar = c; r.chevG.visible = false;
+    const c = race.car, r = race.r, test = race.test, race_keep = race.keep; r.lastCar = c; r.chevG.visible = false;
     race = null; beam.visible = false;
     if (r.custom){ api.setDmg(1); api.setHour(null); if (r.field) api.setFences(true); if (r.opt.turbo === 2) api.setTurbo(c, null); }
     api.setBoost?.(c, 1, 1, false);
@@ -615,6 +681,18 @@ export function createRaces(env) {
     api.setTempPaint(c, null);
     if (test || r.dead) removeRace(r.id);
     if (test){ if (reason === 'fin') send({ k: 'fin', r: r.id, sid: testSid, ms: 0 }); if (!test.keep) api.dropCar(c); test.done(reason === 'fin' ? testMs : null); }
+    // de vuelta al círculo de largada, sin el vehículo de la carrera (si no era tuyo). Al llegar: 2,4 s para ver la llegada
+    else if (!r.dead && api.backToStart) homeGo = { t: reason === 'fin' ? 2.4 : .9, r, c, keep: race_keep };
+  }
+  let homeGo = null, lastRes = null;
+  function goHome(){
+    const { r, c, keep } = homeGo; homeGo = null;
+    if (race) return;
+    const [cx, cz] = r.circle, n = (selfId().split('').reduce((a, ch) => a + ch.charCodeAt(0), 0) % 7) - 3;   // cada uno un poquito corrido
+    const h = Math.atan2(r.start[0] - cx, r.start[1] - cz), x = cx + Math.cos(h) * n * 1.3, z = cz - Math.sin(h) * n * 1.3;
+    api.backToStart(c, keep, x, z, h);
+    resEl.style.display = 'none'; resT = 0;
+    lobbyDirty = true;
   }
   let testSid = '', testMs = null;
 
@@ -679,6 +757,7 @@ export function createRaces(env) {
       }
     }
     if (resT > 0 && (resT -= dt) <= 0) resEl.style.display = 'none';
+    if (homeGo && !race && (homeGo.t -= dt) <= 0) goHome();
     if (!race) return;
 
     // ---- carrera ----
@@ -703,7 +782,7 @@ export function createRaces(env) {
       if (left <= 0){ endRace('abandon'); showWarn('Descalificado: no volviste al auto a tiempo', 3); return; }
       if (Math.ceil(left) !== prevLeft || outEl.style.display !== 'block') api.sfx?.('out');
       outEl.style.display = 'block';
-      outEl.innerHTML = `<b>${left.toFixed(1).replace('.', ',')}</b><span>¡Volvé a subir al auto o quedás descalificado!</span>`;
+      outEl.innerHTML = `<b>${left.toFixed(1).replace('.', ',')}</b><span>¡Volvé a subirte o quedás descalificado!</span>`;
     }
     if (race.respawnGhostT > 0) race.respawnGhostT = Math.max(0, race.respawnGhostT - dt);
     if (race.phase === 'run' && race.run >= 3.5 && race.respawnGhostT <= 0 && race.ghostSet.size){
@@ -871,12 +950,14 @@ export function createRaces(env) {
     endRace('fin');
     api.sfx?.('fin');
     // tabla final (se va actualizando con los que llegan después)
-    const draw = () => {
+    const draw = (into = resEl) => {
+      if (into === resEl) lobbyDirty = true;
       const rows = [...racers.values()].sort((a, b) => (a.done ? a.ms : 1e12) - (b.done ? b.ms : 1e12));
-      resEl.innerHTML = `<h3>🏁 ${esc(r.name)}</h3><table>${rows.map((q, i) => `<tr><td>${i + 1}. <span class="rl-dot" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${q.color}"></span> ${esc(q.name)}</td><td>${q.done ? fmt(q.ms) : q.out ? 'abandonó' : 'corriendo…'}</td></tr>`).join('')}</table>
+      into.innerHTML = `<h3>🏁 ${esc(r.name)}</h3><table>${rows.map((q, i) => `<tr><td>${i + 1}. <span class="rl-dot" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${q.color}"></span> ${esc(q.name)}</td><td>${q.done ? fmt(q.ms) : q.out ? 'abandonó' : 'corriendo…'}</td></tr>`).join('')}</table>
         <div style="margin-top:8px;font-size:12px;opacity:.75">${test ? 'Prueba: no cuenta para los récords' : rec ? '⭐ ¡Nuevo récord personal!' : 'Tu récord: ' + fmt(BEST[r.id])}</div>`;
     };
     // seguimos escuchando llegadas de los demás un rato
+    lastRes = { rid: r.id, draw };
     lateRace = { sid, racers, until: performance.now() + 60000, draw };
     draw(); resEl.style.display = 'block'; resT = 9;
   }
@@ -943,6 +1024,6 @@ export function createRaces(env) {
     get racing(){ return !!race; }, get race(){ return race; }, get inCircle(){ return inCircle; },
     abandon: () => endRace('abandon'),
     set forceOnline(v){ forceOnline = !!v; }, get forceOnline(){ return forceOnline; },
-    _dbg: { RACES, lobbies, roomTimes, BEST, startRace, respawn, get lobbyStage(){ return lobbyStage; } },
+    _dbg: { RACES, lobbies, roomTimes, BEST, startRace, respawn, get lobbyStage(){ return lobbyStage; }, get race(){ return race; }, get inCircle(){ return inCircle; } },
   };
 }

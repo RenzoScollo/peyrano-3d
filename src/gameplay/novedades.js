@@ -1,6 +1,7 @@
 // Registro de novedades: se ve en el panel Admin (º / F2) para saber si tenés la última versión.
 // Cada vez que se sube algo al juego, agregar una línea ARRIBA de todo (la versión es la cantidad de líneas).
 export const NOVEDADES = [
+  ['13/12', 'Carreras: carteles de giro en todas las curvas (más grandes, del otro lado de la esquina y nunca adentro de una casa) y un aviso con flecha antes de cada esquina. Al terminar o abandonar volvés a la largada sin el auto de la carrera, con tu tabla y el botón Volver a correr'],
   ['13/12', 'Carreras de motos: si te caés de la moto ya no te descalifica, al ratito volvés a la moto en el último punto de control'],
   ['13/12', 'Turbo: con menos del 25 % no se puede volver a tirar, hay que esperar a que cargue (la barra se pone gris). Crear carreras: ahora se pueden hacer carreras de motos (Wave, R6 y Tornado), solas o mezcladas con autos'],
   ['13/12', 'Cacería: faroles de kerosene en vez de las luces, el telón de árboles tapa todo también contra los bordes (no se ve más adentro del monte), y más ofrendas y rosarios desparramados por todo el monte (los rosarios desde el minuto 1)'],

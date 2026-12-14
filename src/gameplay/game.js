@@ -3787,6 +3787,30 @@ races = createRaces({
     setLock: v => { raceLock = !!v; },
     // lleva al jugador a la grilla con el auto de la carrera (se baja de lo que esté usando)
     takeCar: takeCarAt,
+    // fin de la carrera: de vuelta a la largada (al círculo). El vehículo de la carrera no queda: si era el tuyo (llegaste con ese
+    // mismo modelo) vuelve con vos; si no, desaparece y quedás a pie
+    backToStart: (c, keep, x, z, h) => {
+      closePaintMenu(false); share.close();
+      if (rag.active) endRagdoll();
+      if (riding) exitPassenger(true);
+      if (flying) exitHeli(true);
+      const ok = c && cars.includes(c);
+      if (keep && ok){
+        c.chassis.velocity.setZero(); c.chassis.angularVelocity.setZero();
+        placeCar(x, Math.max(ROAD_Y + ruralReliefY(x, z), groundY(x, z)), z, h, c);
+        c.state.flip = 0; c.state.down = false;
+        if (!driving || cur !== c){ if (driving) exitCar(); enterCar(c); }
+      } else {
+        if (driving && cur){ cur.chassis.velocity.setZero(); cur.chassis.angularVelocity.setZero(); car.vx = car.vz = car.speed = 0; exitCar(); }
+        if (ok && !share.hasRiders(c.uid)) removeCar(c);
+        P.g.visible = true;
+        pos.set(x, groundY(x, z), z); vel.set(0, 0); vy = 0;
+        facing = h;
+      }
+      yaw = h + Math.PI; lastMouse = -10;
+      mp.sendStateNow?.();
+      audio.playSpawn();
+    },
     // carreras de motos: te caíste y volás de vuelta a la moto, parada en el último aro
     remount: (c, x, z, h) => {
       if (rag.active) endRagdoll();
