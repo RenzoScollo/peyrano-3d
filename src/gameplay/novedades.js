@@ -1,6 +1,7 @@
 // Registro de novedades: se ve en el panel Admin (º / F2) para saber si tenés la última versión.
 // Cada vez que se sube algo al juego, agregar una línea ARRIBA de todo (la versión es la cantidad de líneas).
 export const NOVEDADES = [
+  ['14/12', 'Manzanas de 25 de Mayo (Lavalle a Brunet) corregidas con la foto satelital: galpones, silo y casas en su lugar real, interiores con piletas, galpones, cercos y arboleda'],
   ['14/12', 'Manzana 2 (Jujuy): sacadas dos casas que no existen, la de galería de tejas al lado de la de reja negra y la de ladrillo a dos aguas del baldío de la esquina con Bs As.'],
   ['14/12', 'Rehechas las 3 manzanas de la Gran Av. 25 de Mayo según las fotos: sin casas inventadas en los baldíos, segundo galpón parabólico en San Luis, galpón del tractor abierto, postes de luz, árboles podados en Brunet y Bs As, y muchos más detalles (galerías, aires, rejas, molino, obra, canil, pileta).'],
   ['14/12', 'Tres manzanas nuevas sobre la Gran Av. 25 de Mayo (de Bv. Lavalle a Dr. Brunet): acopio con galpones y silo, distribuidora de bebidas, casas y tapiales como en las fotos'],
