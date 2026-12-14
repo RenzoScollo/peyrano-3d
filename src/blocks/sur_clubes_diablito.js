@@ -2224,7 +2224,7 @@ diffuseColor.rgb = mix(vec3(.14, .64, .88), vec3(.52, .88, .98), caus * .55);`);
   // ---- Pastos de lote y veredas limpias (extendidas hasta x = 14.8 y umbrales para que nunca asome pasto verde bajo puertas/garajes!) ----
   flat.rect(14.8, ZN, 42, -25, .065, '#6e9844');
   flat.rect(14.8, -25, 38, 18, .065, '#6e9844');
-  flat.rect(14.8, 18, 46, ZS, .065, '#6e9844');
+  flat.rect(14.8, 18, 35.0, ZS, .065, '#6e9844');
   flat.rect(11.3, ZN, 14.8, ZS, .2072, '#ccbfa8');
   flat.rect(9.2, ZN, 11.3, -33.2, .2062, '#6f9a47');
   flat.rect(9.2, -33.2, 11.3, -23.0, .2072, '#cfc9be');
@@ -2239,13 +2239,14 @@ diffuseColor.rgb = mix(vec3(.14, .64, .88), vec3(.52, .88, .98), caus * .55);`);
   flat.rect(9.2, -42.8, XF, ZN, .2062, '#6f9a47');
   flat.rect(XF, -41.4, 42.0, -37.8, .2072, '#ccbfa8');
   flat.rect(XF, -42.8, 42.0, -41.4, .2062, '#6f9a47');
-  // Vereda La Rioja norte + triángulo de baldosas frente a la ochava (extendida hasta 41.3 para cubrir umbrales)
+  // Vereda La Rioja norte + triángulo de baldosas frente a la ochava (corta en x = 34.5 donde arranca brunet_entrerios_rioja.js)
   flat.rect(9.2, ZS, 11.3, 45.3, .2062, '#6f9a47');
-  flat.rect(11.3, 41.3, 45.0, 43.8, .2072, '#ccbfa8');
+  flat.rect(11.3, 41.3, 34.5, 43.8, .2072, '#ccbfa8');
   flat.rect(XF, 39.0, 17.0, ZS, .2072, '#ccbfa8');
-  flat.rect(11.3, 43.8, 29.2, 45.3, .2062, '#6f9a47');
-  flat.rect(29.2, 43.8, 30.8, 45.3, .2072, '#cfc9be');
-  flat.rect(30.8, 43.8, 45.0, 45.3, .2062, '#6f9a47');
+  flat.rect(11.3, 43.8, 25.0, 45.3, .2062, '#6f9a47');
+  flat.rect(25.0, 43.8, 26.6, 45.3, .2072, '#cfc9be');
+  flat.rect(26.6, 43.8, 30.8, 45.3, .2062, '#6f9a47');
+  flat.rect(30.8, 43.8, 34.5, 45.3, .2072, '#cfc9be');
 
   // ---- 1) Esquina Dr. Brunet: Subestación EPE + Local blanco remetido "DUEÑO VENDE" + Casa Dr. Brunet + Garajes cemento/ladrillo (fotos 9, 10 y 11) ----
   {
@@ -2269,34 +2270,83 @@ diffuseColor.rgb = mix(vec3(.14, .64, .88), vec3(.52, .88, .98), caus * .55);`);
     for (const cy of [6.55, 7.45]) bx(g, tx, cy, tz, 1.9, .16, 2.85, '#a2a098');
     for (const dz of [-.85, 0, .85]) cylIn(g, tx, 7.75, tz + dz, .075, .36, '#7a4532');
 
-    // A) Local esquina blanco ("DUEÑO VENDE") con vidrieras GENUINAMENTE REMETIDAS 55 cm (fotos 10 y 11)
-    const WH = '#f4f3ee', PAR = '#d8d2c6';
-    bx(g, 18.5, 0, -36.42, 8.2, 4.05, 4.44, WH);               // núcleo interior detrás de las fachadas remetidas
-    // fachada Av. Centenario (-x = 13.8, profundidad 0.58 m)
-    frontBandX(13.8, .58, 0, 4.05, -39.2, -34.2, [[-38.1, -35.7, .82, 2.28]], WH);
-    bx(g, 14.34, .82, -36.9, .08, 1.46, 2.42, '#6b4228');      // marco madera remetido
-    bx(g, 14.30, .90, -36.9, .04, 1.30, 2.24, '#e6e0d0');      // cortina clara detrás del vidrio
-    for (const vz of [-37.5, -36.3]) bx(g, 14.27, .90, vz, .04, 1.30, .06, '#6b4228');
-    bx(g, 13.74, 3.68, -36.7, .14, .10, 5.06, PAR);            // moldura cornisa
-    signIn(g, 'DUEÑO VENDE', 13.76, 2.88, -36.9, 1.65, .52, '#f4f3ee', '#b63434', -Math.PI / 2);
-    // fachada Dr. Brunet (-z = -39.2, profundidad 0.55 m) con puerta y vidriera madera remetidas (foto 11)
-    frontBandZ(-39.2, .55, -1, 0, 4.05, 14.38, 22.6, [[15.9, 16.88, 0, 2.28], [16.92, 19.6, .82, 2.28]], WH);
-    bx(g, 16.39, 0, -38.70, .96, 2.24, .08, '#7a4d30');        // puerta madera
-    bx(g, 18.26, .82, -38.70, 2.66, 1.42, .08, '#6b4228');     // vidriera 3 paños
-    bx(g, 18.26, .90, -38.74, 2.50, 1.26, .04, '#e6e0d0');
-    for (const vx of [17.42, 18.26, 19.10]) bx(g, vx, .90, -38.77, .06, 1.26, .04, '#6b4228');
-    // Casa lindera al este sobre Dr. Brunet (x = 22.6 .. 32.0, foto 11): porche remetido 1.2 m + marco de ladrillo 3D saliente!
-    bx(g, 27.3, 0, -34.5, 9.4, 3.88, 7.0, WH);
-    frontBandZ(-39.2, 1.20, -1, 0, 3.88, 22.6, 32.0, [[23.6, 25.3, .85, 2.15], [25.8, 27.4, 0, 2.32], [28.0, 29.7, .85, 2.15], [28.0, 29.7, 2.36, 3.12]], WH);
-    bx(g, 26.6, 0, -38.6, 1.6, .25, 1.2, '#d2c9ba');           // piso porche remetido
-    bx(g, 26.6, .25, -38.05, .96, 2.06, .08, '#f4f4f0');       // puerta blanca moderna con 4 cuadritos de vidrio
+    // A) Local esquina blanco EN OCHAVA REAL ("DUEÑO VENDE", sv_b1) con vidriera y cartel en la ochava a 45° + puerta y vidriera remetidas sobre Dr. Brunet
+    const WH = '#f4f3ee', PAR = '#cfc8b8';
+    const OCH = 3.2; // corte de ochava de 3.2 m en (13.8, -39.2) -> diagonal de (13.8, -36.0) a (17.0, -39.2)
+    // Cuerpo principal en polígono con ochava real a 45°
+    {
+      const poly = [[13.8, -34.2], [22.6, -34.2], [22.6, -39.2], [17.0, -39.2], [13.8, -36.0]];
+      const sh = new THREE.Shape(poly.map(([x, z]) => new THREE.Vector2(x, -z)));
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: 3.58, bevelEnabled: false }).rotateX(-Math.PI / 2);
+      const m = new THREE.Mesh(geo, lam({ color: WH })); m.castShadow = m.receiveShadow = true; g.add(m);
+      // Friso / parapeto superior manchado apoyado arriba sin solapamiento (cero Z-fighting!)
+      const parGeo = new THREE.ExtrudeGeometry(sh, { depth: .48, bevelEnabled: false }).rotateX(-Math.PI / 2);
+      const pm = new THREE.Mesh(parGeo, lam({ color: PAR })); pm.position.y = 3.585; pm.castShadow = pm.receiveShadow = true; g.add(pm);
+    }
+    // Fachada de la OCHAVA a 45° (centro en x = 15.4, z = -37.6, mirando a NO: ry = -Math.PI * 3 / 4)
+    {
+      const oc = group(15.4, -37.6, -Math.PI * 3 / 4);
+      bx(oc, 0, .82, .02, 2.38, 1.46, .14, '#6b4228');            // marco madera de la vidriera en la ochava
+      bx(oc, 0, .90, .06, 2.20, 1.30, .06, '#e6e0d0');            // cortina clara detrás del vidrio
+      for (const vx of [-.55, .55]) bx(oc, vx, .90, .10, .06, 1.30, .04, '#6b4228');
+      bx(oc, 0, .76, .08, 2.46, .08, .16, '#dcd6ca');             // alféizar blanco
+      // Cartel "DUEÑO VENDE" sobre la vidriera en la ochava (sv_b1)
+      const cv = document.createElement('canvas'); cv.width = 320; cv.height = 180;
+      const cx = cv.getContext('2d');
+      cx.fillStyle = '#f4f3ee'; cx.fillRect(0, 0, 320, 180);
+      cx.fillStyle = '#26292d'; cx.textAlign = 'center';
+      cx.font = 'bold 30px Arial'; cx.fillText('DUEÑO VENDE', 160, 48);
+      cx.font = '24px Arial'; cx.fillText('71.56 m²', 160, 86);
+      cx.font = 'bold 22px Arial'; cx.fillText('341 156668756', 160, 120);
+      cx.fillStyle = '#c23028'; cx.font = 'bold 22px Arial'; cx.fillText('SOLO WHATSAPP', 160, 156);
+      const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
+      const sm = new THREE.Mesh(new THREE.PlaneGeometry(1.95, 1.10), lam({ map: tx }));
+      sm.position.set(0, 2.90, .06); oc.add(sm);
+      bx(oc, -1.15, 3.45, .14, .18, .12, .22, '#3a3e42');         // reflector pequeño arriba izq de la ochava
+    }
+    // Fachada Dr. Brunet (-z = -39.2, x = 17.0..22.6): puerta madera a la derecha + vidriera 3 paños contigua remetida (sv_b1)
+    bx(g, 19.35, .20, -39.22, 3.55, 2.12, .12, '#4a3020');        // fondo oscuro del vano
+    bx(g, 20.62, .20, -39.24, .96, 2.10, .08, '#6e452a');         // puerta de madera (derecha en sv_b1)
+    bx(g, 20.62, 1.25, -39.29, .68, .86, .03, '#3c4852');         // vidrio superior puerta
+    bx(g, 18.88, .86, -39.24, 2.48, 1.42, .08, '#6b4228');        // vidriera 3 paños
+    bx(g, 18.88, .94, -39.28, 2.32, 1.26, .04, '#e6e0d0');        // cortina clara
+    for (const vx of [18.10, 18.88, 19.66]) bx(g, vx, .94, -39.31, .06, 1.26, .04, '#6b4228');
+    // Poste alto en el quiebre de la ochava con base pintada de blanco (sv_b1)
+    poles.add(16.6, 0, -39.6, .16, 8.2, .16, 0, '#8d887e');
+    bx(g, 16.6, .20, -39.6, .20, 1.85, .20, '#f0efea');
+    // Casa lindera al este sobre Dr. Brunet (x = 22.6 .. 32.0, sv_b2): porche remetido 1.2 m + marco de ladrillo 3D saliente + detalles!
+    bx(g, 27.3, 0, -34.5, 9.4, 4.02, 7.0, WH);
+    frontBandZ(-39.2, 1.20, -1, 0, 4.02, 22.6, 32.0, [[23.6, 25.3, .85, 2.15], [25.8, 27.4, .20, 2.32], [28.0, 29.7, .85, 2.15], [28.0, 29.7, 2.36, 3.12]], WH);
+    bx(g, 27.3, 3.84, -39.24, 9.44, .18, .16, '#d8d2c6');       // cornisa blanca superior
+    bx(g, 27.3, .20, -39.22, 9.40, .28, .06, '#eceae4');        // zócalo blanco saliente
+    bx(g, 26.6, 0, -38.6, 1.6, .25, 1.2, '#d2c9ba');            // piso porche remetido
+    bx(g, 26.6, .25, -38.05, .96, 2.06, .08, '#f6f6f2');        // puerta blanca moderna con 4 cuadritos de vidrio + vidrio lateral
+    bx(g, 27.20, .25, -38.05, .24, 2.06, .06, '#2d3740');
     for (let k = 0; k < 4; k++) bx(g, 26.6, .52 + k * .38, -38.10, .18, .22, .03, '#2d3740');
+    bx(g, 26.25, 1.12, -38.11, .04, .18, .04, '#8d9296');       // picaporte
     bx(g, 26.05, .25, -38.35, .26, .28, .26, '#8d533a'); addBush(26.05, -38.35, .30, .52);
-    for (const wx of [24.45, 28.85]) { bx(g, wx, .85, -38.45, 1.68, 1.28, .08, '#dcd9d0'); rejaZ(wx - .82, wx + .82, -38.52, .85, 1.28, '#2d3136'); }
-    bx(g, 28.85, .52, -38.95, 1.65, .36, .35, '#a65c3e'); addBush(28.55, -38.95, .35, .86);
-    bx(g, 28.85, 2.36, -38.55, 1.66, .74, .08, '#dcd9d0'); rejaZ(28.05, 29.65, -38.62, 2.36, .74, '#2d3136');
-    bx(g, 26.8, 3.22, -39.28, 7.8, .28, .18, '#a65c3e');       // gran dintel de ladrillo saliente 18 cm
-    for (const px of [23.05, 30.55]) bx(g, px, 0, -39.28, .38, 3.50, .18, '#a65c3e');
+    for (const wx of [24.45, 28.85]) {
+      bx(g, wx, .85, -38.42, 1.68, 1.28, .08, '#f2f1ec');       // marco blanco ventana
+      bx(g, wx, .93, -38.47, 1.50, 1.12, .04, '#36414a');       // vidrio oscuro
+      bx(g, wx, .93, -38.50, .06, 1.12, .03, '#f2f1ec');        // parteluz central
+      rejaZ(wx - .80, wx + .80, -38.54, .87, 1.24, '#24272b');
+      for (const ry of [1.18, 1.50, 1.82]) bx(g, wx, ry, -38.55, 1.60, .025, .025, '#24272b');
+    }
+    // Cantero blanco con macetas de colores bajo la ventana izquierda (sv_b2)
+    bx(g, 28.85, .24, -38.95, 1.72, .52, .42, '#f2f1ec');
+    for (const [mx, col] of [[28.3, '#b84a32'], [28.85, '#c98838'], [29.4, '#8d533a']]) {
+      cylIn(g, mx, .86, -38.92, .14, .22, col);
+      crowns.add(mx, 1.04, -38.92, .22, .18, .22, mx, '#3f6e2c');
+    }
+    bx(g, 28.85, 2.36, -38.52, 1.66, .74, .08, '#f2f1ec');
+    bx(g, 28.85, 2.42, -38.56, 1.50, .62, .04, '#44505a');
+    rejaZ(28.05, 29.65, -38.60, 2.36, .74, '#24272b');
+    // Gran marco de ladrillo saliente 18 cm con juntas horizontales
+    bx(g, 26.8, 3.24, -39.28, 7.86, .30, .18, '#a65c3e');
+    for (const px of [23.05, 30.55]) {
+      bx(g, px, .20, -39.28, .38, 3.34, .18, '#a65c3e');
+      for (let ly = .36; ly < 3.45; ly += .22) bx(g, px, ly, -39.38, .39, .02, .02, '#7d4028');
+    }
     addBush(15.2, -40.8, .75, 0);
     for (let k = 0; k < 5; k++) crowns.add(24.4 + (k - 2) * .22, .35, -41.9, .42, .55, .42, k, '#4e7832');
     { poles.add(18.6, 0, -41.5, .05, .95, .05, 0, '#232629'); bx(g, 18.6, .82, -41.5, .48, .36, .34, '#26292d'); }
@@ -2589,12 +2639,12 @@ diffuseColor.rgb = mix(vec3(.14, .64, .88), vec3(.52, .88, .98), caus * .55);`);
     mapRects.push([13.8, 28.2, 27.0, 36.4, WH]);
   }
 
-  // ---- 6) Esquina La Rioja: Casa antigua con ochava de piedra naranja-rojiza (puerta remetida + parapeto elevado) y frente La Rioja 3D (fotos 1, 2 y 3) ----
+  // ---- 6) Esquina La Rioja: Casa antigua con ochava de piedra naranja-rojiza (puerta remetida + parapeto elevado) y frente La Rioja 3D achicado a escala real (x = 13.8..34.5) ----
   {
-    const CR = '#e2dacb', COR = '#9a9285';
-    // núcleo trasero detrás de fachadas remetidas (bajo 3 cm respecto de frontBand y separado del respaldo de ochava para cero Z-fighting)
-    bx(g, 29.13, 0, 37.90, 29.74, 3.52, 2.70, CR);
-    bx(g, 30.55, 0, 40.37, 26.7, 3.52, 2.24, CR);
+    const CR = '#dfd7c7', COR = '#9c9487';
+    // núcleo trasero detrás de fachadas remetidas (x = 14.26..34.50, cero Z-fighting con frontBand ni ochava)
+    bx(g, 24.38, 0, 37.90, 20.24, 3.52, 2.70, CR);
+    bx(g, 25.85, 0, 40.37, 17.30, 3.52, 2.24, CR);
     // frente sobre Av. Centenario (-x = 13.8, z = 36.4 .. 39.2): 2 ventanas con persianas blancas REMETIDAS 45 cm!
     frontBandX(13.8, .48, 0, 3.55, 36.4, 39.2, [[36.62, 37.72, .88, 2.26], [37.98, 39.02, .88, 2.26]], CR);
     for (const wz of [37.17, 38.50]) {
@@ -2604,12 +2654,10 @@ diffuseColor.rgb = mix(vec3(.14, .64, .88), vec3(.52, .88, .98), caus * .55);`);
     // OCHAVA EN ESQUINA revestida en piedra laja naranja-rojiza con puerta blanca remetida 34 cm + parapeto elevado limpio
     { const og = group(15.2, 40.6, -Math.PI / 4);
       bx(og, 0, 0, -1.10, 3.96, 3.49, 1.5, '#c48d6d');
-      // 4 bloques exactos sin solapamiento: pilastra izq [-1.98..-1.32], dintel [-1.32..-0.22], pilastra der [-0.22..+1.98], parapeto superior [3.55..4.21]
       bx(og, -1.65, 0, -.17, .66, 3.55, .36, '#c07a52');
       bx(og, -.77, 2.22, -.17, 1.10, 1.33, .36, '#c07a52');
       bx(og, .88, 0, -.17, 2.20, 3.55, .36, '#c07a52');
       bx(og, 0, 3.55, -.17, 3.96, .66, .36, '#b96942');
-      // paños de piedra laja naranja EXACTOS sin superposición y con UVs continuos en metros reales!
       const addOch = (x0, x1, y0, y1) => {
         addTexPlane(og, x1 - x0, y1 - y0, (x0 + x1) / 2, (y0 + y1) / 2, .035, 0, texLajaNaranja, 2.2, 2.2, (x0 + 2) / 2.2, y0 / 2.2);
       };
@@ -2617,34 +2665,42 @@ diffuseColor.rgb = mix(vec3(.14, .64, .88), vec3(.52, .88, .98), caus * .55);`);
       addOch(-1.32, -.22, 2.22, 3.55);
       addOch(-.22, 1.98, 0, 3.55);
       addOch(-1.98, 1.98, 3.55, 4.21);
-      // puerta blanca remetida 34 cm con marco blanco visible desde ambos ángulos
       bx(og, -.77, .21, -.31, 1.08, 2.00, .08, '#f5f4ef');
       bx(og, -.77, 1.35, -.26, .74, .68, .03, '#d6d4cc');
       bx(og, -.77, .40, -.26, .74, .78, .03, '#e4e2da');
     }
-    // FRENTE LARGO SOBRE LA RIOJA (+z = 42.0, x = 16.6 .. 44.0, foto 1!): todas las aberturas REMETIDAS 45 cm!
-    frontBandZ(42.0, .48, 1, 0, 3.55, 16.6, 44.0, [[18.6, 21.8, .92, 2.26], [24.8, 28.0, .92, 2.26], [29.45, 30.55, 0, 2.26], [31.8, 35.0, .92, 2.26], [37.9, 40.5, 0, 2.26]], CR);
-    // zócalo de piedra marrón 3D saliente con UVs en metros reales (cero estiramiento entre tramos!)
-    for (const [xa, xb] of [[16.6, 29.45], [30.55, 37.9], [40.5, 44.0]]) {
+    // FRENTE SOBRE LA RIOJA (+z = 42.0, x = 16.6 .. 34.5): 2 ventanas + puerta blanca + 1 ventana + portón reja negra
+    frontBandZ(42.0, .48, 1, 0, 3.55, 16.6, 34.5, [
+      [17.8, 20.0, .92, 2.26],
+      [21.6, 23.8, .92, 2.26],
+      [25.15, 26.25, 0, 2.26],
+      [27.4, 29.6, .92, 2.26],
+      [31.0, 33.7, 0, 2.26],
+    ], CR);
+    // Pilastra derecha ligeramente elevada (empalma con LR6 piedra laja en x = 34.5)
+    bx(g, 34.10, 3.55, 41.80, .80, .38, .48, '#cfc7b8');
+    // zócalo de piedra marrón 3D saliente con UVs en metros reales
+    for (const [xa, xb] of [[16.6, 25.15], [26.25, 31.0], [33.7, 34.5]]) {
       bx(g, (xa + xb) / 2, 0, 42.04, xb - xa, .92, .08, '#9d7a64');
       addTexPlane(g, xb - xa, .92, (xa + xb) / 2, .46, 42.105, 0, texZocaloMarron, 2.1, .92, xa / 2.1, 0);
     }
-    // banda horizontal saliente sobre dinteles (foto 1)
-    bx(g, 30.3, 2.26, 42.05, 27.4, .28, .12, COR);
+    // banda horizontal saliente sobre dinteles + moldura superior
+    bx(g, 25.55, 2.26, 42.05, 17.9, .26, .12, COR);
+    bx(g, 25.55, 3.45, 42.04, 17.9, .14, .10, '#c8c0b2');
     // 3 persianas blancas remetidas 45 cm + antepechos de piedra
-    for (const wx of [20.2, 26.4, 33.4]) {
-      bx(g, wx, .92, 41.58, 3.16, 1.34, .08, '#f4f3ee');
-      for (let y = 1.02; y < 2.22; y += .11) bx(g, wx, y, 41.63, 3.08, .02, .02, '#d4d2ca');
-      bx(g, wx, .88, 41.84, 3.22, .07, .44, '#c4bcb0');
+    for (const wx of [18.9, 22.7, 28.5]) {
+      bx(g, wx, .92, 41.58, 2.16, 1.34, .08, '#f4f3ee');
+      for (let y = 1.02; y < 2.22; y += .11) bx(g, wx, y, 41.63, 2.08, .02, .02, '#d4d2ca');
+      bx(g, wx, .88, 41.84, 2.22, .07, .44, '#c4bcb0');
     }
-    // puerta blanca clásica remetida 45 cm con llamador de bronce + portón oscuro con reja
-    bx(g, 30.0, 0, 41.58, 1.06, 2.24, .08, '#f6f5f0');
-    bx(g, 30.0, 1.08, 41.63, .12, .12, .03, '#b89448');
-    bx(g, 39.2, 0, 41.58, 2.56, 2.24, .08, '#262a2e');
-    rejaZ(37.98, 40.42, 41.66, 0, 2.24, '#3a4046', .22);
-    // chimeneas y casilla sobre el techo (foto 1)
-    bx(g, 29.8, 3.55, 39.5, .75, .65, .75, '#7e786e');
-    bx(g, 36.2, 3.55, 39.2, 2.8, .75, 2.4, '#c8c0b4');
+    // puerta blanca clásica remetida 45 cm con llamador de bronce + portón doble oscuro con reja
+    bx(g, 25.7, .21, 41.58, 1.06, 2.03, .08, '#f6f5f0');
+    bx(g, 25.7, 1.15, 41.63, .12, .12, .03, '#b89448');
+    bx(g, 32.35, .21, 41.58, 2.66, 2.03, .08, '#23272b');
+    rejaZ(31.06, 33.64, 41.66, .21, 2.24, '#3a4046', .20);
+    // chimeneas y casilla sobre el techo
+    bx(g, 24.8, 3.55, 39.5, .75, .65, .75, '#7e786e');
+    bx(g, 29.4, 3.55, 39.2, 2.6, .75, 2.2, '#c8c0b4');
     // cartel nomenclador azul esquina + palmerita baja
     { const sg = group(11.6, 42.6);
       poleIn(sg, [0, 0, 0], [0, 2.9, 0], .04, '#1f3a8a');
@@ -2652,8 +2708,8 @@ diffuseColor.rgb = mix(vec3(.14, .64, .88), vec3(.52, .88, .98), caus * .55);`);
       signIn(sg, 'La Rioja', 0, 2.45, 0, 1.0, .24, '#1f3a8a', '#ffffff');
       addCol(11.5, 42.5, 11.7, 42.7); }
     for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; crowns.add(16.2 + Math.cos(a) * .65, .72, 44.3 + Math.sin(a) * .65, .85, .36, .34, -a, '#3a662b'); }
-    addCol(13.8, 36.4, 44.0, 42.0);
-    mapRects.push([13.8, 36.4, 44.0, 42.0, '#c29072']);
+    addCol(13.8, 36.4, 34.5, 42.0);
+    mapRects.push([13.8, 36.4, 34.5, 42.0, '#c29072']);
   }
 
   // ---- Arbolado real de vereda despejado (fotos 1 a 11) y postes ----
@@ -2662,8 +2718,8 @@ diffuseColor.rgb = mix(vec3(.14, .64, .88), vec3(.52, .88, .98), caus * .55);`);
     const tz = [-19.2, -5.0, 1.2, 11.4, 15.6, 26.2, 33.4, 38.6][i];
     arbolVereda(10.3, tz, .92 + hsh(i + 80) * .18, treeCols, i + 1);
   }
-  arbolVereda(27.2, -41.8, .92, treeCols, 14);
-  arbolVereda(23.5, 44.4, .82, treeCols, 15);
+  arbolVereda(27.2, -42.35, .92, treeCols, 14);
+  arbolVereda(21.0, 44.5, .82, treeCols, 15);
   for (const [px, pz] of [[12.6, -39.2], [13.2, -7.2], [12.8, 36.5]]) {
     poles.add(px, 0, pz, .22, 8.2, .22, 0, '#969288');
     addCol(px - .15, pz - .15, px + .15, pz + .15);
