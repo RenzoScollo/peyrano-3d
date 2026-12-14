@@ -912,20 +912,12 @@ export function buildManzanas25MayoOeste(ctx) {
     }
 
     // ---- Jujuy (de 25 de Mayo a Buenos Aires)
-    swGrass(FS, 5, 77, [[16.4, 20, 'tierra'], [24.8, 25.8], [35.4, 36.6], [63.9, 64.9]]);
+    swGrass(FS, 5, 77, [[16.4, 20, 'tierra'], [35.4, 36.6]]);
     TB(FS, 10.6, 15.4, -2.4, -6.4, 0, 1.8, TEX.brickOld, 1, .5); CL(FS, 10.6, -2.4, 15.4, -6.4, '#a98b74');
     roofShed(FS, 10.6, 15.4, -2.4, -6.4, 1.8, 2.0, '#7d7a72', .15);
     BUSH(FS, 12, -.6, 1.0);
     RC(FS, 16.4, 0, 20, -14, L2, TIERRA);
     B(FS, 20.2, 20.8, .02, -.58, 0, 1.75, '#9a553a');
-    // casa de ladrillo con galería y alambrado tejido (techo de tejas)
-    house(FS, { x0: 21.4, w: 9.6, sb: 7.6, d: 9, h: 2.9, tex: TEX.brick, roof: 'x', rc: '#9a4a32', deg: 18, gableCol: '#9a5a40' });
-    gallery(FS, 21.4, 31, -7.6, 2.0, 2.7, '#a5583e', '#9a4a32', 3);
-    win(FS, 23.4, .95, 1.3, 1.1, -7.6, '#2b3640', '#f2f0ea', '#262626'); door(FS, 25.3, .9, 2.05, -7.6, '#5c3c27'); win(FS, 28.6, .95, 1.3, 1.1, -7.6, '#2b3640', '#f2f0ea', '#262626');
-    for (let x = 20.9; x <= 31.2; x += 2.5) PO(FS, x, -.15, .08, 1.5, '#4c4f51');
-    for (const y of [.3, .8, 1.35]) TR(FS, 26, y, -.15, 10.2, .016, .016, '#8b9093');
-    { const g = sub(FS, 26, -.18, 0); boxIn(g, 0, .75, 0, 10.2, 1.4, .01, '#7b8084'); }   // tejido (paño fino)
-    B(FS, 21.6, 22.4, -.4, -1.2, .8, 1.3, '#d8d6cf');                                   // canasto
     // H2: casa de ladrillo de tejas a cuatro aguas, reja negra con pilares de ladrillo
     house(FS, { x0: 32.4, w: 14.4, sb: 8.2, d: 10.5, h: 3.0, tex: TEX.brick, roof: 'hip', rc: '#9a4a32', rise: 1.8 });
     for (const x of [34.4, 38.2, 42.6, 45.2]) win(FS, x, .95, 1.5, 1.2, -8.2, '#2b3640', '#f2f0ea', '#262626');
@@ -935,17 +927,9 @@ export function buildManzanas25MayoOeste(ctx) {
     RC(FS, 35.4, 0, 36.6, -8.2, L3, CEM); RC(FS, 36.6, -6.6, 40.4, -8.2, L3, CEM);
     for (const [x, z] of [[33.6, -4.6], [45.5, -5.2]]) TREE(FS, x, z, 1.1, BARE, '#5e5144');
     for (const [x, z] of [[38, -2], [43, -2.8]]) BUSH(FS, x, z, .8);
-    // baldío grande
-    RC(FS, 48, -.1, 59.6, -40, L1, '#6f9142');
-    // casita de ladrillo de techo de chapa con caminito y pilar de luz; baldío hasta Buenos Aires
-    house(FS, { x0: 59.6, w: 9, sb: 9.2, d: 8, h: 2.8, tex: TEX.brickOld, roof: 'x', rc: '#7a8086', deg: 15, gableCol: '#9a6450' });
-    win(FS, 61.6, .95, 1.3, 1.1, -9.2); door(FS, 64.4, .9, 2.0, -9.2, '#3e3a37'); win(FS, 66.6, .95, 1.0, 1.0, -9.2);
-    ac(FS, 67.6, 1.8, -9.2);
-    chimney(FS, 66.6, -15.4, 2.6, 2.4, '#9a6a55');
-    TB(FS, 57.4, 59.4, -8.2, -15.6, 0, 2.3, TEX.brickOld, 1, .5); CL(FS, 57.4, -8.2, 59.4, -15.6);   // tapial del costado
-    RC(FS, 63.9, 0, 64.9, -9.2, L3, CEM);
-    meter(FS, 62.6, -2.2, '#cfcac0');
-    PO(FS, 63, -.5, .1, 1.0, '#6a533c');
+    // baldío grande hasta la esquina de Buenos Aires
+    RC(FS, 48, -.1, 70, -40, L2, '#6f9142');
+    for (let k = 0; k < 10; k++) GRASS(FS, rr(49, 68), rr(-2, -30), rr(.8, 1.1));
     for (const x of [8, 22, 34, 46, 58, 70]) TREE(FS, x, 1.5, rr(1.0, 1.2), BARE, '#5e5144');
     pole(FS, 19, 3.0); pole(FS, 52, 3.0); pole(FS, 79, 3.0);
 
