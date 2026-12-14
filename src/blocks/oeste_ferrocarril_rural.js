@@ -795,7 +795,7 @@ const RP26_F = (d, t) => { const [x, z, ux, uz] = RP26_AT(d); return [x + uz * t
   addTree(-424.5, -353.5, .55, false, ['#7d8f4c', '#8a9a55']);
   addTree(-405, -400.5, 1.15, false, ['#2c4a26', '#34552b', '#2f5a24']);
   addTree(-410.5, -398, .85, false, ['#2f5a24', '#3a5f2c']);
-  for (const z of [-356, -363, -398]) addTree(-400.6, z, .8, false, ['#8a7a5a', '#9a8a68', '#7d8f4c']);
+  for (const z of [-356, -363, -398]) addTree(-400.6, z, .8, false, ['#3f6b2a', '#4b7a30', '#7d8f4c']);
   mapLabels.push([-415, -385, 'Acopio']);
   plazaRects.push([XA, ZN, XB, ZL]);
 }
@@ -902,8 +902,8 @@ const RP26_F = (d, t) => { const [x, z, ux, uz] = RP26_AT(d); return [x + uz * t
     bx(g, -449.6, 0, -416, .8, .6, .6, '#5a4a3a'); bx(g, -448.3, 0, -417.6, .5, .9, .5, '#3a5a8a');
     addCol(x0, zb - .2, x1, zb); addCol(-449.6, -413.1, -448.2, -412.1); mapRects.push([x0, zf, x1, zb, ROJO]);
   }
-  addTree(-446.5, -407.5, 1.35, false, ['#8a7a5a', '#9a8a68', '#7d6f55']);                    // árboles pelados atrás
-  addTree(-443.5, -401, 1.15, false, ['#8a7a5a', '#9a8a68', '#7d6f55']);
+  addTree(-446.5, -407.5, 1.35, false, ['#3f6b2a', '#4b7a30', '#557f35']);                    // árboles pelados atrás
+  addTree(-443.5, -401, 1.15, false, ['#3f6b2a', '#4b7a30', '#557f35']);
 
   // ---- 3) casa vieja de ladrillo, larga, con galería de chapa y postes blancos; gallinero de tierra adelante ----
   { const x0 = -440, x1 = -436.6, zf = -428, zb = -413.6;
@@ -939,7 +939,7 @@ const RP26_F = (d, t) => { const [x, z, ux, uz] = RP26_AT(d); return [x + uz * t
     }
     bx(g, -432.8, 0, -420.2, 1.0, .9, .8, '#7a6048'); bx(g, -432.8, .9, -420.2, 1.1, .05, .9, '#6a6e72');   // casilla de las gallinas
     addCol(-433.3, -420.6, -432.3, -419.8);
-    addTree(-434.2, -421.5, .95, false, ['#8a7a5a', '#9a8a68', '#7d6f55']);
+    addTree(-434.2, -421.5, .95, false, ['#3f6b2a', '#4b7a30', '#557f35']);
     flat.rect(-438.9, ZV + .5, -437.2, ZL - .2, .068, '#b5b0a5');                              // losita de cemento en el pasto
   }
 
@@ -962,17 +962,6 @@ const RP26_F = (d, t) => { const [x, z, ux, uz] = RP26_AT(d); return [x + uz * t
     // costado sobre el gallinero: ventanita alta
     bx(g, x0 - .03, 3.8, -421, .05, .6, .9, '#33404a');
     addPalm(-424.1, -429.9, .95);
-  }
-  // Ranger gris estacionada en el pasto, casi paralela a la calle
-  { const p = group(-425.9, -431.4, Math.PI / 2 - .12), GR = '#b9bcbe';
-    bx(p, 0, .45, 0, 1.85, .55, 5.3, GR); bx(p, 0, 1.0, 1.0, 1.75, .6, 1.9, GR); bx(p, 0, 1.05, 1.0, 1.7, .45, 1.95, '#2b3238');
-    for (const s of [-1, 1]) bx(p, s * .9, 1.0, -1.35, .08, .35, 2.5, GR); bx(p, 0, 1.0, -2.6, 1.8, .35, .08, GR);   // caja de carga
-    bx(p, 0, .95, -1.35, 1.7, .04, 2.5, '#2f3336');
-    bx(p, 0, .3, -2.7, 1.9, .25, .2, '#d0302a'); bx(p, 0, .3, 2.68, 1.9, .3, .15, '#8a8e90');   // paragolpes
-    for (const s of [-.7, .7]) bx(p, s, .85, -2.66, .25, .35, .05, '#c02020');
-    bx(p, .55, .55, -2.67, .4, .2, .03, '#f2f2ee');                                           // patente / número
-    for (const [x, z] of [[.88, 1.7], [-.88, 1.7], [.88, -1.6], [-.88, -1.6]]) { const w = cylIn(p, x, .38, z, .38, .26, '#1c1c1c', Math.PI / 2); w.castShadow = true; }
-    addCol(-428.6, -432.4, -423.3, -430.4);
   }
 
   // ---- 5) garaje blanco con portón gris de tableros ----
@@ -1011,15 +1000,6 @@ const RP26_F = (d, t) => { const [x, z, ux, uz] = RP26_AT(d); return [x + uz * t
     puerta(-411.5, .9, 2.05, zf, '#f4f4f0');
     ventana(-409.3, 1.0, 1.3, 1.05, zf, '#f2f2ee');
     flat.rect(-412.1, ZV, -410.9, zf, .066, '#c9c4b8');
-  }
-  // Kangoo blanca (furgón) estacionada en el pasto
-  { const k = group(-412.6, -431.5, Math.PI / 2 + .15), BL = '#f0f0ec';
-    bx(k, 0, .35, 0, 1.7, .75, 4.1, BL); bx(k, 0, 1.1, -.45, 1.66, .85, 3.0, BL); bx(k, 0, 1.0, 1.35, 1.64, .5, .55, '#2b3238');
-    for (const s of [-1, 1]) bx(k, s * .84, 1.2, .7, .03, .45, .8, '#2b3238');
-    bx(k, 0, 1.2, -1.96, 1.4, .5, .03, '#2b3238'); bx(k, 0, .2, 2.05, 1.72, .3, .1, '#3a3c3e'); bx(k, 0, .2, -2.05, 1.72, .3, .1, '#3a3c3e');
-    for (const s of [-.65, .65]) bx(k, s, .7, -2.06, .2, .3, .03, '#c02020');
-    for (const [x, z] of [[.8, 1.35], [-.8, 1.35], [.8, -1.35], [-.8, -1.35]]) cylIn(k, x, .32, z, .32, .22, '#1c1c1c', Math.PI / 2);
-    addCol(-414.6, -432.5, -410.6, -430.5);
   }
 
   // ---- 8) esquina Buenos Aires: casa blanca enchapada, galería cerrada de vidrio, portón gris, cardón y canasto ----
@@ -1078,7 +1058,7 @@ const RP26_F = (d, t) => { const [x, z, ux, uz] = RP26_AT(d); return [x + uz * t
   // el lote de la casita sigue hasta el fondo de la canchita: pasto y árboles
   flat.rect(XO, ZB, -437.1, -385.5, .05, '#6f9a45');
   for (let k = 0; k < 6; k++){ const x = R(XO + 1, -440), z = R(ZB + 1, -388); flat.rect(x, z, x + R(1, 3), z + R(.8, 2), .052, pick(['#8f8a50', '#7d9a4a', '#a39a6a'])); }
-  addTree(-444.5, -388, 1.1, false, ['#4b7a30', '#557f35', '#3f6b2a']); addTree(-448.8, -392.5, 1.0, false, ['#8a7a5a', '#9a8a68', '#7d6f55']);
+  addTree(-444.5, -388, 1.1, false, ['#4b7a30', '#557f35', '#3f6b2a']); addTree(-448.8, -392.5, 1.0, false, ['#3f6b2a', '#4b7a30', '#557f35']);
   addTree(-439.5, -396, .9, false, ['#5e8a3a', '#4b7a30']);
   plazaRects.push([XO, ZB, -437.1, -385.5]);
 
@@ -1207,7 +1187,7 @@ const RP26_F = (d, t) => { const [x, z, ux, uz] = RP26_AT(d); return [x + uz * t
   // esquina de San Juan y Bolívar: yuyos, arbustos y árboles; cartel de calles
   for (let k = 0; k < 14; k++) crowns.add(R(400.5, 409.5), R(.4, .9), R(-560, -547), R(.9, 1.6), R(.6, 1.1), R(.9, 1.6),R(0, 6), pick(['#4a6e2c', '#5a7a34', '#3f6228', '#6b8a3e']));
   addCol(400.5, -560, 409.5, -547);
-  addTree(403, -556, 1.1, false, ['#5a7a34', '#6b8a3e']); addTree(408, -549.5, .9, false, ['#8a7a5a', '#7d8f4c']);
+  addTree(403, -556, 1.1, false, ['#5a7a34', '#6b8a3e']); addTree(408, -549.5, .9, false, ['#4b7a30', '#7d8f4c']);
   poles.add(396.4, 0, -540.8, .08, 2.6, .08, 0, '#d8d8d8'); bx(g, 396.4, 2.3, -540.8, .04, .2, .9, '#1e4fa0'); bx(g, 396.4, 2.05, -540.8, .9, .2, .04, '#1e4fa0');
   addCol(396.3, -540.9, 396.5, -540.7);
   // casa vieja blanca descascarada: portón de chapa, pilar de ladrillo, puerta con cortina violeta, aire acondicionado, caño de chimenea

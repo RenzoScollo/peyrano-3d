@@ -396,25 +396,6 @@ export function buildCorrientes25Mayo(ctx) {
       addCol(-445.5, 549.9, -444.9, 550.5, 2.0);
     }
 
-    // Auto sedán gris claro con llantas azules estacionado delante de la casa y la obra (foto 1 y 2)
-    {
-      const car = group(-449.2, 550.5, -1.48);   // paralelo a Corrientes mirando hacia la derecha (-X)
-      bx(car, 0, .24, 0, 1.68, .54, 4.15, '#c6cacf');
-      bx(car, 0, .78, -.18, 1.46, .48, 2.05, '#2b3640');
-      bx(car, 0, 1.24, -.18, 1.50, .06, 1.95, '#c6cacf');
-      bx(car, 0, .24, 2.09, 1.68, .14, .12, '#2a2c2e');
-      bx(car, 0, .24, -2.09, 1.68, .14, .12, '#2a2c2e');
-      for (const sx of [-.56, .56]) {
-        bx(car, sx, .50, 2.09, .34, .16, .04, '#eef1d8');
-        bx(car, sx, .50, -2.09, .34, .14, .04, '#b82820');
-      }
-      for (const [wx, wz] of [[-.84, 1.28], [.84, 1.28], [-.84, -1.28], [.84, -1.28]]) {
-        const t = cylIn(car, wx, .28, wz, .28, .20, '#1f2224'); t.rotation.z = Math.PI / 2;
-        const rM = cylIn(car, wx + (wx > 0 ? .04 : -.04), .28, wz, .17, .16, '#2774d8'); rM.rotation.z = Math.PI / 2;
-      }
-      addColOBB(-449.2, 550.5, .86, 2.1, -1.48, 1.4);
-    }
-
     colLocal(h3, -3.8, -3.8, 3.8, -.6, BL);
     colLocal(h3, -3.8, -.6, -1.3, 2.8, CH_GR);
     colLocal(h3, 1.3, -.6, 3.8, 2.8, CH_OX);
@@ -491,7 +472,7 @@ export function buildCorrientes25Mayo(ctx) {
     bx(g, -411.55, 0, 547.0, .14, 1.68, .14, '#5a402e');
     addCol(-416.8, 546.8, -411.5, 547.2, 1.7);
     bx(g, -411.1, 0, 546.6, .55, .95, .55, '#467432');     // yuca junto al portón
-    addTree(-414.2, 545.2, .65, false, ['#b59848', '#8ea048']);
+    addTree(-414.2, 545.2, .65, false, ['#4b7a30', '#5e8a3a']);
 
     // Cerco alto de cañas envolviendo la esquina Corrientes / Buenos Aires (x = -411.5..-398.8, z = 547.0..566.8)
     const addCaneFence = (x0, z0, x1, z1) => {
@@ -509,7 +490,7 @@ export function buildCorrientes25Mayo(ctx) {
     for (const [bx2, bz2, s] of [[-407, 547.8, 1.2], [-403, 548.2, 1.4], [-399.8, 550.0, 1.3], [-399.5, 555.0, 1.4], [-399.5, 560.5, 1.3]]) {
       addBush(bx2, bz2, s, 0);
     }
-    addTree(-408.5, 551.5, 1.35, false, ['#cfa046', '#d8ae54', '#9c8a44']);   // árbol dorado
+    addTree(-408.5, 551.5, 1.35, false, ['#3f6b2a', '#4b7a30', '#557f35']);
     addTree(-403.5, 553.0, 1.55, false, ['#3a6427', '#4a7632']);
     addTree(-402.0, 560.5, 1.25, false, ['#537f35', '#426b2a']);
     poles.add(-399.4, 0, 546.0, .18, 7.2, .18, 0, '#6a5540');               // poste de luz esquina Corrientes / Buenos Aires
@@ -529,19 +510,9 @@ export function buildCorrientes25Mayo(ctx) {
     addPalm(-404.5, 565.5, .88);
     addTree(-411.0, 566.0, 1.35, false, ['#4c7a30', '#5b8a3a']);
     addTree(-412.5, 574.0, 1.42, false, ['#436e29', '#538236']);
-    // Quincho/cochera sombreado al fondo del patio + SUV gris estacionada mirando hacia Buenos Aires (foto 5)
+    // Quincho/cochera sombreado al fondo del patio (foto 5)
     bx(g, -416.2, 0, 571.0, 5.2, 2.5, 5.8, '#363b3f');
     addCol(-418.8, 568.1, -413.6, 573.9, 2.6);
-    {
-      const suv = group(-407.5, 570.8, Math.PI / 2);
-      bx(suv, 0, .28, 0, 1.78, .66, 4.1, '#cdd1d6');
-      bx(suv, 0, .94, -.2, 1.56, .54, 2.4, '#2d3740');
-      bx(suv, 0, 1.48, -.2, 1.58, .06, 2.3, '#cdd1d6');
-      for (const [wx, wz] of [[-.90, 1.3], [.90, 1.3], [-.90, -1.3], [.90, -1.3]]) {
-        const w = cylIn(suv, wx, .30, wz, .30, .20, '#1f2124'); w.rotation.z = Math.PI / 2;
-      }
-      addCol(-409.6, 569.9, -405.4, 571.7, 1.6);
-    }
     // Alambrado sur del patio de la esquina (z = 578.5)
     addWireFence([[-427.6, 578.5], [-398.8, 578.5]], 1.25, 3.2, [.36, .74, 1.12], true);
   }

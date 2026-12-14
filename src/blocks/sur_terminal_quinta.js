@@ -306,7 +306,7 @@ export function buildSurTerminalQuinta(ctx) {
     // árboles de vereda (fila) y faroles oxidados por fuera de los lados sobre calle
     if (street){
       const nx = (bz - az) / L, nz = -(bx2 - ax) / L, out = ((ax + nx * 5 - cen[0]) * nx + (az + nz * 5 - cen[1]) * nz) > 0 ? 1 : -1;
-      for (let s = 4; s < L - 2; s += 8.5){ const x = ax + (bx2 - ax) * s / L + nx * out * 1.2, z = az + (bz - az) * s / L + nz * out * 1.2; if (!overlap(x - 1, z - 1, x + 1, z + 1)) addTree(x, z, R(1.1, 1.35), false, ['#7d6a52', '#8a765c', '#6f6048', '#7a8a4a'], '#6e6a62'); }
+      for (let s = 4; s < L - 2; s += 8.5){ const x = ax + (bx2 - ax) * s / L + nx * out * 1.2, z = az + (bz - az) * s / L + nz * out * 1.2; if (!overlap(x - 1, z - 1, x + 1, z + 1)) addTree(x, z, R(1.1, 1.35), false, ['#3f6b2a', '#4b7a30', '#557f35', '#5e8a3a'], '#6e6a62'); }
       for (let s = 9; s < L - 2; s += 17){ const x = ax + (bx2 - ax) * s / L + nx * out * 1.6, z = az + (bz - az) * s / L + nz * out * 1.6; poles.add(x, 0, z, .12, 6.5, .12, 0, '#b0603a'); trims.add(x, 6.45, z, .45, .15, .45, 0, '#d8d4c8'); addCol(x - .12, z - .12, x + .12, z + .12); }
     }
   }

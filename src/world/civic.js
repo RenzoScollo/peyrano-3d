@@ -512,7 +512,7 @@ export function buildCivic(ctx) {
     trims.add(x - .2, .84, z, .24, .05, .1, 0, '#111111'); trims.add(x + .44, .54, z, .05, .44, .05, 0, c); trims.add(x + .44, .98, z, .05, .05, .52, 0, '#333333');
   }
   // (el lomo de burro real de calle Córdoba ahora es físico + 3D en SPEED_BUMPS de game.js, ancho completo de calzada!)
-  for (const z of [-297.8, -289.2, -271.0, -255.0]) addTree(-92.15, z, .78, false, ['#967642', '#856638', '#a07e4a']);
+  for (const z of [-297.8, -289.2, -271.0, -255.0]) addTree(-92.15, z, .78, false, ['#3f6b2a', '#4b7a30', '#557f35']);
   mapLabels.push([-75, -276, 'Escuela 186']);
 }
 
@@ -806,7 +806,7 @@ export function buildCivic(ctx) {
     for (const s of [-1, 1]) { const w = new THREE.Mesh(new THREE.TorusGeometry(.55, .05, 6, 16), lam({ color: 0x5a4a3a })); w.position.set(s * 1.0, .55, 0); w.rotation.y = Math.PI / 2; m.add(w); }
     poleIn(m, [-1, .55, 0], [1, .55, 0], .05, '#4a3a2e'); poleIn(m, [0, .55, 0], [0, .3, 1.8], .05, '#6a3a2a'); bx(m, 0, .2, -.6, 1.6, .12, .9, '#7a4a34'); addCol(x - 1.2, z - 1.2, x + 1.2, z + 1.2); }
   flat.rect(-89.5, -372, -78.5, -350.5, .06, '#6f9a45');
-  addTree(-87.2, -356.2, 1.4, false, ['#9c7a45', '#8a6a3a']);
+  addTree(-87.2, -356.2, 1.4, false, ['#3f6b2a', '#4b7a30', '#557f35']);
 }
 
 // Cuartel de bomberos: brazo oeste, entrada por ambos lados (calle Córdoba y lado de la plaza)
@@ -939,7 +939,6 @@ export function buildCivic(ctx) {
   }
   poleIn(g, [15.2, 0, -6.2], [15.2, 8.8, -6.2], .06, '#e8e8e8');
   cylIn(g, 6.5, .45, 2.2, .3, .9, '#4c9a3a');
-  const van = makeCar(0xf3f5f7); g.add(van.g); van.g.position.set(16.8, 0, -25.5); van.g.rotation.y = Math.PI/2;
   colLocal(g, -13, -21, 13, 0, '#c8d94a');
   // Pasto delantero y acceso de baldosas desde la vereda/calle de la plaza hasta la puerta principal
   flat.rect(13.5, -429, 20, -402, .06, '#6a9a45');

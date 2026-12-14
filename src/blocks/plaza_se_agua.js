@@ -62,7 +62,7 @@ export function buildPlazaSEAgua(ctx) {
   reja(lx0, lz0, lx0, -312); reja(lx0, -308, lx0, -306);   // sobre Entre Ríos, con portón
   { const pg = group(lx0, -310); for (let k = 0; k <= 8; k++) poleIn(pg, [0, .1, -2 + k * .5], [0, 1.6, -2 + k * .5], .03, '#2f6b3e'); poleIn(pg, [0, 1.6, -2], [0, 1.6, 2], .04, '#2f6b3e'); }
   // árboles del lote (coníferas y uno deciduo)
-  for (const [x, z, s, cols] of [[108.5, -326, 1.05, ['#2f5a24', '#38602a']], [119, -326.5, 1.1, ['#2f5a24', '#3b6a2a']], [108, -313, .95, ['#3b6a2a', '#4b7a30']], [119.5, -311, 1, ['#2f5a24', '#38602a']], [116.5, -324, .8, ['#9c7a45', '#8a6a3a']]]) addTree(x, z, s, false, cols);
+  for (const [x, z, s, cols] of [[108.5, -326, 1.05, ['#2f5a24', '#38602a']], [119, -326.5, 1.1, ['#2f5a24', '#3b6a2a']], [108, -313, .95, ['#3b6a2a', '#4b7a30']], [119.5, -311, 1, ['#2f5a24', '#38602a']], [116.5, -324, .8, ['#3f6b2a', '#4b7a30']]]) addTree(x, z, s, false, cols);
 }
 
 // =========================================================================
@@ -233,8 +233,8 @@ export function buildPlazaSEAgua(ctx) {
   bx(g, 81.2, 0, -325.8, .9, .45, .48, '#1e2022'); bx(g, 81.65, .3, -325.8, .35, .32, .3, '#1e2022');
   bx(g, 79.0, 0, -324.8, .85, .42, .45, '#8c5a38'); bx(g, 78.55, .28, -324.8, .32, .3, .28, '#8c5a38');
   // Arbolitos de vereda y poste metálico rojizo sobre Plaza SE (Fotos sv_2, sv_3, sv_4)
-  addTree(70.5, -327.2, .6, false, ['#9c7a45', '#8a6a3a']);
-  addTree(88.8, -306.5, .7, false, ['#9c7a45', '#8a6a3a']);
+  addTree(70.5, -327.2, .6, false, ['#3f6b2a', '#4b7a30']);
+  addTree(88.8, -306.5, .7, false, ['#3f6b2a', '#4b7a30']);
   poleIn(g, [64.4, 0, -310.5], [64.4, 7.2, -310.5], .08, '#b85a42');
 
   // =========================================================================
@@ -309,21 +309,7 @@ export function buildPlazaSEAgua(ctx) {
   bx(g, 63.7, 2.48, ZF - .08, 2.9, .12, .08, '#8a4f30');
   addCol(61.5, -276.8, 65.9, -266.5);
   mapRects.push([61.5, -276.8, 65.9, -266.5, '#9a948a']);
-  // Camioneta utilitaria roja + acoplado negro en el pasto al lado del baldío
-  {
-    const v = group(68.2, -277.9, -.25);
-    bx(v, -.4, .32, 0, 2.0, 1.38, 1.44, '#c83424');
-    bx(v, 1.05, .32, 0, 1.1, .78, 1.4, '#c83424');
-    bx(v, .62, 1.05, 0, .72, .52, 1.34, '#2d3942');
-    for (const [wx, wz] of [[-.85, .72], [1.05, .72], [-.85, -.72], [1.05, -.72]]){
-      const wh = cylIn(v, wx, .32, wz, .3, .18, '#1e2022'); wh.rotation.x = Math.PI / 2;
-    }
-    const tr = group(70.4, -278.6, .35);
-    bx(tr, 0, .42, 0, 1.6, .6, 1.05, '#232629');
-    bx(tr, 0, .8, 0, 1.15, .34, .82, '#3b4a5e');
-    for (const wz of [-.58, .58]){ const wh = cylIn(tr, 0, .3, wz, .28, .14, '#1b1d1f'); wh.rotation.x = Math.PI / 2; }
-  }
-  addTree(66.5, -273.5, .9, false, ['#8d7858', '#7a684a']);
+  addTree(66.5, -273.5, .9, false, ['#3f6b2a', '#4b7a30']);
 
   // --- 2) Casa baja blanca con torre ocre y tanque gris (x = 54.0..61.5, w = 7.5 m) ---
   bx(g, 57.75, 0, -270.9, 7.5, 3.08, 11.8, '#f5f4ef');
@@ -375,7 +361,7 @@ export function buildPlazaSEAgua(ctx) {
   }
   flat.rect(44.2, ZF - 1.1, 54.0, ZF, .206, '#d4cec2');
   flat.rect(48.3, -279.5, 49.9, ZF - 1.1, .206, '#cbc6bc');
-  for (const tx of [52.2, 45.0]) addTree(tx, -278.4, .52, false, ['#9c7a45', '#8a6a3a']);
+  for (const tx of [52.2, 45.0]) addTree(tx, -278.4, .52, false, ['#3f6b2a', '#4b7a30']);
   addCol(44.2, -276.8, 54.0, -264.0);
   mapRects.push([44.2, -276.8, 54.0, -264.0, '#f5f4f0']);
 
@@ -401,7 +387,7 @@ export function buildPlazaSEAgua(ctx) {
     for (let yy = 1.22; yy < 2.32; yy += .1) bx(g, wx, yy, ZF - .09, 1.48, .03, .02, '#5c6266');
   }
   bx(g, 37.5, 2.0, ZF - .07, .14, .28, .08, '#222');
-  addTree(39.0, -278.4, .62, false, ['#8d7452', '#7a6445']);
+  addTree(39.0, -278.4, .62, false, ['#3f6b2a', '#4b7a30']);
   poleIn(g, [35.3, 0, -278.5], [35.3, 7.2, -278.5], .07, '#b55842');
 
   // c) Galería cubierta retraída de hormigón visto (x = 30.8..35.0, w = 4.2 m)
@@ -418,7 +404,7 @@ export function buildPlazaSEAgua(ctx) {
   }
   bx(g, 32.5, 3.95, -270.0, 1.65, 1.15, 1.15, '#e8e6de');
   flat.rect(34.0, -279.5, 35.1, ZF, .206, '#c9c4ba');
-  addTree(31.5, -278.4, .62, false, ['#8d7452', '#7a6445']);
+  addTree(31.5, -278.4, .62, false, ['#3f6b2a', '#4b7a30']);
 
   // d) Garaje derecho de hormigón visto con portón levadizo gris y franja baja roja (x = 27.5..30.8, w = 3.3 m)
   bx(g, 29.15, 0, -270.6, 3.3, 3.45, 12.2, HORM);
@@ -508,7 +494,7 @@ export function buildPlazaSEAgua(ctx) {
     bx(g, fx, .35, fz, .22, .22, .22, fc);
   }
   addTree(14.5, -278.0, 1.15, false, ['#3f6a28', '#4f7a32', '#355c22']);
-  addTree(11.4, -274.2, 1.1, false, ['#8d7858', '#7a684a']);
+  addTree(11.4, -274.2, 1.1, false, ['#3f6b2a', '#4b7a30']);
   addCol(13.5, -276.8, 27.5, -267.5);
   mapRects.push([13.5, -276.8, 27.5, -267.5, CREMA_E]);
 
@@ -611,8 +597,8 @@ export function buildPlazaSEAgua(ctx) {
       signIn(s2, 'San Luis', 0, 2.25, .04, .9, .26, '#1f3a8a', '#ffffff', 0);
     }
     poleIn(g, [21.5, 0, ZS + 2.2], [21.5, 7.0, ZS + 2.2], .09, '#c46232');
-    addTree(11.4, -258.2, 1.2, false, ['#8d7858', '#7a684a']);
-    addTree(26.5, ZS + 2.4, 1.15, false, ['#8d7858', '#7a684a']);
+    addTree(11.4, -258.2, 1.2, false, ['#3f6b2a', '#4b7a30']);
+    addTree(26.5, ZS + 2.4, 1.15, false, ['#3f6b2a', '#4b7a30']);
     addCol(13.5, -259.5, 28.2, ZS);
     mapRects.push([13.5, -259.5, 28.2, ZS, CR]);
   }
@@ -632,7 +618,7 @@ export function buildPlazaSEAgua(ctx) {
   for (let px = 49.0; px <= 56.5; px += 2.5) bx(g, px, 0, ZS + .2, .16, 2.15, .16, '#969288');
   bx(g, 48.2, 0, ZS + .22, .85, 2.05, .08, '#f4f4f0');                           // puertita blanca en el cerco vivo
   addCol(28.2, ZS - .25, 57.5, ZS + .25);
-  for (const tx of [39.5, 44.5, 50.0, 56.2]) addTree(tx, ZS + 2.2, 1.05, false, ['#8d7858', '#7a684a']);
+  for (const tx of [39.5, 44.5, 50.0, 56.2]) addTree(tx, ZS + 2.2, 1.05, false, ['#3f6b2a', '#4b7a30']);
   // Pileta interior en el patio detrás del cerco vivo verde (x = 49.2..55.8, separada del lote del tapial gris por medianera en x = 47.5)
   flat.rect(48.8, -260.8, 56.2, -254.8, .06, '#ece8de');
   flat.rect(49.5, -260.1, 55.5, -255.5, .072, '#34a4de');
@@ -688,8 +674,8 @@ export function buildPlazaSEAgua(ctx) {
     for (let px = 70.5; px <= 74.5; px += .35) bx(g, px, 0, ZS + .07, .04, 2.15, .03, '#c4c2ba');
     bx(g, 69.9, 0, ZS, .8, 2.2, .24, '#b8a898'); bx(g, 75.1, 0, ZS, .8, 2.2, .24, '#b8a898');
     flat.rect(70.0, ZS, 75.0, ZS + 3.5, .206, '#c8c3b8');
-    addTree(61.5, ZS + 2.2, 1.15, false, ['#8d7858', '#7a684a']);
-    addTree(74.8, ZS + 2.2, 1.15, false, ['#8d7858', '#7a684a']);
+    addTree(61.5, ZS + 2.2, 1.15, false, ['#3f6b2a', '#4b7a30']);
+    addTree(74.8, ZS + 2.2, 1.15, false, ['#3f6b2a', '#4b7a30']);
     addCol(57.5, -263.0, 75.5, ZS);
     mapRects.push([57.5, -263.0, 69.5, -252.9, TAN]);
   }
@@ -725,9 +711,9 @@ export function buildPlazaSEAgua(ctx) {
     for (let rx = 76.4; rx <= 89.0; rx += .24) bx(g, rx, .62, ZS, .03, .45, .03, '#3c4246');
     for (let rz = -261.4; rz <= -250.8; rz += .24) bx(g, XE, .62, rz, .03, .45, .03, '#3c4246');
     poleIn(g, [78.6, 0, ZS + 2.2], [78.6, 7.2, ZS + 2.2], .09, '#c46232');
-    addTree(82.4, ZS + 2.2, 1.2, false, ['#8d7858', '#7a684a']);
-    addTree(88.8, ZS + 2.2, 1.1, false, ['#8d7858', '#7a684a']);
-    addTree(XE + 2.2, -256.5, 1.1, false, ['#8d7858', '#7a684a']);
+    addTree(82.4, ZS + 2.2, 1.2, false, ['#3f6b2a', '#4b7a30']);
+    addTree(88.8, ZS + 2.2, 1.1, false, ['#3f6b2a', '#4b7a30']);
+    addTree(XE + 2.2, -256.5, 1.1, false, ['#3f6b2a', '#4b7a30']);
     addCol(75.5, -262.0, XE, ZS);
     mapRects.push([76.4, -261.6, 87.6, -252.8, TEJA]);
   }
@@ -756,20 +742,10 @@ export function buildPlazaSEAgua(ctx) {
       ar.position.set(89.59, 1.88, -272.1 + dz); ar.rotation.y = Math.PI / 2; g.add(ar);
     }
     flat.rect(XE, -273.4, 92.85, -269.0, .205, '#c9c4ba');                       // entrada vehicular de hormigón (hasta el cordón)
-    // Auto sedán gris estacionado en la entrada del garaje (Foto sv4_7)
-    {
-      const car = group(90.9, -271.8, Math.PI / 2);
-      bx(car, 0, .28, 0, 1.72, .65, 3.85, '#c4c9ce');
-      bx(car, 0, .92, -.15, 1.48, .52, 2.0, '#d2d7dc');
-      bx(car, 0, .96, -.15, 1.5, .42, 1.7, '#2d3942');
-      for (const [wx, wz] of [[-.88, 1.2], [.88, 1.2], [-.88, -1.2], [.88, -1.2]]){
-        const wh = cylIn(car, wx, .28, wz, .28, .18, '#1e2022'); wh.rotation.z = Math.PI / 2;
-      }
-    }
     // Jardincito norte (z = -276.5..-273.5) conectando con el tapial de ladrillo del lote baldío (sv4_7 der)
-    addTree(XE + 2.2, -264.5, 1.1, false, ['#8d7858', '#7a684a']);
-    addTree(XE + 2.2, -267.8, 1.15, false, ['#8d7858', '#7a684a']);
-    addTree(XE + 2.2, -274.8, 1.2, false, ['#8d7858', '#7a684a']);
+    addTree(XE + 2.2, -264.5, 1.1, false, ['#3f6b2a', '#4b7a30']);
+    addTree(XE + 2.2, -267.8, 1.15, false, ['#3f6b2a', '#4b7a30']);
+    addTree(XE + 2.2, -274.8, 1.2, false, ['#3f6b2a', '#4b7a30']);
     addCol(76.0, -273.5, XE, -262.0);
     mapRects.push([76.0, -273.5, XE, -262.0, NARANJA]);
   }

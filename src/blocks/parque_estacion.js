@@ -772,7 +772,7 @@ export function buildParqueEstacion(ctx) {
       const [lx, lz] = P(t - 3.4, w); lampSpots.push([lx, lz, 0, -U[0], -U[1]]); col(t - .12, w - .12, t + .12, w + .12);
     };
     farolAlto(6.95, 14.3, '#d0552a');
-    farolAlto(6.95, 29.4, '#8e9094');                               // el gris de la foto del paso a nivel
+    farolAlto(6.95, 29.4, '#d0552a');
     // cruz de San Andrés junto a la calle, antes de las vías
     {
       const ct = 6.95, cw = 43.4;

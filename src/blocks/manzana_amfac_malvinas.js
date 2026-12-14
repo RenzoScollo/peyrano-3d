@@ -646,7 +646,7 @@ export function buildManzanaAmfacMalvinas(ctx) {
   // árboles: pino grande, palmeras y árboles sobre la vereda
   addTree(-38.6, -166.6, 1.7, false, ['#2c4f22', '#2f5a24']);
   addPalm(-31.5, -167.7, 1); addPalm(-26, -167.9, .95);
-  for (const [x, z] of [[-14.8, -163], [-14.8, -158.6], [-33, -153.8]]) addTree(x, z, .9, false, ['#9c7a45', '#8a6a3a', '#5e8a3a']);
+  for (const [x, z] of [[-14.8, -163], [-14.8, -158.6], [-33, -153.8]]) addTree(x, z, .9, false, ['#3f6b2a', '#4b7a30', '#5e8a3a']);
   // tapial del fondo con murales de Malvinas
   {
     const cv = document.createElement('canvas'); cv.width = 512; cv.height = 64; const c = cv.getContext('2d');

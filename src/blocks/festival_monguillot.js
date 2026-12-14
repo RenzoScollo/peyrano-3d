@@ -8,7 +8,7 @@ export function buildFestivalMonguillot(ctx) {
 {
   const body = (g, x0, x1, d0, d1, h, col) => { bx(g, (x0 + x1) / 2, 0, -(d0 + d1) / 2, x1 - x0, h, d1 - d0, col); colLocal(g, x0, -d1, x1, -d0, col); };
   const rejaV = (g, x, y0, z, w, h, col, step = .13) => { for (let k = 1; k < Math.round(w / step); k++) bx(g, x - w / 2 + k * step, y0, z, .03, h, .03, col); for (const y of [y0, y0 + h - .04]) bx(g, x, y, z, w + .04, .04, .04, col); };
-  const PELADO = ['#9c7a45', '#8a6a3a'], VERDE = ['#4b7a30', '#5e8a3a', '#557f35'];
+  const PELADO = ['#3f6b2a', '#4b7a30', '#557f35'], VERDE = ['#4b7a30', '#5e8a3a', '#557f35'];
   const XE = 66.5, ZN = -403;   // línea de las casas: lado este (mira al -x) y lado norte (mira al +z); la vereda va entre la calle y esa línea
   // veredas con franja de pasto y cordón (con cortes en las entradas de autos)
   flat.rect(63.5, ZN, XE, -350.5, .204, '#c4bfb4'); flat.rect(63.5, -400.5, 64.9, -350.5, .210, '#6f8f45');
@@ -85,7 +85,6 @@ export function buildFestivalMonguillot(ctx) {
       poleIn(t, [0, 1.35, .9], [0, 2.1, .9], .05, '#2a2a2a'); bx(t, -.32, 1.0, .9, .02, .14, .9, '#efe4c8'); bx(t, 0, 1.35, -.2, .12, .12, .12, '#3a9a4a');
       addCol(64.2, -390.2, 65.8, -387.4); }
     { const p = group(64.0, -386.9); poleIn(p, [0, 0, 0], [0, 7.5, 0], .13, '#c0392b'); }
-    { const m = group(64.9, -386.2, 1.2); for (const s of [-1, 1]) cylIn(m, s * .55, .3, 0, .3, .1, '#2a2a2a', Math.PI / 2); bx(m, 0, .35, 0, 1.0, .3, .3, '#c0392b'); }   // moto roja
     addTree(64.6, -384.6, 1.2, false, VERDE);
   }
   // E4) reja sobre murito de ladrillo con pilares y portoncito, casa de tejas retirada atrás; portón doble de madera con alerito (z -383.5..-374)
@@ -143,7 +142,7 @@ export function buildFestivalMonguillot(ctx) {
     for (let k = 1; k < Math.round(w / step); k++) bx(g, x - w / 2 + k * step, y0, z, .028, h, .028, col);
     for (const y of [y0, y0 + h - .04]) bx(g, x, y, z, w + .04, .035, .035, col);
   };
-  const PELADO = ['#9c7a45', '#8a6a3a'], VERDE = ['#4b7a30', '#5e8a3a', '#557f35'];
+  const PELADO = ['#3f6b2a', '#4b7a30', '#557f35'], VERDE = ['#4b7a30', '#5e8a3a', '#557f35'];
   const REV = '#9b9284', REV_D = '#7d7568', LAD = '#ae5a3e', LAD_D = '#8e452e', WH = '#f1eee7';
 
   // ---- 1) Fachada sur de E7 sobre Bv. Lavalle (x = 66.5..75.5, z = -350.5) ----
@@ -415,9 +414,6 @@ export function buildFestivalMonguillot(ctx) {
     flat.rect(74.0, -427.6, 89.2, -422.5, .068, '#b6b0a2');
     bx(g, 71.0, 0, -418.2, 6.8, 2.75, 5.8, '#8a8278');               // galponcito interior
     addCol(67.6, -421.1, 74.4, -415.3); mapRects.push([67.6, -421.1, 74.4, -415.3, '#8a8278']);
-    { const t = group(78.5, -423.8, .15);                            // camioneta blanca asomando sobre el tapial
-      bx(t, 0, .35, 0, 4.4, .85, 1.85, '#eceae4'); bx(t, -.4, 1.20, 0, 1.75, .75, 1.70, '#eceae4');
-      bx(t, -.4, 1.28, 0, 1.45, .52, 1.74, '#3a4a55'); }
     addTree(72.0, -425.5, 1.2, false, VERDE); addTree(82.5, -417.5, 1.1, false, PELADO);
 
     // Vereda de pasto y entradas sobre Entre Ríos (x = 89.6..91.5, z = -429.5..-350.5)
@@ -482,7 +478,7 @@ export function buildFestivalMonguillot(ctx) {
     { const t = group(-24, ZS + .15); bx(t, 0, 0, 0, 20.8, 2.3, .25, '#e6dfd2'); bx(t, 0, 2.3, 0, 20.9, .08, .32, '#cfc8ba'); addCol(-34.4, ZS - .15, -13.6, ZS + .15); }
     { const sg = group(-12.3, -430.6); poleIn(sg, [0, 0, 0], [0, 2.9, 0], .04, '#1f3a8a'); signIn(sg, 'Av Centenario 1000-1100', 0, 2.65, .03, 1.5, .25, '#1f3a8a', '#ffffff', Math.PI / 2);
       signIn(sg, '←', .9, 2.65, .03, .3, .25, '#1f3a8a', '#ffffff', Math.PI / 2); }                                               // cartel de la esquina
-    addTree(-10.6, -421.5, 1.25, false, ['#9c7a45', '#8a6a3a']);
+    addTree(-10.6, -421.5, 1.25, false, ['#3f6b2a', '#4b7a30', '#557f35']);
   }
   // 2) sobre Monguillot: edificio de 2 plantas rosado — TALLER DE MARIO abajo, tatuajes de MatiMarc arriba (local +x = oeste)
   { const g = group(-29, -429.5, Math.PI);   // local -5..5 (x -24..-34), frente mirando al norte
@@ -518,7 +514,7 @@ export function buildFestivalMonguillot(ctx) {
       bx(s, 0, 2.95, .1, 8.1, .1, .25, '#d9bd72'); bx(s, -2.2, .9, .02, 1.4, 1.2, .04, '#2a2a2a'); for (let k = 1; k < 9; k++) bx(s, -2.9 + k * .155, .9, .06, .03, 1.2, .03, '#3a3a3a');
       bx(s, .9, 0, .02, .85, 2.15, .04, '#f2f2ee'); bx(s, 2.6, 1.2, .02, .6, .7, .04, '#3b4a55'); }
     ventana(c, -1.95, 1.0, 0, 1.1, 1.0); ventana(c, 1.4, 1.0, 0, 1.1, 1.0); bx(c, -.1, 0, .03, .8, 2.15, .05, '#f6f6f4');
-    addTree(-10.8, -411.3, 1.2, false, ['#9c7a45', '#8a6a3a']); addTree(-10.8, -404.4, 1.1, false, ['#3f6a2a', '#4b7a30', '#557f35']);
+    addTree(-10.8, -411.3, 1.2, false, ['#3f6b2a', '#4b7a30', '#557f35']); addTree(-10.8, -404.4, 1.1, false, ['#3f6a2a', '#4b7a30', '#557f35']);
   }
   plazaRects.push([-38, -429.5, -13.5, -402.5]);   // sin árboles ni casas al azar
 }
@@ -538,7 +534,7 @@ export function buildFestivalMonguillot(ctx) {
   const postigos = (g, x, y0, z, w, h, col = '#c0703a') => { bx(g, x, y0, z + .02, w + .14, h + .1, .05, '#d9a070'); bx(g, x, y0 + .05, z + .05, w, h, .02, '#3b4a55');
     for (const s of [-1, 1]) { bx(g, x + s * w / 4, y0 + .05, z + .08, w / 2 - .04, h, .03, col); for (let y = y0 + .15; y < y0 + h; y += .11) bx(g, x + s * w / 4, y, z + .1, w / 2 - .1, .02, .01, '#8a4a22'); } };
   const casa = (x0, x1) => group((x0 + x1) / 2, ZL, Math.PI);   // x0 > x1 (este → oeste)
-  const PELADO = ['#9c7a45', '#8a6a3a'], VERDE = ['#3f6a2a', '#4b7a30', '#557f35'];
+  const PELADO = ['#3f6b2a', '#4b7a30', '#557f35'], VERDE = ['#3f6a2a', '#4b7a30', '#557f35'];
 
   // M0) murito blanco bajo con escalón (x -34..-36)
   { const g = casa(-34, -36); bx(g, 0, 0, -.15, 2, 1.25, .3, '#f2f0ea'); bx(g, 0, 0, .3, 2, .25, .6, '#c9c5ba'); colLocal(g, -1, -.3, 1, 0, null);
@@ -607,7 +603,7 @@ export function buildFestivalMonguillot(ctx) {
     bx(g, -2.3, 0, -.15, 1.4, 2.3, .3, '#8a8a84'); bx(g, .7, 0, -.15, 4.6, 1.7, .3, '#e6e3dc'); colLocal(g, -3, -.3, 3, 0, null);
     for (let k = 0; k < 9; k++) bx(g, R(-1.4, 2.8), R(1.0, 1.75), R(-.05, .08), R(.5, 1.2), R(.3, .8), .35, k % 2 ? '#3f6a2a' : '#4f7a35');   // enredadera
     flat.rect(-81.5, ZL, -75.5, ZL + 12, .062, '#6f8f45');
-    addTree(-77, ZL + 3, 1.3, false, VERDE); addTree(-79.5, ZL + 6, 1.1, false, ['#6a5a3a', '#7a6a45']); addTree(-76.5, ZL + 8, 1.2, false, VERDE);
+    addTree(-77, ZL + 3, 1.3, false, VERDE); addTree(-79.5, ZL + 6, 1.1, false, ['#3f6b2a', '#4b7a30']); addTree(-76.5, ZL + 8, 1.2, false, VERDE);
     { const a = group(-80.6, ZL + 1.5, Math.PI); const m = new THREE.Mesh(new THREE.CylinderGeometry(.9, .9, 2.2, 12, 1, true, 0, Math.PI), lam({ color: '#2f6a4a', side: THREE.DoubleSide })); m.rotation.z = Math.PI / 2; m.position.set(0, 2.2, 0); a.add(m); }   // toldo verde
     addTree(-78.5, ZL - 2.8, 1.15, false, PELADO);
   }
@@ -679,7 +675,7 @@ export function buildFestivalMonguillot(ctx) {
     bx(g, 5.6, .3, .08, 1.6, 2.0, .04, '#2f5fb5'); for (let k = 0; k < 4; k++) bx(g, 5.0 + k * .4, .5, .1, .25, 1.6, .02, '#3a6ac8');   // lona azul
     bx(g, 5.0, 2.2, .2, .7, .45, .3, '#efefec');
     flat.rect(XL - 1.9, -411, XL, -398, .206, '#c4bfb4');
-    addTree(XL - 2.8, -410, 1.15, false, ['#9c7a45', '#8a6a3a']); addTree(XL - 2.8, -403.2, .5, false, ['#9c7a45', '#8a6a3a']);
+    addTree(XL - 2.8, -410, 1.15, false, ['#3f6b2a', '#4b7a30', '#557f35']); addTree(XL - 2.8, -403.2, .5, false, ['#3f6b2a', '#4b7a30', '#557f35']);
     poleIn(group(XL - 2.6, -398.6), [0, 0, 0], [0, 8, 0], .12, '#c0392b');
   }
   plazaRects.push([-89.6, -419.5, -77.5, -398]);   // sin árboles ni casas al azar
@@ -757,7 +753,7 @@ export function buildFestivalMonguillot(ctx) {
     addTree(-26.6, -401.3, 1.25, false, VERDE);
   }
   // árboles grandes de la vereda (sin tapar portones)
-  addTree(-62.8, -401.4, 1.35, false, VERDE); addTree(-56.0, -401.4, 1.25, false, VERDE); addTree(-45.6, -401.3, .9, false, ['#9c7a45', '#8a6a3a']);
+  addTree(-62.8, -401.4, 1.35, false, VERDE); addTree(-56.0, -401.4, 1.25, false, VERDE); addTree(-45.6, -401.3, .9, false, ['#3f6b2a', '#4b7a30', '#557f35']);
   plazaRects.push([-77.5, -409, -21.5, -400.5]);   // sin árboles ni casas al azar
 }
 
@@ -776,7 +772,7 @@ export function buildFestivalMonguillot(ctx) {
   const rejaV = (g, x, y0, z, w, h, col, step = .13) => { for (let k = 1; k < Math.round(w / step); k++) bx(g, x - w / 2 + k * step, y0, z, .03, h, .03, col); for (const y of [y0, y0 + h - .04]) bx(g, x, y, z, w + .04, .04, .04, col); };
   const enrollar = (g, x, y0, w, h, col, lin) => { bx(g, x, y0, .04, w, h, .05, col); for (let y = y0 + .1; y < y0 + h - .04; y += .1) bx(g, x, y, .07, w, .02, .01, lin); bx(g, x, y0 + h, .06, w + .1, .18, .1, lin); };
   const veredaB = (x0, x1, col = '#c4bfb4', gr = '#6f8f45') => { flat.rect(x0, ZB, x1, ZB + 1.9, .206, col); flat.rect(x0, ZB + 1.9, x1, ZB + 3.5, .205, gr); };
-  const PELADO = ['#9c7a45', '#8a6a3a'];
+  const PELADO = ['#3f6b2a', '#4b7a30', '#557f35'];
   const sub = (g, z) => { const f = group(0, 0); g.add(f); f.position.set(0, 0, z); return f; };   // subgrupo con el frente corrido hacia atrás
   const hastial = (g, cx, y0, z, w, h, col) => { const sh = new THREE.Shape(); sh.moveTo(-w / 2, 0); sh.lineTo(w / 2, 0); sh.lineTo(0, h); sh.lineTo(-w / 2, 0);
     const m = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: .2, bevelEnabled: false }), lam({ color: col })); m.position.set(cx, y0, z - .2); g.add(m); };

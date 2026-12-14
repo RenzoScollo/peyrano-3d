@@ -314,18 +314,7 @@ export function buildNorteIriondoShell(ctx) {
   };
   const ruedaMat = lam({ color: 0x1c1c1c });
   const ruedaCam = new THREE.CylinderGeometry(.52, .52, .34, 14).rotateX(Math.PI / 2);   // eje a lo largo de z
-  const ruedaAuto = new THREE.CylinderGeometry(.32, .32, .22, 12).rotateX(Math.PI / 2);
   const rueda = (p, geo, x, y, z) => { const m = new THREE.Mesh(geo, ruedaMat); m.position.set(x, y, z); m.castShadow = true; p.add(m); };
-  // auto estacionado (largo a lo largo del +x local)
-  const auto = (x, z, ry, col, pick) => {
-    const a = group(x, z, ry);
-    if (pick){ bx(a, 0, .4, 0, 5.1, .75, 1.85, col); bx(a, .55, 1.15, 0, 2.0, .7, 1.7, '#2b3440'); bx(a, .55, 1.82, 0, 1.9, .07, 1.65, col); for (const s of [-1, 1]) bx(a, -1.4, 1.15, s * .9, 2.2, .3, .06, col); }
-    else { bx(a, 0, .3, 0, 4.1, .68, 1.75, col); bx(a, -.25, .98, 0, 2.2, .55, 1.58, '#2b3440'); bx(a, -.25, 1.53, 0, 2.0, .06, 1.52, col); }
-    const lx = pick ? 1.7 : 1.3;
-    for (const sx of [-lx, lx]) for (const sz of [-.82, .82]) rueda(a, ruedaAuto, sx, .32, sz);
-    const v = Math.abs(Math.sin(ry)) > .5, hl = pick ? 2.6 : 2.05;
-    addCol(x - (v ? .95 : hl), z - (v ? hl : .95), x + (v ? .95 : hl), z + (v ? hl : .95));
-  };
 
   // ---- playón de cemento (sin cordón sobre la avenida ni sobre Iriondo), juntas y manchas ----
   flat.rect(13.5, -624.5, 67, -592.6, .075, '#bdb8ae');
@@ -492,7 +481,6 @@ export function buildNorteIriondoShell(ctx) {
     addCol(18.75, -594.9, 23.25, -593.9);
     bx(g, 13.6, 0, -588.5, .25, 2.0, 5, '#efefea'); addCol(13.4, -591, 13.8, -586);   // tapialito contra la avenida
   }
-  auto(41, -594, 0, '#f2f2f0'); auto(46.5, -602.5, Math.PI / 2, '#b9bdc2');   // (la camioneta y el auto rojo de al lado se sacaron: ahí esperan los autos manejables)
 
   // ---- antena reticulada entre el taller y los garajes ----
   { const ag = group(42, -599.5), H = 34, legs = [0, 1, 2].map(k => k * Math.PI * 2 / 3 + .3);
@@ -548,8 +536,8 @@ export function buildNorteIriondoShell(ctx) {
   // cipreses contra el cerco de Iriondo, sauce, árbol pelado y los árboles del patio (satelital)
   const cipres = (x, z, h) => { trunks.add(x, 0, z, .3, 1.2, .3, 0, '#5b4632'); crowns.add(x, h * .45 + .6, z, .95, h * .45, .95, 0, '#34512c'); crowns.add(x, h * .8, z, .6, h * .22, .6, .5, '#3b5a30'); addCol(x - .4, z - .4, x + .4, z + .4); };
   cipres(73.2, -622.9, 10); cipres(79.5, -622.9, 11.5); cipres(85.2, -622.9, 9.5); cipres(88.3, -621.5, 10.5);
-  arbol(68.6, -619.3, 1.05, ['#b5ad55', '#a9a64a', '#c2b862'], 1);   // sauce
-  arbol(59.4, -617.3, .95, ['#8e8c70', '#9a9678'], 2);                // árbol pelado en el playón, al lado de las oficinas
+  arbol(68.6, -619.3, 1.05, ['#5e8a3a', '#4b7a30', '#6b8f3d'], 1);   // sauce
+  arbol(59.4, -617.3, .95, ['#3f6b2a', '#4b7a30'], 2);
   arbol(66.7, -611.6, 1.1, ['#4b7a30', '#557f35', '#3f6b2a'], 3);
   arbol(73.7, -598.7, 1.2, ['#3f6b2a', '#4b7a30'], 4);
   arbol(85, -602, 1.15, ['#4b7a30', '#557f35'], 5);
@@ -693,7 +681,7 @@ export function buildNorteIriondoShell(ctx) {
   for (const z of [-572.9, -558.3]) bx(g, 35.5, 0, z, 23, 1.9, .2, '#b9b2a4');
   bx(g, 46.9, 0, -562.5, .2, 1.9, 39, '#b9b2a4');
   addCol(24, -573, 47, -572.8); addCol(27.7, -558.4, 47, -558.2); addCol(46.8, -582, 47, -543);
-  arbol(35, -576, 1.1, ['#4b7a30', '#557f35'], 1); arbol(39.5, -565, 1.0, ['#3f6b2a', '#5e8a3a'], 2); arbol(34.5, -550, 1.15, ['#466f2e', '#4b7a30'], 3); arbol(42.5, -553, .9, ['#8e8c70', '#9a9678'], 4);
+  arbol(35, -576, 1.1, ['#4b7a30', '#557f35'], 1); arbol(39.5, -565, 1.0, ['#3f6b2a', '#5e8a3a'], 2); arbol(34.5, -550, 1.15, ['#466f2e', '#4b7a30'], 3); arbol(42.5, -553, .9, ['#3f6b2a', '#4b7a30'], 4);
   // esquina: cartel de calles, poste de luz y poste de cemento
   { const sg = group(12.6, -542.2); poleIn(sg, [0, 0, 0], [0, 2.9, 0], .04, '#1f3a8a');
     signIn(sg, 'Av. Centenario', 0, 2.75, .03, 1.2, .24, '#1f3a8a', '#ffffff', Math.PI / 2); signIn(sg, 'Bolívar', 0, 2.45, 0, 1.0, .24, '#1f3a8a', '#ffffff');

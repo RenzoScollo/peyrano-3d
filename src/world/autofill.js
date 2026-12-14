@@ -592,10 +592,10 @@ const USE_REAL_BUILDINGS = REAL_BUILDINGS.length > 0;
     }
 
     // árboles y postes de la vereda (fotos)
-    addTree(...Wd(4.9, 3.0), 1.05, false, ['#a0642c', '#8a5a2b', '#9c6b35']);
-    addTree(...Wd(11.8, 5.2), 1.2, false, ['#a0642c', '#8a5a2b', '#9c6b35']);
-    addTree(...Wd(17.6, 2.6), 1.15, false, ['#a0642c', '#8a5a2b', '#9c6b35']);
-    addTree(...Wd(33.2, 5.0), 1.05, false, ['#a0642c', '#8a5a2b', '#9c6b35']);
+    addTree(...Wd(4.9, 3.0), 1.05, false, ['#3f6b2a', '#4b7a30', '#557f35']);
+    addTree(...Wd(11.8, 5.2), 1.2, false, ['#3f6b2a', '#4b7a30', '#557f35']);
+    addTree(...Wd(17.6, 2.6), 1.15, false, ['#3f6b2a', '#4b7a30', '#557f35']);
+    addTree(...Wd(33.2, 5.0), 1.05, false, ['#3f6b2a', '#4b7a30', '#557f35']);
     { const [x, z] = Wd(13.2, 5.4); poles.add(x, 0, z, .12, 8, .12, 0, '#d9907a'); addCol(x - .15, z - .15, x + .15, z + .15); }
     { const [x, z] = Wd(41, 5.6); poles.add(x, 0, z, .12, 7.5, .12, 0, '#d9622b'); trims.add(x, 7.4, z + .8, .12, .12, 1.8, 0, '#d9622b'); addCol(x - .15, z - .15, x + .15, z + .15); }
     // acoplado chico de madera en el pasto, frente a la casa blanca (foto)
@@ -1192,9 +1192,9 @@ for (const [x, z, s] of ruralTreeSpots){
     const dyAt = (px, pz) => by - ruralReliefY(px, pz);
     if (dbl) {
       // Columna doble LED en cantero central (h = 7.6 m, brazos simétricos a ambos carriles)
-      trims.add(x, .11, z, .34, .32, .34, ry, '#4b5058');
-      poles.add(x, .11, z, .20, 7.5, .20, 0, '#5d636b');
-      trims.add(x, 7.46, z, 3.7, .13, .15, ry, '#5d636b');
+      trims.add(x, .11, z, .34, .32, .34, ry, '#b84422');
+      poles.add(x, .11, z, .20, 7.5, .20, 0, '#d6542a');
+      trims.add(x, 7.46, z, 3.7, .13, .15, ry, '#d6542a');
       for (const s of [-1, 1]) {
         const lx = x + s * dx * 1.72, lz = z + s * dz * 1.72, d = dyAt(lx, lz);
         trims.add(lx, 7.43 + d, lz, .84, .11, .34, ry, '#363c44');
@@ -1204,10 +1204,10 @@ for (const [x, z, s] of ruralTreeSpots){
       nDbl++;
     } else {
       // Columna simple LED en la manzana/vereda cercana a la calle (h = 6.8 m, brazo volado hacia la calzada)
-      trims.add(x, .09, z, .26, .26, .26, ry, '#50565e');
-      poles.add(x, .09, z, .16, 6.72, .16, 0, '#646b73');
+      trims.add(x, .09, z, .26, .26, .26, ry, '#b84422');
+      poles.add(x, .09, z, .16, 6.72, .16, 0, '#d6542a');
       const ax = x + dx * .86, az = z + dz * .86;
-      trims.add(ax, 6.70 + dyAt(ax, az), az, 1.76, .11, .13, ry, '#646b73');
+      trims.add(ax, 6.70 + dyAt(ax, az), az, 1.76, .11, .13, ry, '#d6542a');
       const lx = x + dx * 1.68, lz = z + dz * 1.68, d = dyAt(lx, lz);
       trims.add(lx, 6.67 + d, lz, .74, .10, .30, ry, '#363c44');
       ledHeads.add(lx, 6.61 + d, lz, .62, .06, .22, ry, '#f0f8ff');

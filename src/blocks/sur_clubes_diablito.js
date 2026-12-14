@@ -647,7 +647,7 @@ export function buildSurClubesDiablito(ctx) {
   const persiana = (g, x, y0, z, w, h, col = '#dcd4c2', lin = '#c2b9a4') => { bx(g, x, y0 - .07, z + .02, w + .16, h + .14, .06, '#e6e3dc'); bx(g, x, y0, z + .05, w, h, .04, col); for (let y = y0 + .1; y < y0 + h - .05; y += .11) bx(g, x, y, z + .075, w, .02, .01, lin); };
   const puerta = (g, x, z, w, h, col) => { bx(g, x, 0, z + .02, w + .14, h + .07, .06, '#e6e3dc'); bx(g, x, 0, z + .05, w, h, .06, col); bx(g, x + w * .33, h * .45, z + .1, .06, .06, .06, '#c9a227'); };
   const pasto = (za, zb, col = '#7d8a4a') => flat.rect(9, za, 10.6, zb, .205, col);   // franja de tierra/pasto junto al cordón
-  const arbol = (z, s = 1) => addTree(9.8, z, s, false, ['#a0642c', '#8a5a2b', '#9c6b35', '#6d843a']);
+  const arbol = (z, s = 1) => addTree(9.8, z, s, false, ['#3f6b2a', '#4b7a30', '#557f35', '#6d843a']);
   const LADR = '#b5603a', MANCHA = '#cfc9bb';
 
   // 1) local viejo: parapeto de hormigón con relieves geométricos, alerito de tejas, persiana blanca, cortina metálica oxidada, puerta con vidrio
@@ -804,15 +804,11 @@ export function buildSurClubesDiablito(ctx) {
   bx(g, 7.2, 2.66, .08, 1.35, .42, .1, '#d62828');
   for (const wx of [-2, 4]) bx(g, wx, 1.1, .05, 2.0, 1.5, .12, '#2b3c4a');
   signIn(g, 'SAMCo PEYRANO · CENTRO DE SALUD', 0, 4.05, .12, 14, .68, '#ffffff', '#2573b8');
-  // Alero y ambulancia estacionada
+  // Alero
   bx(g, -6, 3.2, 1.1, 6.4, .22, 3.0, '#dce6f0');
   bx(g, -6, 3.25, 2.62, 6.4, .28, .08, '#2573b8');
   for (const px of [-9, -3]) poleIn(g, [px, 0, 2.4], [px, 3.2, 2.4], .08, '#9aa4ad');
-  const amb = makeCar(0xf8f9fa); g.add(amb.g); amb.g.position.set(-6, 0, 1.2); amb.g.rotation.y = Math.PI/2;
-  bx(amb.g, 0, .62, 0, 1.96, .16, 2.8, '#d62828');
-  bx(amb.g, -.3, 1.38, .3, .4, .14, .24, '#d62828'); bx(amb.g, .3, 1.38, .3, .4, .14, .24, '#1b64d8');
   colLocal(g, -10.2, -14.2, 10.2, .3, '#f5f6f7');
-  colLocal(g, -8.5, .2, -3.5, 2.2);
   mapLabels.push([-356, 260, 'SAMCo']);
 }
 
@@ -1114,7 +1110,7 @@ export function buildSurClubesDiablito(ctx) {
   // jardín: palmera, árboles y arbustos
   palmTrunks.add(-267.3, 0, -35.8, .35, 4.2, .35, 0, '#7a6a4a'); addCol(-267.5, -36, -267.1, -35.6);
   for (let k = 0; k < 7; k++){ const a = k / 7 * Math.PI * 2; crowns.add(-267.3 + Math.cos(a) * 1.0, 4.4, -35.8 + Math.sin(a) * 1.0, 1.3, .18, .35, -a, '#4f7a35'); }
-  arbol(-262, -34, 1.1, ['#4b7a30', '#5e8a3a'], 4); arbol(-260.6, -31.6, .8, ['#9c7a45', '#8a6a3a', '#6d843a'], 3); arbol(-275.5, -17.6, .9, ['#3f6b2a', '#4b7a30', '#38602a'], 1);
+  arbol(-262, -34, 1.1, ['#4b7a30', '#5e8a3a'], 4); arbol(-260.6, -31.6, .8, ['#3f6b2a', '#4b7a30', '#6d843a'], 3); arbol(-275.5, -17.6, .9, ['#3f6b2a', '#4b7a30', '#38602a'], 1);
   tuya(-280.4, -25.6, 4.6, 9); tuya(-280.3, -18, 5, 10);
   crowns.add(-264, .6, -31.2, .8, .6, .7, 0, '#4b7a33'); crowns.add(-268.6, .55, -31.4, .7, .55, .6, 1, '#3e6a2e');
 
@@ -2586,16 +2582,9 @@ diffuseColor.rgb = mix(vec3(.14, .64, .88), vec3(.52, .88, .98), caus * .55);`);
       const sg = new THREE.Mesh(new THREE.PlaneGeometry(2.78, .84), lam({ map: tx }));
       sg.rotation.y = -Math.PI / 2; sg.position.set(13.56, 3.28, 34.85); g.add(sg);
     }
-    // yuca en esquina norte + moto 110 estacionada limpia sobre la vereda
+    // yuca en esquina norte
     palmTrunks.add(13.05, 0, 28.45, .16, 1.95, .16, 0, '#6a5640');
     for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; crowns.add(13.05 + Math.cos(a) * .52, 2.15 + (k % 2) * .25, 28.45 + Math.sin(a) * .52, .68, .14, .22, -a, '#3a662b'); }
-    { const mg = group(12.55, 33.45, .18);
-      const yb = .21;
-      for (const wz of [-.48, .48]) { const wh = new THREE.Mesh(new THREE.TorusGeometry(.26, .055, 6, 12), lam({ color: 0x202224 })); wh.rotation.y = Math.PI / 2; wh.position.set(0, yb + .26, wz); mg.add(wh); }
-      bx(mg, 0, yb + .34, 0, .28, .28, 1.05, '#f0f2ed');
-      bx(mg, 0, yb + .62, -.12, .26, .12, .52, '#242628');
-      bx(mg, 0, yb + .58, .38, .22, .38, .20, '#f0f2ed');
-      poleIn(mg, [-.26, yb + .92, .36], [.26, yb + .92, .36], .022, '#26282a'); }
     addCol(13.8, 28.2, 27.0, 36.4);
     mapRects.push([13.8, 28.2, 27.0, 36.4, WH]);
   }
@@ -3091,8 +3080,6 @@ diffuseColor.rgb = mix(vec3(.14, .64, .88), vec3(.52, .88, .98), caus * .55);`);
     bx(g, 14.32, .21, 115.1, .05, .78, 2.65, '#6a7076');       // chapa baja del portón
     rejaX(14.32, 113.8, 116.4, .98, 1.62, '#282c30', .16);     // reja alta negra cochera
     bx(g, 23.0, 0, 115.35, .3, 2.8, 3.7, '#d4d0c6');           // fondo de la cochera
-    // Auto gris estacionado adentro de la cochera (fotos 7 y 8!)
-    { const car = makeCar(0x888d94); car.g.position.set(18.2, .05, 115.1); car.g.rotation.y = -Math.PI / 2; }
     addCol(14.2, 113.5, 14.6, 117.2);
 
     // B) Casa blanca baja moderna retirada con patio delantero, murete, reja panzona, porche profundo (2.5 m) y aleta sur (z = 117.2 .. 125.5, fotos 8 y 9)

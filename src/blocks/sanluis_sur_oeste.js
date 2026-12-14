@@ -51,7 +51,7 @@ export function buildSanLuisSurOeste(ctx) {
     bx(g, 0, .72, 0, .82, .48, .44, dark ? '#252729' : '#6c6256');
     addCol(x - .12, z - .12, x + .12, z + .12);
   };
-  const PELADO = ['#9b7946', '#88673a', '#a88450'];
+  const PELADO = ['#3f6b2a', '#4b7a30', '#557f35'];
   const VERDE = ['#3f6c2b', '#4d7c34', '#365e24'];
   const COPA_OSC = ['#2a4d1e', '#335c24', '#234218'];
 

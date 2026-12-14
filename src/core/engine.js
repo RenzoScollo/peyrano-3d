@@ -869,7 +869,7 @@ function inner(i, j){
 }
 const treeSpots = [];
 /* ---------- Las cuatro plazas y el mástil ---------- */
-const AUTUMN = ['#a0642c','#b5793a','#8a5a2b','#c08a4a','#9c6b35','#6d843a'];
+const AUTUMN = ['#3f6b2a','#4b7a30','#557f35','#38602a','#5e8a3a','#466f2e'];
 const JACARANDA = ['#846fd4','#9a86e6','#715cc2','#ab99ef','#6854b5'];
 const GRAVEL = '#d2bd8f';
 const keepFns = [];

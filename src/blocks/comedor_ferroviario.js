@@ -223,7 +223,7 @@ export function buildComedorFerroviario(ctx) {
     // faroles naranjas sobre la vereda
     for (const t of [17, 33]){ const [x, z] = PD(t, 5.3); const fg = group(x, z, Math.atan2(-N[0], -N[1])); bx(fg, 0, 0, 0, .12, 3.6, .12, '#e0602a'); bx(fg, 0, 3.55, .25, .1, .08, .55, '#e0602a'); bx(fg, 0, 3.35, .5, .3, .2, .3, '#2b2b2b'); ctx.addCol(x - .12, z - .12, x + .12, z + .12); }
     // árboles grandes de la vereda y el relleno del predio (fijo: igual para todos los jugadores)
-    for (const [t, w, s] of [[16, 11, 1.3], [24, 10.8, 1.5], [31, 11.2, 1.3], [39, 11, 1.4]]) addTree(...PD(t, w), s, false, ['#6b7a3a', '#7d8a4a', '#5e7a35', '#8a7a4a']);
+    for (const [t, w, s] of [[16, 11, 1.3], [24, 10.8, 1.5], [31, 11.2, 1.3], [39, 11, 1.4]]) addTree(...PD(t, w), s, false, ['#6b7a3a', '#7d8a4a', '#5e7a35', '#4b7a30']);
     {
       let seed = 9173; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
       const inArea = (t, w) => { let c = false; for (let i = 0, j = AREA.length - 1; i < AREA.length; j = i++){ const [ti, wi] = AREA[i], [tj, wj] = AREA[j]; if ((wi > w) !== (wj > w) && t < (tj - ti) * (w - wi) / (wj - wi) + ti) c = !c; } return c && Math.hypot(t - 43.7, w - 44.6) > 12.5; };

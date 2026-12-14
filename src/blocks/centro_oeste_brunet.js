@@ -54,7 +54,7 @@ export function buildCentroOesteBrunet(ctx) {
   // vereda de baldosas amarillas al frente y franja de pasto con arbolito y cesto
   flat.rect(XC - W / 2, ZF, X1, ZF + 2.2, .206, '#c9b27a');
   flat.rect(XC - W / 2, ZF + 2.2, X1 + 3.3, ZF + 3.5, .207, '#6f8f45');
-  addTree(XC + 2.0, ZF + 2.9, .6, false, ['#8a6a3a', '#9c7a45']);
+  addTree(XC + 2.0, ZF + 2.9, .6, false, ['#3f6b2a', '#4b7a30']);
   { const cx = XC + 4.6, cz = ZF + 2.8, cg = group(cx, cz); poleIn(cg, [0, 0, 0], [0, .6, 0], .03, '#2a2a2a'); bx(cg, 0, .6, 0, .7, .8, .55, '#2f3236'); addCol(cx - .1, cz - .1, cx + .1, cz + .1); }
   // patio lateral hacia la plaza: murito de ladrillo blanqueado, tinglado con techo de chapa, piso de lajas y cedros
   { const pg = group(0, 0), PX0 = X1, PX1 = -40.75;
@@ -71,11 +71,6 @@ export function buildCentroOesteBrunet(ctx) {
     bx(pg, -47.2, 0, -164.04, 1.15, 2.2, .08, '#4e555c');
     bx(pg, -51.4, 1.1, -164.04, 1.5, 1.2, .08, '#364047');
     for (let rx = -52.0; rx <= -50.8; rx += .2) bx(pg, rx, 1.1, -164.08, .03, 1.2, .03, '#c8cdd2'); }
-  // patrullero negro con "POLICÍA" estacionado sobre Jujuy
-  { const pc = makeCar(0x1d2127); pc.g.position.set(XC + .5, 0, ZF + 4.7); pc.g.rotation.y = Math.PI / 2;
-    const lb = new THREE.Mesh(new THREE.BoxGeometry(1.1, .15, .3), lam({ color: 0x2255ff, emissive: 0x112266 })); lb.position.set(0, 1.52, -.3); pc.g.add(lb);
-    for (const s of [-1, 1]) signIn(pc.g, 'POLICÍA', s * .93, .75, .2, 2.4, .42, '#1d2127', '#ffffff', s * Math.PI / 2);
-    addCol(XC - 1.7, ZF + 3.8, XC + 2.7, ZF + 5.6); }
   plazaRects.push([XC - W / 2, ZF - 14, -40.75, ZF]);
   mapLabels.push([XC, ZF - 5, 'Comisaría']);
 }
@@ -331,7 +326,7 @@ export function buildCentroOesteBrunet(ctx) {
     { const [x0, z0] = toLocalWorld(cx, 1.6, 0), [x1, z1] = toLocalWorld(cx, 5, -4); flat.rect(Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1), .06, '#b55a3a'); }
     bx(g, 2.6, 0, -3.97, .85, 2.1, .05, '#4a4038'); bx(g, 4.1, 1.0, -3.97, 1.2, .8, .05, '#3b4a55');
     for (const x of [3.6, 2.3]) { cylIn(g, x, .25, -2.2, .25, .5, '#b5603a'); cylIn(g, x, .65, -2.2, .3, .35, '#4c7a30'); }
-    vereda(-60.9, -50.9, '#c9b7a0'); pastoN(-60.9, -50.9); addTree(cx + 2.2, -139.9, 1.1, false, ['#c9a67a', '#b58f5a', '#9c7a45']);
+    vereda(-60.9, -50.9, '#c9b7a0'); pastoN(-60.9, -50.9); addTree(cx + 2.2, -139.9, 1.1, false, ['#3f6b2a', '#4b7a30', '#557f35']);
   }
   // B) paredón blanco con portón de garaje grande
   { const { g, w, cx } = casa(-50.9, -46.4);   // w = 4.5
@@ -368,7 +363,7 @@ export function buildCentroOesteBrunet(ctx) {
     bx(g, 2.78, 0, .02, 1.5, 2.15, .04, '#2f4a2f'); rejaV(g, 2.78, 0, .06, 1.5, 2.15, '#4f7a3f', .14); for (const y of [.7, 1.4]) bx(g, 2.78, y, .06, 1.5, .04, .04, '#4f7a3f');   // portón de reja verde
     colLocal(g, 1.8, -.2, 3.75, .2, null);
     vereda(-39.9, -32.4, '#b88a76'); flat.rect(-36, -139.2, -34.6, ZF, .207, '#e2dccd'); pastoN(-39.9, -32.4, '#9a9264');
-    addTree(cx + 1.8, -139.9, 1.0, false, ['#c9a67a', '#b58f5a']); addTree(cx - 2.8, -139.9, 1.0, false, ['#c9a67a', '#b58f5a']);
+    addTree(cx + 1.8, -139.9, 1.0, false, ['#3f6b2a', '#4b7a30']); addTree(cx - 2.8, -139.9, 1.0, false, ['#3f6b2a', '#4b7a30']);
     poles.add(cx - 2.2, 0, -139.6, .13, 6.5, .13, 0, '#d9622b'); addCol(cx - 2.35, -139.75, cx - 2.05, -139.45);
   }
   // E) casa crema con faja roja arriba y zócalo rojo, ventanas, puerta blanca con abanico, banco de madera y macetas
@@ -382,7 +377,7 @@ export function buildCentroOesteBrunet(ctx) {
     bx(g, -.8, 1.3, .06, .2, .3, .1, '#b03a2a');                                              // casita de pájaros roja
     bx(g, -2.5, .45, .35, 1.4, .08, .4, '#8a6a45'); for (const x of [-3.1, -1.9]) bx(g, x, 0, .35, .08, .45, .35, '#5a4a3a');   // banco de madera
     for (const x of [1.0, 1.5]) { cylIn(g, x, .15, .3, .15, .3, '#b5603a'); cylIn(g, x, .45, .3, .2, .3, '#4c7a30'); }
-    vereda(-32.4, -26.4, '#c9b7a0'); pastoN(-32.4, -26.4, '#8a7a5a'); addTree(cx + .7, -139.9, 1.0, false, ['#c9a67a', '#b58f5a']);
+    vereda(-32.4, -26.4, '#c9b7a0'); pastoN(-32.4, -26.4, '#8a7a5a'); addTree(cx + .7, -139.9, 1.0, false, ['#3f6b2a', '#4b7a30']);
   }
   // F) imprenta: letras rojas verticales "IMPRENTA" y portón de chapa con barrotes oxidado, enredadera arriba; portón marrón de chapa al lado
   { const { g, w, cx } = casa(-26.4, -21.4);   // w = 5 · local -2.5..2.5 (+x = oeste)
@@ -455,7 +450,7 @@ export function buildCentroOesteBrunet(ctx) {
     for (const s of [-1, 1]) bx(g, x + s * (w / 2 + .05), y0, .07, .1, h - w / 2, .08, marco); const r = new THREE.Mesh(new THREE.TorusGeometry(w / 2 + .05, .05, 6, 16, Math.PI), lam({ color: marco })); r.position.set(x, y0 + h - w / 2, .08); g.add(r); bx(g, x, y0 + (h - w / 2) * .55, .09, w, .04, .03, marco); };
   const pasto = (zN, zS, col = '#8a8a5a') => flat.rect(-10.6, zN, -9, zS, .205, col);
   const vereda = (zN, zS, col) => flat.rect(-13.5, zN, -10.6, zS, .206, col);
-  const arbol = (z, s = 1, cols = ['#c9a67a', '#b58f5a', '#9c7a45']) => addTree(-9.8, z, s, false, cols);
+  const arbol = (z, s = 1, cols = ['#3f6b2a', '#4b7a30', '#557f35']) => addTree(-9.8, z, s, false, cols);
   const LAD = '#9a5a42', ZOC = '#9a948a';
 
   // H1) sigue el ladrillo viejo de la esquina: persiana de enrollar y portón de madera enrollable
@@ -596,7 +591,7 @@ export function buildCentroOesteBrunet(ctx) {
     // vereda: pasto con cordón amarillo en la esquina, arbustos pelados y árbol
     flat.rect(-13.5, -63.5, -10.6, ZB, .206, '#c4bfb4'); pasto(-63.5, -55.5, '#6f8f45'); arbol(-62, 1.15);
     flat.rect(XF, ZB, XL - OCH, ZB + 1.9, .206, '#b8a99a'); flat.rect(XF, ZB + 1.9, -13.5, ZB + 3.5, .205, '#6f8f45');
-    addTree(-24.3, -53.4, .75, false, ['#9c7a45', '#8a6a3a']); addTree(-22.5, -53.3, .5, false, ['#9c7a45', '#8a6a3a']); addTree(-16.5, -53.2, .45, false, ['#9c7a45', '#8a6a3a']);
+    addTree(-24.3, -53.4, .75, false, ['#3f6b2a', '#4b7a30']); addTree(-22.5, -53.3, .5, false, ['#3f6b2a', '#4b7a30']); addTree(-16.5, -53.2, .45, false, ['#3f6b2a', '#4b7a30']);
     { const cg = group(-23.6, -54.2); bx(cg, 0, .1, 0, .65, .5, .35, '#3a3a3a'); bx(cg, 0, .15, 0, .55, .4, .28, '#9cb0c8'); for (const s of [-1, 1]) bx(cg, s * .28, 0, 0, .04, .6, .04, '#3a3a3a'); }   // canasto de basura
     mapLabels.push([-20, -59.5, 'Farm. Ferretti']);
   }
@@ -1143,7 +1138,7 @@ export function buildCentroOesteBrunet(ctx) {
   const sub = (g, z) => { const f = group(0, 0); g.add(f); f.position.set(0, 0, z); return f; };   // subgrupo con el frente corrido hacia atrás
   const veredaS = (x0, x1, col = '#c4b6a6', gr = '#6f8f45') => { flat.rect(x1, ZS - 1.9, x0, ZS, .206, col); flat.rect(x1, ZS - 3.5, x0, ZS - 1.9, .205, gr); };   // x0 > x1 (este → oeste)
   const entrada = (x0, x1, col = '#c4b6a6') => flat.rect(x1, ZS - 3.5, x0, ZS - 1.9, .2058, col);   // frente a un portón: vereda en vez de pasto
-  const PELADO = ['#9c7a45', '#8a6a3a'];
+  const PELADO = ['#3f6b2a', '#4b7a30', '#557f35'];
 
   // S1) casa rosada (x -31..-44) — el volumen ya está (es la pared lisa del playón); acá va su frente sobre Brunet
   { const g = group(-37.5, ZS, Math.PI);   // local -6.5..6.5
@@ -1315,7 +1310,7 @@ export function buildCentroOesteBrunet(ctx) {
     for (const s of [-1, 1]) bx(g, x + s * (w / 2 + .05), y0, z + .07, .1, h - w / 2, .08, marco); const r = new THREE.Mesh(new THREE.TorusGeometry(w / 2 + .05, .05, 6, 16, Math.PI), lam({ color: marco })); r.position.set(x, y0 + h - w / 2, z + .08); g.add(r); };
   const veredaC = (z0, z1, col = '#c4b6a6', gr = '#6f8f45') => { flat.rect(XL - 1.9, z0, XL, z1, .206, col); flat.rect(-92.88, z0, XL - 1.9, z1, .205, gr); };
   const entradaC = (z0, z1, col = '#c4b6a6') => flat.rect(-92.88, z0, XL - 1.9, z1, .2058, col);
-  const PELADO = ['#9c7a45', '#8a6a3a'], VERDE = ['#4b7a30', '#5e8a3a', '#557f35'];
+  const PELADO = ['#3f6b2a', '#4b7a30', '#557f35'], VERDE = ['#4b7a30', '#5e8a3a', '#557f35'];
 
   // C1) ladrillo viejo con arcos (z -77..-66): ventana con persiana, puerta blanca, ventana de arco con reja, puerta oscura, puerta roja con nicho de arco
   { const { g, w, zc } = casa(-77, -66), LAD = '#a8604a';   // local -5.5..5.5
@@ -1654,10 +1649,9 @@ export function buildCentroOesteBrunet(ctx) {
     for (const [xa, xb] of [[-41.4, -38.5], [-34.0, -24.5], [-21.5, -14.5]]) bx(g, (xa + xb) / 2, 0, 59.2, xb - xa, .48, .20, WH);
     bx(g, -41.4, 0, 59.7, .20, .48, 1.2, WH);
     bx(g, -14.5, 0, 64.6, .20, .48, 11.0, WH);
-    // garaje madera rojiza al oeste sobre La Rioja (x = -37.8 .. -34.2) + camioneta roja Hilux estacionada en la entrada!
+    // garaje madera rojiza al oeste sobre La Rioja (x = -37.8 .. -34.2)
     bx(g, -36.0, .21, 60.58, 3.55, 2.30, .08, MAD);
     for (let gx = -37.5; gx <= -34.5; gx += .36) bx(g, gx, .21, 60.53, .03, 2.30, .03, MADD);
-    { const pk = makeCar(0xc42828); pk.g.position.set(-36.2, .12, 56.6); pk.g.rotation.y = Math.PI / 2; }
     // torre alta blanca atrás con ventanal de esquina y chimeneas metálicas (fotos 9, 10 y 11!)
     bx(g, -30.5, 3.46, 66.8, 3.6, 2.25, 3.6, WH);
     bx(g, -28.68, 4.10, 65.8, .06, 1.15, 1.45, '#343e44');
@@ -1741,14 +1735,6 @@ export function buildCentroOesteBrunet(ctx) {
       bx(g, -14.02, 2.88, dz, .38, .48, 1.15, '#9c7d6b');
       addTexPlane(g, 1.15, .48, -13.81, 3.12, dz, Math.PI / 2, texCeramicoVert, 1.6, .6, 0, 0);
     }
-    // Moto azul 110 estacionada junto al cordón (y = .21 base, foto 8!)
-    { const mg = group(-10.1, 79.8, -.28);
-      const yb = .21;
-      for (const wz of [-.48, .48]) { const wh = new THREE.Mesh(new THREE.TorusGeometry(.26, .055, 6, 12), lam({ color: 0x202224 })); wh.rotation.y = Math.PI / 2; wh.position.set(0, yb + .26, wz); mg.add(wh); }
-      bx(mg, 0, yb + .34, 0, .28, .28, 1.05, '#2656b8');
-      bx(mg, 0, yb + .62, -.12, .26, .12, .52, '#242628');
-      bx(mg, 0, yb + .58, .38, .22, .38, .20, '#2656b8');
-      poleIn(mg, [-.26, yb + .92, .36], [.26, yb + .92, .36], .022, '#26282a'); }
     bx(g, -14.70, 0, 91.50, 1.8, 2.88, .22, '#dcd0c4');         // cierre limpio entre ala sur y casa vintage
     addCol(-15.5, 76.5, -26.5, 91.5);
     mapRects.push([-26.5, 76.5, -14.0, 91.5, TEJG]);
@@ -2180,14 +2166,6 @@ export function buildCentroOesteBrunet(ctx) {
       const tx2 = new THREE.CanvasTexture(cv); tx2.colorSpace = THREE.SRGBColorSpace;
       const sm = new THREE.Mesh(new THREE.PlaneGeometry(.92, .46), lam({ map: tx2 }));
       sm.position.set(-27.22, 2.34, 139.535); g.add(sm); }
-    // moto oscura 110cc estacionada en la vereda frente a la casa (bf1 & bf2)
-    { const mg = group(-29.3, 140.5, 1.45);
-      const yb = .21;
-      for (const wz of [-.46, .46]) { const wh = new THREE.Mesh(new THREE.TorusGeometry(.25, .055, 6, 12), lam({ color: 0x202224 })); wh.rotation.y = Math.PI / 2; wh.position.set(0, yb + .25, wz); mg.add(wh); }
-      bx(mg, 0, yb + .34, 0, .26, .28, 1.02, '#222830');
-      bx(mg, 0, yb + .62, -.12, .25, .12, .50, '#181a1d');
-      bx(mg, 0, yb + .58, .36, .22, .36, .18, '#283448');
-      poleIn(mg, [-.24, yb + .90, .34], [.24, yb + .90, .34], .02, '#222426'); }
     addCol(-32.4, 128.0, -25.8, 139.6);
     mapRects.push([-32.4, 128.0, -25.8, 139.5, BG]);
   }
@@ -2476,9 +2454,7 @@ export function buildCentroOesteBrunet(ctx) {
   bx(g, -33.8, 3.35, 94.8, 9.4, .18, 7.4, '#c8c0b4');
   addCol(-38.4, 91.2, -29.2, 98.4);
   mapRects.push([-38.4, 91.2, -29.2, 98.4, '#e2dad0']);
-  // auto hatchback gris claro estacionado paralelo afuera del tapial premoldeado (libre de paredes y árboles!) + tacho rojo detrás (fix_curva2!)
-  { const [scx, scz] = ptBF(58.4, 11.25);
-    const sc = makeCar(0xc4c8cc); sc.g.position.set(scx, .12, scz); sc.g.rotation.y = ryBF + Math.PI / 2; }
+  // tacho rojo afuera del tapial premoldeado (fix_curva2!)
   { const [rcx, rcz] = ptBF(55.4, 12.15);
     cylIn(g, rcx, .35, rcz, .26, .68, '#b8342a'); }
 
@@ -2583,7 +2559,7 @@ export function buildCentroOesteBrunet(ctx) {
   // =========================================================================
   const addPlatano = (x, z, s, k) => {
     const th = 3.9 * s, cr = 2.4 * s * (.9 + hsh(k) * .2);
-    const autumnCols = ['#b87c36', '#c9903e', '#9e6230', '#7c7e38'];
+    const autumnCols = ['#3f6b2a', '#4b7a30', '#557f35', '#5e8a3a'];
     trunks.add(x, 0, z, .34 * s, th, .34 * s, 0, '#b5afa4');   // tronco moteado claro típico del plátano (bf5..bf9!)
     crowns.add(x, th + cr * .70, z, cr, cr * .90, cr, hsh(k + 3) * 6, autumnCols[k % autumnCols.length]);
     crowns.add(x + (hsh(k + 7) - .5) * 1.3 * s, th + cr * 1.15, z + (hsh(k + 11) - .5) * 1.3 * s, cr * .72, cr * .68, cr * .72, hsh(k + 13) * 6, autumnCols[(k + 1) % autumnCols.length]);
@@ -2781,8 +2757,7 @@ export function buildCentroOesteBrunet(ctx) {
     // portón blanco con 3 paños verticales oscuros de vidrio (es11 & es12!)
     bx(g, -49.7, .05, 58.36, 2.66, 2.30, .08, '#f6f6f2');
     for (const gx of [-50.45, -49.70, -48.95]) bx(g, gx, .25, 58.31, .22, 1.85, .03, '#3c464e');
-    // auto hatchback gris claro estacionado de frente sobre las dos huellas hacia el garaje + balde blanco en vereda (es11 & es12!)
-    { const ag = makeCar(0xc8ccd0); ag.g.position.set(-49.7, .12, 56.4); ag.g.rotation.y = 0; }
+    // balde blanco en vereda (es11 & es12!)
     cylIn(g, -47.6, .18, 55.4, .16, .34, '#f0f0ec');
 
     // Ala oeste: galería remetida color amarillo manteca con reja negra y banquito de madera (x = -51.6 .. -55.2, es11!)
@@ -3107,36 +3082,6 @@ export function buildCentroOesteBrunet(ctx) {
       bx(g, -92.1, .86, 65.2, .08, .12, .75, '#d64c2a');       // franja naranja-roja reflectiva (es6 & es7)
       addCol(-92.3, 63.8, -91.9, 69.4); }
 
-    // ---- 4F) Vehículos icónicos en el playón (es4, es5, es6, es7!): Ford F-100 roja vieja, Hilux blanca y auto gris ----
-    // Camioneta vieja roja (Ford F-100) mirando hacia Córdoba/Bv. FC
-    { const fg = group(-88.0, 70.6, -.28);
-      const RED = '#9e3830', REDO = '#7e2a24';
-      bx(fg, 0, .42, 0, 1.88, .54, 4.65, RED);                 // caja y trompa
-      bx(fg, 0, .96, -.45, 1.76, .74, 1.65, RED);              // cabina
-      bx(fg, 0, 1.04, -.45, 1.80, .54, 1.40, '#2e3840');       // vidrios cabina
-      bx(fg, 0, .68, 1.25, 1.64, .32, 1.85, REDO);             // caja trasera abierta con carga
-      bx(fg, -.25, .96, 1.05, .65, .36, .65, '#d8c242');       // bolsas/carga en la caja (es6)
-      for (const wx of [-.92, .92]) for (const wz of [-1.45, 1.35]) {
-        const wh = new THREE.Mesh(new THREE.CylinderGeometry(.38, .38, .24, 12).rotateZ(Math.PI / 2), lam({ color: 0x202224 }));
-        wh.position.set(wx, .38, wz); fg.add(wh);
-      }
-      addCol(-90.2, 68.5, -85.8, 72.7); }
-    // Hilux blanca moderna con barra antivuelco plateada bajo el borde sur del tinglado (libre de columnas!) (es4, es5, es6!)
-    { const hg = group(-80.2, 74.4, -1.35);
-      bx(hg, 0, .44, 0, 1.92, .60, 4.85, '#f4f4f2');
-      bx(hg, 0, 1.04, -.28, 1.78, .72, 2.05, '#f4f4f2');
-      bx(hg, 0, 1.12, -.28, 1.82, .52, 1.82, '#2a333c');
-      bx(hg, 0, .74, 1.48, 1.70, .34, 1.55, '#242628');        // caja negra
-      for (const rx of [-.80, .80]) poleIn(hg, [rx, 1.04, .78], [rx, 1.66, .78], .038, '#d4d8dc');
-      poleIn(hg, [-.80, 1.66, .78], [.80, 1.66, .78], .038, '#d4d8dc');
-      for (const wx of [-.94, .94]) for (const wz of [-1.52, 1.45]) {
-        const wh = new THREE.Mesh(new THREE.CylinderGeometry(.40, .40, .25, 12).rotateZ(Math.PI / 2), lam({ color: 0x1e2022 }));
-        wh.position.set(wx, .40, wz); hg.add(wh);
-      }
-      addCol(-82.4, 72.8, -78.0, 76.0); }
-    // Auto compacto gris estacionado junto al kiosco (centrado entre columnas -82.6 y -78.3, cero choque!) (es5 & es6!)
-    { const sc2 = makeCar(0xbac0c6); sc2.g.position.set(-80.5, .12, 68.4); sc2.g.rotation.y = .12; }
-
     mapLabels.push([-83.0, 66.0, 'Vieja Estación / Gomería']);
   }
 
@@ -3150,7 +3095,7 @@ export function buildCentroOesteBrunet(ctx) {
     addCol(x - .22 * s, z - .22 * s, x + .22 * s, z + .22 * s);
   };
   const gCols = ['#4d7832', '#5d883a', '#6d843c'];
-  const aCols = ['#9c763e', '#7c7e38', '#b5843c'];
+  const aCols = ['#3f6b2a', '#4b7a30', '#557f35'];
   // Árboles sobre La Rioja sur (libre del auto gris en x = -49.7!) (es10, es11, es12)
   addTreeNW(-47.4, 55.6, .88, aCols, 1);
   addTreeNW(-54.8, 55.6, .82, gCols, 2);
@@ -3610,8 +3555,6 @@ export function buildCentroOesteBrunet(ctx) {
       const a = k * Math.PI * 2 / 5 - Math.PI / 2;
       bx(cg, -2.35 + Math.cos(a) * .28, 1.75 + Math.sin(a) * .28, -6.60, .46, .05, .02, '#4a7048', 0, a + .62);
     }
-    // Sedán gris-azulado estacionado adentro de la cochera (libre de la vereda!)
-    { const sc = makeCar(0x4b5563); sc.g.position.set(XC + 4.3, .10, -17.85); sc.g.rotation.y = -Math.PI / 2; }
     // Chimenea / conducto de mampostería sobre el techo izquierdo junto al lindero norte (sv_14_zoom)
     bx(cg, -3.55, 2.96, -3.2, .52, 1.15, .52, '#cfc9bc');
     cylIn(cg, -3.55, 4.22, -3.2, .14, .28, '#a6a8ac');

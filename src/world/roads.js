@@ -399,10 +399,10 @@ function drawSeg(s){
       carBlock(-mw/2, mw/2, a0, a1);
       for (let u = a0 + 3; u < a1 - 2; u += paved ? 3.2 : 14){
         const [x, z] = P(u, R(-.4, .4)), r = rnd();
-        if (!paved) addTree(x, z, R(1.1, 1.5), false, rnd() < .5 ? ['#a0642c','#b5793a','#8a5a2b'] : null, '#b9ad94');
+        if (!paved) addTree(x, z, R(1.1, 1.5), false, null, '#b9ad94');
         else if (r < .6) addBush(x, z, R(.5, .8), .115);
         else if (r < .72) addPalm(x, z, R(.4, .55), .115);
-        else if (r < .82) addTree(x, z, R(.7, .9), false, ['#a0642c','#b5793a','#8a5a2b'], '#b9ad94');
+        else if (r < .82) addTree(x, z, R(.7, .9), false, null, '#b9ad94');
       }
     };
     const blvdGaps = (horiz && s.v === 117) ? [[-64.5, -55.0], [55.0, 64.5]].filter(([g0, g1]) => g1 > t0 && g0 < t1) : [];
@@ -576,7 +576,7 @@ for (const [a0, b0, a1, b1] of [[-1500,429,0,429],[0,BMAX,0,1500]]){   // (la sa
   drawAsphalt(ACC_RAMP_S, true);
   drawAsphalt(ACC_RAMP_N, true);
   // túnel de árboles siguiendo las curvas reales del acceso
-  const TREE = ['#7d6a52', '#8a765c', '#6f6048', '#7a8a4a', '#6b7a45'];
+  const TREE = ['#3f6b2a', '#4b7a30', '#557f35', '#4f7a33', '#5e8a3a'];
   let totalLen = 0; for (let i = 1; i < ACC_PTS.length; i++) totalLen += Math.hypot(ACC_PTS[i][0] - ACC_PTS[i-1][0], ACC_PTS[i][1] - ACC_PTS[i-1][1]);
   let acc = 0, passed = 0, lastTree = [49.0, -2642, 0];
   for (let i = 1; i < ACC_PTS.length; i++){

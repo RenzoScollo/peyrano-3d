@@ -511,7 +511,7 @@ export function buildCordobaLavalleSfMong(ctx) {
     colLocal(c, -4.25, -11.5, 4.25, 0, '#b6a796');
   }
   poles.add(-167.2, 0, -352.0, 0.12, 7.2, 0.12, 0, '#96938c');
-  addBareTree(-160.2, -350.0, 1.1, false, ['#6f5d47']);
+  addBareTree(-160.2, -350.0, 1.1, false, ['#3f6b2a', '#4b7a30']);
 
   // L3 — Casa blanca de techo plano + garaje de ladrillo (x ∈ [-158.0, -145.6])
   {
@@ -537,7 +537,7 @@ export function buildCordobaLavalleSfMong(ctx) {
     bx(c, 5.4, 0, -0.4, 1.6, 2.0, 0.12, '#dfe2e5');
     colLocal(c, -6.0, -10.4, 4.6, 0, '#e5e3dd');
   }
-  addBareTree(-153.2, -350.0, 1.15, false, ['#6d5b44']);
+  addBareTree(-153.2, -350.0, 1.15, false, ['#3f6b2a', '#4b7a30']);
   addUtilityPole(-146.4, -351.0, 7.6, '#695645', 0.1, 0);
 
   // L4 — Casa de piedra laja y cerámicos damero (x ∈ [-145.6, -135.6])
@@ -563,8 +563,8 @@ export function buildCordobaLavalleSfMong(ctx) {
     cylIn(c, 1.5, 4.1, -6.0, 0.45, 0.9, '#9da2a6');
     colLocal(c, -5.0, -10.4, 5.0, 0, '#b8a995');
   }
-  addBareTree(-143.2, -350.0, 1.15, false, ['#6a5842']);
-  addBareTree(-136.6, -350.0, 1.15, false, ['#6a5842']);
+  addBareTree(-143.2, -350.0, 1.15, false, ['#3f6b2a', '#4b7a30']);
+  addBareTree(-136.6, -350.0, 1.15, false, ['#3f6b2a', '#4b7a30']);
   addBush(-139.2, -353.3, 0.55, 0.05);
 
   // L5 — Portón negro doble + Casa beige con piedra gris y adoquines (x ∈ [-135.6, -121.8])
@@ -599,8 +599,8 @@ export function buildCordobaLavalleSfMong(ctx) {
     colLocal(c, -4.5, -11.3, 4.5, 0.85, '#cbbca7');
   }
   addUtilityPole(-127.6, -352.0, 7.6, '#6e5a47', 0.1, 0);
-  addBareTree(-129.6, -350.0, 1.05, false, ['#6f5e48']);
-  addBareTree(-121.6, -350.0, 1.2, false, ['#6d5c46']);
+  addBareTree(-129.6, -350.0, 1.05, false, ['#3f6b2a', '#4b7a30']);
+  addBareTree(-121.6, -350.0, 1.2, false, ['#3f6b2a', '#4b7a30']);
   addTrashBin(-120.5, -350.0, true);   // cesto metálico con tapa abierta
 
   // =========================================================================
@@ -651,17 +651,6 @@ export function buildCordobaLavalleSfMong(ctx) {
     bx(c, 5.65, 0, -8.3, 0.32, 2.65, 1.1, CONC);
     for (const cz of [-1.2, -4.0]) cylIn(c, 1.6, 4.1, cz, 0.2, 1.1, '#a9acaf');
 
-    // Utilitario blanco estacionado frente a la cochera sobre Córdoba + pallet de ladrillos
-    {
-      const van = group(-106.8, -367.2, Math.PI / 2);
-      bx(van, 0, 0.36, 0, 1.75, 1.45, 3.7, '#eceee9');
-      bx(van, 0, 1.15, 1.3, 1.68, 0.52, 0.8, '#2b343e');
-      bx(van, 0, 0.36, 1.85, 1.72, 0.65, 0.7, '#e2e4df');
-      for (const [wx, wz] of [[-0.86, -1.15], [0.86, -1.15], [-0.86, 1.2], [0.86, 1.2]]) {
-        cylIn(van, wx, 0.34, wz, 0.32, 0.22, '#222427', Math.PI / 2);
-      }
-      addCol(-108.8, -368.3, -104.8, -366.1, 1.8);
-    }
     bx(g, -108.1, 0, -364.2, 0.85, 0.72, 0.85, '#b65b41'); // pallet de ladrillos
 
     colLocal(c, -7.2, -3.0, 3.2, 5.0, '#a3a5a1');
@@ -672,7 +661,7 @@ export function buildCordobaLavalleSfMong(ctx) {
   addUtilityPole(-108.2, -352.0, 7.6, '#766452', 0.1, Math.PI / 2);
   poles.add(-110.5, 0, -350.8, 0.12, 7.5, 0.12, 0, '#9a968e');
   poles.add(-104.0, 0, -361.0, 0.08, 6.2, 0.08, 0, '#d86c2c');
-  addBareTree(-106.5, -353.5, 1.2, false, ['#6f5e47']);
+  addBareTree(-106.5, -353.5, 1.2, false, ['#3f6b2a', '#4b7a30']);
   for (const [ax, az] of [[-113.2, -351.8], [-119.5, -352.2]]) {
     trunks.add(ax, 0, az, 0.08, 2.0, 0.08, 0, '#5a4938');
     crowns.add(ax, 2.1, az, 0.85, 0.7, 0.85, 0, '#6a963e');
@@ -1061,7 +1050,7 @@ export function buildCordobaLavalleSfMong(ctx) {
     colLocal(c, -3.8, -4.25, 3.8, 4.25, '#cf5634');
   }
   addBush(-157.2, -428.5, 0.9, 0);
-  addBareTree(-158.0, -429.6, 1.05, false, ['#a87d36', '#966d2c']);
+  addBareTree(-158.0, -429.6, 1.05, false, ['#3f6b2a', '#4b7a30']);
   addUtilityPole(-155.2, -430.2, 7.6, '#6e5a47', 0.1, 0);
   poles.add(-156.8, 0, -431.4, 0.08, 6.2, 0.08, 0.04, '#d8652b');
   trims.add(-156.8, 6.1, -432.2, 0.08, 0.08, 1.6, 0, '#d8652b');
@@ -1214,23 +1203,11 @@ export function buildCordobaLavalleSfMong(ctx) {
     bx(c, -4.6, 0, -1.8, 1.4, 2.6, 4.2, '#e8e5de'); // alero lateral cochera
     colLocal(c, -4.0, -12.0, 3.9, 0, '#eceae3');
   }
-  // SUV gris/beige Ford EcoSport con rueda de auxilio atrás estacionada mirando al este (+X)
-  {
-    const suv = group(-184.2, -387.5, Math.PI / 2);
-    bx(suv, 0, 0.34, 0, 1.78, 0.82, 4.05, '#b8b4a8');
-    bx(suv, 0, 1.12, -0.25, 1.62, 0.62, 2.35, '#b8b4a8');
-    bx(suv, 0, 1.15, -0.25, 1.64, 0.50, 2.15, '#2b3540'); // vidrios
-    cylIn(suv, 0, 0.82, -2.10, 0.34, 0.22, '#222427', 0); // rueda de auxilio trasera!
-    for (const [wx, wz] of [[-0.86, -1.25], [0.86, -1.25], [-0.86, 1.25], [0.86, 1.25]]) {
-      cylIn(suv, wx, 0.34, wz, 0.34, 0.22, '#222427', Math.PI / 2);
-    }
-    addCol(-186.4, -388.5, -182.0, -386.5, 1.75);
-  }
   // Cerco negro jardín S4 + cesto malla negro + 2 árboles pelados
   for (let px = -186.6; px <= -182.0; px += 0.22) bx(g, px, 0, -388.8, 0.025, 1.35, 0.025, '#1d2023');
   addTrashBin(-187.8, -385.5, false);
-  addBareTree(-188.6, -386.0, 1.2, false, ['#6f5d47']);
-  addBareTree(-188.6, -381.0, 1.2, false, ['#6f5d47']);
+  addBareTree(-188.6, -386.0, 1.2, false, ['#3f6b2a', '#4b7a30']);
+  addBareTree(-188.6, -381.0, 1.2, false, ['#3f6b2a', '#4b7a30']);
 
   // S5 — Tapial premoldeado gris + Portón blanco de chapa (x = -186.6, z = -378.5..-367.6)
   {
