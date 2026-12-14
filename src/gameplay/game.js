@@ -365,7 +365,8 @@ let creador = null;   // creador de carreras, en el mostrador de la Comuna (crea
 let races = null, raceLock = false, inv = null;   // carreras online (races.js) e inventario/lanzacohetes (inventory.js)
 let juegos = null, social = null, caceria = null;   // caceria: "El Pombero sos vos" (caceria.js)   // minijuegos (juegos.js) y plaza: gestos, mate, truco y cartel (social.js)
 let footMult = 1, footLock = false, dmgMult = 1, sitting = false, pushMult = 1;
-let footCfg = null, hideMe = false, camMax = null, specFn = null, camOver = null;   // camMax: tope de la cámara (Cacería) · specFn: () => {x,y,z} para mirar a otro (espectador)   // la Cacería: velocidades propias a pie (el Pombero) y esconder tu personaje (Pombero, escondido)   // los minijuegos cambian la velocidad a pie, congelan al que cuenta y hacen los choques más dañinos
+let footCfg = null, hideMe = false, camMax = null, specFn = null, camOver = null;
+const hidLayers = new Map();   // objetos escondidos por la repetición de las carreras → su máscara de capas original   // camMax: tope de la cámara (Cacería) · specFn: () => {x,y,z} para mirar a otro (espectador)   // la Cacería: velocidades propias a pie (el Pombero) y esconder tu personaje (Pombero, escondido)   // los minijuegos cambian la velocidad a pie, congelan al que cuenta y hacen los choques más dañinos
 let pen = null;   // penales en las canchas (penales.js)
 let share = null;   // autos de todos: pedirlos, asientos y limpieza (autos_compartidos.js)
 let protT = 0;      // segundos sin recibir daño de otros (al entrar a la sala y al levantarte)
@@ -3828,6 +3829,13 @@ races = createRaces({
     removeFloor: b => { for (const l of walkHash.values()){ const i = l.indexOf(b); if (i >= 0) l.splice(i, 1); } dropStatic(b); },
     // cámara fija de la repetición: fn() => { p, l } (null = volver a la normal)
     setCam: fn => { camOver = fn || null; },
+    // durante la repetición no se ve a nadie de verdad (ni vos, ni los demás, ni los autos): pasan a la capa 3, que la cámara no dibuja
+    hideActors: on => {
+      if (on){
+        const put = o => o.traverse(q => { if (!hidLayers.has(q)){ hidLayers.set(q, q.layers.mask); } q.layers.mask = 1 << 3; });
+        put(P.g); for (const c of cars) put(c.model.g); mp.visuals?.(put);
+      } else { for (const [q, m] of hidLayers) q.layers.mask = m; hidLayers.clear(); }
+    },
     // carreras de motos: te caíste y volás de vuelta a la moto, parada en el último aro
     remount: (c, x, z, h) => {
       if (rag.active) endRagdoll();

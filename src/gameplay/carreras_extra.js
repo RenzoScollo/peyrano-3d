@@ -84,12 +84,23 @@ export function createExtras({ THREE, scene, CAR_DEFS, api, calles, labelSprite 
   #raceLights i{display:block;width:46px;height:46px;border-radius:50%;background:#3a2626;box-shadow:inset 0 -4px 8px rgba(0,0,0,.5)}
   #raceLights i.r{background:radial-gradient(circle at 40% 35%,#ff8a80,#e01b1b 60%,#8a0c0c);box-shadow:0 0 22px #ff2a2a}
   #raceLights i.g{background:radial-gradient(circle at 40% 35%,#b9ffb0,#18c23a 60%,#0a6a1e);box-shadow:0 0 26px #2dff5a}
-  #raceRep{position:fixed;left:0;right:0;top:0;bottom:0;display:none;z-index:33;pointer-events:none;box-shadow:inset 0 0 0 9999px rgba(0,0,0,0);border:solid #000;border-width:9vh 0}
-  #raceRep b{position:absolute;left:24px;top:calc(-9vh + 14px);color:#fff;font:800 22px system-ui,sans-serif;letter-spacing:2px}
-  #raceRep b:before{content:'';display:inline-block;width:14px;height:14px;border-radius:50%;background:#e01b1b;margin-right:10px;animation:rrBlink 1s infinite}
-  #raceRep i{position:absolute;left:24px;bottom:calc(-9vh + 16px);color:rgba(255,255,255,.7);font:600 14px system-ui,sans-serif;font-style:normal}
-  #raceRep span{position:absolute;right:24px;bottom:calc(-9vh + 16px);color:#fff;font:700 17px system-ui,sans-serif}
-  @keyframes rrBlink{50%{opacity:.2}}
+  #raceRep{position:fixed;inset:0;display:none;z-index:33;pointer-events:none;font-family:system-ui,Segoe UI,sans-serif;color:#fff}
+  #raceRep:before,#raceRep:after{content:'';position:absolute;left:0;right:0;height:7vh;background:#000;animation:rpBar .5s ease-out}
+  #raceRep:before{top:0}#raceRep:after{bottom:0}
+  @keyframes rpBar{from{height:0}}
+  #raceRep .rp-tag{position:absolute;left:22px;top:calc(7vh + 16px);display:flex;align-items:center;gap:9px;padding:7px 14px 7px 12px;border-radius:999px;background:rgba(10,14,20,.45);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.16);font-weight:800;font-size:13px;letter-spacing:2.4px}
+  #raceRep .rp-tag:before{content:'';width:10px;height:10px;border-radius:50%;background:#ff3b30;box-shadow:0 0 10px #ff3b30;animation:rpBlink 1s infinite}
+  #raceRep .rp-tag small{font-weight:600;letter-spacing:1px;opacity:.65;font-size:11px}
+  @keyframes rpBlink{50%{opacity:.25}}
+  #raceRep .rp-card{position:absolute;left:50%;bottom:calc(7vh + 18px);transform:translateX(-50%);display:flex;align-items:center;gap:14px;padding:10px 16px;border-radius:16px;background:rgba(10,14,20,.42);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.15);box-shadow:0 10px 30px rgba(0,0,0,.3)}
+  #raceRep .rp-who{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;white-space:nowrap}
+  #raceRep .rp-who i{width:11px;height:11px;border-radius:50%;box-shadow:0 0 0 2px rgba(255,255,255,.3)}
+  #raceRep .rp-who small{display:block;font-weight:600;font-size:11px;opacity:.65;font-variant-numeric:tabular-nums}
+  #raceRep .rp-dif{padding:5px 11px;border-radius:999px;background:linear-gradient(135deg,#ffb020,#ff6a1a);color:#1b1200;font-weight:900;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+  #raceRep .rp-bar{position:absolute;left:0;right:0;bottom:7vh;height:3px;background:rgba(255,255,255,.12)}#raceRep .rp-bar u{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffb020,#ff6a1a)}
+  #raceRep .rp-skip{position:absolute;right:22px;bottom:calc(7vh + 18px);pointer-events:auto;cursor:pointer;display:flex;align-items:center;gap:8px;padding:9px 16px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(10,14,20,.45);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#fff;font:700 14px system-ui,Segoe UI,sans-serif;transition:background .15s,transform .15s}
+  #raceRep .rp-skip:hover{background:rgba(255,255,255,.22);transform:translateY(-1px)}
+  body.replaying #hud,body.replaying #raceLobby,body.replaying #raceHud{display:none !important}
   body.nohud #raceLights{display:none !important}`;
   document.head.appendChild(css);
   const lightsEl = document.createElement('div'); lightsEl.id = 'raceLights'; lightsEl.innerHTML = '<i></i><i></i><i></i><i></i>'; document.body.appendChild(lightsEl);
@@ -220,8 +231,13 @@ export function createExtras({ THREE, scene, CAR_DEFS, api, calles, labelSprite 
   // ---------- repetición ----------
   // graba a todos los de la carrera (mi auto y los de los demás) mientras se corre y un ratito después de llegar
   let rec = null, rep = null;
-  const repEl = document.createElement('div'); repEl.id = 'raceRep'; repEl.innerHTML = '<b>REPETICIÓN</b><span></span><i>Espacio o E: saltear</i>'; document.body.appendChild(repEl);
-  addEventListener('keydown', e => { if (rep && ['Space', 'KeyE', 'Enter', 'Escape'].includes(e.code)){ e.stopImmediatePropagation(); replay.end(); } }, true);
+  const repEl = document.createElement('div'); repEl.id = 'raceRep';
+  repEl.innerHTML = '<div class="rp-tag">REPETICIÓN <small>× 0,5</small></div><div class="rp-card"></div><div class="rp-bar"><u></u></div><button class="rp-skip" type="button">Saltear ⏭</button>';
+  document.body.appendChild(repEl);
+  const barEl = repEl.querySelector('.rp-bar u');
+  repEl.querySelector('.rp-skip').addEventListener('click', e => { e.stopPropagation(); replay.end(); });   // solo con el botón: escribir en el chat no la corta
+  const escH = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const fmtS = ms => { const s = ms / 1000, m = Math.floor(s / 60); return `${m}:${(s - m * 60).toFixed(2).padStart(5, '0')}`; };
   const replay = {
     // who: () => [{ id, key, g }] de los que se ven ahora
     start(who){ rec = { who, t: 0, next: 0, until: Infinity, tr: new Map() }; },
@@ -244,7 +260,8 @@ export function createExtras({ THREE, scene, CAR_DEFS, api, calles, labelSprite 
     tail(sec = 2.5){ if (rec) rec.until = rec.t + sec; },
     stop(){ rec = null; },
     // ids = los dos que llegaron casi juntos, t1/t2 = sus tiempos (s); fin = línea de llegada { p, d }; done() al terminar
-    play(ids, t1, t2, fin, dif, done){
+    // info = [{ name, color, ms }] de los dos (en el orden de llegada)
+    play(ids, t1, t2, fin, dif, done, info = []){
       if (!rec || rep) return false;
       const tracks = ids.map(id => rec.tr.get(id)).filter(t => t && t.s.length > 16);
       if (tracks.length < 2) return false;
@@ -255,9 +272,14 @@ export function createExtras({ THREE, scene, CAR_DEFS, api, calles, labelSprite 
       let cx = fx + dx * 15 - rx * 3.5, cz = fz + dz * 15 - rz * 3.5;
       for (const k of [15, 10, 6]){ cx = fx + dx * k - rx * 3.5; cz = fz + dz * k - rz * 3.5; if (!api.solid?.(cx, cz)) break; }
       const cam = { p: new THREE.Vector3(cx, ruralReliefY(cx, cz) + 4.2, cz), l: new THREE.Vector3(fx, ruralReliefY(fx, fz) + .8, fz) };
-      rep = { cars, t: t0, tEnd, cam, done };
-      repEl.querySelector('span').textContent = `Llegada por ${dif.toFixed(2).replace('.', ',')} s`;
+      rep = { cars, t: t0, t0, tEnd, cam, done };
+      const who = q => q ? `<div class="rp-who"><i style="background:${q.color || '#fff'}"></i><div>${escH(q.name)}<small>${q.ms != null ? fmtS(q.ms) : ''}</small></div></div>` : '';
+      repEl.querySelector('.rp-card').innerHTML = `${who(info[0])}<div class="rp-dif">${dif.toFixed(2).replace('.', ',')} s</div>${who(info[1])}`;
+      barEl.style.width = '0';
       repEl.style.display = 'block';
+      document.body.classList.add('replaying');
+      api.releaseMouse?.();   // para poder tocar "Saltear"
+      api.hideActors?.(true);
       for (const c of cars) c.i = poner(c.g, c.S, t0);
       api.setCam?.(() => rep ? { p: rep.cam.p, l: rep.cam.l } : null);
       return true;
@@ -270,12 +292,16 @@ export function createExtras({ THREE, scene, CAR_DEFS, api, calles, labelSprite 
       for (const c of rep.cars){ c.i = poner(c.g, c.S, rep.t, c.i); mid.add(c.g.position); }
       mid.multiplyScalar(1 / rep.cars.length); mid.y += .6;
       rep.cam.l.lerp(mid, Math.min(1, dt * 5));
+      api.hideActors?.(true);   // los que se suben o aparecen mientras tanto también se esconden
+      barEl.style.width = (Math.min(1, (rep.t - rep.t0) / (rep.tEnd - rep.t0)) * 100).toFixed(1) + '%';
       if (rep.t >= rep.tEnd) replay.end();
     },
     end(){
       if (!rep) return;
       const d = rep.done; for (const c of rep.cars) soltar(c); rep = null;
       repEl.style.display = 'none'; api.setCam?.(null);
+      document.body.classList.remove('replaying');
+      api.hideActors?.(false);
       d?.();
     },
   };

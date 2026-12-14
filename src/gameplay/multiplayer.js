@@ -1253,6 +1253,8 @@ export function createMultiplayer(env) {
     remoteVehicles, vehicleAt, dropParked,
     sysMsg: t => { if (connected) pushChat('', t); },
     getPeer: id => peers.get(id) || null,
+    // todo lo que se ve de los demás (personaje, vehículo, nombre, globito, estacionados): la repetición de las carreras los esconde
+    visuals: fn => { for (const p of peers.values()){ for (const o of [p.avatar?.g, p.veh?.g, p.tag?.sp, p.bubble?.sp, p.rpg]) if (o) fn(o); for (const o of p.parked?.values() || []) if (o.veh?.g) fn(o.veh.g); } },
     setPeerHidden: (id, on) => { const p = peers.get(id); if (p) p.hidden = !!on; },
     unhideAll: () => { for (const p of peers.values()) p.hidden = false; },
     sendEmote: k => emitEvt({ t: 'emo', k }),

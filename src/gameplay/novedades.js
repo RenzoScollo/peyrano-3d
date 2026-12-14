@@ -1,6 +1,7 @@
 // Registro de novedades: se ve en el panel Admin (º / F2) para saber si tenés la última versión.
 // Cada vez que se sube algo al juego, agregar una línea ARRIBA de todo (la versión es la cantidad de líneas).
 export const NOVEDADES = [
+  ['13/12', 'Repeticiones: se saltean solo con el botón Saltear (escribir en el chat ya no las corta), no se ve a nadie de verdad en medio (ni personas ni autos), y nuevo diseño con los dos corredores y la diferencia. Los resultados ahora salen a la izquierda, transparentes y con medallas'],
   ['13/12', 'Carreras: semáforo de largada (en pantalla y al costado de la línea), fantasma de tu récord cuando corrés solo (se activa o desactiva en la sala), podio con papelitos para los tres primeros y repetición en cámara lenta si dos llegan a menos de 0,6 s'],
   ['13/12', 'Carreras: carteles de giro en todas las curvas (más grandes, del otro lado de la esquina y nunca adentro de una casa) y un aviso con flecha antes de cada esquina. Al terminar o abandonar volvés a la largada sin el auto de la carrera, con tu tabla y el botón Volver a correr'],
   ['13/12', 'Carreras de motos: si te caés de la moto ya no te descalifica, al ratito volvés a la moto en el último punto de control'],

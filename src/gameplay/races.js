@@ -265,8 +265,17 @@ export function createRaces(env) {
   #raceBig{position:fixed;left:50%;top:34%;transform:translate(-50%,-50%);font-size:96px;font-weight:900;color:#fff;text-shadow:0 4px 18px rgba(0,0,0,.7),0 0 3px #000;z-index:31;pointer-events:none;display:none}
   #raceWarn{position:fixed;left:50%;top:150px;transform:translateX(-50%);background:rgba(190,30,30,.9);color:#fff;font-weight:700;padding:8px 18px;border-radius:9px;z-index:31;pointer-events:none;display:none;font-size:15px;text-align:center}
   #raceWarn i{display:block;height:6px;margin-top:6px;background:rgba(255,255,255,.25);border-radius:3px;overflow:hidden}#raceWarn i u{display:block;height:100%;width:0;background:#fff}
-  #raceRes{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:none;background:rgba(12,18,26,.9);color:#fff;border-radius:12px;padding:16px 22px;z-index:32;min-width:300px;pointer-events:none;border:1px solid rgba(255,255,255,.2)}
-  #raceRes h3{margin:0 0 8px;font-size:19px}#raceRes table{width:100%;font-variant-numeric:tabular-nums;font-size:15px}#raceRes td:last-child{text-align:right}
+  #raceRes{position:fixed;left:22px;top:50%;transform:translateY(-50%);display:none;z-index:32;pointer-events:none;width:290px;color:#fff;font-family:system-ui,Segoe UI,sans-serif;
+    background:linear-gradient(135deg,rgba(16,22,32,.62),rgba(16,22,32,.38));backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.14);border-left:4px solid var(--rc,#5ec8ff);
+    border-radius:14px;padding:14px 16px 12px;box-shadow:0 10px 34px rgba(0,0,0,.35);animation:rrIn .45s cubic-bezier(.2,.9,.3,1.2)}
+  @keyframes rrIn{from{opacity:0;transform:translate(-30px,-50%)}to{opacity:1;transform:translateY(-50%)}}
+  .rr-h{display:flex;align-items:center;gap:10px;margin-bottom:10px}.rr-h em{font-style:normal;font-size:26px}.rr-h b{display:block;font-size:16px;line-height:1.15}.rr-h small{display:block;font-size:10.5px;letter-spacing:1.8px;opacity:.6;font-weight:700}
+  .rr-list{list-style:none;margin:0;padding:0;font-variant-numeric:tabular-nums}
+  .rr-list li{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;font-size:14px;margin-bottom:3px;background:rgba(255,255,255,.05)}
+  .rr-list li.me{background:rgba(255,255,255,.16);box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}.rr-list li.run{opacity:.6}
+  .rr-list li em{font-style:normal;width:22px;text-align:center;font-weight:800;font-size:14px}.rr-list li i{width:9px;height:9px;border-radius:50%;flex:none;box-shadow:0 0 0 2px rgba(255,255,255,.25)}
+  .rr-list li span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rr-list li b{font-weight:700}.rr-list li small{font-size:11px;opacity:.6;margin-left:5px}
+  .rr-f{margin-top:8px;font-size:12px;opacity:.8}
   #raceDraft{position:fixed;left:50%;top:112px;transform:translateX(-50%);display:none;z-index:20;pointer-events:none;background:rgba(12,18,26,.78);color:#fff;border-radius:9px;padding:5px 14px;text-align:center;font-weight:800;letter-spacing:.6px;min-width:160px;font-size:13px}
   #raceDraft i{display:block;height:5px;margin-top:4px;background:rgba(255,255,255,.2);border-radius:3px;overflow:hidden}#raceDraft i u{display:block;height:100%;background:#5ec8ff}
   #raceDraft.on{background:rgba(255,128,20,.93);font-size:21px;animation:rdPulse .3s infinite alternate}#raceDraft.on i u{background:#fff}
@@ -565,7 +574,7 @@ export function createRaces(env) {
   function lastResHtml(r){
     if (!lastRes || lastRes.rid !== r.id) return '';
     const t = document.createElement('div'); lastRes.draw(t);
-    return `<div class="rl-box"><b class="t">TU ÚLTIMA CARRERA</b>${t.querySelector('table')?.outerHTML || ''}<div class="rl-hint">${t.lastElementChild?.textContent || ''}</div></div>`;
+    return `<div class="rl-box"><b class="t">TU ÚLTIMA CARRERA</b>${t.querySelector('.rr-list')?.outerHTML || ''}<div class="rl-hint">${t.querySelector('.rr-f')?.textContent || ''}</div></div>`;
   }
   function lobbyHtml(r){
     if (BEST[r.id]) noteTime(r.id, mp.playerName, BEST[r.id]);
@@ -704,14 +713,14 @@ export function createRaces(env) {
       const done = [...lateRace.racers.values()].filter(q => q.done).sort((a, b) => a.ms - b.ms);
       for (let i = 1; i < done.length; i++){
         const a = done[i - 1], b = done[i], dif = (b.ms - a.ms) / 1000;
-        if (dif <= REP_DIF){ pendRep = { ids: [a.id, b.id], t1: a.ms / 1000, t2: b.ms / 1000, dif, wait: 2.2 }; homeGo.hold = true; break; }
+        if (dif <= REP_DIF){ pendRep = { ids: [a.id, b.id], t1: a.ms / 1000, t2: b.ms / 1000, dif, wait: 2.2, info: [a, b].map(q => ({ name: q.name, color: q.color, ms: q.ms })) }; homeGo.hold = true; break; }
       }
       return;
     }
     if ((pendRep.wait -= dt) > 0) return;
     const p = pendRep; pendRep = null; repDone = true;
     const r = homeGo.r, fin = r.cps[r.cps.length - 1];
-    const ok = X.replay.play(p.ids, p.t1, p.t2, { p: fin.p, d: fin.d || [0, 1], R: fin.R }, p.dif, () => { if (homeGo){ homeGo.hold = false; homeGo.t = 0; } });
+    const ok = X.replay.play(p.ids, p.t1, p.t2, { p: fin.p, d: fin.d || [0, 1], R: fin.R }, p.dif, () => { if (homeGo){ homeGo.hold = false; homeGo.t = 0; } }, p.info);
     if (!ok && homeGo) homeGo.hold = false;
   }
   function goHome(){
@@ -1004,8 +1013,10 @@ export function createRaces(env) {
     const draw = (into = resEl) => {
       if (into === resEl) lobbyDirty = true;
       const rows = [...racers.values()].sort((a, b) => (a.done ? a.ms : 1e12) - (b.done ? b.ms : 1e12));
-      into.innerHTML = `<h3>🏁 ${esc(r.name)}</h3><table>${rows.map((q, i) => `<tr><td>${i + 1}. <span class="rl-dot" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${q.color}"></span> ${esc(q.name)}</td><td>${q.done ? fmt(q.ms) : q.out ? 'abandonó' : 'corriendo…'}</td></tr>`).join('')}</table>
-        <div style="margin-top:8px;font-size:12px;opacity:.75">${test ? 'Prueba: no cuenta para los récords' : rec ? '⭐ ¡Nuevo récord personal!' : 'Tu récord: ' + fmt(BEST[r.id])}</div>`;
+      const best = rows[0]?.done ? rows[0].ms : null;
+      into.style.setProperty('--rc', r.color || '#5ec8ff');
+      into.innerHTML = `<div class="rr-h"><em>🏁</em><div><small>RESULTADOS</small><b>${esc(r.name)}</b></div></div><ol class="rr-list">${rows.map((q, i) => `<li class="${q.id === selfId() ? 'me' : ''}${q.done ? '' : ' run'}"><em>${q.done && i < 3 && rows.length > 1 ? ['🥇', '🥈', '🥉'][i] : i + 1}</em><i style="background:${q.color}"></i><span>${esc(q.name)}</span><b>${q.done ? fmt(q.ms) : q.out ? 'abandonó' : 'corriendo…'}</b>${q.done && i && best != null ? `<small>+${((q.ms - best) / 1000).toFixed(2).replace('.', ',')}</small>` : ''}</li>`).join('')}</ol>
+        <div class="rr-f">${test ? 'Prueba: no cuenta para los récords' : rec ? '⭐ ¡Nuevo récord personal!' : 'Tu récord: ' + fmt(BEST[r.id])}</div>`;
     };
     // seguimos escuchando llegadas de los demás un rato
     lastRes = { rid: r.id, draw };
