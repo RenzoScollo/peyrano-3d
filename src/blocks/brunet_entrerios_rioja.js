@@ -1190,21 +1190,12 @@ export function buildBrunetEntreRiosRioja(ctx) {
   // =========================================================================
   // 4) FRENTE LA RIOJA (x = 83.2 -> 34.5, z = +42.0, mirando a +Z)
   // =========================================================================
-  // LR1 — Largo cerco vivo de hiedra verde oscura sobre muro crema + casa tejas atrás (x = 78.4..83.2)
+  // LR1 — Largo cerco vivo de hiedra verde oscura sobre muro crema (x = 78.4..83.2; patio y pileta SE modelados en sección 5)
   bx(g, 80.7, 0, 41.78, 4.6, 2.15, 0.22, '#dfd7c8');
   bx(g, 80.7, 0, 41.96, 4.7, 2.25, 0.34, '#2e4f23');     // cerco vivo denso de hiedra
   bx(g, 82.35, 0, 41.98, 1.35, 3.15, 0.40, '#26431d');   // remate alto de hiedra junto al pilar
   bx(g, 79.3, 1.65, 42.04, 1.8, 0.72, 0.26, '#39612b');  // volumen orgánico superior
   addCol(78.4, 41.7, 83.2, 42.15, 3.2);
-  {
-    const h = group(81.5, 34.5);
-    bx(h, 0, 0, 0, 8.2, 2.8, 6.2, '#ebe4d6');
-    const rf = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.14, 6.5), lam({ map: tileRoofTex }));
-    rf.position.set(0, 3.1, 0);
-    rf.rotation.x = 0.2;
-    h.add(rf);
-    colLocal(h, -4.1, -3.1, 4.1, 3.1, '#ebe4d6');
-  }
   addBareTree(78.8, 44.5, 1.08, true);
   addBareTree(83.8, 44.5, 1.08, true);
 
@@ -1459,43 +1450,162 @@ export function buildBrunetEntreRiosRioja(ctx) {
   addBareTree(38.4, 44.5, 0.58, true);
 
   // =========================================================================
-  // 5) PULMÓN INTERIOR DE MANZANA (3 piletas del satélite, medianeras y arboleda)
+  // 5) PULMÓN INTERIOR DE MANZANA SEGÚN VISTA SATELITAL REAL (x = 28..88, z = -31..+40)
   // =========================================================================
-  const addPool = (x0, z0, x1, z1) => {
+  const addPool = (x0, z0, x1, z1, waterCol = '#2a9fd0', deck = 0.65) => {
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0;
-    flat.rect(x0, z0, x1, z1, 0.076, '#e7e2d7');
-    flat.rect(x0 + 0.45, z0 + 0.45, x1 - 0.45, z1 - 0.45, 0.088, '#2ea3d4');
-    bx(g, cx, 0.05, z0 + 0.2, w, 0.12, 0.35, '#dcd6c8');
-    bx(g, cx, 0.05, z1 - 0.2, w, 0.12, 0.35, '#dcd6c8');
-    bx(g, x0 + 0.2, 0.05, cz, 0.35, 0.12, d, '#dcd6c8');
-    bx(g, x1 - 0.2, 0.05, cz, 0.35, 0.12, d, '#dcd6c8');
-    addCol(x0, z0, x1, z1, 0.3);
-    mapRects.push([x0, z0, x1, z1, '#2ea3d4']);
+    flat.rect(x0 - deck, z0 - deck, x1 + deck, z1 + deck, 0.072, '#e2ddd2');
+    flat.rect(x0, z0, x1, z1, 0.080, '#efeae0');
+    flat.rect(x0 + 0.42, z0 + 0.42, x1 - 0.42, z1 - 0.42, 0.092, waterCol);
+    bx(g, cx, 0.05, z0 + 0.20, w, 0.13, 0.36, '#e6e0d4');
+    bx(g, cx, 0.05, z1 - 0.20, w, 0.13, 0.36, '#e6e0d4');
+    bx(g, x0 + 0.20, 0.05, cz, 0.36, 0.13, d, '#e6e0d4');
+    bx(g, x1 - 0.20, 0.05, cz, 0.36, 0.13, d, '#e6e0d4');
+    // Escalerita metálica en un extremo
+    for (const dx of [-0.22, 0.22]) poleIn(g, [cx + dx, 0.12, z0 + 0.35], [cx + dx, 0.72, z0 + 0.35], 0.024, '#d8dde2');
+    poleIn(g, [cx - 0.22, 0.70, z0 + 0.35], [cx + 0.22, 0.70, z0 + 0.35], 0.024, '#d8dde2');
+    addCol(x0, z0, x1, z1, 0.35);
+    mapRects.push([x0, z0, x1, z1, waterCol]);
   };
-  addPool(46.0, -20.0, 53.0, -15.0);   // Pileta 1 detrás DB2/DB3
-  addPool(64.0, -12.0, 70.0, -6.0);    // Pileta 2 detrás La Baguette/ER3
-  addPool(76.0, 28.0, 82.0, 33.0);     // Pileta 3 detrás LR1/ER7
 
-  const medWall = (x0, z0, x1, z1, h = 2.05, col = '#ccc4b6') => {
+  const addShed = (x0, z0, x1, z1, h, wallCol, roofCol, roofTex = null, pitched = 0) => {
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0;
+    bx(g, cx, 0, cz, w, h, d, wallCol);
+    if (roofTex) {
+      const rf = new THREE.Mesh(new THREE.BoxGeometry(w + 0.26, 0.16, d + 0.26), lam({ map: roofTex }));
+      rf.position.set(cx, h + 0.09, cz);
+      if (pitched) rf.rotation.z = pitched;
+      rf.castShadow = rf.receiveShadow = true;
+      g.add(rf);
+    } else {
+      bx(g, cx, h, cz, w + 0.18, 0.16, d + 0.18, roofCol);
+      bx(g, cx, h + 0.16, cz, w - 0.24, 0.12, d - 0.24, '#9a968e');
+    }
+    addCol(x0, z0, x1, z1, h + 0.2);
+    mapRects.push([x0, z0, x1, z1, roofCol]);
+  };
+
+  const addQuincho = (x0, z0, x1, z1, h, roofCol, openSide = 'S') => {
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0;
+    flat.rect(x0 - 0.2, z0 - 0.2, x1 + 0.2, z1 + 0.2, 0.074, '#cfc9bd');
+    // Paredes cerradas en 3 lados (o 2) + columnas en lado abierto + parrillero
+    if (openSide !== 'N') bx(g, cx, 0, z0 + 0.12, w, h, 0.24, '#dfd9cc');
+    if (openSide !== 'S') bx(g, cx, 0, z1 - 0.12, w, h, 0.24, '#dfd9cc');
+    if (openSide !== 'W') bx(g, x0 + 0.12, 0, cz, 0.24, h, d, '#dfd9cc');
+    if (openSide !== 'E') bx(g, x1 - 0.12, 0, cz, 0.24, h, d, '#dfd9cc');
+    // Columnas en frente abierto
+    for (const [px, pz] of [[x0 + 0.16, z0 + 0.16], [x1 - 0.16, z0 + 0.16], [x0 + 0.16, z1 - 0.16], [x1 - 0.16, z1 - 0.16]]) {
+      bx(g, px, 0, pz, 0.28, h, 0.28, '#d4cec2');
+    }
+    // Techo
+    bx(g, cx, h, cz, w + 0.30, 0.16, d + 0.30, roofCol);
+    // Parrillero de ladrillo con chimenea
+    const bxP = openSide === 'W' ? x1 - 0.65 : x0 + 0.65;
+    texBox(g, bxP, 0, cz, 0.85, 2.35, 1.55, brickTex);
+    bx(g, bxP, 0.88, cz, 0.90, 0.10, 1.60, '#a6a098');
+    texBox(g, bxP, 2.35, cz, 0.52, 1.45, 0.52, brickTex);
+    addCol(x0, z0, x1, z1, h + 0.2);
+    mapRects.push([x0, z0, x1, z1, roofCol]);
+  };
+
+  const addLounger = (x, z, ry = 0) => {
+    const lg = group(x, z, ry);
+    bx(lg, 0, 0.22, 0, 0.72, 0.08, 1.85, '#eceae2');
+    boxIn(lg, 0, 0.44, -0.68, 0.70, 0.08, 0.62, '#eceae2', 0.58, 0);
+    for (const sx of [-0.30, 0.30]) for (const sz of [-0.72, 0.72]) bx(lg, sx, 0, sz, 0.06, 0.24, 0.06, '#b8b4aa');
+  };
+
+  const medWall = (x0, z0, x1, z1, h = 2.05, col = '#ccc4b6', isBrick = false) => {
     const w = Math.abs(x1 - x0), d = Math.abs(z1 - z0);
-    bx(g, (x0 + x1) / 2, 0, (z0 + z1) / 2, Math.max(w, 0.22), h, Math.max(d, 0.22), col);
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    if (isBrick) texBox(g, cx, 0, cz, Math.max(w, 0.22), h, Math.max(d, 0.22), brickTex);
+    else bx(g, cx, 0, cz, Math.max(w, 0.22), h, Math.max(d, 0.22), col);
     addCol(Math.min(x0, x1) - 0.11, Math.min(z0, z1) - 0.11, Math.max(x0, x1) + 0.11, Math.max(z0, z1) + 0.11, h);
   };
-  medWall(42.0, -14.0, 74.0, -14.0, 2.0, '#cfc7b9');
-  medWall(42.0, 14.0, 76.0, 14.0, 2.0, '#bdb5a6');
-  medWall(58.0, -25.0, 58.0, 31.0, 2.05, '#c8c0b2');
-  medWall(72.0, -22.0, 72.0, 31.0, 2.05, '#b67d66');
 
-  // Arboleda interior según satélite
+  // --- A) SECTOR NOROESTE (x = 29..57, z = -31..-5) ---
+  // Cuadra / galpón largo de techo marrón rojizo bajando desde la panadería DB4 (x = 49.5..57.0, z = -30.5..-19.5)
+  addShed(49.5, -30.5, 57.0, -19.5, 3.25, '#dcd6c8', '#7a463a', tileRoofTex);
+  // Galpón/quincho largo de chapa gris oscura N-S (x = 53.0..56.8, z = -18.5..-6.2)
+  addShed(53.0, -18.5, 56.8, -6.2, 2.85, '#d2cdc2', '#4c535a');
+  // Gran pileta blanca NO con solárium amplio (x = 30.8..41.2, z = -15.4..-8.8)
+  addPool(30.8, -15.4, 41.2, -8.8, '#238bb5', 0.95);
+  addLounger(34.5, -16.2, Math.PI / 2);
+  addLounger(37.2, -16.2, Math.PI / 2);
+  // Patio / galería oeste junto a la pileta NO
+  flat.rect(28.2, -16.5, 30.8, -7.2, 0.072, '#d6d0c4');
+  // Techo/galería trasera de casa sobre Dr. Brunet (x = 30..42, z = -28..-22)
+  addShed(31.5, -28.0, 41.8, -22.5, 2.95, '#e2dcd0', '#8d5b49', tileRoofTex);
+
+  // --- B) SECTOR NORESTE (x = 57..78, z = -30..-6) ---
+  // Gran parque verde detrás de DB6 con pileta rectangular orientada N-S (x = 60.4..64.2, z = -20.6..-12.6)
+  addPool(60.4, -20.6, 64.2, -12.6, '#2ca3d4', 0.85);
+  addLounger(58.8, -17.5, 0);
+  addLounger(58.8, -14.8, 0);
+  // Patio de baldosas entre la pileta NE y la medianera sur
+  flat.rect(57.4, -11.8, 65.5, -6.0, 0.070, '#c7bfb2');
+  // Quincho doble al este de la pileta: ala norte chapa oscura + ala sur losa blanca
+  addQuincho(65.5, -18.2, 74.8, -14.4, 2.90, '#444a50', 'W');
+  addShed(65.5, -14.4, 71.5, -6.8, 2.85, '#e6e2d8', '#d8d4ca');
+  // Depósito/casita blanca detrás de DB7 (x = 71.2..74.8, z = -27.5..-18.6)
+  addShed(71.2, -27.5, 74.8, -18.6, 2.80, '#eae6dc', '#dcd8ce');
+
+  // --- C) FRANJA CENTRAL (x = 32..79, z = -6..+13) ---
+  // Quinchito blanco oeste (x = 36.5..42.5, z = -3.2..+1.0)
+  addShed(36.5, -3.2, 42.5, 1.0, 2.75, '#e8e4da', '#d6d2c8');
+  // Quincho/galpón largo blanco central orientado E-O (x = 52.5..66.8, z = -3.2..+1.4)
+  addQuincho(52.5, -3.2, 66.8, 1.4, 2.95, '#e5e2d9', 'S');
+  flat.rect(66.8, -4.5, 74.0, 2.0, 0.070, '#cfc8bc'); // patio trasero ER4
+  // Extensión/galpón trasero de ER5 techo blanco (x = 69.5..78.5, z = +7.4..+11.4)
+  addShed(69.5, 7.4, 78.5, 11.4, 2.85, '#e4e0d6', '#d8d4ca');
+
+  // --- D) SECTOR SUROESTE (x = 32..55, z = +14..+32) ---
+  // Pileta rectangular SO con solárium gris (x = 38.0..44.2, z = +15.2..+19.4)
+  addPool(38.0, 15.2, 44.2, 19.4, '#2795c2', 0.70);
+  // Quincho/depósito blanco junto a pileta SO (x = 46.5..51.8, z = +17.5..+21.5)
+  addShed(46.5, 17.5, 51.8, 21.5, 2.75, '#eae6dc', '#d8d4ca');
+  // Fondos/galerías traseras de casas sobre La Rioja (LR6 y LR5)
+  flat.rect(35.0, 20.5, 52.0, 32.0, 0.068, '#ccc5b8');
+  addShed(35.2, 26.2, 40.6, 32.2, 2.95, '#e2dbd0', '#a95b45', tileRoofTex);
+  addShed(40.8, 25.4, 46.2, 32.2, 2.85, '#dfd9cd', '#c2bdb3');
+  addShed(47.2, 24.4, 52.2, 32.2, 2.90, '#e6e2d8', '#c8c3b9');
+
+  // --- E) SECTOR SURESTE (x = 56..88, z = +14..+40) ---
+  // Gran casa trasera detrás de LR4/LR3: cuerpo losa blanca + ala este tejas terracota (x = 56.5..70.6, z = +20.2..+32.2)
+  addShed(56.5, 20.2, 67.2, 32.2, 3.25, '#ece8de', '#dbd7ce');
+  addShed(67.2, 20.4, 70.8, 32.2, 3.15, '#e5ded2', '#b3664b', tileRoofTex);
+  // Gran jardín verde detrás de ER6/ER7/LR1 con pileta paralela a La Rioja (x = 76.6..85.2, z = +36.8..+40.0)
+  addPool(76.6, 36.8, 85.2, 40.0, '#2aa3d4', 0.55);
+  // Quincho/galería angosta al este del jardín SE (x = 85.6..88.4, z = +32.0..+39.4)
+  addQuincho(85.6, 32.0, 88.4, 39.4, 2.85, '#dcd7cd', 'W');
+
+  // --- F) MEDIANERAS REALES DE LOTES INTERIORES ---
+  medWall(31.0, -5.6, 78.0, -5.6, 2.05, '#cfc7b9');           // gran medianera central norte
+  medWall(32.0, 13.5, 78.0, 13.5, 2.05, '#c2bab0');           // gran medianera central sur
+  medWall(57.2, -30.0, 57.2, -5.6, 2.10, '#c8c0b2');          // divisoria parque NE / panadería
+  medWall(71.5, -28.0, 71.5, -5.6, 2.05, '#b67d66', true);    // medianera ladrillo este NE
+  medWall(51.5, -5.6, 51.5, 13.5, 2.05, '#c7bfb2');           // divisoria pulmón central
+  medWall(67.2, -5.6, 67.2, 13.5, 2.05, '#b67d66', true);     // divisoria central este
+  medWall(54.4, 13.5, 54.4, 32.2, 2.05, '#c8c0b2');           // divisoria LR5/LR4
+  medWall(71.4, 13.5, 71.4, 32.5, 2.10, '#b67d66', true);     // divisoria LR3/LR2 hacia jardín SE
+
+  // --- G) ARBOLEDA INTERIOR FRONDOSA SEGÚN SATÉLITE ---
   for (const [tx, tz, ts, tc] of [
-    [45.5, -24.5, 1.3, ['#396327', '#487532']],
-    [54.5, -24.0, 1.35, ['#2f5623', '#3e692c']],
-    [61.5, -21.5, 1.25, ['#436e2c', '#548038']],
-    [49.5, -4.0, 1.4, ['#315824', '#406b2e']],
-    [54.0, 8.0, 1.45, ['#386227', '#497633']],
-    [65.5, 4.5, 1.3, ['#325925', '#426e30']],
-    [70.0, 19.5, 1.35, ['#487431', '#5a873d']],
-    [52.5, 22.0, 1.35, ['#376028', '#487533']],
-    [62.0, 25.0, 1.25, ['#3b662a', '#4b7834']],
+    // Sector norte
+    [45.5, -20.5, 1.35, ['#345e24', '#44702f']],
+    [48.0, -11.5, 1.45, ['#2d5320', '#3d662b']],
+    [60.0, -26.5, 1.25, ['#3d6a2b', '#4d7a36']],
+    [75.5, -22.0, 1.20, ['#366026', '#457131']],
+    // Gran masa arbolada central (muy visible en satélite en z = +4..+16)
+    [47.0, 4.5, 1.35, ['#315824', '#406b2e']],
+    [52.5, 6.0, 1.55, ['#2b501f', '#3a6229']],
+    [56.0, 11.5, 1.50, ['#345c25', '#447030']],
+    [61.5, 9.5, 1.45, ['#2e5421', '#3e682c']],
+    [64.5, 14.0, 1.40, ['#386227', '#487533']],
+    [54.0, 18.0, 1.35, ['#315924', '#426d2f']],
+    // Arboleda jardín sureste (detrás de ER7)
+    [77.5, 23.5, 1.35, ['#376228', '#487533']],
+    [81.5, 26.5, 1.45, ['#2e5421', '#3e682c']],
+    [79.0, 30.0, 1.30, ['#3b662a', '#4c7935']],
   ]) addTree(tx, tz, ts, false, tc);
 }

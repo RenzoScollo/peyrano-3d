@@ -160,7 +160,7 @@ export function createMultiplayer(env) {
 
   const chatWrap = document.createElement('div');
   chatWrap.id = 'mpChat';
-  chatWrap.innerHTML = `<div id="mpLog"></div><input id="mpIn" type="text" maxlength="120" placeholder="Escribí un mensaje y apretá Enter...">`;
+  chatWrap.innerHTML = `<div id="mpLog"></div><input id="mpIn" name="mp_chat_${Date.now()}" type="text" maxlength="120" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-autocomplete="none" data-lpignore="true" data-form-type="other" placeholder="Escribí un mensaje y apretá Enter...">`;
   document.body.appendChild(chatWrap);
   const logEl = chatWrap.querySelector('#mpLog');
   const inEl = chatWrap.querySelector('#mpIn');
@@ -173,8 +173,12 @@ export function createMultiplayer(env) {
       ? `<b style="color:${col}">${esc(who)}:</b> ${esc(msg)}`
       : `<span class="mpc-sys">${esc(msg)}</span>`;
     logEl.appendChild(line);
-    while (logEl.children.length > 9) logEl.removeChild(logEl.firstChild);
-    setTimeout(() => { line.style.opacity = '0'; setTimeout(() => line.remove(), 600); }, 13000);
+    while (logEl.children.length > 40) logEl.removeChild(logEl.firstChild);
+    logEl.scrollTop = logEl.scrollHeight;
+    setTimeout(() => {
+      line.classList.add('mpc-fading');
+      setTimeout(() => line.classList.add('mpc-expired'), 550);
+    }, 13000);
   }
 
   function refreshHud() {
@@ -210,8 +214,10 @@ export function createMultiplayer(env) {
   function openChat() {
     if (!connected || chatOpen) return;
     chatOpen = true;
+    chatWrap.classList.add('open');
     inEl.style.display = 'block';
     inEl.value = '';
+    logEl.scrollTop = logEl.scrollHeight;
     inEl.focus();
     onChatLock?.(true);
   }
@@ -219,6 +225,7 @@ export function createMultiplayer(env) {
   function closeChat(relock = true) {
     if (!chatOpen) return;
     chatOpen = false;
+    chatWrap.classList.remove('open');
     inEl.blur();
     inEl.style.display = 'none';
     onChatLock?.(false, relock);

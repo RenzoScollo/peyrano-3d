@@ -93,8 +93,13 @@
   .ro-empty{font-size:11px;opacity:.72;text-align:center;padding:4px 0}
   #mpChat{position:fixed;left:12px;bottom:16px;display:none;flex-direction:column;gap:4px;width:300px;max-width:calc(100vw - 24px);z-index:25;pointer-events:none;transition:bottom .18s ease}
   body.inveh #mpChat{bottom:225px}
-  #mpLog{display:flex;flex-direction:column;gap:3px}
+  #mpLog{display:flex;flex-direction:column;gap:3px;max-height:220px;overflow-y:auto;scrollbar-width:thin}
+  #mpChat.open #mpLog{pointer-events:auto;background:rgba(12,18,26,.55);padding:6px;border-radius:8px}
   #mpLog .mpc-line{background:rgba(12,18,26,.68);color:#fff;padding:4px 8px;border-radius:6px;font-size:12px;line-height:1.35;transition:opacity .5s;word-break:break-word}
+  #mpLog .mpc-line.mpc-fading{opacity:0}
+  #mpLog .mpc-line.mpc-expired{display:none}
+  #mpChat.open #mpLog .mpc-line.mpc-fading{opacity:1}
+  #mpChat.open #mpLog .mpc-line.mpc-expired{display:block;opacity:.88}
   #mpLog .mpc-sys{color:#93c5fd;font-style:italic}
   #mpIn{display:none;pointer-events:auto;width:100%;box-sizing:border-box;background:rgba(12,18,26,.92);color:#fff;border:1.5px solid #f2c21b;border-radius:7px;padding:6px 10px;font-size:13px;outline:none}
   #mini{position:fixed;right:12px;top:12px;border:2px solid rgba(255,255,255,.85);border-radius:50%;background:#2c3a22}

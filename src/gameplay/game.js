@@ -2035,10 +2035,13 @@ function updateFoot(dt){
   if (run && l > 0) ranNow = true;
   if (l > 0){ dx /= l; dz /= l; tx = dx * sp; tz = dz * sp; if (!flip) facing = lerpAngle(facing, Math.atan2(dx, dz), 1 - Math.exp(-12 * dt)); }
   if ((isFirstPerson() || inv?.armed) && !flip){ facing = lerpAngle(facing, yaw + Math.PI, 1 - Math.exp(-16 * dt)); }
-  // sin bunnyhop: saltar no suma velocidad; en el aire se controla menos (k más bajo)
+  const inWater = inPool || !!(rvP && pos.y < rvP.water - .2);
+  // sin bunnyhop: saltar no suma velocidad; en el aire se controla menos (k más bajo); en el agua pierde inercia al dejar de nadar
   const now = performance.now() / 1000;
-  { const k = 1 - Math.exp(-(onGround || fly ? 10 : 2) * dt);
-    vel.x += (tx - vel.x) * k; vel.y += (tz - vel.y) * k; }
+  { const rate = (onGround || fly) ? 10 : inWater ? (l > 0 ? 5.5 : 8.5) : 2;
+    const k = 1 - Math.exp(-rate * dt);
+    vel.x += (tx - vel.x) * k; vel.y += (tz - vel.y) * k;
+    if (inWater && l === 0 && Math.hypot(vel.x, vel.y) < 0.04) { vel.x = 0; vel.y = 0; } }
   // a mucha velocidad se mueve en pasitos para no atravesar paredes
   const steps = Math.max(1, Math.ceil(Math.hypot(vel.x, vel.y) * dt / .3));
   for (let i = 0; i < steps; i++){ pos.x += vel.x * dt / steps; pos.z += vel.y * dt / steps; if (!(ADMIN.on && ADMIN.noclip)) collide(); }
