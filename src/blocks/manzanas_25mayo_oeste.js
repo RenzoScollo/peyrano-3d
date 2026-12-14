@@ -944,8 +944,9 @@ export function buildManzanas25MayoOeste(ctx) {
     for (let k = 0; k < 8; k++) RC(FE, 9.65, -k * .82 - .1, 10.55, -k * .82 - .62, L3, '#bdb9ae');
     { const x0 = 14, x1 = 19.5, z0 = -4, z1 = -7; for (let x = x0; x <= x1; x += 1.1) PO(FE, x, z0, .06, 1.1, '#3c4246'); for (let x = x0; x <= x1; x += 1.1) PO(FE, x, z1, .06, 1.1, '#3c4246'); B(FE, x0, x1, z0 + .02, z1 - .02, 1.06, 1.12, '#3c4246'); for (const z of [z0, z1]) { const g = sub(FE, (x0 + x1) / 2, z, 0); boxIn(g, 0, .55, 0, x1 - x0, 1.0, .01, '#7d8487'); } CL(FE, x0, z0, x1, z1); }   // canil
     { const g = sub(FE, 11.2, -.8, 0); PO(FE, 11.2, -.8, .07, .9, '#444'); boxIn(g, 0, 1.05, 0, .6, .4, .4, '#3a6b4b'); }   // cesto de residuos
-    wire(FE, 20.2, -.4, 20.2, -20, 1.3, '#4f7a46');
-    wire(FE, .4, -20, 20.2, -20, 1.3, '#4f7a46');
+    // lote grande de la esquina: tapial hacia los otros lotes, abierto a las dos calles
+    wallZ(FS, 49.1, -.4, -38.89, 1.9, '#e7e5df', .22);
+    wallZ(FE, 39, -.5, -32.79, 1.9, '#e7e5df', .22);
     // gran terreno baldío
     RC(FE, 20.4, -.2, 39, -30, L1, '#6f9142');
     for (let k = 0; k < 6; k++) GRASS(FE, rr(22, 37), rr(-3, -26), rr(.8, 1.1));
@@ -975,10 +976,7 @@ export function buildManzanas25MayoOeste(ctx) {
     pole(FE, 12, 3.0); pole(FE, 38.8, 3.0); pole(FE, 64, 3.0);
     dog(FE, 79, 1.2, 2.2, '#b77d44');
     // cercos de fondo entre lotes
-    wire(FE, 20.2, -20, 20.2, -40, 1.2, '#6a533c', false);
-    wire(FE, 39, -15.6, 39, -27, 1.2, '#6a533c', false);
     wire(FE, 50.6, -12, 50.6, -40, 1.2, '#6a533c', false);
-    wire(FS, 49.2, -24, 49.2, -40, 1.2, '#6a533c', false);
 
     // ---- interior de la manzana: galpón blanco largo, pileta, galponcitos y arboleda
     galpon(FS, { x0: 23, x1: 28.7, zf: -28.2, zb: -40.3, h: 3.6, wall: '#efefeb', rc: '#dcdedd', deg: 10, axis: 'z' });
@@ -1213,9 +1211,14 @@ export function buildManzanas25MayoOeste(ctx) {
     { const [X, Z] = FE.W(20.6, 2.9); poles.add(X, 0, Z, .14, 7.5, .14, 0, '#c96e5c'); }
 
     // ---- interior de la manzana: casa grande con pileta larga, pérgola, piletas del lado de Buenos Aires, cercos
-    house(FS, { x0: 31.4, w: 8.6, sb: 28.6, d: 10.4, h: 2.9, wall: '#efeeea', roof: 'z', rc: '#e4e4e0', deg: 10 });
-    B(FS, 28.7, 31.2, -28.4, -39.4, -.05, .12, '#d9d6cf'); addFloor(...FS.W(28.7, -28.4), ...FS.W(31.2, -39.4), .12);
-    B(FS, 29.0, 30.9, -28.7, -39.1, .1, .14, '#1d3442');
+    house(FS, { x0: 34.4, w: 8.6, sb: 16.6, d: 10.2, h: 2.9, wall: '#efeeea', roof: 'z', rc: '#e4e4e0', deg: 10 });
+    win(FS, 36.4, .95, 1.2, 1.1, -16.6); door(FS, 38.7, .9, 2.05, -16.6, '#6a563f'); win(FS, 41, .95, 1.2, 1.1, -16.6);
+    B(FS, 31.4, 33.9, -16.6, -26.6, -.05, .12, '#d9d6cf'); addFloor(...FS.W(31.4, -16.6), ...FS.W(33.9, -26.6), .12);
+    B(FS, 31.7, 33.6, -16.9, -26.3, .1, .14, '#1d3442');
+    // tapial: sigue el muro de bloque de 25 de Mayo y cierra el lote de la casa
+    wallX(FS, 14.05, 46.4, -15.6, 2.0, '#bfbcb4', .22);
+    wallZ(FS, 30.8, -15.71, -28.19, 2.0, '#bfbcb4', .22); wallZ(FS, 46.4, -15.71, -28.19, 2.0, '#bfbcb4', .22);
+    wallX(FS, 30.69, 46.51, -28.3, 2.0, '#bfbcb4', .22);
     { for (const [x, z] of [[40.2, -34.6], [47.5, -34.6], [40.2, -36.3], [47.5, -36.3]]) PO(FN, x, z, .14, 2.4, '#3a3530'); for (let k = 0; k < 9; k++) TR(FN, 40.4 + k * .88, 2.42, -35.45, .1, .1, 2.1, '#3a3530'); }   // pérgola oscura
     B(FE, 33.4, 36.8, -21.8, -26.2, -.05, .12, '#d9d6cf'); addFloor(...FE.W(33.4, -21.8), ...FE.W(36.8, -26.2), .12);
     B(FE, 33.8, 36.4, -22.2, -25.8, .1, .13, '#a9adab');                            // pileta vacía
@@ -1223,7 +1226,7 @@ export function buildManzanas25MayoOeste(ctx) {
     B(FE, 21, 25.7, -17.6, -20.75, .1, .14, '#3fa8d8');
     galpon(FE, { x0: 25.6, x1: 28, zf: -22, zb: -27.4, h: 2.3, wall: '#a3aaae', rc: '#8b5b3d', deg: 6, axis: 'z' });
     wire(FS, 5, -39.5, 70, -39.5, 1.2, '#6a533c', false);
-    wire(FS, 16, -28.2, 55, -28.2, 1.2, '#6a533c', false);
+    wire(FS, 16, -28.2, 30.6, -28.2, 1.2, '#6a533c', false); wire(FS, 46.6, -28.2, 55, -28.2, 1.2, '#6a533c', false);
     wire(FS, 43.75, -51.2, 43.75, -28.4, 1.2, '#6a533c', false);
     wire(FS, 70, -48.5, 70, -32, 1.2, '#6a533c', false);
     for (const [x, z] of [[20, -44], [24, -34], [46, -44], [50, -34], [60, -44], [63, -29], [14, -46], [66, -36]]) TREE(FS, x, z, rr(1.1, 1.5), pk([LEAFY, BARE]));
