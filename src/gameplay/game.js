@@ -127,7 +127,7 @@ let savedLook = null; try { const s = localStorage.getItem(LOOK_KEY); if (s) sav
 const P = buildAvatar(THREE, lam, savedLook || LOOK_DEFAULT);
 scene.add(P.g);
 P.g.rotation.order = 'YXZ';   // backflip: primero hacia dónde mira, después la vuelta
-const pos = new THREE.Vector3(SPAWN[0], ruralReliefY(SPAWN[0], SPAWN[1]) + .095, SPAWN[1]);
+const pos = new THREE.Vector3(SPAWN[0], ruralReliefY(SPAWN[0], SPAWN[1]) + .215, SPAWN[1]);
 const vel = new THREE.Vector2();
 let vy = 0, onGround = true, facing = SPAWN[2], phase = 0;
 // vida y stamina a pie (HUD de abajo a la derecha): correr gasta stamina; las piñas, explosiones y atropellos sacan vida
@@ -664,9 +664,18 @@ for (const p of swimPools || []){
 const HF_SIZE = 72, HF_ES = 1.5, HF_N = Math.round(HF_SIZE / HF_ES) + 1;
 const _wfwd = new CANNON.Vec3();
 const terrainPatches = [];   // [{ hf, x, z, used }]
+function inCarHash(x, z){
+  const l = carHash.get(hk(Math.floor(x / CELL), Math.floor(z / CELL)));
+  if (!l) return false;
+  for (let k = 0; k < l.length; k++){
+    const b = l[k];
+    if (x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1) return true;
+  }
+  return false;
+}
 function createTerrainPatch(cx, cz){
   const x0 = cx - HF_SIZE / 2, zTop = cz + HF_SIZE / 2, data = [];
-  for (let i = 0; i < HF_N; i++){ const col = []; for (let j = 0; j < HF_N; j++){ const X = x0 + i * HF_ES, Z = zTop - j * HF_ES; const pl = poolAt(X, Z); if (pl){ col.push(pl.floorY - .1); continue; } const sy = nearTrail(X, Z) && !riverAt(X, Z) ? senderoY(X, Z) : -1; col.push(Math.max(carGroundY(X, Z, ROAD_Y), sy > -.03 ? ruralReliefY(X, Z) + sy : -99)); } data.push(col); }
+  for (let i = 0; i < HF_N; i++){ const col = []; for (let j = 0; j < HF_N; j++){ const X = x0 + i * HF_ES, Z = zTop - j * HF_ES; const pl = poolAt(X, Z); if (pl){ col.push(pl.floorY - .1); continue; } const onRd = pointOnRoad && pointOnRoad(X, Z); const inCH = inCarHash(X, Z); const baseY = inCH ? (onRd ? .24 : .215) : (!onRd && inTownBox(X, Z, 15) && !inRailZone(X, Z)) ? .215 : ROAD_Y; const sy = nearTrail(X, Z) && !riverAt(X, Z) ? senderoY(X, Z) : -1; col.push(Math.max(carGroundY(X, Z, baseY), sy > -.03 ? ruralReliefY(X, Z) + sy : -99)); } data.push(col); }
   // pendiente máxima ~38° para los autos: se rellena el pie de las barrancas altas (como una rampa) para que suban y bajen sin trabarse
   const D = HF_ES * .78, Dd = D * Math.SQRT2;
   for (let pass = 0; pass < 2; pass++){
@@ -1681,7 +1690,7 @@ const underwaterFx = document.createElement('div');
 underwaterFx.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:5;display:none;background:radial-gradient(circle,rgba(32,162,226,.24),rgba(10,84,142,.52));';
 document.body.appendChild(underwaterFx);
 
-// Altura del suelo caminable bajo (x, z): calles (ROAD_Y = 0.015), veredas y edificios/manzanas al mismo nivel (0.095), escaleras con step-up automático
+// Altura del suelo caminable bajo (x, z): calles (ROAD_Y = 0.015), veredas y edificios/manzanas elevados (0.215), escaleras con step-up automático
 function groundY(x, z, curY){
   if (x > 7000 && z > 7000) return 0;   // interior de la Comuna (plano en y = 0)
   const pl = poolAt(x, z);
@@ -1690,8 +1699,9 @@ function groundY(x, z, curY){
   const ty = ruralReliefY(x, z);
   const rv = riverAt(x, z);   // adentro del Arroyo del Medio manda el cauce (aunque pase una calle o la vía): los puentes tienen su propio piso caminable
   if (rv) gy = Math.max(rv.ground + .03, rv.water - 1.32);   // se baja por la barranca y en lo hondo se nada
+  else if (inCarHash(x, z)) gy = ((pointOnRoad && pointOnRoad(x, z)) ? .24 : .215) + ty;
   else if (pointOnRoad && pointOnRoad(x, z)) gy = ROAD_Y + ty;
-  else if (inTownBox(x, z, 15) && !inRailZone(x, z)) gy = .095 + ty;
+  else if (inTownBox(x, z, 15) && !inRailZone(x, z)) gy = .215 + ty;
   else gy = .04 + ty;
   if (!rv){ const sy = senderoY(x, z); if (sy > -.03) gy = Math.max(gy, ty + sy); }   // lomos y pozos de las huellas del Monte sobre el relieve
   const maxStep = (curY === undefined || curY === null ? gy : curY) + .55;

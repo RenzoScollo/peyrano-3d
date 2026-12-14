@@ -35,8 +35,8 @@ export function buildPlazas(ctx) {
 // Plaza noroeste (4,2): máquinas de ejercicio en el medio
 {
   const [x0, z0, x1, z1, cx, cz] = plazaBase(4, 2);
-  flat.rect(cx - 10, cz - 10, cx + 10, cz + 10, .065, '#6f8290'); keepRect(cx - 11, cz - 11, cx + 11, cz + 11);
-  for (const [ax, az, bx, bz] of [[x0, cz, cx - 10, cz], [x1, cz, cx + 10, cz], [cx, z0, cx, cz - 10], [cx, z1, cx, cz + 10]]){ flat.ribbon([[ax, az], [bx, bz]], 3, .075, GRAVEL); keepSeg(ax, az, bx, bz, 3.5); }
+  flat.rect(cx - 10, cz - 10, cx + 10, cz + 10, .188, '#6f8290'); keepRect(cx - 11, cz - 11, cx + 11, cz + 11);
+  for (const [ax, az, bx, bz] of [[x0, cz, cx - 10, cz], [x1, cz, cx + 10, cz], [cx, z0, cx, cz - 10], [cx, z1, cx, cz + 10]]){ flat.ribbon([[ax, az], [bx, bz]], 3, .192, GRAVEL); keepSeg(ax, az, bx, bz, 3.5); }
   const Y = '#f2c230', Gn = '#2e9a4a', Bl = '#2d6fb8';
   const build = [
     g => { poleIn(g, [-1, 0, 0], [-1, 2.3, 0], .06, Bl); poleIn(g, [1, 0, 0], [1, 2.3, 0], .06, Bl); poleIn(g, [-1.05, 2.2, 0], [1.05, 2.2, 0], .04, Y); },
@@ -54,8 +54,8 @@ export function buildPlazas(ctx) {
   });
   for (const [x, z] of [[cx - 8.5, cz - 8.5], [cx + 8.5, cz + 8.5]]) addBench(x, z, faceTo(x, z, cx, cz));
   // frente libre para el museo y salida trasera de los bomberos
-  flat.rect(x0, -365, x0 + 10, -357, .075, '#b9b1a3'); keepRect(x0, -370, x0 + 14, -352);
-  flat.rect(x0, -394, x0 + 9, -376, .075, '#bdb6a8'); keepRect(x0, -398, x0 + 11, -372);
+  flat.rect(x0, -365, x0 + 10, -357, .192, '#b9b1a3'); keepRect(x0, -370, x0 + 14, -352);
+  flat.rect(x0, -394, x0 + 9, -376, .192, '#bdb6a8'); keepRect(x0, -398, x0 + 11, -372);
   fillPlants(x0 + 3, z0 + 3, x1 - 3, z1 - 3, 140);
 }
 
@@ -63,9 +63,9 @@ export function buildPlazas(ctx) {
 {
   const [x0, z0, x1, z1, cx, cz] = plazaBase(5, 2);
   const sx0 = x0 + 4, sx1 = x1 - 4, sz0 = z0 + 4, sz1 = z1 - 4;
-  flat.rect(sx0, sz0, sx1, sz1, .065, '#c9c6bf'); keepRect(sx0 - 1, sz0 - 1, sx1 + 1, sz1 + 1);
-  for (let x = sx0 + 5; x < sx1; x += 5) flat.rect(x - .05, sz0, x + .05, sz1, .07, '#b3afa7');
-  for (let z = sz0 + 5; z < sz1; z += 5) flat.rect(sx0, z - .05, sx1, z + .05, .07, '#b3afa7');
+  flat.rect(sx0, sz0, sx1, sz1, .188, '#c9c6bf'); keepRect(sx0 - 1, sz0 - 1, sx1 + 1, sz1 + 1);
+  for (let x = sx0 + 5; x < sx1; x += 5) flat.rect(x - .05, sz0, x + .05, sz1, .191, '#b3afa7');
+  for (let z = sz0 + 5; z < sz1; z += 5) flat.rect(sx0, z - .05, sx1, z + .05, .191, '#b3afa7');
   // Escenario en diagonal en la esquina NE de la plaza, mirando al SO (hacia el mástil y la avenida)
   const stx = sx1 - 7.5, stz = sz0 + 7.5;
   const sg = group(stx, stz, -Math.PI / 4);
@@ -90,9 +90,9 @@ export function buildPlazas(ctx) {
 
 {
   const [x0, z0, x1, z1, cx, cz] = plazaBase(4, 3);
-  flat.rect(cx - 15, cz - 12, cx + 15, cz + 12, .065, '#b5553f'); keepRect(cx - 16, cz - 13, cx + 16, cz + 13);
-  flat.ribbon([[x1 - 1.5, z0 + 1.5], [cx + 15, cz - 12]], 3, .08, GRAVEL); keepSeg(x1, z0, cx + 15, cz - 12, 3.5);
-  flat.ribbon([[x0, Math.max(z0 + 4, Math.min(z1 - 4, SCHOOL_GATE_Z))], [cx - 15, cz + 6]], 3.5, .08, GRAVEL); keepSeg(x0, Math.max(z0 + 4, Math.min(z1 - 4, SCHOOL_GATE_Z)), cx - 15, cz + 6, 4);
+  flat.rect(cx - 15, cz - 12, cx + 15, cz + 12, .188, '#b5553f'); keepRect(cx - 16, cz - 13, cx + 16, cz + 13);
+  flat.ribbon([[x1 - 1.5, z0 + 1.5], [cx + 15, cz - 12]], 3, .193, GRAVEL); keepSeg(x1, z0, cx + 15, cz - 12, 3.5);
+  flat.ribbon([[x0, Math.max(z0 + 4, Math.min(z1 - 4, SCHOOL_GATE_Z))], [cx - 15, cz + 6]], 3.5, .193, GRAVEL); keepSeg(x0, Math.max(z0 + 4, Math.min(z1 - 4, SCHOOL_GATE_Z)), cx - 15, cz + 6, 4);
   // torre con tobogán de tubo
   { const g = group(cx - 8, cz - 5), T = 2.2;
     for (const [px, pz] of [[-1,-1],[1,-1],[-1,1],[1,1]]) poleIn(g, [px, 0, pz], [px, 3.4, pz], .07, '#f2c230');
@@ -136,7 +136,7 @@ export function buildPlazas(ctx) {
     addCol(cx - 9.6, cz + 4.4, cx - 6.4, cz + 7.6);
   }
   // arenero
-  flat.rect(cx - 2.5, cz - 2.5, cx + 2.5, cz + 2.5, .08, '#e3cf9a');
+  flat.rect(cx - 2.5, cz - 2.5, cx + 2.5, cz + 2.5, .193, '#e3cf9a');
   for (const [x, z, sx, sz] of [[cx, cz - 2.5, 5.3, .3], [cx, cz + 2.5, 5.3, .3], [cx - 2.5, cz, .3, 5.3], [cx + 2.5, cz, .3, 5.3]]) trims.add(x, 0, z, sx, .3, sz, 0, '#c9c3b5');
   for (const dz of [-6, 0, 6]) addBench(cx + 17, cz + dz, faceTo(cx + 17, 0, cx, 0));
   for (const dz of [-8, -2]) addBench(cx - 17, cz + dz, faceTo(cx - 17, 0, cx, 0));
@@ -146,8 +146,8 @@ export function buildPlazas(ctx) {
 // Plaza sureste (5,3) ("Plaza 2"): camino en diagonal con pérgola de arcos blancos, mesas de cemento y árboles altos
 {
   const [x0, z0, x1, z1] = plazaBase(5, 3);
-  for (const r of [[x0+5, z0+5, x1-5, z0+8], [x0+5, z1-8, x1-5, z1-5], [x0+5, z0+5, x0+8, z1-5], [x1-8, z0+5, x1-5, z1-5]]){ flat.rect(...r, .075, GRAVEL); keepRect(r[0] - .8, r[1] - .8, r[2] + .8, r[3] + .8); }
-  flat.ribbon([[x0 + 1.5, z0 + 1.5], [x1 - 1.5, z1 - 1.5]], 4, .08, GRAVEL); keepSeg(x0, z0, x1, z1, 5.5);
+  for (const r of [[x0+5, z0+5, x1-5, z0+8], [x0+5, z1-8, x1-5, z1-5], [x0+5, z0+5, x0+8, z1-5], [x1-8, z0+5, x1-5, z1-5]]){ flat.rect(...r, .191, GRAVEL); keepRect(r[0] - .8, r[1] - .8, r[2] + .8, r[3] + .8); }
+  flat.ribbon([[x0 + 1.5, z0 + 1.5], [x1 - 1.5, z1 - 1.5]], 4, .193, GRAVEL); keepSeg(x0, z0, x1, z1, 5.5);
   const dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz), nx = -dz / l, nz = dx / l;
   // Pérgola de arcos metálicos blancos sobre el camino diagonal
   const pg = group((x0 + x1) / 2, (z0 + z1) / 2, Math.atan2(dx, dz));

@@ -351,8 +351,8 @@ function drawSeg(s){
       if (Rc0 > .3) c0 = sw0 + Rc0;
       if (Rc1 > .3) c1 = sw1 - Rc1;
       if (sw1 > sw0 + 1){   // si las dos calles tienen vereda, el arco lo dibuja la horizontal; si la otra no tiene, lo dibuja esta
-        if (Rc0 > .3 && (horiz || pw0 < 0)) cornerArc(sw0, -1, sg, Rc0, .112, n0);
-        if (Rc1 > .3 && (horiz || pw1 < 0)) cornerArc(sw1, 1, sg, Rc1, .112, n1);
+        if (Rc0 > .3 && (horiz || pw0 < 0)) cornerArc(sw0, -1, sg, Rc0, .245, n0);
+        if (Rc1 > .3 && (horiz || pw1 < 0)) cornerArc(sw1, 1, sg, Rc1, .245, n1);
       }
       const yA = Rc0 > .3 ? c0 + YEL_LEN : -Infinity, yB = Rc1 > .3 ? c1 - YEL_LEN : Infinity;
       // cordón gris, pintado de amarillo en los últimos metros antes de cada esquina
@@ -367,11 +367,11 @@ function drawSeg(s){
           const ca0 = Math.max(a0, c0), ca1 = Math.min(a1, c1);
           if (sa1 > sa0 + .1) swStrip(sg * (st.w/2 + swW/2), swW, sa0, sa1, '#bdb6a8');
           if (ca1 > ca0 + .1){
-            curbPainted(sg * (st.w/2 + .06), .12, .112, ca0, ca1);
+            curbPainted(sg * (st.w/2 + .06), .12, .245, ca0, ca1);
             carBlock(oLo, oHi, ca0, ca1);
           }
-          if (endA && !(horiz && s.v === 234 && sg === 1)) curbEnd(a0 + .1, oLo, oHi, .112, CURB_GRAY);
-          if (endB && !(horiz && s.v === 234 && sg === 1)) curbEnd(a1 - .1, oLo, oHi, .112, CURB_GRAY);
+          if (endA && !(horiz && s.v === 234 && sg === 1)) curbEnd(a0 + .1, oLo, oHi, .245, CURB_GRAY);
+          if (endB && !(horiz && s.v === 234 && sg === 1)) curbEnd(a1 - .1, oLo, oHi, .245, CURB_GRAY);
         };
         let cur = sw0, afterGap = false;
         for (const [g0, g1] of swGaps){
@@ -394,14 +394,14 @@ function drawSeg(s){
     const drawBlvdSpan = (a0, a1) => {
       if (a1 - a0 < 3) return;
       strip(0, Math.max(.4, mw - .50), a0 + .20, a1 - .20, .22, paved ? '#5a7a3a' : '#617f3f');
-      for (const sg of [-1, 1]) curb(sg * (mw/2 - .125), .25, .135, a0, a1, ccol);
-      for (const u of [a0 + .1, a1 - .1]) curbEnd(u, -mw/2, mw/2, .135, ccol);
+      for (const sg of [-1, 1]) curb(sg * (mw/2 - .125), .25, .265, a0, a1, ccol);
+      for (const u of [a0 + .1, a1 - .1]) curbEnd(u, -mw/2, mw/2, .265, ccol);
       carBlock(-mw/2, mw/2, a0, a1);
       for (let u = a0 + 3; u < a1 - 2; u += paved ? 3.2 : 14){
         const [x, z] = P(u, R(-.4, .4)), r = rnd();
         if (!paved) addTree(x, z, R(1.1, 1.5), false, null, '#b9ad94');
-        else if (r < .6) addBush(x, z, R(.5, .8), .115);
-        else if (r < .72) addPalm(x, z, R(.4, .55), .115);
+        else if (r < .6) addBush(x, z, R(.5, .8), .24);
+        else if (r < .72) addPalm(x, z, R(.4, .55), .24);
         else if (r < .82) addTree(x, z, R(.7, .9), false, null, '#b9ad94');
       }
     };
@@ -420,14 +420,14 @@ function drawSeg(s){
       const drawBallSpan = (a0, a1) => {
         if (a1 - a0 < 2) return;
         strip(0, 1.36, a0 + .18, a1 - .18, .225, '#d6d1c6');
-        for (const sg of [-1, 1]) curb(sg * .74, .12, .135, a0, a1, '#cfc9bd');
-        for (const u of [a0 + .1, a1 - .1]) curbEnd(u, -.8, .8, .135, '#cfc9bd');
+        for (const sg of [-1, 1]) curb(sg * .74, .12, .265, a0, a1, '#cfc9bd');
+        for (const u of [a0 + .1, a1 - .1]) curbEnd(u, -.8, .8, .265, '#cfc9bd');
         carBlock(-.8, .8, a0, a1);
         const nb = Math.max(1, Math.round((a1 - a0 - 2) / 5.6));
         for (let k = 0; k <= nb; k++){
           const u = a0 + 1 + (a1 - a0 - 2) * (k / nb);
           const [x, z] = P(u, 0);
-          balls.add(x, .74, z, .5, .5, .5, 0, '#f3f1ea');
+          balls.add(x, .86, z, .5, .5, .5, 0, '#f3f1ea');
           addCol(x - .5, z - .5, x + .5, z + .5);
         }
       };
@@ -447,8 +447,8 @@ function drawSeg(s){
         const L = a1 - a0;
         if (L < 6) return;
         strip(0, 2.76, a0 + .18, a1 - .18, .22, '#5d7f3c');
-        for (const sg of [-1, 1]) curb(sg * 1.44, .12, .135, a0, a1, '#cfc9bd');
-        for (const u of [a0 + .1, a1 - .1]) curbEnd(u, -1.5, 1.5, .135, '#cfc9bd');
+        for (const sg of [-1, 1]) curb(sg * 1.44, .12, .265, a0, a1, '#cfc9bd');
+        for (const u of [a0 + .1, a1 - .1]) curbEnd(u, -1.5, 1.5, .265, '#cfc9bd');
         carBlock(-1.5, 1.5, a0, a1);
         const isPlazaMed = a1 <= -240;
         if (isPlazaMed){
@@ -459,12 +459,12 @@ function drawSeg(s){
             const u = a0 + (k + .5) * step;
             const [x, z] = P(u, 0);
             if (isChurchSide && k === n - 1){
-              addPalm(x, z, R(1.05, 1.16), .22, 1.65);   // única palmera alta del lado hacia la terminal
+              addPalm(x, z, R(1.05, 1.16), .24, 1.65);   // única palmera alta del lado hacia la terminal
             } else if (isChurchSide && k === 1){
-              trunks.add(x, .22, z, .48, 3.5, .48, R(0, 6), '#7c7267');   // tronco alto grisáceo frente a la iglesia
+              trunks.add(x, .24, z, .48, 3.5, .48, R(0, 6), '#7c7267');   // tronco alto grisáceo frente a la iglesia
               addCol(x - .3, z - .3, x + .3, z + .3);
             } else {
-              addCeibo(x, z, R(.95, 1.15), .22);
+              addCeibo(x, z, R(.95, 1.15), .24);
             }
           }
           return;
@@ -478,20 +478,20 @@ function drawSeg(s){
           if (isDiablitoBlock){
             // frente a Diablito Bar: más palmeras bajas que altas, repartidas y sin macetero
             const isTall = k === 2 || (n >= 6 && k === 5);
-            addPalm(x, z, R(.92, 1.12), .22, isTall ? 1.65 : 1.0);
+            addPalm(x, z, R(.92, 1.12), .24, isTall ? 1.65 : 1.0);
           } else {
             // resto de Av. Centenario de este lado de la vía: 4 a 6 árboles altos (palmeras altas y pinos altos de tronco largo)
             if (k % 3 === 1 && rnd() < .65){
-              addTallPine(x, z, R(.88, 1.08), .22);
+              addTallPine(x, z, R(.88, 1.08), .24);
             } else {
-              addPalm(x, z, R(.98, 1.16), .22, 1.65);
+              addPalm(x, z, R(.98, 1.16), .24, 1.65);
             }
           }
           // arbolitos más chiquitos tipo arbusto (sin copa alta) intercalados en el cantero
           if (k < n - 1 && rnd() < .65){
             const [bx, bz] = P(u + step * R(.38, .62), R(-.35, .35));
-            if (rnd() < .55) addShrubTree(bx, bz, R(.75, 1.05), .22);
-            else addBush(bx, bz, R(.65, .95), .22);
+            if (rnd() < .55) addShrubTree(bx, bz, R(.75, 1.05), .24);
+            else addBush(bx, bz, R(.65, .95), .24);
           }
         }
       };

@@ -684,7 +684,7 @@ function buildBlockPatiosAndWalls(){
       const cx = (lx0 + lx1) / 2, cz = (lz0 + lz1) / 2;
       if (!ptFree(cx, cz) || !ptFree(lx0 + 1.5, lz0 + 1.5) || !ptFree(lx1 - 1.5, lz1 - 1.5) ||
           !ptFree(lx0 + 1.5, lz1 - 1.5) || !ptFree(lx1 - 1.5, lz0 + 1.5)) continue;
-      flat.rect(lx0 + .25, lz0 + .25, lx1 - .25, lz1 - .25, .032, pick(GRASS));
+      flat.rect(lx0 + .25, lz0 + .25, lx1 - .25, lz1 - .25, .17, pick(GRASS));
       const inBack = cz < midZ ? lz1 - R(4, 9) : lz0 + R(4, 9);
       const pw = R(4.2, Math.min(7.2, (lx1 - lx0) - 3)), pd = R(3.6, 5.8);
       const px0 = cx - pw / 2, pz0 = Math.max(lz0 + 1.5, inBack - pd / 2);
@@ -694,11 +694,11 @@ function buildBlockPatiosAndWalls(){
         if (!hadPool && rnd() < .14 && px1 - px0 >= 4.5 && pz1 - pz0 >= 3.2){
           hadPool = true;
           const ox0 = cx - 2.4, oz0 = (pz0 + pz1) / 2 - 1.4, ox1 = cx + 2.4, oz1 = (pz0 + pz1) / 2 + 1.4;
-          flat.rect(ox0, oz0, ox1, oz1, .045, '#e7e2d7');
-          flat.rect(ox0 + .35, oz0 + .35, ox1 - .35, oz1 - .35, .052, '#3498db');
+          flat.rect(ox0, oz0, ox1, oz1, .185, '#e7e2d7');
+          flat.rect(ox0 + .35, oz0 + .35, ox1 - .35, oz1 - .35, .192, '#3498db');
           addCol(ox0, oz0, ox1, oz1);
         } else if (rnd() < .52){
-          flat.rect(px0, pz0, px1, pz1, .042, pick(PATIO));
+          flat.rect(px0, pz0, px1, pz1, .18, pick(PATIO));
         }
       }
     }

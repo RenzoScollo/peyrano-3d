@@ -261,8 +261,8 @@ class Flat {
     return yr;
   }
   _remapY(y){
-    // Baja veredas custom y canteros (0.195..0.25) en -0.105 para alinear con SW_Y = 0.095 y ROAD_Y = 0.015
-    return (y >= .195 && y <= .255) ? (y - .105) : y;
+    // Alinea veredas custom y canteros (0.195..0.255) con SW_Y = 0.215 y ROAD_Y = 0.015 (+20 cm sobre la calle)
+    return (y >= .195 && y <= .255) ? (y + .015) : y;
   }
   tri(a, b, c, y, col){
     const yr = this._resolveY(Math.min(a[0], b[0], c[0]), Math.min(a[1], b[1], c[1]), Math.max(a[0], b[0], c[0]), Math.max(a[1], b[1], c[1]), this._remapY(y));
@@ -494,7 +494,7 @@ class RoadLayer {
           if (inPoly(cx, cz, RAIL_YARD_POLY)) continue;
           if (sw.clipRail === 'SO'){ const [ca, cb] = AB(cx, cz); if (ca > 165 && cb < chacabucoB(ca)) continue; }
         }
-        for (let i = 1; i < p.length - 1; i++) flat._triRaw(p[0], p[i], p[i + 1], .095, sw.col);
+        for (let i = 1; i < p.length - 1; i++) flat._triRaw(p[0], p[i], p[i + 1], .215, sw.col);
       }
       swCutters.push(sw);
     }
@@ -988,8 +988,8 @@ function plazaBase(i, j){
   mapRoads.push({ pts: road, w: RW, col: ST.paved.map, y: .12 });
   // Área verde de la plaza interior a esa calle perimetral
   const x0 = nx ? rx0 : rx0 + RW, x1 = nx ? rx1 - RW : rx1, z0 = nz ? rz0 : rz0 + RW, z1 = nz ? rz1 - RW : rz1;
-  flat.rect(x0, z0, x1, z1, .05, '#5f9140');
-  for (const r of [[x0, z0, x1, z0 + 2.6], [x0, z1 - 2.6, x1, z1], [x0, z0 + 2.6, x0 + 2.6, z1 - 2.6], [x1 - 2.6, z0 + 2.6, x1, z1 - 2.6]]){ flat.rect(...r, .07, '#cfc8b8'); keepRect(r[0] - .2, r[1] - .2, r[2] + .2, r[3] + .2); }
+  flat.rect(x0, z0, x1, z1, .18, '#5f9140');
+  for (const r of [[x0, z0, x1, z0 + 2.6], [x0, z1 - 2.6, x1, z1], [x0, z0 + 2.6, x0 + 2.6, z1 - 2.6], [x1 - 2.6, z0 + 2.6, x1, z1 - 2.6]]){ flat.rect(...r, .192, '#cfc8b8'); keepRect(r[0] - .2, r[1] - .2, r[2] + .2, r[3] + .2); }
   // Árboles altos (plátanos frondosos y jacarandás) tupidos todo alrededor del perímetro de cada plaza
   const pad = 3.6, step = 6.2;
   const edgeTree = (tx, tz) => { if (!overlap(tx - 1.2, tz - 1.2, tx + 1.2, tz + 1.2)) addPlazaTree(tx, tz, rnd() < .68 ? 'platanus' : 'jacaranda'); };
