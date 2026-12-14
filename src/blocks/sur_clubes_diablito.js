@@ -1402,75 +1402,68 @@ civic(-33.540797, -60.806948, { w: 18, d: 12, h: 3.8, wall: '#fff3d6', trim: '#f
     precastWall(px0, pz0, px0, pz1, -1, 0, 2.15);
     precastWall(px0, pz0, -333.0, pz0, 0, -1, 2.15);
 
-    // ---- Edificio de Vestuarios + Pasillito de 2 baños + Pequeño Depósito (x = -333.0..-304.8) ----
+    // ---- Edificio de Vestuarios + Zona VIOLETA (2 Baños + Galpón separados de la pileta por alambrado) (x = -333.0..-304.8) ----
     {
-      const vx0 = -333.0, vxBath = -315.0, vxDep = -309.2, vx1 = px1; // -333..-315 vestuarios, -315..-309.2 pasillito baños, -309.2..-304.8 depósito
+      const vx0 = -333.0, vxBath = -316.5, vxDep = -310.5, vx1 = px1; // -333..-316.5 vestuarios, -316.5..-310.5 baños (violeta), -310.5..-304.8 galpón (violeta)
       const vz0 = pz0, vz1 = 392.0, vzHall = 390.2;
       const totW = vx1 - vx0, totCx = (vx0 + vx1) / 2, totD = vz1 - vz0, totCz = (vz0 + vz1) / 2;
 
-      // 2A) Vestuarios principales (x = -333.0..-315.0, z = 387.5..392.0)
+      // 2A) Vestuarios principales (x = -333.0..-316.5, z = 387.5..392.0)
       brickWall((vx0 + vxBath) / 2, 0, totCz, vxBath - vx0, 3.05, totD);
-      // 2B) Cuerpo trasero del pasillito de baños (x = -315.0..-309.2, z = 387.5..390.2 -> deja pasillito cubierto en z = 390.2..392.0!)
+      // 2B) Baños en zona violeta con galería cubierta (x = -316.5..-310.5, z = 387.5..390.2)
       brickWall((vxBath + vxDep) / 2, 0, (vz0 + vzHall) / 2, vxDep - vxBath, 3.05, vzHall - vz0);
-      // 2C) Pequeño depósito (donde antes estaba el kiosko: x = -309.2..-304.8, z = 387.5..392.0)
-      brickWall((vxDep + vx1) / 2, 0, totCz, vx1 - vxDep, 3.05, totD);
+      // 2C) Galpón / depósito en zona violeta (x = -310.5..-304.8, z = 387.5..392.6)
+      brickWall((vxDep + vx1) / 2, 0, (vz0 + 392.6) / 2, vx1 - vxDep, 3.05, 392.6 - vz0);
 
-      // Veredita de hormigón frente a vestuarios, pasillito de baños y depósito
-      flat.rect(vx0 - .4, vzHall, vx1 + .2, vz1 + 1.3, .064, '#cfc9bc');
-      // Techo continuo de chapa gris-verdosa + cenefa clara sobre vestuarios, pasillito y depósito
-      bx(gPoli, totCx, 3.05, totCz, totW + .35, .14, totD + .35, '#8a958d');
-      bx(gPoli, totCx, 2.98, vz1 + .16, totW + .35, .16, .08, '#e3e2dc');
+      // Veredita de hormigón frente a vestuarios, baños y galpón
+      flat.rect(vx0 - .4, vzHall, vx1 + .2, 393.5, .064, '#cfc9bc');
+      // Techo continuo de chapa gris-verdosa + cenefa clara
+      bx(gPoli, totCx, 3.05, totCz, totW + .35, .14, totD + .55, '#68786e');
+      bx(gPoli, totCx, 2.98, vz1 + .22, totW + .35, .16, .08, '#e3e2dc');
 
       // Espalda hacia la calle (-z, sv11): respiraderos + caño en L + torre de ladrillo con tanque blanco
-      for (const rx of [-330.2, -327.0, -312.5, -307.0]) bx(gPoli, rx, 2.48, vz0 - .03, .58, .24, .05, '#2b2f33');
+      for (const rx of [-330.2, -327.0, -313.5, -307.5]) bx(gPoli, rx, 2.48, vz0 - .03, .58, .24, .05, '#2b2f33');
       poleIn(gPoli, [-321.5, .18, vz0 - .16], [-321.5, 1.55, vz0 - .16], .04, '#8d9296');
       poleIn(gPoli, [-321.5, .18, vz0 - .16], [-314.0, .18, vz0 - .16], .04, '#8d9296');
       brickWall(-329.8, 3.05, vz0 + 1.1, 2.1, 1.15, 2.1);
       cylIn(gPoli, -329.8, 4.95, vz0 + 1.1, .92, 1.5, '#eaeae4');
       cylIn(gPoli, -329.8, 5.73, vz0 + 1.1, .98, .12, '#d8d8d2');
 
-      // Frente interior vestuarios (+z, photo1 & photo2): 6 ventanitas altas + 2 puertas blancas
-      for (const wx of [-330.8, -328.4, -326.0, -321.2, -318.8, -316.4]) {
+      // Frente interior vestuarios (+z): 5 ventanitas altas + 2 puertas blancas
+      for (const wx of [-331.0, -328.5, -326.0, -320.5, -318.0]) {
         bx(gPoli, wx, 2.28, vz1 + .025, 1.45, .42, .05, '#ecebe5');
         bx(gPoli, wx, 2.34, vz1 + .055, 1.25, .28, .03, '#384652');
       }
-      for (const dx of [-324.2, -322.6]) {
+      for (const dx of [-324.0, -322.4]) {
         bx(gPoli, dx, 0, vz1 + .025, 1.04, 2.16, .05, '#d7d5ce');
         bx(gPoli, dx, .02, vz1 + .055, .90, 2.08, .04, '#f0efe9');
         bx(gPoli, dx + .33, 1.0, vz1 + .085, .06, .14, .04, '#5e646a');
       }
 
-      // Pasillito de baños (x = -315.0..-309.2, z = 390.2..392.0): DOS puertas blancas de baño + ventanitas altas + alambrado divisorio con la pileta
-      for (const bxDoor of [-313.3, -310.9]) {
+      // Zona VIOLETA — 2 baños (x = -316.5..-310.5): 2 puertas blancas + ventanitas altas
+      for (const bxDoor of [-314.8, -312.2]) {
         bx(gPoli, bxDoor, 0, vzHall + .025, 1.08, 2.16, .05, '#d7d5ce');
         bx(gPoli, bxDoor, .02, vzHall + .055, .92, 2.08, .04, '#f2f1eb');
         bx(gPoli, bxDoor + .33, 1.0, vzHall + .085, .06, .14, .04, '#5e646a');
         bx(gPoli, bxDoor, 2.38, vzHall + .025, 1.15, .36, .05, '#ecebe5');
         bx(gPoli, bxDoor, 2.43, vzHall + .055, .98, .24, .03, '#384652');
       }
-      // Alambrado divisorio separando el pasillito de baños del sector de pileta (photo1 derecha, deja paso libre a la derecha!)
-      {
-        const ax0 = vxBath + .05, ax1 = vxDep - 1.35, azF = vz1 + .05;
-        poles.add(ax0, 0, azF, .07, 2.05, .07, 0, '#5a6066');
-        poles.add((ax0 + ax1) / 2, 0, azF, .06, 2.05, .06, 0, '#5a6066');
-        poles.add(ax1, 0, azF, .07, 2.05, .07, 0, '#5a6066');
-        poleIn(gPoli, [ax0, 2.0, azF], [ax1, 2.0, azF], .025, '#5a6066');
-        poleIn(gPoli, [ax0, .1, azF], [ax1, .1, azF], .025, '#5a6066');
-        const dm = new THREE.Mesh(new THREE.PlaneGeometry(ax1 - ax0, 1.9), chainMeshMat);
-        dm.position.set((ax0 + ax1) / 2, 1.05, azF); gPoli.add(dm);
-        addCol(ax0, azF - .1, ax1, azF + .1, 2.1);
-      }
+      // Zona VIOLETA — Galpón (x = -310.5..-304.8): puerta doble más ancha y verde oscuro + ventanita alta
+      bx(gPoli, -307.6, 0, 392.625, 2.65, 2.25, .06, '#1f4a2e');
+      bx(gPoli, -307.6, .02, 392.665, .045, 2.20, .03, '#102819');
+      bx(gPoli, -307.6, 2.44, 392.625, 1.55, .36, .05, '#ecebe5');
+      bx(gPoli, -307.6, 2.49, 392.655, 1.35, .24, .03, '#384652');
 
-      // Pequeño depósito (x = -309.2..-304.8, z = 387.5..392.0): puerta blanca/gris y ventanita alta
-      bx(gPoli, -307.0, 0, vz1 + .025, 1.06, 2.14, .05, '#d2d0c8');
-      bx(gPoli, -307.0, .02, vz1 + .055, .92, 2.06, .04, '#e6e4dc');
-      bx(gPoli, -306.66, 1.0, vz1 + .085, .06, .14, .04, '#4e545a');
-      bx(gPoli, -307.0, 2.38, vz1 + .025, 1.25, .36, .05, '#ecebe5');
-      bx(gPoli, -307.0, 2.43, vz1 + .055, 1.06, .24, .03, '#384652');
+      // Alambrado divisorio separando el galpón y los 2 baños de la pileta, dejando ENTRADA LIBRE desde afuera (lado kiosko)!
+      {
+        const azF = 394.4;
+        olympicFence(vxBath, vz1, vxBath, azF, -1, 0, { h: 1.95, step: 1.8, zocalo: false });
+        olympicFence(vxBath, azF, px1, azF, 0, 1, { h: 1.95, step: 2.5, zocalo: false });
+      }
 
       addCol(vx0, vz0, vxBath, vz1);
       addCol(vxBath, vz0, vxDep, vzHall);
-      addCol(vxDep, vz0, vx1, vz1);
+      addCol(vxDep, vz0, vx1, 392.6);
       mapRects.push([vx0, vz0, vx1, vz1, '#9c553c']);
     }
 
@@ -1528,29 +1521,36 @@ civic(-33.540797, -60.806948, { w: 18, d: 12, h: 3.8, wall: '#fff3d6', trim: '#f
         return m;
       };
 
-      // Coordenadas exactas:
-      // Pileta principal: x = -336.8..-315.6 (21.2 m), z = 400.2..411.2 (11.0 m), fondo = -1.65 m
-      // Pileta infantil (PEGADA al costado este +x de la grande): x = -315.0..-308.6 (6.4 m), z = 400.2..406.8 (6.6 m), fondo = -0.65 m
-      // Vereda/solárium angosta (~1.75 m alrededor de cada pileta, en forma de L como en photo1 y photo2)
+      // Coordenadas exactas según satélite + fotos reales:
+      // Pileta principal (NEGRO): x = -336.5..-315.5 (21.0 m), z = 403.5..414.5 (11.0 m), fondo = -1.65 m
+      // Pileta chiquita (ROJO, pegada al borde norte -z de la mitad este de la grande!): x = -321.5..-314.5 (7.0 m), z = 396.0..402.7 (6.7 m), fondo = -0.65 m
+      // Filtro (AZUL): caseta blanca de ladrillo con techito verde pegada al borde norte del solárium en x = -329.4..-326.2, z = 398.8..401.7
       const solSlab = (ax, az, bx2, bz) => {
         mkBoxP((ax + bx2) / 2, -.18, (az + bz) / 2, bx2 - ax, .39, bz - az, SOL);
         addFloor(ax, az, bx2, bz, .21);
       };
-      solSlab(-338.6, 398.4, -336.8, 413.0);   // borde oeste grande (1.8 m)
-      solSlab(-336.8, 398.4, -306.8, 400.2);   // borde norte continuo de ambas piletas (1.8 m)
-      solSlab(-336.8, 411.2, -313.8, 413.0);   // borde sur grande (1.8 m)
-      solSlab(-315.6, 400.2, -315.0, 406.8);   // tabique fino entre grande y chica (0.6 m, photo1)
-      solSlab(-315.6, 406.8, -313.8, 411.2);   // borde este de la parte sur de la grande (1.8 m)
-      solSlab(-313.8, 406.8, -306.8, 408.6);   // borde sur de la pileta chica (1.8 m)
-      solSlab(-308.6, 400.2, -306.8, 406.8);   // borde este de la pileta chica (1.8 m)
+      // Solárium pileta principal
+      solSlab(-338.3, 401.7, -336.5, 416.3);   // borde oeste grande (1.8 m)
+      solSlab(-336.5, 401.7, -321.5, 403.5);   // borde norte mitad oeste grande (1.8 m)
+      solSlab(-336.5, 414.5, -313.7, 416.3);   // borde sur grande (1.8 m)
+      solSlab(-315.5, 403.5, -313.7, 414.5);   // borde este grande (1.8 m)
+      // Tabique fino entre pileta grande y pileta chica + solárium de la pileta chica (ROJO)
+      solSlab(-321.5, 402.7, -314.5, 403.5);   // tabique divisorio entre ambas piletas (0.8 m)
+      solSlab(-323.3, 394.4, -321.5, 402.7);   // borde oeste pileta chica (1.8 m)
+      solSlab(-321.5, 394.4, -312.7, 396.0);   // borde norte pileta chica (1.6 m)
+      solSlab(-314.5, 396.0, -312.7, 403.5);   // borde este pileta chica (1.8 m)
+      // Saliente del solárium en esquina NO de la pileta chica y apoyo sur de ducha
+      solSlab(-324.4, 395.5, -323.3, 398.5);
+      solSlab(-333.2, 416.3, -330.0, 417.5);
 
-      // Filo exterior azul pintado del solárium (photo1)
-      mkBoxP((-338.6 - 306.8) / 2, -.05, 398.35, 31.8, .265, .10, BLUE);
-      mkBoxP((-338.6 - 313.8) / 2, -.05, 413.05, 24.8, .265, .10, BLUE);
-      mkBoxP(-338.65, -.05, (398.4 + 413.0) / 2, .10, .265, 14.6, BLUE);
-      mkBoxP(-313.75, -.05, (408.6 + 413.0) / 2, .10, .265, 4.4, BLUE);
-      mkBoxP((-313.8 - 306.8) / 2, -.05, 408.65, 7.0, .265, .10, BLUE);
-      mkBoxP(-306.75, -.05, (398.4 + 408.6) / 2, .10, .265, 10.2, BLUE);
+      // Filo exterior azul pintado del solárium (fotos reales)
+      mkBoxP((-338.3 - 323.3) / 2, -.05, 401.65, 15.0, .265, .10, BLUE);
+      mkBoxP((-338.3 - 313.7) / 2, -.05, 416.35, 24.6, .265, .10, BLUE);
+      mkBoxP(-338.35, -.05, (401.7 + 416.3) / 2, .10, .265, 14.6, BLUE);
+      mkBoxP(-313.65, -.05, (403.5 + 416.3) / 2, .10, .265, 12.8, BLUE);
+      mkBoxP((-323.3 - 312.7) / 2, -.05, 394.35, 10.6, .265, .10, BLUE);
+      mkBoxP(-312.65, -.05, (394.4 + 403.5) / 2, .10, .265, 9.1, BLUE);
+      mkBoxP(-323.35, -.05, (398.5 + 401.7) / 2, .10, .265, 3.2, BLUE);
 
       // Recorte stencil (stencilRef: 2) para agujerear el terreno verde y mostrar las piletas 3D hundidas
       const poolMarcaMat = new THREE.ShaderMaterial({
@@ -1622,47 +1622,101 @@ diffuseColor.rgb = mix(vec3(.14, .64, .88), vec3(.52, .88, .98), caus * .55);`);
         mapRects.push([ax, az, bx2, bz, lanes ? '#2c94ca' : '#65c4ea']);
       };
 
-      // Pileta principal (21.2 × 11.0 m, 1.71 m de agua — nadable y sumergible!)
-      buildRealPool(-336.8, 400.2, -315.6, 411.2, -1.65, .06, true);
-      // 2 escaleritas metálicas plateadas bajando hasta el fondo en el borde este (photo2)
-      for (const lz of [402.0, 409.5]) {
+      // Pileta principal (NEGRO: 21.0 × 11.0 m, 1.71 m de agua — nadable y sumergible!)
+      buildRealPool(-336.5, 403.5, -315.5, 414.5, -1.65, .06, true);
+      // 2 escaleritas metálicas plateadas bajando hasta el fondo en el borde este y 1 en el norte
+      for (const lz of [405.4, 412.6]) {
         for (const dz of [-.24, .24]) {
-          poleIn(poolGrp, [-315.32, .21, lz + dz], [-315.32, .94, lz + dz], .024, '#dfe4e8');
-          poleIn(poolGrp, [-315.32, .94, lz + dz], [-315.72, .94, lz + dz], .024, '#dfe4e8');
-          poleIn(poolGrp, [-315.72, .94, lz + dz], [-315.72, -1.35, lz + dz], .024, '#dfe4e8');
+          poleIn(poolGrp, [-315.22, .21, lz + dz], [-315.22, .94, lz + dz], .024, '#dfe4e8');
+          poleIn(poolGrp, [-315.22, .94, lz + dz], [-315.62, .94, lz + dz], .024, '#dfe4e8');
+          poleIn(poolGrp, [-315.62, .94, lz + dz], [-315.62, -1.35, lz + dz], .024, '#dfe4e8');
         }
-        for (const sy of [-1.05, -.65, -.25, .15]) mkBoxP(-315.72, sy, lz, .07, .035, .48, '#dfe4e8', -6);
+        for (const sy of [-1.05, -.65, -.25, .15]) mkBoxP(-315.62, sy, lz, .07, .035, .48, '#dfe4e8', -6);
       }
 
-      // Pileta infantil pegada al costado este (+x) de la grande (6.4 × 6.6 m, 0.71 m de agua)
-      buildRealPool(-315.0, 400.2, -308.6, 406.8, -.65, .06, false);
-      // Venecitas azul oscuro en la cara divisoria hacia la pileta grande (photo1)
-      mkBoxP(-315.68, -.35, 403.5, .04, .54, 6.4, '#1b4f82', -6);
-      // Escalinata real de 3 escalones celestes en la esquina NE de la pileta chica (photo1)
-      mkBoxP(-309.25, -.65, 400.85, 1.15, .22, 1.25, '#6fcbf0', -6);
-      mkBoxP(-309.05, -.43, 400.68, .78, .22, .88, '#85d6f5', -6);
-      mkBoxP(-308.88, -.21, 400.52, .45, .22, .52, '#9ce0fa', -6);
+      // Pileta chiquita (ROJO: pegada al norte de la mitad este, 7.0 × 6.7 m, 0.71 m de agua)
+      buildRealPool(-321.5, 396.0, -314.5, 402.7, -.65, .06, false);
+      // Escalinata real de 3 escalones celestes en la esquina NO de la pileta chica
+      mkBoxP(-320.85, -.65, 396.65, 1.15, .22, 1.25, '#6fcbf0', -6);
+      mkBoxP(-321.05, -.43, 396.48, .78, .22, .88, '#85d6f5', -6);
+      mkBoxP(-321.22, -.21, 396.32, .45, .22, .52, '#9ce0fa', -6);
 
-      // Duchas exteriores / Lavapiés azul en ORIENTACIÓN INVERSA (eje Z, costado este +x de la pileta chica — photo1!)
-      mkBoxP(-307.2, .21, 404.3, 1.18, .26, 4.5, BLUE);
-      mkBoxP(-307.2, .47, 404.3, 1.30, .06, 4.65, '#4a9ad6');
-      for (const sz of [403.1, 405.5]) {
-        poleIn(poolGrp, [-307.2, .46, sz], [-307.2, 2.55, sz], .042, '#4ba2df');
-        poleIn(poolGrp, [-307.2, 2.52, sz - .32], [-307.2, 2.52, sz + .32], .022, '#7d8a94');
+      // Duchas exteriores / Lavapiés azul PEGADO al borde este (sin hueco!), con borde elevado y caños más altos (3.15 m)
+      {
+        const dx = -313.05, dz = 403.5, dw = 1.35, dl = 4.30;
+        mkBoxP(dx, .16, dz, dw, .22, dl, BLUE);                           // base piletón
+        // Pequeño borde elevado en los 4 lados del lavapiés
+        mkBoxP(dx, .38, dz - dl / 2 + .07, dw, .10, .14, '#3a8fd0');
+        mkBoxP(dx, .38, dz + dl / 2 - .07, dw, .10, .14, '#3a8fd0');
+        mkBoxP(dx - dw / 2 + .07, .38, dz, .14, .10, dl, '#3a8fd0');
+        mkBoxP(dx + dw / 2 - .07, .38, dz, .14, .10, dl, '#3a8fd0');
+        for (const sz of [402.3, 404.7]) {
+          poleIn(poolGrp, [dx, .38, sz], [dx, 3.15, sz], .042, '#4ba2df');
+          poleIn(poolGrp, [dx, 3.12, sz - .34], [dx, 3.12, sz + .34], .024, '#7d8a94');
+        }
+      }
+      // Ducha celeste en el rectángulo saliente oeste de la pileta chica (-324.4..-323.3, 395.5..398.5) — más bajita
+      {
+        const dx = -323.85, dz = 397.0, dw = 1.05, dl = 2.65;
+        mkBoxP(dx, .21, dz, dw, .14, dl, '#3ca2dc');
+        mkBoxP(dx, .35, dz - dl / 2 + .06, dw, .08, .12, '#62bcf0');
+        mkBoxP(dx, .35, dz + dl / 2 - .06, dw, .08, .12, '#62bcf0');
+        mkBoxP(dx - dw / 2 + .06, .35, dz, .12, .08, dl, '#62bcf0');
+        mkBoxP(dx + dw / 2 - .06, .35, dz, .12, .08, dl, '#62bcf0');
+        poleIn(poolGrp, [dx, .35, dz], [dx, 2.35, dz], .04, '#4eb4ec');
+        poleIn(poolGrp, [dx, 2.32, dz], [dx + .38, 2.32, dz], .024, '#7d8a94');
+      }
+      // Ducha celeste en el rectángulo saliente sur de la pileta grande (-333.2..-330.0, 416.3..417.5)
+      {
+        const dx = -331.6, dz = 416.9, dw = 2.85, dl = 1.10;
+        mkBoxP(dx, .21, dz, dw, .14, dl, '#3ca2dc');
+        mkBoxP(dx, .35, dz - dl / 2 + .06, dw, .08, .12, '#62bcf0');
+        mkBoxP(dx, .35, dz + dl / 2 - .06, dw, .08, .12, '#62bcf0');
+        mkBoxP(dx - dw / 2 + .06, .35, dz, .12, .08, dl, '#62bcf0');
+        mkBoxP(dx + dw / 2 - .06, .35, dz, .12, .08, dl, '#62bcf0');
+        poleIn(poolGrp, [dx, .35, dz], [dx, 3.15, dz], .04, '#4eb4ec');
+        poleIn(poolGrp, [dx, 3.12, dz], [dx, 3.12, dz - .38], .024, '#7d8a94');
       }
       // Marcar todos los hijos de poolGrp como noRelief/noMerge para mantener el espejo de agua 100% horizontal
       poolGrp.traverse(ch => { ch.userData.noRelief = true; ch.userData.noMerge = true; });
 
-      // Caseta blanca de bomba/filtro con techito verde oscuro entre vestuarios y solárium (photo1 & photo2)
-      bx(gPoli, -324.5, .05, 395.4, 2.6, 1.32, 1.7, '#ebe8df');
-      bx(gPoli, -324.5, 1.375, 395.4, 2.75, .10, 1.85, BLUE);
-      gableIn(gPoli, -324.5, 1.48, 395.4, 2.8, .48, 1.92, '#2f5d3c', 0);
-      addCol(-325.8, 394.55, -323.2, 396.25);
+      // Caseta blanca de FILTRO/BOMBA (AZUL en satélite, fotos reales 3 y 4): ladrillo blanco + techito verde oscuro a dos aguas pegada al borde norte de la pileta principal
+      bx(gPoli, -327.8, .05, 400.2, 3.2, 1.38, 2.5, '#f0eee8');
+      bx(gPoli, -327.8, .35, 401.47, .42, .16, .04, '#2f3438'); // rejilla ventilación baja
+      bx(gPoli, -327.8, 1.12, 401.47, .42, .16, .04, '#2f3438'); // rejilla ventilación alta
+      gableIn(gPoli, -327.8, 1.43, 400.2, 3.45, .52, 2.75, '#265c3b', 0);
+      addCol(-329.4, 398.95, -326.2, 401.45);
+      // Cantero blanco con plantita/arbusto entre el filtro azul y la pileta chica (foto real 3!)
+      bx(gPoli, -324.8, .05, 399.8, 1.8, .32, 1.5, '#eceae2');
+      bx(gPoli, -324.8, .37, 399.8, 1.9, .05, 1.6, BLUE);
+      addBush(-324.8, 399.8, .75, .36);
+      // 2 techitos de sombra VERDES en diagonal hacia el lado este (+x) con mesitas largas al otro costado (-x) SIN bancos
+      for (const [gxS, gzS, mxS, mzS] of [
+        [-326.2, 419.0, -329.2, 419.1],
+        [-318.8, 419.0, -321.8, 419.1],
+      ]) {
+        const sg = group(gxS, gzS, 0.52);
+        for (const sx of [-1.25, 1.25]) for (const sz of [-.95, .95]) bx(sg, sx, 0, sz, .08, 2.25, .08, '#4d5d51');
+        gableIn(sg, 0, 2.25, 0, 2.75, .55, 2.15, '#2f6a3f', 0);
+        addCol(gxS - 1.2, gzS - 1.1, gxS + 1.2, gzS + 1.1, 2.3);
+        // Mesita celeste al lado, orientación inversa (eje Z), más larga (2.65 m) y SIN bancos para sentarse
+        const mg = group(mxS, mzS, Math.PI / 2);
+        bx(mg, 0, .74, 0, 2.65, .08, .85, '#3b88cc');
+        for (const lx of [-.95, .95]) bx(mg, lx, 0, 0, .14, .74, .7, '#eae7de');
+        addCol(mxS - .5, mzS - 1.35, mxS + .5, mzS + 1.35);
+      }
+      // Techito DOBLE de ancho (5.45 m) en la orientación diagonal opuesta abajo del árbol grande (sin mesita al lado)
+      {
+        const dg = group(-340.2, 414.5, -1.05);
+        for (const sx of [-2.55, 0, 2.55]) for (const sz of [-.95, .95]) bx(dg, sx, 0, sz, .08, 2.25, .08, '#4d5d51');
+        gableIn(dg, 0, 2.25, 0, 5.45, .62, 2.15, '#2f6a3f', 0);
+        addCol(-342.0, 412.2, -338.4, 416.8, 2.3);
+      }
     }
 
-    // Cerco interior de la zona de pileta (sur z = 421.5 y este x = -304.8 con portón azul corrido a la izquierda y despejado!)
+    // Cerco interior de la zona de pileta (sur z = 421.5 y este x = -304.8 arrancando desde z = 394.4 para dejar entrada libre al galpón desde afuera!)
     olympicFence(px0, pz1, px1, pz1, 0, 1, { h: 1.95, step: 2.6, zocalo: true });
-    olympicFence(px1, 392.0, px1, 397.2, 1, 0, { h: 1.95, step: 2.6, zocalo: true });
+    olympicFence(px1, 394.4, px1, 397.2, 1, 0, { h: 1.95, step: 2.6, zocalo: true });
     olympicFence(px1, 401.2, px1, pz1, 1, 0, { h: 1.95, step: 2.6, zocalo: true });
 
     // Portón metálico azul doble de ingreso a la pileta (z = 397.2..401.2 — 4 m libres, corrido hacia la izquierda / pileta!)
@@ -1684,20 +1738,23 @@ diffuseColor.rgb = mix(vec3(.14, .64, .88), vec3(.52, .88, .98), caus * .55);`);
       addBush(bxA, pz1 - .55, R(.85, 1.15), .05);
     }
 
-    // Árboles dentro de la pileta (SOLO contra el tapial oeste; borrado el árbol del medio!)
+    // Árboles dentro de la pileta (contra el tapial oeste + frente al galpón del otro lado del alambrado + esquina contra los parrilleros!)
     for (const [tx, tz, sc] of [
       [-341.8, 391.2, 1.25], [-341.5, 400.5, 1.3], [-341.6, 410.0, 1.15],
-      [-340.5, 418.2, 1.25], [-333.5, 418.8, 1.0]
+      [-340.5, 418.2, 1.35],
+      [-325.2, 396.4, 1.15], // atrás de la ducha de la pileta chiquita
+      [-308.5, 396.6, 1.15], // frente al galpón del otro lado del alambrado
+      [-306.8, 419.2, 1.35], // esquina SE contra los parrilleros
     ]) treeSpots.push([tx, tz, sc, false]);
   }
 
   // =========================================================================
-  // 3) TECHITO / QUINCHO ABIERTO DE TECHO VERDE AL COSTADO ESTE DE LA PILETA (photo4_new, satelital)
-  //    x = -304.2..-295.8 (8.4 m), z = 409.5..423.5 (14.0 m) — cumbrera en Z, piso despejado transitable
-  //    Parrilleros adentro contra el alambrado de la pileta SOLAMENTE en la parte trasera (más cerca a la cancha)
+  // 3) TECHITO / QUINCHO ABIERTO DE TECHO VERDE AL COSTADO ESTE DE LA PILETA
+  //    x = -304.2..-295.8 (8.4 m), z = 407.5..421.5 (14.0 m) — termina exactamente donde termina el alambrado de la pileta (z = 421.5)!
+  //    Parrilleros adentro contra el alambrado de la pileta SOLAMENTE en la parte trasera
   // =========================================================================
   {
-    const qx0 = -304.2, qx1 = -295.8, qz0 = 409.5, qz1 = 423.5;
+    const qx0 = -304.2, qx1 = -295.8, qz0 = 407.5, qz1 = 421.5;
     const qcx = (qx0 + qx1) / 2, qcz = (qz0 + qz1) / 2, qw = qx1 - qx0, qd = qz1 - qz0;
     const qg = group(qcx, qcz);
     // Piso de hormigón gris del techito (100% transitable!)
@@ -1728,8 +1785,8 @@ diffuseColor.rgb = mix(vec3(.14, .64, .88), vec3(.52, .88, .98), caus * .55);`);
     // Cumbrera verde corriendo en Z
     bx(qg, 0, 2.74 + rise + .02, 0, .24, .08, qd + .70, '#2f5837');
 
-    // Parrilleros adentro contra el alambrado de la pileta (-x), SOLAMENTE en la parte trasera (más cerca a la cancha, z = 417.5..423.0)
-    for (const pzP of [418.2, 420.3, 422.4]) {
+    // Parrilleros adentro contra el alambrado de la pileta (-x), SOLAMENTE en la parte trasera (z = 415.5..421.2)
+    for (const pzP of [416.2, 418.3, 420.4]) {
       const lx = -qw / 2 + .55, lz = pzP - qcz;
       bx(qg, lx, 0, lz, .88, .92, 1.85, '#9b5840');           // base de ladrillo
       bx(qg, lx, .92, lz, .94, .08, 1.92, '#ccc7bc');        // mesada de hormigón
@@ -1767,7 +1824,7 @@ diffuseColor.rgb = mix(vec3(.14, .64, .88), vec3(.52, .88, .98), caus * .55);`);
       rim.position.set(0, h - .08, .31); hg.add(rim);
       addCol(hx - .25, hz - .25, hx + .25, hz + .25);
     };
-    // 2 arcos de futsal blancos + 2 torres principales de básquet en ambos extremos (sv03, sv04)
+    // 2 arcos de futsal blancos + 2 torres principales de básquet exactamente enfrentadas en ambos extremos
     for (const s of [-1, 1]) {
       const gx = s < 0 ? bx0 + .4 : bx1 - .4, ry = s < 0 ? Math.PI / 2 : -Math.PI / 2;
       const ag = group(gx, bzc, ry);
@@ -1778,9 +1835,6 @@ diffuseColor.rgb = mix(vec3(.14, .64, .88), vec3(.52, .88, .98), caus * .55);`);
       poleIn(ag, [1.5, 2.05, 0], [1.5, 0, -.9], .032, '#cfd3d6');
       addHoop(gx - s * .35, bzc, ry, true);
     }
-    // 2 tableros adicionales visibles en sv02, sv03 y sv04 (costado oeste doble + borde sur)
-    addHoop(bx0 + .2, bz0 + 3.2, Math.PI / 2, false);
-    addHoop(bxc, bz1 - .2, Math.PI, false);
   }
 
   // =========================================================================
@@ -1939,21 +1993,16 @@ diffuseColor.rgb = mix(vec3(.14, .64, .88), vec3(.52, .88, .98), caus * .55);`);
   {
     const gx = -296.0, gz = 460.0, HL = 38.0, HW = 23.0;
     const fx0 = gx - HL, fx1 = gx + HL, fz0 = gz - HW, fz1 = gz + HW;
-    flat.rect(fx0 - 2.6, fz0 - 2.6, fx1 + 2.6, fz1 + 2.6, .052, '#4f8c36');
-    // Franjas alternadas sutiles de corte de pasto
-    for (let k = 0; k < 10; k += 2) {
-      const sx0 = fx0 + k * (HL * 2 / 10), sx1 = sx0 + (HL * 2 / 10);
-      flat.rect(sx0, fz0, sx1, fz1, .053, '#55943c');
-    }
-    // Parches naturales de desgaste en áreas chicas y mediocampo
-    for (const px of [fx0 + 2.8, fx1 - 2.8]) flat.rect(px - 2.2, gz - 4.0, px + 2.2, gz + 4.0, .0545, '#7e6c4b');
-    for (let k = 0; k < 14; k++) {
-      const rx = R(fx0 + 4, fx1 - 4), rz = R(fz0 + 3, fz1 - 3), rr = R(1.2, 2.8);
-      flat.rect(rx - rr, rz - rr * .6, rx + rr, rz + rr * .6, .0542, rnd() < .5 ? '#7c6b4a' : '#65853d');
+    flat.rect(fx0 - 2.6, fz0 - 2.6, fx1 + 2.6, fz1 + 2.6, .052, '#538238');
+    // Césped rústico de cancha de pueblo (variaciones naturales de pasto sin franjas de estadio ni rectángulos en los arcos)
+    for (let k = 0; k < 28; k++) {
+      const rx = R(fx0 + 3, fx1 - 3), rz = R(fz0 + 2, fz1 - 2), rw = R(2.2, 6.5), rd = R(1.8, 4.8);
+      const colP = k % 3 === 0 ? '#628a3d' : k % 3 === 1 ? '#4b7832' : '#6c8743';
+      flat.rect(rx - rw, rz - rd, rx + rw, rz + rd, .0532 + (k % 3) * .0003, colP);
     }
 
-    // Líneas reglamentarias blancas (y = 0.058)
-    const LN = (ax, az, bx2, bz) => flat.rect(Math.min(ax, bx2) - .07, Math.min(az, bz) - .07, Math.max(ax, bx2) + .07, Math.max(az, bz) + .07, .058, '#f4f4f2');
+    // Líneas reglamentarias blancas algo gastadas (y = 0.058)
+    const LN = (ax, az, bx2, bz) => flat.rect(Math.min(ax, bx2) - .07, Math.min(az, bz) - .07, Math.max(ax, bx2) + .07, Math.max(az, bz) + .07, .058, '#e3e1d6');
     LN(fx0, fz0, fx1, fz0); LN(fx0, fz1, fx1, fz1); LN(fx0, fz0, fx0, fz1); LN(fx1, fz0, fx1, fz1);
     LN(gx, fz0, gx, fz1);
     // Círculo central + punto central
@@ -2004,9 +2053,10 @@ diffuseColor.rgb = mix(vec3(.14, .64, .88), vec3(.52, .88, .98), caus * .55);`);
       addCol(e - .18, gz + 3.56, e + .18, gz + 3.76);
     }
 
-    // 6 Torres de iluminación reales (3 en lateral norte + 3 en lateral sur — satelital, sv07, sv08, sv09)
+    // 6 Torres de iluminación reales (3 en lateral norte con la central corrida a la derecha + 3 en lateral sur)
     for (const tz of [fz0 - 3.4, fz1 + 3.4]) {
-      for (const tx of [gx - 26, gx, gx + 26]) {
+      const xs = tz < gz ? [gx - 26, gx + 6.5, gx + 26] : [gx - 26, gx, gx + 26];
+      for (const tx of xs) {
         poles.add(tx, 0, tz, .24, 13.5, .24, 0, '#7e786f');
         trims.add(tx, 13.4, tz, 2.1, .28, .28, 0, '#9aa2aa');
         for (const ox of [-.75, 0, .75]) trims.add(tx + ox, 13.78, tz, .45, .36, .28, 0, '#eef3f7');
@@ -2014,23 +2064,22 @@ diffuseColor.rgb = mix(vec3(.14, .64, .88), vec3(.52, .88, .98), caus * .55);`);
       }
     }
 
-    // Alambrado olímpico interno bajo rodeando la cancha (postes blancos/celestes — sv09, sv08)
-    // Con aberturas amplias en el lateral norte (frente a mesas) y este (frente al portón vehicular)
+    // Alambrado olímpico rústico con palos de madera y alambres (sin malla) rodeando la cancha y entrada norte chica (6 m)
     const fieldRail = (ax, az, bx2, bz) => {
-      const l = Math.hypot(bx2 - ax, bz - az), n = Math.max(1, Math.round(l / 3.2));
+      const l = Math.hypot(bx2 - ax, bz - az), n = Math.max(1, Math.round(l / 3.0));
       for (let k = 0; k <= n; k++) {
         const t = k / n;
-        poles.add(ax + (bx2 - ax) * t, 0, az + (bz - az) * t, .075, 1.25, .075, 0, k % 2 ? '#e4e7ea' : '#7ea8cc');
+        poles.add(ax + (bx2 - ax) * t, 0, az + (bz - az) * t, .085, 1.32, .085, 0, k % 2 ? '#6e5239' : '#5e4530');
       }
-      poleIn(gPoli, [ax, 1.18, az], [bx2, 1.18, bz], .018, '#c6ccd0');
-      poleIn(gPoli, [ax, .65, az], [bx2, .65, bz], .015, '#c6ccd0');
+      poleIn(gPoli, [ax, 1.22, az], [bx2, 1.22, bz], .018, '#a6acb0');
+      poleIn(gPoli, [ax, .68, az], [bx2, .68, bz], .015, '#a6acb0');
       addCol(Math.min(ax, bx2) - .1, Math.min(az, bz) - .1, Math.max(ax, bx2) + .1, Math.max(az, bz) + .1);
     };
     const rx0 = fx0 - 3.6, rx1 = fx1 + 3.6, rz0 = fz0 - 3.6, rz1 = fz1 + 3.6;
-    fieldRail(rx0, rz0, gx - 12, rz0); fieldRail(gx + 12, rz0, rx1, rz0);   // norte (paso libre central 24 m)
+    fieldRail(rx0, rz0, gx - 3, rz0); fieldRail(gx + 3, rz0, rx1, rz0);     // norte (entrada chica de 6 m)
     fieldRail(rx0, rz1, rx1, rz1);                                          // sur
-    fieldRail(rx0, rz0, rx0, rz1);                                          // oeste (sv09)
-    fieldRail(rx1, rz0, rx1, gz - 12); fieldRail(rx1, gz + 12, rx1, rz1);   // este (paso libre 24 m)
+    fieldRail(rx0, rz0, rx0, rz1);                                          // oeste cerrado atrás del arco
+    fieldRail(rx1, rz0, rx1, rz1);                                          // este cerrado completo atrás del arco
 
     mapRects.push([fx0, fz0, fx1, fz1, '#4f8c36']);
   }
