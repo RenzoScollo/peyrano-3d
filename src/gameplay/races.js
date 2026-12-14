@@ -3,6 +3,7 @@
 // Se sincroniza por los eventos del multijugador (mp.sendRace / onRace): cada uno corre su auto y avisa aros, llegada y abandono.
 // Las carreras creadas por los jugadores (creador_carreras.js, en la Comuna) viajan por la sala como un código (carreras_datos.js).
 import { ruralReliefY } from '../world/terrain.js';
+import { createExtras, REP_DIF } from './carreras_extra.js';
 import { SIZES, HOURS, SPEEDS, TURBOS, COUNTS, encode, decode, idOf, problem, hash } from './carreras_datos.js';
 
 // ---------- ajustes de las carreras (tocar acá para cambiar cómo se sienten) ----------
@@ -295,6 +296,7 @@ export function createRaces(env) {
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); sp.scale.set(5.2, 1.3, 1); return sp;
   }
+  const X = createExtras({ THREE, scene, CAR_DEFS, api, calles, labelSprite });   // fantasma, semáforo, podio y repetición
   const CIRCLE_R = 5.4;
   function setupCircle(r){
     const g = new THREE.Group(); g.position.set(r.circle[0], .11 + ruralReliefY(r.circle[0], r.circle[1]), r.circle[1]);
@@ -586,7 +588,7 @@ export function createRaces(env) {
       <div class="rl-box"><b class="t">EN EL CÍRCULO (${mem.length})</b>${mem.map(m => `<div><span class="rl-dot" style="background:${m.color || 'transparent'}"></span>${esc(m.name)}${m.me ? ' (vos)' : ''}${multi && !r.pick && m.car ? ' ' + CAR_DEFS[m.car].icon : ''} ${m.ready ? '✅' : '⏳'}</div>`).join('')}</div>
       <div class="rl-box"><b class="t">TIEMPOS EN LA SALA</b>${times.length ? `<table>${times.map(([n, t], i) => `<tr><td>${i + 1}. ${esc(n)}</td><td>${fmt(t)}</td></tr>`).join('')}</table>` : '<div class="rl-hint">Todavía nadie corrió esta carrera.</div>'}
       ${BEST[r.id] ? `<div class="rl-hint" style="margin-top:4px">Tu mejor tiempo: <b>${fmt(BEST[r.id])}</b></div>` : ''}</div>
-      ${lastResHtml(r)}${act}`;
+      ${lastResHtml(r)}${act}${mem.length === 1 && X.ghost.has(r.id) && !(race && race.r === r) ? `<button class="rl-btn gray" data-a="ghost" style="margin-top:6px">👻 Fantasma de tu récord: ${X.ghost.on ? 'SÍ' : 'NO'}</button><div class="rl-hint">Solo aparece si corrés solo</div>` : ''}`;
   }
   const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   function refreshLobby(){
@@ -598,6 +600,7 @@ export function createRaces(env) {
   lobbyEl.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || !inCircle) return;
     if (b.dataset.a === 'ready') pressReady();
+    else if (b.dataset.a === 'ghost') X.ghost.on = !X.ghost.on;
     else if (b.dataset.a === 'again'){ pressReady(); confirmColor(); }   // mismo color que la vez anterior, derecho a LISTO
     else if (b.dataset.a === 'confirm') confirmColor();
     else if (b.dataset.a === 'cancel'){ lobbyStage = 'color'; }
@@ -632,7 +635,14 @@ export function createRaces(env) {
     for (const q of uIds) activeRacers.set(q, sid);
     race = { r, sid, ids: uIds, racers, car: c, phase: 'count', goAt: isFinite(goAt) ? goAt : Date.now() + r.count * 1000, run: 0, t0: 0, cp: 0, last: -1, ms: null, respawnGhostT: 0, ghostSet: new Set(uIds),
       outT: 0, draft: 0, draftT: 0, catchUp: false, keep };
-    homeGo = null; lastRes = null;
+    homeGo = null; lastRes = null; repDone = false; pendRep = null; podName = null; X.podium.remove();
+    X.ghost.start(r.id, c, uIds.length === 1);
+    X.lights.place(r.start[0], r.start[1], r.h0);
+    X.replay.stop();
+    if (uIds.length > 1) X.replay.start(() => uIds.map(id => {
+      if (id === selfId()) return { id, key: c.key, g: c.model.g };
+      const p = mp.getPeer(id); return p?.mode === 'car' && p.veh?.g ? { id, key: p.carKey, g: p.veh.g } : null;
+    }));
     if (r.custom){
       api.setDmg(r.opt.dmg ? 1 : 0); api.setHour(r.opt.hour); if (r.field) api.setFences(false);
       if (r.opt.turbo === 2) api.setTurbo(c, c.def.turbo || { vmax: c.def.vmax * 1.2, k: 1.5 });
@@ -671,6 +681,8 @@ export function createRaces(env) {
     api.setLock(false);
     const c = race.car, r = race.r, test = race.test, race_keep = race.keep; r.lastCar = c; r.chevG.visible = false;
     race = null; beam.visible = false;
+    X.ghost.stop(); X.lights.remove(); bigEl.style.visibility = '';
+    if (reason !== 'fin') X.replay.stop();
     if (r.custom){ api.setDmg(1); api.setHour(null); if (r.field) api.setFences(true); if (r.opt.turbo === 2) api.setTurbo(c, null); }
     api.setBoost?.(c, 1, 1, false);
     api.setRaceGhosts?.(null);
@@ -684,13 +696,40 @@ export function createRaces(env) {
     // de vuelta al círculo de largada, sin el vehículo de la carrera (si no era tuyo). Al llegar: 2,4 s para ver la llegada
     else if (!r.dead && api.backToStart) homeGo = { t: reason === 'fin' ? 2.4 : .9, r, c, keep: race_keep };
   }
-  let homeGo = null, lastRes = null;
+  let homeGo = null, lastRes = null, podName = null, repDone = false, pendRep = null;
+  // llegada muy pareja (menos de REP_DIF s entre dos): repetición en cámara lenta antes de volver a la largada
+  function checkRep(dt){
+    if (repDone || !lateRace || !homeGo || X.replay.playing) return;
+    if (!pendRep){
+      const done = [...lateRace.racers.values()].filter(q => q.done).sort((a, b) => a.ms - b.ms);
+      for (let i = 1; i < done.length; i++){
+        const a = done[i - 1], b = done[i], dif = (b.ms - a.ms) / 1000;
+        if (dif <= REP_DIF){ pendRep = { ids: [a.id, b.id], t1: a.ms / 1000, t2: b.ms / 1000, dif, wait: 2.2 }; homeGo.hold = true; break; }
+      }
+      return;
+    }
+    if ((pendRep.wait -= dt) > 0) return;
+    const p = pendRep; pendRep = null; repDone = true;
+    const r = homeGo.r, fin = r.cps[r.cps.length - 1];
+    const ok = X.replay.play(p.ids, p.t1, p.t2, { p: fin.p, d: fin.d || [0, 1], R: fin.R }, p.dif, () => { if (homeGo){ homeGo.hold = false; homeGo.t = 0; } });
+    if (!ok && homeGo) homeGo.hold = false;
+  }
   function goHome(){
     const { r, c, keep } = homeGo; homeGo = null;
     if (race) return;
     const [cx, cz] = r.circle, n = (selfId().split('').reduce((a, ch) => a + ch.charCodeAt(0), 0) % 7) - 3;   // cada uno un poquito corrido
     const h = Math.atan2(r.start[0] - cx, r.start[1] - cz), x = cx + Math.cos(h) * n * 1.3, z = cz - Math.sin(h) * n * 1.3;
-    api.backToStart(c, keep, x, z, h);
+    // podio: si corrieron dos o más, los tres primeros se suben a su escalón
+    let foot = null;
+    const lr = lateRace, rows = lr ? [...lr.racers.values()] : [];
+    if (rows.length > 1){
+      X.podium.build(r.id, cx, cz, h);
+      const list = () => [...lr.racers.values()].filter(q => q.done).sort((a, b) => a.ms - b.ms).map(q => q.name);
+      podName = { t: 0, list };
+      const me = lr.racers.get(selfId()), rank = me?.done ? list().indexOf(me.name) : -1;
+      if (rank >= 0 && rank < 3 && X.podium.spots) foot = X.podium.spots[rank];
+    }
+    api.backToStart(c, keep, x, z, h, foot);
     resEl.style.display = 'none'; resT = 0;
     lobbyDirty = true;
   }
@@ -757,7 +796,10 @@ export function createRaces(env) {
       }
     }
     if (resT > 0 && (resT -= dt) <= 0) resEl.style.display = 'none';
-    if (homeGo && !race && (homeGo.t -= dt) <= 0) goHome();
+    if (homeGo && !race && !homeGo.hold && (homeGo.t -= dt) <= 0) goHome();
+    X.podium.update(dt);
+    if (!race){ X.replay.step(dt); X.replay.update(dt); checkRep(dt); }
+    if (podName && (podName.t -= dt) <= 0){ podName.t = .5; X.podium.names(podName.list()); }
     if (!race) return;
 
     // ---- carrera ----
@@ -797,10 +839,17 @@ export function createRaces(env) {
       const left = (race.goAt - Date.now()) / 1000;
       bigEl.style.display = 'block';
       const txt = left > 0 ? String(Math.min(r.count, Math.ceil(left))) : '¡YA!';
+      X.lights.show(left);
+      bigEl.style.visibility = left > 0 && left <= 3 ? 'hidden' : '';   // los últimos 3 s los cuenta el semáforo
       if (bigEl.textContent !== txt){ bigEl.textContent = txt; api.sfx?.(left > 0 ? 'count' : 'go'); }
       if (left <= 0){ race.phase = 'run'; race.run = 0; api.setLock(false); setTimeout(() => { if (!race || race.phase === 'run') bigEl.style.display = 'none'; }, 800); }
     }
-    if (race.phase === 'run') race.run += dt;   // tiempo del juego (no del reloj): si la compu va lenta no te perjudica
+    if (race.phase === 'run'){
+      race.run += dt;   // tiempo del juego (no del reloj): si la compu va lenta no te perjudica
+      if (race.run > 1.4) X.lights.hideHud();
+      X.ghost.step(race.run, c);
+      X.replay.step(dt, race.run);
+    }
     const now = race.phase === 'run' ? race.run * 1000 : 0;
     const nextCp = r.cps[race.cp];
     // aros: el próximo bien visible y el siguiente más tenue
@@ -942,6 +991,8 @@ export function createRaces(env) {
     testSid = race.sid; testMs = ms;
     const rec = !test && (!BEST[r.id] || ms < BEST[r.id]);
     if (rec){ BEST[r.id] = Math.round(ms); saveBest(); }
+    X.ghost.finish(race.run, race.car, ms, rec && !test);
+    X.replay.tail(2.5);
     if (!test) noteTime(r.id, mp.playerName, ms);
     if (!test) send({ k: 'fin', r: r.id, sid: race.sid, ms: Math.round(ms), nm: mp.playerName });
     const racers = race.racers, sid = race.sid;
@@ -1024,6 +1075,6 @@ export function createRaces(env) {
     get racing(){ return !!race; }, get race(){ return race; }, get inCircle(){ return inCircle; },
     abandon: () => endRace('abandon'),
     set forceOnline(v){ forceOnline = !!v; }, get forceOnline(){ return forceOnline; },
-    _dbg: { RACES, lobbies, roomTimes, BEST, startRace, respawn, get lobbyStage(){ return lobbyStage; }, get race(){ return race; }, get inCircle(){ return inCircle; } },
+    _dbg: { RACES, lobbies, roomTimes, BEST, startRace, respawn, get lobbyStage(){ return lobbyStage; }, get race(){ return race; }, get inCircle(){ return inCircle; }, X, onNetAll: (e, id) => onNetAll(e, id) },
   };
 }

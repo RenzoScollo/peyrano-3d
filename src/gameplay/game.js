@@ -365,7 +365,7 @@ let creador = null;   // creador de carreras, en el mostrador de la Comuna (crea
 let races = null, raceLock = false, inv = null;   // carreras online (races.js) e inventario/lanzacohetes (inventory.js)
 let juegos = null, social = null, caceria = null;   // caceria: "El Pombero sos vos" (caceria.js)   // minijuegos (juegos.js) y plaza: gestos, mate, truco y cartel (social.js)
 let footMult = 1, footLock = false, dmgMult = 1, sitting = false, pushMult = 1;
-let footCfg = null, hideMe = false, camMax = null, specFn = null;   // camMax: tope de la cámara (Cacería) · specFn: () => {x,y,z} para mirar a otro (espectador)   // la Cacería: velocidades propias a pie (el Pombero) y esconder tu personaje (Pombero, escondido)   // los minijuegos cambian la velocidad a pie, congelan al que cuenta y hacen los choques más dañinos
+let footCfg = null, hideMe = false, camMax = null, specFn = null, camOver = null;   // camMax: tope de la cámara (Cacería) · specFn: () => {x,y,z} para mirar a otro (espectador)   // la Cacería: velocidades propias a pie (el Pombero) y esconder tu personaje (Pombero, escondido)   // los minijuegos cambian la velocidad a pie, congelan al que cuenta y hacen los choques más dañinos
 let pen = null;   // penales en las canchas (penales.js)
 let share = null;   // autos de todos: pedirlos, asientos y limpieza (autos_compartidos.js)
 let protT = 0;      // segundos sin recibir daño de otros (al entrar a la sala y al levantarte)
@@ -2334,6 +2334,7 @@ function update(dt){
   }
   ruanos?.update(dt);
   if (ruanos?.ready()) ruanos.cam(dt, camera, viewSize()[0]);   // en el taller: cámara de vidriera alrededor del vehículo
+  if (camOver){ const o = camOver(); if (o){ camera.position.copy(o.p); camera.lookAt(o.l); } else camOver = null; }   // repetición de una carrera
 
   const _plCam = poolAt(camera.position.x, camera.position.z);
   underwaterFx.style.display = (_plCam && camera.position.y < _plCam.waterY) ? 'block' : 'none';
@@ -3789,7 +3790,8 @@ races = createRaces({
     takeCar: takeCarAt,
     // fin de la carrera: de vuelta a la largada (al círculo). El vehículo de la carrera no queda: si era el tuyo (llegaste con ese
     // mismo modelo) vuelve con vos; si no, desaparece y quedás a pie
-    backToStart: (c, keep, x, z, h) => {
+    // foot = { x, z } (escalón del podio): a pie ahí, y si el vehículo era tuyo queda estacionado en el círculo
+    backToStart: (c, keep, x, z, h, foot) => {
       closePaintMenu(false); share.close();
       if (rag.active) endRagdoll();
       if (riding) exitPassenger(true);
@@ -3799,18 +3801,33 @@ races = createRaces({
         c.chassis.velocity.setZero(); c.chassis.angularVelocity.setZero();
         placeCar(x, Math.max(ROAD_Y + ruralReliefY(x, z), groundY(x, z)), z, h, c);
         c.state.flip = 0; c.state.down = false;
-        if (!driving || cur !== c){ if (driving) exitCar(); enterCar(c); }
+        if (foot){ if (driving){ car.vx = car.vz = car.speed = 0; exitCar(); } }
+        else if (!driving || cur !== c){ if (driving) exitCar(); enterCar(c); }
       } else {
         if (driving && cur){ cur.chassis.velocity.setZero(); cur.chassis.angularVelocity.setZero(); car.vx = car.vz = car.speed = 0; exitCar(); }
         if (ok && !share.hasRiders(c.uid)) removeCar(c);
         P.g.visible = true;
-        pos.set(x, groundY(x, z), z); vel.set(0, 0); vy = 0;
+      }
+      if (foot || !(keep && ok)){
+        const fx = foot ? foot.x : x, fz = foot ? foot.z : z;
+        P.g.visible = true;
+        pos.set(fx, groundY(fx, fz, foot ? 4 : undefined), fz); vel.set(0, 0); vy = 0;
         facing = h;
       }
       yaw = h + Math.PI; lastMouse = -10;
       mp.sendStateNow?.();
       audio.playSpawn();
     },
+    // pisos caminables temporales (el podio de las carreras)
+    addFloor: (cx, cz, hx, hz, ry, topY) => {
+      const c = Math.cos(ry), s = Math.sin(ry), ex = Math.abs(c) * hx + Math.abs(s) * hz, ez = Math.abs(s) * hx + Math.abs(c) * hz;
+      const b = { obb: true, cx, cz, hx, hz, c, s, x0: cx - ex, z0: cz - ez, x1: cx + ex, z1: cz + ez, topY };
+      for (let i = Math.floor(b.x0 / CELL); i <= Math.floor(b.x1 / CELL); i++) for (let j = Math.floor(b.z0 / CELL); j <= Math.floor(b.z1 / CELL); j++){ const k = hk(i, j); if (!walkHash.has(k)) walkHash.set(k, []); walkHash.get(k).push(b); }
+      return b;
+    },
+    removeFloor: b => { for (const l of walkHash.values()){ const i = l.indexOf(b); if (i >= 0) l.splice(i, 1); } dropStatic(b); },
+    // cámara fija de la repetición: fn() => { p, l } (null = volver a la normal)
+    setCam: fn => { camOver = fn || null; },
     // carreras de motos: te caíste y volás de vuelta a la moto, parada en el último aro
     remount: (c, x, z, h) => {
       if (rag.active) endRagdoll();
