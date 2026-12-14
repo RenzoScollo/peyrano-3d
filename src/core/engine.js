@@ -714,6 +714,15 @@ function addPine(x, z, s = 1, y0 = 0, rngFn = rnd){
   pineCrowns.add(x, y0 + h * .04, z, cw, h * .96, cw, ry, pk(PINE_COLS));
   addCol(x - .34 * s, z - .34 * s, x + .34 * s, z + .34 * s);
 }
+function addTallPine(x, z, s = 1, y0 = 0, rngFn = rnd){
+  const r = (a, b) => a + rngFn() * (b - a);
+  const pk = arr => arr[Math.floor(rngFn() * arr.length)];
+  const h = r(13.0, 16.0) * s, ry = r(0, Math.PI * 2);
+  trunks.add(x, y0, z, .34 * s, h * .48, .34 * s, ry, '#5c4633');
+  const cw = r(1.9, 2.4) * s;
+  pineCrowns.add(x, y0 + h * .34, z, cw, h * .66, cw, ry, pk(PINE_COLS));
+  addCol(x - .30 * s, z - .30 * s, x + .30 * s, z + .30 * s);
+}
 const EUC_BARK = ['#b4ab98', '#a39a88', '#c0b6a2', '#948b7c', '#aba08e'];
 const EUC_LEAF = ['#374b30', '#415536', '#2e4129', '#4a5c3b', '#33462d', '#51603f', '#3b4d33', '#495e3a', '#556641'];
 function addEucalyptus(x, z, s = 1, y0 = 0, rngFn = rnd){
@@ -731,13 +740,52 @@ function addEucalyptus(x, z, s = 1, y0 = 0, rngFn = rnd){
   addCol(x - .42 * s, z - .42 * s, x + .42 * s, z + .42 * s);
 }
 const anims = [];
-function addPalm(x, z, s, y0 = 0){
-  const h = R(5.5, 8) * s;
+function addPalm(x, z, s, y0 = 0, hMul = 1){
+  const h = R(5.5, 8) * s * hMul;
   palmTrunks.add(x, y0, z, s, h, s, 0, '#7d6a52');
   palmCrowns.add(x, y0 + h, z, s, s, s, R(0, 6), pick(['#4f7a2c','#5c8a33','#46702a']));
   addCol(x - .5*s, z - .5*s, x + .5*s, z + .5*s);
 }
+const CEIBO_LEAF = ['#3a6828','#4a7a32','#335e23','#558539'];
+const CEIBO_FLOWER = ['#c81d25','#db2b32','#b0171f','#e33d3d'];
+function addCeibo(x, z, s = 1, y0 = 0){
+  const g = group(x, z, R(0, Math.PI * 2));
+  const bark = '#5d5247';
+  const th = 1.65 * s;
+  poleIn(g, [0, y0, 0], [.12 * s, y0 + th, .08 * s], .26 * s, bark);
+  const branches = [
+    [[-.05, 1.5, 0], [-1.35, 3.35, .55], [-2.05, 4.45, .85]],
+    [[.1, 1.55, .05], [1.4, 3.25, -.45], [2.1, 4.35, -.75]],
+    [[.05, 1.6, -.05], [.25, 3.55, 1.35], [.4, 4.55, 1.95]],
+    [[0, 1.55, .05], [-.35, 3.45, -1.25], [-.5, 4.4, -1.85]],
+  ];
+  for (const [a, b, c] of branches){
+    poleIn(g, [a[0]*s, y0 + a[1]*s, a[2]*s], [b[0]*s, y0 + b[1]*s, b[2]*s], .14 * s, bark);
+    poleIn(g, [b[0]*s, y0 + b[1]*s, b[2]*s], [c[0]*s, y0 + c[1]*s, c[2]*s], .09 * s, bark);
+  }
+  const cy = y0 + 4.35 * s, cr = 2.65 * s;
+  crowns.add(x, cy + .45 * s, z, cr * .95, cr * .62, cr * .95, R(0, 6), pick(CEIBO_LEAF));
+  for (let k = 0; k < 4; k++){
+    const a = k * Math.PI / 2 + R(-.35, .35), d = cr * R(.48, .68);
+    crowns.add(x + Math.cos(a) * d, cy + R(-.25, .45) * s, z + Math.sin(a) * d, cr * .66, cr * .48, cr * .66, R(0, 6), pick(CEIBO_LEAF));
+  }
+  for (let k = 0; k < 18; k++){
+    const a = k / 18 * Math.PI * 2 + R(-.18, .18), d = cr * R(.35, 1.02);
+    const fy = cy + R(-.35, .92) * s, fr = R(.24, .38) * s;
+    crowns.add(x + Math.cos(a) * d, fy, z + Math.sin(a) * d, fr, fr * .82, fr, R(0, 6), pick(CEIBO_FLOWER));
+  }
+  addCol(x - .45 * s, z - .45 * s, x + .45 * s, z + .45 * s);
+}
 function addBush(x, z, s, y0 = 0){ crowns.add(x, y0 + .35*s, z, 1.1*s, .75*s, 1.1*s, R(0, 6), pick(['#2f5a24','#3b6a2a','#4c7a30','#55803a'])); }
+function addShrubTree(x, z, s = 1, y0 = 0){
+  const cols = ['#2f5a24','#3b6a2a','#4c7a30','#55803a'];
+  trunks.add(x, y0, z, .14 * s, .95 * s, .14 * s, R(0, 6), '#5d5247');
+  crowns.add(x, y0 + 1.15 * s, z, 1.25 * s, .92 * s, 1.25 * s, R(0, 6), pick(cols));
+  for (let k = 0; k < 2; k++){
+    const a = k * Math.PI + R(-.6, .6), d = .55 * s;
+    crowns.add(x + Math.cos(a) * d, y0 + .95 * s, z + Math.sin(a) * d, .88 * s, .72 * s, .88 * s, R(0, 6), pick(cols));
+  }
+}
 const CROWN_COLS = ['#3f6b2a','#4b7a30','#557f35','#38602a','#5e8a3a','#466f2e','#6b8f3d'];
 const FLOWERS = ['#d8344a','#f2c230','#e86fa8','#8b5cc7','#f08a2c','#ffffff'];
 function addFlowers(x, z){ const c = pick(FLOWERS); for (let k = 0; k < 6; k++) crowns.add(x + R(-.9, .9), .18, z + R(-.9, .9), .28, .22, .28, R(0, 6), rnd() < .8 ? c : '#3b6a2a'); }
@@ -1342,10 +1390,13 @@ export const ctx = {
   tunaCacti,
   addEucalyptus,
   addPine,
+  addTallPine,
   bikeWheels,
   anims,
   addPalm,
+  addCeibo,
   addBush,
+  addShrubTree,
   CROWN_COLS,
   FLOWERS,
   addFlowers,

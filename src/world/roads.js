@@ -3,7 +3,7 @@ import { ruralReliefY } from './terrain.js';
 // Red vial, ferrocarril, pasos a nivel, campos rurales y Acceso a Peyrano
 export function buildRoads(ctx) {
   const {
-    ACC_PTS, ACC_RAMP_N, ACC_RAMP_S, AMAX, BMAX, BV_FC_NE, BV_FC_SO, CA, CAR_OPEN, CB, CHACABUCO_PTS, CINCO_ESQ, FIELD_COLS, G, IRIONDO_TIERRA, NA, NB, NUEVE_JULIO_N, OSM, PASO_OESTE, R, R18_PTS, RAIL_YARD_POLY, ROAD_Y, RP10S_E, RP20S_PTS, RP26S_PTS, S, ST, THREE, TX0, TX1, TZ0, TZ1, W, addBush, addCarCol, addCol, addPalm, addTree, balls, box, bx, chacabucoB, cylIn, distToPolyline, flat, group, inPoly, inTownBox, lam, mapFields, mapLabels, mapRects, mapRoads, nameA, nameB, nearRail, nearRuralRoad, overlap, pick, poleIn, poles, railB, railDist, region, rnd, roadLayer, roofs, scene, signIn, sleepers, textTex, trims, walls
+    ACC_PTS, ACC_RAMP_N, ACC_RAMP_S, AMAX, BMAX, BV_FC_NE, BV_FC_SO, CA, CAR_OPEN, CB, CHACABUCO_PTS, CINCO_ESQ, FIELD_COLS, G, IRIONDO_TIERRA, NA, NB, NUEVE_JULIO_N, OSM, PASO_OESTE, R, R18_PTS, RAIL_YARD_POLY, ROAD_Y, RP10S_E, RP20S_PTS, RP26S_PTS, S, ST, THREE, TX0, TX1, TZ0, TZ1, W, addBush, addCarCol, addCeibo, addCol, addPalm, addPine, addShrubTree, addTallPine, addTree, balls, box, bx, chacabucoB, cylIn, distToPolyline, flat, group, inPoly, inTownBox, lam, mapFields, mapLabels, mapRects, mapRoads, nameA, nameB, nearRail, nearRuralRoad, overlap, pick, poleIn, poles, railB, railDist, region, rnd, roadLayer, roofs, scene, signIn, sleepers, textTex, trims, trunks, walls
   } = ctx;
 
 
@@ -439,8 +439,10 @@ function drawSeg(s){
         drawBallSpan(t0, t1);
       }
     } else {
-      // del mástil hacia la vía: canteros con palmeras repartidos de forma uniforme (sin tramos verdes vacíos en las puntas)
-      // y con hueco de cruce vehicular en la calle al lado de la Iglesia (z = -283.25) para pasar de un lado al otro
+      // del mástil hacia la vía (todos canteros de pasto sin maceteros):
+      // · frente a la plaza/iglesia (Lavalle a San Luis, z ≈ -340..-242.5): ceibos en flor + 1 única palmera alta frente a la iglesia del lado hacia la terminal
+      // · frente a Diablito Bar (Jujuy a Dr. Brunet, z ≈ -145..-47.5): más palmeras bajas que altas, repartidas + arbolitos tipo arbusto
+      // · resto de los canteros de este lado de la vía: 4 a 6 árboles altos (palmeras altas y pinos altos de tronco largo) + arbolitos tipo arbusto
       const drawMedianSpan = (a0, a1) => {
         const L = a1 - a0;
         if (L < 6) return;
@@ -448,18 +450,49 @@ function drawSeg(s){
         for (const sg of [-1, 1]) curb(sg * 1.44, .12, .135, a0, a1, '#cfc9bd');
         for (const u of [a0 + .1, a1 - .1]) curbEnd(u, -1.5, 1.5, .135, '#cfc9bd');
         carBlock(-1.5, 1.5, a0, a1);
-        const n = Math.max(1, Math.round(L / 13));
+        const isPlazaMed = a1 <= -240;
+        if (isPlazaMed){
+          const isChurchSide = a0 > -282;   // tramo sur frente a la Iglesia (orientado hacia la terminal)
+          const n = Math.max(2, Math.min(3, Math.round(L / 11)));
+          const step = L / n;
+          for (let k = 0; k < n; k++){
+            const u = a0 + (k + .5) * step;
+            const [x, z] = P(u, 0);
+            if (isChurchSide && k === n - 1){
+              addPalm(x, z, R(1.05, 1.16), .22, 1.65);   // única palmera alta del lado hacia la terminal
+            } else if (isChurchSide && k === 1){
+              trunks.add(x, .22, z, .48, 3.5, .48, R(0, 6), '#7c7267');   // tronco alto grisáceo frente a la iglesia
+              addCol(x - .3, z - .3, x + .3, z + .3);
+            } else {
+              addCeibo(x, z, R(.95, 1.15), .22);
+            }
+          }
+          return;
+        }
+        const isDiablitoBlock = a0 >= -150 && a1 <= -42;
+        const n = Math.max(4, Math.min(6, Math.round(L / 15)));
         const step = L / n;
-        const len = Math.min(9.6, Math.max(4.5, step - 2.4));
-        const bOff = Math.max(1.2, len / 2 - 1.0);
         for (let k = 0; k < n; k++){
           const u = a0 + (k + .5) * step;
-          const [x, z] = P(u, 0), sx = horiz ? len : 2.8, sz = horiz ? 2.8 : len;
-          trims.add(x, 0, z, sx, .5, sz, 0, '#d9d4ca');
-          trims.add(x, .5, z, sx - .4, .04, sz - .4, 0, '#4a3a2a');
-          addPalm(x, z, R(.9, 1.15), .5);
-          for (let j = 0; j < 4; j++){ const [bx, bz] = P(u + (j < 2 ? -1 : 1) * R(bOff * .5, bOff), R(-.5, .5)); addBush(bx, bz, R(.5, .75), .5); }
-          addCol(x - sx/2, z - sz/2, x + sx/2, z + sz/2);
+          const [x, z] = P(u, 0);
+          if (isDiablitoBlock){
+            // frente a Diablito Bar: más palmeras bajas que altas, repartidas y sin macetero
+            const isTall = k === 2 || (n >= 6 && k === 5);
+            addPalm(x, z, R(.92, 1.12), .22, isTall ? 1.65 : 1.0);
+          } else {
+            // resto de Av. Centenario de este lado de la vía: 4 a 6 árboles altos (palmeras altas y pinos altos de tronco largo)
+            if (k % 3 === 1 && rnd() < .65){
+              addTallPine(x, z, R(.88, 1.08), .22);
+            } else {
+              addPalm(x, z, R(.98, 1.16), .22, 1.65);
+            }
+          }
+          // arbolitos más chiquitos tipo arbusto (sin copa alta) intercalados en el cantero
+          if (k < n - 1 && rnd() < .65){
+            const [bx, bz] = P(u + step * R(.38, .62), R(-.35, .35));
+            if (rnd() < .55) addShrubTree(bx, bz, R(.75, 1.05), .22);
+            else addBush(bx, bz, R(.65, .95), .22);
+          }
         }
       };
       const gap0 = -288.5, gap1 = -278.0;   // cruce vehicular frente a la calle al lado de la Iglesia
