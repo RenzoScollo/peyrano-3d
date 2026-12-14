@@ -346,11 +346,11 @@ export function buildCordobaLavalleSfMong(ctx) {
   flat.rect(-187.0, -350.5, -105.5, -348.6, 0.205, '#6a8e40');   // Bv. Lavalle (sur)
   flat.rect(-105.5, -429.5, -102.1, -350.5, 0.205, '#6c9041');   // Córdoba (este)
 
-  // Entradas y caminos en vereda de Santa Fe (y = 0.213 -> 0.108)
-  flat.rect(-190.4, -365.2, -186.8, -354.6, 0.213, '#bdb8ac');   // playón hormigón galpón L1 Santa Fe
-  flat.rect(-190.4, -384.6, -187.0, -383.2, 0.213, '#a35542');   // caminito ladrillo rojo S4
-  flat.rect(-187.0, -384.6, -181.8, -383.2, 0.068, '#a35542');   // continuación interior caminito ladrillo
-  flat.rect(-190.4, -396.5, -186.6, -394.8, 0.213, '#c2bdb2');   // acceso peatonal S3
+  // Entradas y caminos en vereda de Santa Fe (y = 0.213 -> 0.228)
+  flat.rect(-190.5, -365.2, -186.8, -354.6, 0.213, '#bdb8ac');   // playón hormigón galpón L1 Santa Fe
+  flat.rect(-190.5, -384.6, -187.0, -383.2, 0.213, '#a35542');   // caminito ladrillo rojo S4
+  flat.rect(-187.0, -384.6, -181.8, -383.2, 0.185, '#a35542');   // continuación interior caminito ladrillo
+  flat.rect(-190.5, -396.5, -186.6, -394.8, 0.213, '#c2bdb2');   // acceso peatonal S3
 
   // Entradas y caminos en vereda de Bv. Lavalle (y = 0.213 -> 0.108)
   flat.rect(-178.9, -352.4, -173.9, -348.6, 0.213, '#b8b3a7');   // acceso hormigón portón galpón L1 Lavalle
@@ -441,17 +441,26 @@ export function buildCordobaLavalleSfMong(ctx) {
       boxIn(gg, 0, ym + 0.04, zm, 2 * HL + 0.35, 0.1, len, k % 2 ? '#87513c' : '#7b4936', -ang, 0);
     }
 
-    // Frente Santa Fe (x = -HL): enorme portón corredizo doble de chapa con riel + portón marrón de madera con 4 vidrios
-    bx(gg, -HL - 0.06, 0, 1.8, 0.12, 4.55, 5.8, '#a6abb0');   // portón corredizo chapa
-    bx(gg, -HL - 0.13, 0, 1.8, 0.04, 4.55, 0.06, '#6e7378');   // unión central
-    for (let pz = -0.9; pz < 4.5; pz += 0.32) bx(gg, -HL - 0.13, 0.05, pz, 0.02, 4.45, 0.03, '#84898e');
-    bx(gg, -HL - 0.14, 4.62, 0.2, 0.1, 0.1, 12.2, '#7d503a');   // riel metálico superior oxidado
+    // Frente Santa Fe (x = -HL, sv_sf1): muro base ladrillo visto a la izquierda, enorme portón corredizo doble de chapa con riel + paño de chapa bajando sobre el portón marrón embutido con 4 vidrios
+    bx(gg, -HL - 0.06, 0, 1.8, 0.12, 4.55, 5.8, '#a6abb0');      // portón corredizo chapa
+    bx(gg, -HL - 0.13, 0, 1.8, 0.04, 4.55, 0.06, '#6e7378');     // unión central
+    for (let pz = -0.9; pz < 4.5; pz += 0.24) bx(gg, -HL - 0.13, 0.05, pz, 0.02, 4.45, 0.03, '#767c82');
+    // Muro lateral norte de ladrillo visto (z = -W2..-4.9, y = 0..3.65)
+    texBox(gg, -HL - 0.04, 0, -5.85, 0.10, 3.65, 1.9, brickTex, 0xd4c2b6);
+    // Paño vertical de chapa acanalada sobre el portón marrón (y = 2.70..5.05, z = -4.9..-1.1)
+    bx(gg, -HL - 0.05, 2.70, -3.0, 0.10, 2.38, 3.85, '#9ea4a9');
+    for (let pz = -4.85; pz <= -1.2; pz += 0.24) bx(gg, -HL - 0.11, 2.74, pz, 0.02, 2.32, 0.03, '#747a80');
+    bx(gg, -HL - 0.14, 4.62, 0.2, 0.1, 0.1, 12.2, '#7d503a');    // riel metálico superior oxidado
 
-    // Portón marrón embutido a la izquierda (norte en Santa Fe, z = -3.4)
-    bx(gg, -HL - 0.04, 0, -3.4, 0.08, 2.5, 3.0, '#6c3c27');
-    bx(gg, -HL - 0.05, 1.85, -3.4, 0.1, 0.35, 2.6, '#3b4a55');   // 4 paños vidriados arriba
-    bx(gg, -HL - 0.07, 1.85, -3.4, 0.04, 0.35, 0.12, '#6c3c27');
-    bx(gg, -HL - 0.05, 2.55, -3.4, 0.12, 0.12, 3.2, '#7c7870');   // dintel hormigón
+    // Portón marrón embutido a la izquierda (norte en Santa Fe, z = -3.4) con marco hormigón, tablas verticales y 4 vidrios claros
+    bx(gg, -HL - 0.03, 0.20, -4.92, 0.18, 2.48, 0.16, '#848078'); // jamba izq hormigón
+    bx(gg, -HL - 0.03, 0.20, -1.88, 0.18, 2.48, 0.16, '#848078'); // jamba der hormigón
+    bx(gg, -HL - 0.05, 2.55, -3.4, 0.20, 0.18, 3.22, '#7c7870');  // dintel hormigón
+    bx(gg, -HL - 0.02, 0.20, -3.4, 0.06, 2.35, 2.92, '#693924');  // hoja izq oscura
+    bx(gg, -HL - 0.03, 0.20, -2.68, 0.06, 2.35, 1.44, '#80482d'); // hoja der más clara
+    for (let pz = -4.75; pz <= -2.05; pz += 0.16) bx(gg, -HL - 0.07, 0.22, pz, 0.02, 1.78, 0.02, '#4a2819');
+    for (const vz of [-4.32, -3.70, -3.08, -2.46]) bx(gg, -HL - 0.07, 2.02, vz, 0.03, 0.36, 0.50, '#cfd8de');
+    cylIn(gg, -HL - 0.24, 0.42, -5.05, 0.16, 0.36, '#e6e6e2');    // tacho blanco al costado del portón
     // Farol exterior sobre dintel
     bx(gg, -HL - 0.06, 5.15, -1.65, 0.04, 0.38, 0.44, '#8d533a');
     bx(gg, -HL - 0.38, 4.92, -1.65, 0.22, 0.08, 0.22, '#dcd8cf');
@@ -1246,77 +1255,153 @@ export function buildCordobaLavalleSfMong(ctx) {
   }
 
   // =========================================================================
-  // 8) FRENTE SANTA FE (norte -> sur, z = -408.0 -> -367.6, mirando al -X)
+  // 8) FRENTE SANTA FE (norte -> sur, z = -409.5 -> -367.6, mirando al -X)
+  //    Todos los lotes cerrados con tapiales divisorios y laterales completos (cero huecos abiertos!)
   // =========================================================================
-  // S2 — Casita baja gastada gris/blanca de puerta celeste (x ∈ [-184.0, -177.5], z ∈ [-408.0, -402.5])
+  // Cierre norte de S2 conectando con el alambrado de S1 (z = -409.5..-408.0)
+  addWireFence([[-187.0, -409.5], [-187.0, -408.0], [-184.0, -408.0]], 1.25, 1.8);
+
+  // S2 — Casita baja gastada escalonada en 2 cuerpos (norte más bajo con puerta celeste remetida, sur más alto con persiana marrón) + cierre completo con S3 (sv_sf4, z ∈ [-408.0, -401.4])
   {
     const c = group(-184.0, -405.25, -Math.PI / 2); // +Z local = -X mundo (Santa Fe), +X local = +Z mundo (sur)
-    bx(c, 0, 0, -3.25, 5.5, 2.95, 6.5, '#cac8c1');
-    bx(c, 0, 2.75, -3.25, 5.6, 0.22, 6.6, '#9e9c95');
-    bx(c, 1.2, 0, -8.5, 4.8, 2.8, 6.0, '#d8d5ce');   // anexo trasero
-    doorZ(c, -1.45, 0, 0.02, 0.9, 2.05, '#89b4c8', '#787d82', true); // puerta celeste con vidrio arriba
-    winZ(c, 1.15, 0.88, 0.02, 1.25, 1.15, { frame: '#7d5336', shutter: '#6e452b' });
-    colLocal(c, -2.75, -6.5, 2.75, 0, '#cac8c1');
+    // Cuerpo norte más bajo (lx -2.75..-0.55) con zócalo gastado y puerta celeste remetida
+    bx(c, -1.65, 0, -3.55, 2.25, 2.55, 5.8, '#b8b6af');
+    bx(c, -1.65, 0.20, -0.62, 2.26, 0.38, 0.04, '#8e8c85');              // zócalo manchado/gastado
+    bx(c, -1.65, 2.45, -3.55, 2.34, 0.14, 5.9, '#98968f');
+    doorZ(c, -1.38, 0.20, -0.60, 0.86, 1.96, '#8eb5c2', '#5e6468', true); // puerta celeste con ventana superior enrejada
+    rejaV(c, -1.38, 1.48, -0.56, 0.62, 0.50, '#464a4e', 0.12);
+    // Cuerpo sur más alto (lx -0.55..+2.85) con cornisa sobresaliente y ventana con persiana de madera marrón
+    bx(c, 1.15, 0, -3.25, 3.45, 3.08, 6.5, '#d4d2cb');
+    bx(c, 1.15, 0.20, 0.02, 3.46, 0.36, 0.04, '#a6a49d');                // zócalo gastado
+    bx(c, 1.15, 2.90, -3.25, 3.60, 0.20, 6.68, '#9e9c95');               // cornisa superior
+    bx(c, 1.15, 0.94, 0.02, 1.42, 1.24, 0.06, '#5c3b24');                // marco ventana
+    bx(c, 1.15, 1.00, 0.06, 1.28, 1.12, 0.03, '#805232');                // persiana madera marrón
+    for (let ly = 1.06; ly < 2.06; ly += 0.09) bx(c, 1.15, ly, 0.085, 1.24, 0.02, 0.02, '#5e3a22');
+    bx(c, 1.15, 0.88, 0.06, 1.50, 0.07, 0.14, '#b8b4ac');                // alféizar
+    bx(c, 1.2, 0, -8.5, 4.8, 2.8, 6.0, '#d8d5ce');                       // anexo trasero
+    // Cierre lateral sur completo entre S2 y S3 (lx = +2.85..+3.85): tapial blanco + pilar ancho escalonado en línea municipal + portón de reja + pérgola/galería blanca atrás
+    bx(c, 2.85, 0, -1.3, 0.22, 2.25, 5.2, '#dcdad2');                    // tapial divisorio S2/S3
+    bx(c, 3.30, 0, 2.45, 0.90, 1.72, 0.26, '#e6e6e0');                   // pilar blanco ancho escalonado (sv_sf3 & sv_sf4)
+    bx(c, 3.62, 0, 2.45, 0.48, 1.02, 0.26, '#e6e6e0');
+    bx(c, 4.42, 0, 2.45, 1.45, 0.26, 0.14, '#c8c6be');                   // zócalo portón
+    rejaV(c, 4.42, 0.26, 2.45, 1.42, 0.88, '#6a7262', 0.15);             // portoncito de reja bajo entre S2 y S3
+    bx(c, 4.42, 0, -2.6, 2.9, 2.55, 4.2, '#e4e2da');                     // cierre/galería trasera blanca entre S2 y S3
+    bx(c, 4.42, 2.48, -0.5, 2.9, 0.12, 1.6, '#d8d6ce');                  // alero pérgola
+    colLocal(c, -2.85, -6.5, 2.85, 0, '#cac8c1');
     colLocal(c, -1.2, -11.5, 3.6, -6.5, '#d8d5ce');
   }
   addTree(-188.5, -408.5, 1.05, false, ['#5a7a36', '#6b8c42']);
   addUtilityPole(-188.4, -405.5, 7.6, '#6d5a47', 0.1, 0);
 
-  // S3 — Casa blanca techo plano + cerco blanco con pilares, reja baja y banquito (x ∈ [-183.8, -175.5], z ∈ [-399.0, -391.2])
+  // S3 — Casa blanca techo plano + cerco blanco continuo con 6 pilares, reja clara, banquito y TAPIAL LATERAL SUR COMPLETO (sv_sf3, z ∈ [-401.4, -391.0])
   {
-    const c = group(-183.8, -395.1, -Math.PI / 2);
-    bx(c, 0, 0, -4.15, 7.8, 3.15, 8.3, '#ecebe6');
-    bx(c, 0, 3.05, -4.15, 7.95, 0.18, 8.45, '#d6d4cd');
-    doorZ(c, 0.2, 0, 0.02, 0.95, 2.15, '#7c5334', '#e6e4de');
-    winZ(c, -2.1, 0.88, 0.02, 1.35, 1.2, { frame: '#8a6646', shutter: '#7a5233' });
-    winZ(c, 2.2, 0.88, 0.02, 1.35, 1.2, { frame: '#8a6646', shutter: '#7a5233' });
+    const c = group(-183.6, -395.1, -Math.PI / 2);
+    bx(c, 0, 0, -4.15, 7.8, 3.18, 8.3, '#ecebe6');
+    bx(c, 0, 3.06, -4.15, 7.98, 0.18, 8.48, '#d4d2cb');
+    bx(c, 0, 0.20, 0.02, 7.82, 0.34, 0.04, '#cfc9be');                   // zócalo suave
+    doorZ(c, 0.2, 0.20, 0.02, 0.95, 2.12, '#7c5334', '#e6e4de');
+    winZ(c, -2.1, 0.92, 0.02, 1.38, 1.22, { frame: '#7a5233', shutter: '#6e472a' });
+    winZ(c, 2.2, 0.92, 0.02, 1.38, 1.22, { frame: '#7a5233', shutter: '#6e472a' });
+    cylIn(c, -1.8, 3.72, -5.2, 0.48, 0.95, '#e8ebee');                   // tanque de agua blanco
     colLocal(c, -3.9, -8.3, 3.9, 0, '#ecebe6');
   }
-  // Cerco blanco al frente (x = -186.6, z = -401.5..-391.0) + banquito hormigón + 2 ligustros
+  // Cerco blanco frontal continuo (x = -186.6, z = -401.4..-391.0) con 6 pilares + tapitas + reja clara + banquito + TAPIAL SUR COMPLETO
   {
-    bx(g, -186.6, 0, -393.0, 0.22, 0.48, 3.8, '#ebebe6');
-    bx(g, -186.6, 0, -399.2, 0.22, 0.48, 4.4, '#ebebe6');
-    for (const pz of [-401.4, -397.2, -394.8, -391.1]) bx(g, -186.6, 0, pz, 0.42, 1.05, 0.42, '#ecece8');
-    // Reja baja horizontal entre pilares
-    for (let pz = -401.2; pz <= -397.4; pz += 0.16) bx(g, -186.6, 0.48, pz, 0.025, 0.48, 0.025, '#2b2e33');
-    for (let pz = -394.6; pz <= -391.3; pz += 0.16) bx(g, -186.6, 0.48, pz, 0.025, 0.48, 0.025, '#2b2e33');
-    bx(g, -186.6, 0.94, -399.3, 0.04, 0.035, 3.8, '#2b2e33');
-    bx(g, -186.6, 0.94, -392.95, 0.04, 0.035, 3.3, '#2b2e33');
+    bx(g, -186.6, 0, -393.0, 0.24, 0.52, 4.0, '#e8e8e2');
+    bx(g, -186.6, 0, -399.1, 0.24, 0.52, 4.6, '#e8e8e2');
+    for (const pz of [-401.4, -399.2, -397.0, -394.8, -392.9, -391.0]) {
+      bx(g, -186.6, 0, pz, 0.40, 1.10, 0.40, '#e6e6e0');
+      bx(g, -186.6, 1.10, pz, 0.46, 0.06, 0.46, '#d4d4ce');
+    }
+    for (let pz = -401.2; pz <= -397.2; pz += 0.14) bx(g, -186.6, 0.52, pz, 0.025, 0.50, 0.025, '#a8aca8');
+    for (let pz = -394.6; pz <= -391.2; pz += 0.14) bx(g, -186.6, 0.52, pz, 0.025, 0.50, 0.025, '#a8aca8');
+    bx(g, -186.6, 1.00, -399.2, 0.04, 0.035, 4.2, '#a8aca8');
+    bx(g, -186.6, 1.00, -392.9, 0.04, 0.035, 3.5, '#a8aca8');
     // Banquito hormigón junto al cerco norte
-    bx(g, -186.2, 0, -398.3, 0.55, 0.42, 1.35, '#c6c3bc');
-    addCol(-186.9, -401.5, -186.3, -397.1, 1.1);
-    addCol(-186.9, -394.9, -186.3, -391.0, 1.1);
+    bx(g, -186.18, 0.20, -398.2, 0.55, 0.42, 1.38, '#c6c3bc');
+    // Tapial lateral SUR COMPLETO separando S3 de S4 (sv_sf2 borde izquierdo: z = -391.0, x = -186.6..-175.0, h = 2.18 m!)
+    bx(g, -180.8, 0, -391.0, 11.6, 2.18, 0.24, '#e4e2dc');
+    bx(g, -180.8, 2.18, -391.0, 11.65, 0.08, 0.30, '#cccac2');
+    addCol(-186.9, -401.5, -186.3, -397.0, 1.15);
+    addCol(-186.9, -394.9, -186.3, -391.0, 1.15);
+    addCol(-186.6, -391.15, -175.0, -390.85, 2.2);
   }
-  addTree(-188.6, -399.5, 1.35, false, ['#3a522a', '#2e4221', '#485f33']); // ligustro con frutos oscuros
+  addTree(-188.6, -399.5, 1.35, false, ['#3a522a', '#2e4221', '#485f33']);
   addTree(-188.6, -393.5, 1.3, false, ['#3c552b', '#2f4522', '#4c6336']);
 
-  // S4 — Casa blanca retirada con chapa gris a baja pendiente, postigos marrones y Ford EcoSport (x ∈ [-182.2, -170.2], z ∈ [-386.8, -379.2])
+  // S4 — Casa blanca retirada con techo de chapa gris claro a baja pendiente, porche con ménsula, puerta madera miel con arco, postigos caoba abiertos y cierres COMPLETOS (sv_sf2, z ∈ [-391.0, -378.5])
   {
-    const c = group(-182.2, -383.0, -Math.PI / 2);
-    bx(c, 0, 0, -6.0, 7.8, 3.05, 12.0, '#eceae3');
-    gableIn(c, 0, 3.05, -6.0, 8.2, 0.72, 12.3, '#a7acaf', 0); // techo chapa gris a baja pendiente
-    doorZ(c, -0.6, 0, 0.02, 0.92, 2.15, '#7a4526', '#dfd8cc', true);
-    winZ(c, -2.4, 0.85, 0.02, 1.35, 1.25, { shutter: '#7a4224', grille: '#2e3136' });
-    winZ(c, 1.9, 0.85, 0.02, 1.75, 1.25, { shutter: '#7a4224', grille: '#2e3136' });
-    bx(c, -4.6, 0, -1.8, 1.4, 2.6, 4.2, '#e8e5de'); // alero lateral cochera
-    colLocal(c, -4.0, -12.0, 3.9, 0, '#eceae3');
+    const c = group(-182.2, -383.0, -Math.PI / 2); // +Z = -X (Santa Fe), +X = +Z (sur)
+    // Cuerpo principal izq + volumen der ligeramente adelantado (0.95 m) + anexo lavadero/cochera norte
+    bx(c, -1.65, 0, -6.0, 4.6, 3.05, 12.0, '#f2f0ea');                   // cuerpo izq (puerta + ventana izq)
+    bx(c, 2.25, 0, -5.52, 3.45, 3.05, 12.95, '#f2f0ea');                 // cuerpo der adelantado
+    bx(c, -4.75, 0, -4.5, 1.65, 2.65, 9.2, '#eae8e2');                   // anexo cochera/lavadero norte
+    bx(c, -4.75, 2.65, -4.5, 1.80, 0.14, 9.4, '#aeb2b0');
+    // Techo de chapa gris claro a baja pendiente con alero frontal volado y cenefa
+    gableIn(c, 0.15, 3.05, -5.7, 8.8, 0.80, 13.8, '#b5b9b7', 0);
+    bx(c, 0.15, 2.98, 1.15, 8.85, 0.12, 0.10, '#969a98');                // cenefa frontal de chapa
+    // Porche de entrada: piso terracota/ladrillo + puerta madera miel con arco + farol negro + ménsula inclinada + macetas
+    bx(c, -1.65, 0, 0.35, 4.6, 0.24, 0.72, '#b0644a');
+    doorZ(c, -0.45, 0.24, 0.02, 0.92, 2.10, '#b27846', '#7d4b26', true);
+    bx(c, -1.08, 2.12, 0.10, 0.14, 0.22, 0.16, '#232629');               // farolito negro
+    bx(c, -1.02, 1.48, 0.04, 0.16, 0.36, 0.02, '#2a2d30');               // numeración vertical
+    poleIn(c, [-0.95, 2.28, 0.04], [-0.95, 2.98, 0.78], 0.045, '#5a3a24'); // ménsula inclinada bajo alero
+    for (const mx of [-1.02, -3.55]) {
+      cylIn(c, mx, 0.42, 0.38, 0.18, 0.38, '#b85a38');
+      crowns.add(c.position.x - 0.38, 0.70, c.position.z + mx, 0.26, 0.22, 0.26, mx, '#3f6e2c');
+    }
+    // Ventana izquierda con marco madera y POSTIGOS CAOBA ABIERTOS a ambos lados (sv_sf2)
+    winZ(c, -2.35, 0.90, 0.02, 1.18, 1.24, { frame: '#6e3a1e' });
+    for (const sx of [-3.22, -1.48]) {
+      bx(c, sx, 0.90, 0.06, 0.52, 1.24, 0.04, '#7a3d20');
+      for (let ly = 0.98; ly < 2.08; ly += 0.12) bx(c, sx, ly, 0.085, 0.46, 0.025, 0.02, '#5a2b14');
+    }
+    // Ventana derecha (en cuerpo adelantado) con marco madera y POSTIGOS CAOBA ABIERTOS
+    winZ(c, 2.20, 0.90, 0.96, 1.45, 1.24, { frame: '#6e3a1e' });
+    for (const sx of [1.18, 3.22]) {
+      bx(c, sx, 0.90, 1.00, 0.56, 1.24, 0.04, '#7a3d20');
+      for (let ly = 0.98; ly < 2.08; ly += 0.12) bx(c, sx, ly, 1.025, 0.50, 0.025, 0.02, '#5a2b14');
+    }
+    // Anexo izquierdo (puerta madera clara + ventana apaisada)
+    doorZ(c, -4.75, 0.20, 0.12, 0.88, 2.04, '#b07848', '#7d4b26', true);
+    winZ(c, -4.75, 1.35, 0.12, 1.20, 0.82, { frame: '#6e3a1e' });
+    colLocal(c, -5.58, -12.0, 3.98, 0.98, '#f2f0ea');
   }
-  // Cerco negro jardín S4 + cesto malla negro + 2 árboles pelados
-  for (let px = -186.6; px <= -182.0; px += 0.22) bx(g, px, 0, -388.8, 0.025, 1.35, 0.025, '#1d2023');
+  // Cierre completo norte de S4 (portón/cerco alto de reja negra cerrando el fondo entre el anexo de S4 y el tapial de S3 en x = -182.2, z = -391.0..-387.8) + arbustos frondosos!
+  {
+    bx(g, -182.2, 0, -389.4, 0.08, 0.24, 3.25, '#6e706d');
+    for (let pz = -390.9; pz <= -387.9; pz += 0.14) bx(g, -182.2, 0.24, pz, 0.03, 1.78, 0.03, '#1b1e21');
+    bx(g, -182.2, 1.98, -389.4, 0.05, 0.05, 3.25, '#1b1e21');
+    bx(g, -182.2, 1.05, -389.4, 0.05, 0.04, 3.25, '#1b1e21');
+    addCol(-182.35, -391.0, -182.05, -387.8, 2.05);
+    addBush(-185.2, -390.0, 1.15, 0.2);
+    addBush(-184.0, -389.8, 0.95, 0.2);
+  }
+  // TAPIAL LATERAL SUR COMPLETO de S4 (z = -378.55, x = -186.6..-176.0, h = 2.08 m) empalmando SIN HUECO con el tapial premoldeado de S5!
+  {
+    bx(g, -181.3, 0, -378.55, 10.6, 2.08, 0.24, '#ebeae4');
+    bx(g, -181.3, 2.08, -378.55, 10.65, 0.08, 0.30, '#d2d0c8');
+    addCol(-186.6, -378.7, -176.0, -378.4, 2.15);
+  }
+  addBush(-185.2, -380.4, 0.72, 0.2);
+  addBush(-184.4, -381.4, 0.60, 0.2);
   addTrashBin(-187.8, -385.5, false);
   addBareTree(-188.6, -386.0, 1.2, false, ['#3f6b2a', '#4b7a30']);
   addBareTree(-188.6, -381.0, 1.2, false, ['#3f6b2a', '#4b7a30']);
 
-  // S5 — Tapial premoldeado gris + Portón blanco de chapa (x = -186.6, z = -378.5..-367.6)
+  // S5 — Tapial premoldeado gris (empalmando exacto con S4 en -378.5) + Portón blanco de chapa (empalmando exacto con galpón L1 en -367.6)
   {
-    texBox(g, -186.6, 0, -375.05, 0.14, 2.05, 6.9, precastTex);
+    texBox(g, -186.6, 0, -375.05, 0.16, 2.08, 7.0, precastTex);
     for (const pz of [-378.5, -376.2, -373.9, -371.6]) {
-      bx(g, -186.6, 0, pz, 0.24, 2.1, 0.24, '#8d9290');
+      bx(g, -186.6, 0, pz, 0.26, 2.14, 0.26, '#8d9290');
     }
-    // Portón blanco vertical de chapa (z = -371.6..-367.6)
-    bx(g, -186.6, 0, -369.6, 0.1, 2.05, 4.0, '#dfe3e6');
-    for (let pz = -371.4; pz < -367.8; pz += 0.24) bx(g, -186.66, 0.04, pz, 0.02, 1.98, 0.03, '#b8bdc2');
-    addCol(-186.8, -378.5, -186.4, -367.6, 2.1);
+    // Portón blanco vertical de chapa (z = -371.6..-367.6) con marco superior y cierre exacto al galpón L1
+    bx(g, -186.6, 0, -369.6, 0.12, 2.08, 4.1, '#dfe3e6');
+    bx(g, -186.6, 2.08, -369.6, 0.18, 0.10, 4.15, '#9ea4a8');
+    for (let pz = -371.4; pz < -367.7; pz += 0.22) bx(g, -186.67, 0.04, pz, 0.02, 2.00, 0.03, '#b4bac0');
+    // Tapial lateral de cierre norte del patio de S5 hacia el fondo (evita rendijas hacia el pulmón interior)
+    bx(g, -181.3, 0, -367.65, 10.6, 2.08, 0.22, '#c8c4bc');
+    addCol(-186.8, -378.55, -186.4, -367.55, 2.15);
   }
   addTree(-188.5, -376.5, 1.15, false, ['#4d7a36', '#5c8a40']);
   addTree(-188.5, -370.5, 1.25, false, ['#8fa362', '#7a924b', '#a8b778']); // ligustro variegado
