@@ -97,7 +97,7 @@ export function createLod({ THREE, scene, camera, renderer }) {
   function addCar(key, model) {
     const g = model.g; if (cars.has(g)) return;
     g.updateMatrixWorld(true); _i.copy(g.matrixWorld).invert();
-    const stops = new Set(model.flames || []), wheels = [];
+    const stops = new Set([...(model.flames || []), ...(model.moving || [])]), wheels = [];   // moving: piezas que se mueven o se caen (alerones del F1)
     for (const w of model.wheels || []) { let p = w; while (p.parent && p.parent !== g) p = p.parent; if (p.parent === g) { stops.add(p); wheels.push(p); } }
     const body = collect(g, stops);
     if (body.length < 3) return;

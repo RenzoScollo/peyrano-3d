@@ -5,6 +5,7 @@
 import { ruralReliefY } from '../world/terrain.js';
 import { createExtras, REP_DIF } from './carreras_extra.js';
 import { SIZES, HOURS, SPEEDS, TURBOS, COUNTS, encode, decode, idOf, problem, hash } from './carreras_datos.js';
+import { F1_KEYS } from './formula1.js';
 
 // ---------- ajustes de las carreras (tocar acá para cambiar cómo se sienten) ----------
 const CUENTA_S = 3;               // segundos de la cuenta regresiva de la largada
@@ -21,6 +22,13 @@ const REBUFO_EMPUJE = 1.45;       // fuerza del motor ×1,45 mientras dura
 // ayuda al último: el que va último (de los que siguen corriendo) va un poquito más rápido
 const ULTIMO_VMAX = 1.05;         // velocidad máxima ×1,05
 const ULTIMO_EMPUJE = 1.12;       // fuerza del motor ×1,12
+// DRS (Fórmula 1): en las rectas largas hay zonas donde, si vas a menos de 1 s del de adelante, Shift abre la aleta del alerón
+// trasero (menos resistencia: +8,5 % de velocidad tope). Se cierra al frenar o al terminar la zona. Corriendo solo, siempre se puede
+const DRS_RECTA_MIN = 230;        // metros de recta para que haya zona
+const DRS_ENTRA = 45;             // la zona empieza a estos metros de la salida de la curva
+const DRS_SALE = 80;              // y termina a estos metros de la curva siguiente (para frenar con la aleta cerrada)
+const DRS_MAX = 3;                // zonas por vuelta, como mucho (las rectas más largas)
+const DRS_GAP_S = 1;              // segundos al de adelante para habilitarlo
 
 const G = 39, S = 2.5;
 const node = (i, j) => [(i * G - 195) * S, (j * G - 253) * S];
@@ -53,6 +61,9 @@ const RACE_DEFS = [
   { id: 'norte', car: 'supra', name: 'Picada del Poli', laps: 1, color: '#9b5de5',
     sub: 'Con la Supra por el norte: asfalto al principio, el bulevar al lado del Polideportivo y después tierra y ripio por las afueras (ojo que la cola se va)',
     route: [n(1, 9), n(4, 9), n(4, 11), n(8, 11), n(8, 13), n(3, 13), n(3, 10)] },
+  { id: 'gp', car: 'f1', name: 'Gran Premio de Peyrano', laps: 3, color: '#e10600', drs: 1,
+    sub: 'Fórmula 1: 3 vueltas al cuadrado de Bolívar, Mendoza, Jujuy y Santa Fe, cruzando dos veces la Av. Centenario. Cuatro rectas de casi 400 m: frená fuerte en cada esquina y usá el DRS en las zonas marcadas (desde la 2.ª vuelta)',
+    route: [n(3, 1), n(7, 1), n(7, 5), n(3, 5), n(3, 1)] },
   { id: 'plaza', car: 'r12', name: 'Vueltas a la Plaza', laps: 3, color: '#2ec4b6',
     sub: 'Circuito cerrado de 3 vueltas alrededor de las cuatro plazas del centro con el Renault 12: cruza la Av. Centenario dos veces por vuelta',
     route: [n(4, 2), n(6, 2), n(6, 4), n(4, 4), n(4, 2)] },
@@ -60,6 +71,23 @@ const RACE_DEFS = [
 
 export function createRaces(env) {
   const { THREE, scene, mp, segs, CAR_DEFS, off, OFF, OSC, MAPROT, api, calles } = env;
+  const expandCars = cars => [...new Set(cars.flatMap(k => k === 'f1' ? F1_KEYS : [k]))].filter(k => CAR_DEFS[k]);   // 'f1' = las tres escuderías
+  // zonas de DRS: tramos rectos de la línea del recorrido (una vuelta) de al menos DRS_RECTA_MIN metros
+  function drsZones(line){
+    const pts = []; for (const q of line) if (!pts.length || Math.hypot(q[0] - pts[pts.length - 1][0], q[1] - pts[pts.length - 1][1]) > .5) pts.push(q);
+    const runs = []; let run = null;
+    for (let i = 1; i < pts.length; i++){
+      const a = pts[i - 1], b = pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l;
+      if (run && dx * run.d[0] + dz * run.d[1] > .99){ run.b = b; run.len += l; continue; }
+      run = { a, b, d: [dx, dz], len: l }; runs.push(run);
+    }
+    return runs.filter(q => q.len >= DRS_RECTA_MIN).sort((p, q) => q.len - p.len).slice(0, DRS_MAX)
+      .sort((p, q) => runs.indexOf(p) - runs.indexOf(q))
+      .map(q => { const L = q.len - DRS_ENTRA - DRS_SALE, a = [q.a[0] + q.d[0] * DRS_ENTRA, q.a[1] + q.d[1] * DRS_ENTRA];
+        return { a, d: q.d, len: L, b: [a[0] + q.d[0] * L, a[1] + q.d[1] * L] }; })
+      .filter(z => z.len > 90);
+  }
+  const hasF1 = cars => cars.some(k => CAR_DEFS[k]?.f1);
 
   // ---------- geometría de cada carrera ----------
   const segType = (axis, v, t) => { const s = segs.find(s => s.axis === axis && Math.abs(s.v - v) < .1 && t >= s.s0 - 1 && t <= s.s1 + 1); return s ? s.type : 'paved'; };
@@ -121,10 +149,12 @@ export function createRaces(env) {
       return { x: start[0] - e0.dx * back + rx * lat, z: start[1] - e0.dz * back + rz * lat, h: Math.atan2(e0.dx, e0.dz), row }; };
     const circle = [start[0] - e0.dx * 52 + rx * e0.laneOff, start[1] - e0.dz * 52 + rz * e0.laneOff];   // atrás de la grilla (en el carril derecho si hay cantero)
     let len = 0; for (const e of E) len += e.L;
-    return { ...def, cars: [def.car], count: CUENTA_S, opt: BASE_OPT, E, start, cps, slot, circle, chevrons, preSigns, len, path: P.map(q => q.p), h0: Math.atan2(e0.dx, e0.dz) };
+    const cars = expandCars([def.car]), path = P.map(q => q.p), opt = def.drs ? { ...BASE_OPT, drs: 1 } : BASE_OPT;
+    return { ...def, car: cars[0], cars, count: CUENTA_S, opt, E, start, cps, slot, circle, chevrons, preSigns, len, path, h0: Math.atan2(e0.dx, e0.dz),
+      drsZones: opt.drs && hasF1(cars) ? drsZones(path) : [] };
   }
   // ---------- carreras creadas por los jugadores: cualquier punto del mapa, por las calles o a campo traviesa ----------
-  const BASE_OPT = { speed: 1, turbo: 0, hour: null, crash: 1, dmg: 1, heal: 1, draft: 1, last: 1 };
+  const BASE_OPT = { speed: 1, turbo: 0, hour: null, crash: 1, dmg: 1, heal: 1, draft: 1, last: 1, drs: 0 };
   const MAX_SALA = 16, MAX_MIAS = 4;   // carreras creadas que puede haber a la vez en la sala y por jugador
   const along = (L, d) => {   // punto y dirección a d metros del principio de una línea
     for (let i = 1; i < L.length; i++){
@@ -228,9 +258,10 @@ export function createRaces(env) {
     let preSigns = [];
     if (spec.signs){ const t = turnSigns(path, spec.closed && spec.laps > 1); chevrons.push(...t.chev.slice(0, 80)); preSigns = t.pre.slice(0, 80); }   // carteles en todas las curvas
     const r = { id, code, spec, custom: true, owner: o.owner || '', by: o.by || '', hidden: !!o.hidden, name: spec.name || `Carrera de ${o.by || 'un vecino'}`, color: spec.color, laps: spec.laps,
-      car: spec.cars[0], cars: spec.cars, pick: spec.pick, count: COUNTS[spec.count], sub: spec.desc || `Creada por ${o.by || 'un vecino'}`,
-      opt: { speed: SPEEDS[spec.speed][1], turbo: spec.turbo, hour: HOURS[spec.hour][1], crash: spec.crash, dmg: spec.dmg, heal: spec.heal, draft: spec.draft, last: spec.last },
+      car: expandCars(spec.cars)[0], cars: expandCars(spec.cars), pick: spec.pick, count: COUNTS[spec.count], sub: spec.desc || `Creada por ${o.by || 'un vecino'}`,
+      opt: { speed: SPEEDS[spec.speed][1], turbo: spec.turbo, hour: HOURS[spec.hour][1], crash: spec.crash, dmg: spec.dmg, heal: spec.heal, draft: spec.draft, last: spec.last, drs: spec.drs },
       field: legs.some(g => !g.street), start: [p0.x, p0.z], cps, chevrons, preSigns, flags, len: len1 * spec.laps, path, h0, slot: q => grid[q % grid.length] };
+    r.drsZones = spec.drs && hasF1(r.cars) ? drsZones(spec.closed ? [...path, path[0]] : path) : [];
     r.circle = circleOf(p0.x, p0.z, h0, r);
     return r;
   }
@@ -283,15 +314,18 @@ export function createRaces(env) {
   @keyframes rdPulse{from{transform:translateX(-50%) scale(1)}to{transform:translateX(-50%) scale(1.07)}}
   #raceOut{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);display:none;z-index:31;pointer-events:none;text-align:center;color:#fff;background:rgba(150,20,20,.88);border-radius:14px;padding:12px 26px;box-shadow:0 8px 30px rgba(0,0,0,.45)}
   #raceOut b{display:block;font-size:64px;line-height:1.05;font-variant-numeric:tabular-nums}#raceOut span{font-size:15px;font-weight:700}
-  body.nohud #raceHud,body.nohud #raceLobby,body.nohud #raceDraft{display:none !important}
+  #raceDrs{position:fixed;left:50%;top:150px;transform:translateX(-50%);display:none;z-index:20;pointer-events:none;background:rgba(12,18,26,.8);color:#9aa4ad;border:2px solid #5b636b;border-radius:8px;padding:3px 14px;text-align:center;font-weight:900;letter-spacing:1.5px;font-size:15px}
+  #raceDrs small{display:block;font-size:10.5px;letter-spacing:.4px;font-weight:700;opacity:.85}
+  #raceDrs.ok{color:#39e26a;border-color:#39e26a}#raceDrs.open{color:#0c1a10;background:#39e26a;border-color:#b6ffca;font-size:20px}
+  body.nohud #raceHud,body.nohud #raceLobby,body.nohud #raceDraft,body.nohud #raceDrs{display:none !important}
   body.racing #hud{display:none !important}`;
   document.head.appendChild(css);
   const el = (id, html = '') => { const d = document.createElement('div'); d.id = id; d.innerHTML = html; document.body.appendChild(d); return d; };
   const lobbyEl = el('raceLobby', `<canvas width="500" height="500"></canvas><div class="rl-col"></div>`);
   const lobCv = lobbyEl.querySelector('canvas'), lobCol = lobbyEl.querySelector('.rl-col');
   const hudEl = el('raceHud', `<div><small>TIEMPO</small><b id="rhT">0:00.00</b></div><div><small>VUELTA</small><b id="rhL">1/2</b></div><div><small>CONTROL</small><b id="rhC">0/0</b></div><div><small>POSICIÓN</small><b id="rhP">1/1</b></div>`);
-  const bigEl = el('raceBig'), warnEl = el('raceWarn'), resEl = el('raceRes'), draftEl = el('raceDraft'), outEl = el('raceOut');
-  let draftKey = '';
+  const bigEl = el('raceBig'), warnEl = el('raceWarn'), resEl = el('raceRes'), draftEl = el('raceDraft'), outEl = el('raceOut'), drsEl = el('raceDrs');
+  let draftKey = '', drsKey = '';
   const $ = id => document.getElementById(id);
 
   // ---------- 3D: círculos de inscripción ----------
@@ -365,6 +399,13 @@ export function createRaces(env) {
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
   const preMat = { 1: new THREE.MeshBasicMaterial({ map: preTex(1), transparent: true, alphaTest: .5, side: THREE.DoubleSide }), [-1]: new THREE.MeshBasicMaterial({ map: preTex(-1), transparent: true, alphaTest: .5, side: THREE.DoubleSide }) };
   const preGeo = new THREE.PlaneGeometry(1.9, 1.9);
+  const drsTex = (top, bot, col) => { const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d');
+    x.fillStyle = '#101215'; x.fillRect(0, 0, 256, 128); x.strokeStyle = col; x.lineWidth = 8; x.strokeRect(6, 6, 244, 116);
+    x.fillStyle = col; x.font = 'bold 64px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(top, 128, 52);
+    x.fillStyle = '#fff'; x.font = 'bold 22px Arial, sans-serif'; x.fillText(bot, 128, 102);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const drsMat = { on: new THREE.MeshBasicMaterial({ map: drsTex('DRS', 'ZONA DE DRS', '#39e26a'), side: THREE.DoubleSide }), off: new THREE.MeshBasicMaterial({ map: drsTex('DRS', 'FIN DE LA ZONA', '#ff4b3e'), side: THREE.DoubleSide }) };
+  const drsGeo = new THREE.PlaneGeometry(2.4, 1.2), drsLine = new THREE.PlaneGeometry(1, .45).rotateX(-Math.PI / 2), drsLineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
   function setupChev(r){
     const g = new THREE.Group(); g.visible = false; scene.add(g); r.chevG = g;
     for (const c of r.chevrons) for (const l of c.lats){
@@ -379,6 +420,20 @@ export function createRaces(env) {
       const pl = new THREE.Mesh(preGeo, preMat[c.side]); pl.position.y = 2.35;
       const po = new THREE.Mesh(postGeo, postMat); po.scale.y = 1.6; po.position.y = .8;
       b.add(pl, po); g.add(b);
+    }
+    for (const z of r.drsZones || []){   // DRS: línea blanca y carteles al principio y al final de cada zona
+      const w = Math.max(9, Math.min(22, calles.nearest(z.a[0], z.a[1], 14)?.w || 10));
+      for (const [p, mat] of [[z.a, drsMat.on], [z.b, drsMat.off]]){
+        const ln = new THREE.Mesh(drsLine, drsLineMat); ln.scale.x = w; ln.position.set(p[0], ruralReliefY(p[0], p[1]) + .06, p[1]); ln.rotation.y = Math.atan2(z.d[0], z.d[1]); g.add(ln);
+        for (const sd of [-1, 1]){
+          const x = p[0] - z.d[1] * sd * (w / 2 + 1.3), zz = p[1] + z.d[0] * sd * (w / 2 + 1.3);
+          if (api.solid?.(x, zz)) continue;
+          const b = new THREE.Group(); b.position.set(x, ruralReliefY(x, zz), zz); b.rotation.y = Math.atan2(-z.d[0], -z.d[1]);
+          const pl = new THREE.Mesh(drsGeo, mat); pl.position.y = 2.3;
+          const po = new THREE.Mesh(postGeo, postMat); po.scale.y = 1.8; po.position.y = .9;
+          b.add(pl, po); g.add(b);
+        }
+      }
     }
     if (r.flags?.length){   // banderines de los tramos a campo, del color de la carrera
       const fl = new THREE.InstancedMesh(flagGeo, new THREE.MeshBasicMaterial({ color: r.color, side: THREE.DoubleSide }), r.flags.length * 2), po = new THREE.InstancedMesh(flagPost, postMat, r.flags.length * 2), m = new THREE.Object3D();
@@ -582,7 +637,7 @@ export function createRaces(env) {
     const times = [...roomTimes[r.id]].sort((a, b) => a[1] - b[1]).slice(0, 8);
     const def = CAR_DEFS[r.car], multi = r.cars.length > 1, o = r.opt;
     const rules = r.custom ? [o.speed !== 1 && `velocidad ${Math.round(o.speed * 100)} %`, o.turbo && TURBOS[o.turbo].toLowerCase().replace('infinito', 'turbo infinito'), !o.crash && 'sin choques entre autos', !o.dmg && 'sin daño', !o.heal && 'los aros no reparan', !o.draft && 'sin rebufo', !o.last && 'sin ayuda al último', o.hour != null && HOURS[r.spec.hour][0].toLowerCase()].filter(Boolean).join(' · ') : '';
-    const pickCar = multi && !r.pick ? `<b class="t">ELEGÍ TU VEHÍCULO</b><div class="rl-cars">${r.cars.map(k => `<button class="rl-car${k === myCar ? ' sel' : ''}" data-car="${k}">${CAR_DEFS[k].icon} ${esc(CAR_DEFS[k].name.split(' ').slice(1, 2).join(' '))}</button>`).join('')}</div>` : '';
+    const pickCar = multi && !r.pick ? `<b class="t">ELEGÍ TU VEHÍCULO</b><div class="rl-cars">${r.cars.map(k => `<button class="rl-car${k === myCar ? ' sel' : ''}" data-car="${k}">${CAR_DEFS[k].icon} ${esc(CAR_DEFS[k].short || CAR_DEFS[k].name.split(' ').slice(1, 2).join(' '))}</button>`).join('')}</div>` : '';
     let act = '';
     if (race && race.r === r) act = `<div class="rl-box">Carrera en curso…</div>`;
     else if (lobbyStage === 'idle') act = lastRes?.rid === r.id
@@ -592,8 +647,8 @@ export function createRaces(env) {
       <button class="rl-btn" data-a="confirm"${myColor ? '' : ' disabled style="opacity:.5"'}>CONFIRMAR</button><div class="rl-hint">Teclas 1–9 para el color · L para confirmar</div>`;
     else act = `<div class="rl-box">✅ Listo. ${mem.length > 1 ? 'Esperando que estén todos listos…' : 'Largando…'}</div><button class="rl-btn gray" data-a="cancel">CANCELAR</button>`;
     return `<h3>🏁 ${esc(r.name)}</h3>
-      <div><span class="rl-tag">${multi ? r.cars.map(k => CAR_DEFS[k].icon).join(' ') + (r.pick ? ' al azar' : ' a elección') : def.icon + ' ' + def.name}</span><span class="rl-tag">${r.laps > 1 ? r.laps + " vueltas" : "De punta a punta"}</span><span class="rl-tag">${(r.len / 1000).toFixed(1).replace('.', ',')} km</span></div>
-      <div class="rl-sub">${esc(r.sub)}.${r.custom && r.spec.desc ? ` Creada por ${esc(r.by)}.` : ''}${rules ? ` <b>Reglas:</b> ${rules}.` : ''} Pasá por todos los aros; si te desviás o salteás uno, mantené <b>R</b> 3 s para volver al último.</div>
+      <div><span class="rl-tag">${r.cars.every(k => CAR_DEFS[k].f1) ? '🏎️ Fórmula 1' + (r.pick ? ' · escudería al azar' : ' · elegí escudería') : multi ? r.cars.map(k => CAR_DEFS[k].icon).join(' ') + (r.pick ? ' al azar' : ' a elección') : def.icon + ' ' + def.name}</span>${r.drsZones?.length ? `<span class="rl-tag" style="background:#39e26a">DRS × ${r.drsZones.length}</span>` : ''}<span class="rl-tag">${r.laps > 1 ? r.laps + " vueltas" : "De punta a punta"}</span><span class="rl-tag">${(r.len / 1000).toFixed(1).replace('.', ',')} km</span></div>
+      <div class="rl-sub">${esc(r.sub)}.${r.custom && r.spec.desc ? ` Creada por ${esc(r.by)}.` : ''}${rules ? ` <b>Reglas:</b> ${rules}.` : ''}${r.drsZones?.length ? ` <b>DRS:</b> en las zonas marcadas, si vas a menos de 1 s del de adelante, <b>Shift</b> abre el alerón (se cierra al frenar).` : ''} Pasá por todos los aros; si te desviás o salteás uno, mantené <b>R</b> 3 s para volver al último.</div>
       <div class="rl-box"><b class="t">EN EL CÍRCULO (${mem.length})</b>${mem.map(m => `<div><span class="rl-dot" style="background:${m.color || 'transparent'}"></span>${esc(m.name)}${m.me ? ' (vos)' : ''}${multi && !r.pick && m.car ? ' ' + CAR_DEFS[m.car].icon : ''} ${m.ready ? '✅' : '⏳'}</div>`).join('')}</div>
       <div class="rl-box"><b class="t">TIEMPOS EN LA SALA</b>${times.length ? `<table>${times.map(([n, t], i) => `<tr><td>${i + 1}. ${esc(n)}</td><td>${fmt(t)}</td></tr>`).join('')}</table>` : '<div class="rl-hint">Todavía nadie corrió esta carrera.</div>'}
       ${BEST[r.id] ? `<div class="rl-hint" style="margin-top:4px">Tu mejor tiempo: <b>${fmt(BEST[r.id])}</b></div>` : ''}</div>
@@ -654,7 +709,7 @@ export function createRaces(env) {
     }));
     if (r.custom){
       api.setDmg(r.opt.dmg ? 1 : 0); api.setHour(r.opt.hour); if (r.field) api.setFences(false);
-      if (r.opt.turbo === 2) api.setTurbo(c, c.def.turbo || { vmax: c.def.vmax * 1.2, k: 1.5 });
+      if (r.opt.turbo === 2 && !c.def.f1) api.setTurbo(c, c.def.turbo || { vmax: c.def.vmax * 1.2, k: 1.5 });   // el F1 no tiene turbo: tiene DRS
     }
     api.setLock(true);
     api.setRaceGhosts?.(c);
@@ -693,6 +748,7 @@ export function createRaces(env) {
     X.ghost.stop(); X.lights.remove(); bigEl.style.visibility = '';
     if (reason !== 'fin') X.replay.stop();
     if (r.custom){ api.setDmg(1); api.setHour(null); if (r.field) api.setFences(true); if (r.opt.turbo === 2) api.setTurbo(c, null); }
+    c.drsAllow = null; c.drsOpen = false; drsEl.style.display = 'none'; drsKey = '';
     api.setBoost?.(c, 1, 1, false);
     api.setRaceGhosts?.(null);
     document.body.classList.remove('racing');
@@ -900,6 +956,7 @@ export function createRaces(env) {
       if (holdR >= 3) respawn();
     }
     updateBoost(inCar, dt);
+    updateDrs(inCar);
     if (warnTxt || holdR > 0){
       warnEl.style.display = 'block';
       warnEl.innerHTML = `${warnTxt || 'Volviendo al último punto de control…'}<i><u style="width:${Math.min(100, holdR / 3 * 100)}%"></u></i>`;
@@ -966,6 +1023,42 @@ export function createRaces(env) {
       draftEl.innerHTML = html; draftEl.classList.toggle('on', on);
       draftEl.style.display = html ? 'block' : 'none';
     }
+  }
+  // ---- DRS: ¿estoy en una zona? ¿se habilitó al entrar (a menos de 1 s del de adelante)? ----
+  function drsZoneAt(zs, x, z, h){
+    const fx = Math.sin(h), fz = Math.cos(h);
+    for (let i = 0; i < zs.length; i++){
+      const q = zs[i], ax = x - q.a[0], az = z - q.a[1], t = ax * q.d[0] + az * q.d[1];
+      if (t >= 0 && t <= q.len && Math.abs(ax * q.d[1] - az * q.d[0]) < 14 && fx * q.d[0] + fz * q.d[1] > .6) return i;
+    }
+    return -1;
+  }
+  function drsGap(){   // ¿hay un rival adelante a menos de DRS_GAP_S segundos?
+    const s = race.car.state, sp = Math.max(8, Math.hypot(s.vx, s.vz)), fx = Math.sin(s.h), fz = Math.cos(s.h);
+    for (const rc of race.racers.values()){
+      if (rc.id === selfId() || rc.done || rc.out) continue;
+      const p = mp.getPeer(rc.id); if (!p || p.mode !== 'car') continue;
+      const dx = p.pos.x - s.x, dz = p.pos.z - s.z, along = dx * fx + dz * fz;
+      if (along > 2 && along / sp < DRS_GAP_S && Math.abs(dx * fz - dz * fx) < 12) return true;
+    }
+    return false;
+  }
+  function updateDrs(inCar){
+    const c = race.car, s = c.state, zs = race.r.drsZones;
+    if (!c.def.f1 || !zs?.length){ c.drsAllow = null; return; }
+    const solo = race.racers.size === 1, r = race.r;
+    const lap = r.cps[Math.min(race.cp, r.cps.length - 1)].lap + 1;
+    const z = race.phase === 'run' && inCar ? drsZoneAt(zs, s.x, s.z, s.h) : -1;
+    if (z !== race.drsZ){ race.drsZ = z; race.drsOk = z >= 0 && !(c.wing & 2) && (solo || ((r.laps === 1 || lap >= 2) && drsGap())); }
+    c.drsAllow = z >= 0 && race.drsOk;
+    let html = '', cls = '';
+    if (z >= 0){
+      if (c.drsOpen){ html = 'DRS ABIERTO'; cls = 'open'; }
+      else if (race.drsOk){ html = 'DRS<small>Shift: abrir el alerón</small>'; cls = 'ok'; }
+      else html = `DRS<small>${c.wing & 2 ? 'sin alerón trasero' : r.laps > 1 && lap < 2 && !solo ? 'se habilita en la 2.ª vuelta' : 'a más de 1 s del de adelante'}</small>`;
+    }
+    const key = cls + html;
+    if (key !== drsKey){ drsKey = key; drsEl.innerHTML = html; drsEl.className = cls; drsEl.style.display = html ? 'block' : 'none'; }
   }
   // a dónde apunta la flecha: 24 m más adelante sobre el recorrido (así por las calles no señala a través de las casas)
   function guide(cp, x, z){

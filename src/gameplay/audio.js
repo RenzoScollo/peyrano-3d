@@ -23,6 +23,8 @@ export function createAudioEngine() {
     r12:    { f0: 44, f1: 165, wave1: 'sawtooth', wave2: 'square',   h2: .5, h3: 1.5, g3: .18, lp0: 320, lp1: 1050, gears: 4, turbo: 0, horn: [365, 440] },
     supra:  { f0: 66, f1: 295, wave1: 'sawtooth', wave2: 'sawtooth', h2: 1.5, h3: 2.0, g3: .24, lp0: 520, lp1: 2450, gears: 6, turbo: 1, horn: [440, 554] },
     ranger: { f0: 36, f1: 122, wave1: 'sawtooth', wave2: 'triangle', h2: .5, h3: 1.0, g3: .22, lp0: 260, lp1: 880,  gears: 5, turbo: .55, horn: [262, 330] },
+    // Fórmula 1: V6 turbo híbrido, gira altísimo, 8 marchas; el DRS no hace ruido de turbo
+    f1:     { f0: 95, f1: 560, wave1: 'sawtooth', wave2: 'square', h2: 2.0, h3: 3.0, g3: .2, lp0: 900, lp1: 4200, gears: 8, turbo: .3, noNitro: 1, horn: [520, 660] },
     wave:    { f0: 62, f1: 230, wave1: 'square',   wave2: 'triangle', h2: .5, h3: 2.0, g3: .12, lp0: 420, lp1: 1350, gears: 4, turbo: 0, horn: [590, 640] },
     r6:      { f0: 105, f1: 520, wave1: 'sawtooth', wave2: 'sawtooth', h2: 1.5, h3: 2.0, g3: .2, lp0: 700, lp1: 3300, gears: 6, turbo: 0, horn: [500, 610] },
     tornado: { f0: 52, f1: 215, wave1: 'square',   wave2: 'sawtooth', h2: .5, h3: 1.5, g3: .2, lp0: 480, lp1: 1650, gears: 5, turbo: 0, horn: [540, 600] },
@@ -405,7 +407,7 @@ export function createAudioEngine() {
   function setHorn(on, carKey = 'kangoo') {
     if (!ready) return;
     if (on && !hornActive && !muted && !paused) {
-      const prof = CAR_PROFILES[carKey] || CAR_PROFILES.kangoo;
+      const prof = CAR_PROFILES[carKey] || (String(carKey).startsWith('f1_') && CAR_PROFILES.f1) || CAR_PROFILES.kangoo;
       hornOsc1 = ctx.createOscillator(); hornOsc2 = ctx.createOscillator();
       hornOsc1.type = 'sawtooth'; hornOsc2.type = 'sawtooth';
       hornOsc1.frequency.value = prof.horn[0]; hornOsc2.frequency.value = prof.horn[1];
@@ -432,7 +434,7 @@ export function createAudioEngine() {
 
     // 1) Motor del auto actual
     if (st.driving && st.car && !st.car.broken) {
-      const prof = CAR_PROFILES[st.carKey] || CAR_PROFILES.kangoo;
+      const prof = CAR_PROFILES[st.carKey] || (String(st.carKey).startsWith('f1_') && CAR_PROFILES.f1) || CAR_PROFILES.kangoo;
       if (lastCarKey !== st.carKey) {
         carOsc1.type = prof.wave1;
         carOsc2.type = prof.wave2;
@@ -463,7 +465,7 @@ export function createAudioEngine() {
       turboGain.gain.setTargetAtTime(boost * .045, t, .05);
 
       // Nitro
-      nitroGain.gain.setTargetAtTime(st.car.turbo ? .18 : 0, t, .04);
+      nitroGain.gain.setTargetAtTime(st.car.turbo && !prof.noNitro ? .18 : 0, t, .04);
       nitroFilt.frequency.setTargetAtTime(240 + curRpm * 320, t, .05);
     } else {
       carGain.gain.setTargetAtTime(0, t, .08);

@@ -2,7 +2,7 @@
 // El código es texto corto para copiar y pegar: "PEY1-..." con el recorrido, los autos y las reglas, y un control para detectar
 // si se pegó incompleto. El mismo código da siempre la misma carrera (y el mismo id, así los récords coinciden entre sesiones).
 
-export const CARS = ['kangoo', 'r12', 'supra', 'ranger', 'wave', 'r6', 'tornado'];   // autos y después motos
+export const CARS = ['kangoo', 'r12', 'supra', 'ranger', 'wave', 'r6', 'tornado', 'f1'];   // autos, motos y los Fórmula 1 ('f1' = las tres escuderías)
 const AUTOS = 4;   // los 4 autos van en el byte de las vueltas; las motos, arriba del byte de la velocidad (los códigos viejos siguen andando igual)
 export const SIZES = [['Chico', 5], ['Mediano', 8], ['Grande', 12], ['Enorme', 20]];          // radio del aro (m)
 export const HOURS = [['La de la sala', null], ['Amanecer', 6.6], ['Mediodía', 13], ['Atardecer', 18.6], ['Noche', 22]];
@@ -15,7 +15,7 @@ export const MAX_PTS = 60, MAX_LAPS = 10, MAP_LIM = 3150, NAME_MAX = 32, DESC_MA
 // s = 1: a ese punto se llega por las calles; s = 0: derecho, a campo traviesa. r = tamaño del aro
 export const blank = () => ({
   name: '', desc: '', color: '#ff4fa3', cars: ['r12'], pick: 0, laps: 1, closed: 0, ang: -1, hour: 0, speed: 1, turbo: 0, count: 0,
-  crash: 1, dmg: 1, heal: 1, draft: 1, last: 1, signs: 1, pts: [],
+  crash: 1, dmg: 1, heal: 1, draft: 1, last: 1, signs: 1, drs: 1, pts: [],
 });
 
 const int = (v, a, b, d) => { v = Math.round(+v); return Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : d; };
@@ -30,7 +30,7 @@ export function clean(s) {
     name: text(s.name, NAME_MAX), desc: text(s.desc, DESC_MAX), color: /^#[0-9a-f]{6}$/i.test(s.color) ? s.color.toLowerCase() : b.color,
     cars: cars.length ? cars : b.cars, pick: bit('pick'), closed, laps: closed ? int(s.laps, 1, MAX_LAPS, 1) : 1, ang: int(s.ang, -1, 71, -1),
     hour: int(s.hour, 0, HOURS.length - 1, 0), speed: int(s.speed, 0, SPEEDS.length - 1, 1), turbo: int(s.turbo, 0, TURBOS.length - 1, 0), count: int(s.count, 0, COUNTS.length - 1, 0),
-    crash: bit('crash'), dmg: bit('dmg'), heal: bit('heal'), draft: bit('draft'), last: bit('last'), signs: bit('signs'), pts,
+    crash: bit('crash'), dmg: bit('dmg'), heal: bit('heal'), draft: bit('draft'), last: bit('last'), signs: bit('signs'), drs: bit('drs'), pts,
   };
 }
 // '' si se puede correr; si no, qué le falta
@@ -68,7 +68,7 @@ export function encode(spec) {
   const body = [
     s.closed | s.crash << 1 | s.dmg << 2 | s.heal << 3 | s.draft << 4 | s.last << 5 | s.signs << 6 | s.pick << 7,
     s.laps << 4 | CARS.reduce((m, k, i) => m | (i < AUTOS && s.cars.includes(k) ? 1 << i : 0), 0),
-    s.hour << 4 | s.turbo << 2 | s.count, s.speed | CARS.reduce((m, k, i) => m | (i >= AUTOS && s.cars.includes(k) ? 1 << (i - AUTOS + 4) : 0), 0), s.ang < 0 ? 255 : s.ang, col >> 16, col >> 8 & 255, col & 255,
+    s.drs << 7 | s.hour << 4 | s.turbo << 2 | s.count, s.speed | CARS.reduce((m, k, i) => m | (i >= AUTOS && s.cars.includes(k) ? 1 << (i - AUTOS + 4) : 0), 0), s.ang < 0 ? 255 : s.ang, col >> 16, col >> 8 & 255, col & 255,
     name.length, ...name, desc.length >> 8, desc.length & 255, ...desc, s.pts.length,
     ...s.pts.flatMap(p => [...i16(p.x), ...i16(p.z), p.r | p.s << 2]),
   ];
@@ -87,7 +87,7 @@ function parse(str) {
   for (let k = 0; k < np; k++) { const x = i16(), z = i16(), g = u8(); pts.push({ x, z, r: g & 3, s: g >> 2 & 1 }); }
   if (i !== n) return null;
   return clean({ closed: f & 1, crash: f & 2, dmg: f & 4, heal: f & 8, draft: f & 16, last: f & 32, signs: f & 64, pick: f & 128, laps: lc >> 4, cars: CARS.filter((k, j) => j < AUTOS ? lc >> j & 1 : sp >> (j - AUTOS + 4) & 1),
-    hour: m >> 4, turbo: m >> 2 & 3, count: m & 3, speed, ang: ang === 255 ? -1 : ang, color: '#' + col.toString(16).padStart(6, '0'), name, desc, pts });
+    drs: m >> 7 & 1, hour: m >> 4 & 7, turbo: m >> 2 & 3, count: m & 3, speed, ang: ang === 255 ? -1 : ang, color: '#' + col.toString(16).padStart(6, '0'), name, desc, pts });
 }
 // acepta el código solo o en medio de un mensaje, y aunque el chat lo haya cortado en varios renglones. null = no sirve
 export function decode(txt) {

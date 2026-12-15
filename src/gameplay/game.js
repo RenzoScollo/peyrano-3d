@@ -5,6 +5,7 @@ import { createAudioEngine } from './audio.js';
 import { createMultiplayer } from './multiplayer.js';
 import { createAutosCompartidos } from './autos_compartidos.js';
 import { createMotos } from './motos.js';
+import { createF1, isF1 } from './formula1.js';
 import { createLod } from '../core/lod.js';
 import { createRaces } from './races.js';
 import { createCalles } from './calles.js';
@@ -324,6 +325,7 @@ function makeRanger(){
 }
 
 const motos = createMotos({ THREE, CANNON, lam, scene, mapRoads, inTownBox, senderoY });   // las tres motos del taller de Mario
+const f1 = createF1({ THREE, lam, scene });   // los tres Fórmula 1 (solo en carreras o sacados por un admin)
 // ---- Autos disponibles: cada uno con su peso, motor, agarre, suspensión, centro de gravedad y algo que lo distingue ----
 // shapes: cajas de la carrocería [medio ancho, medio alto, medio largo, x, y, z] respecto del centro de masa (chY metros sobre el piso).
 // conn: altura de las ruedas respecto del centro de masa, calculada para que en reposo la rueda apoye justo en el piso.
@@ -344,7 +346,8 @@ const CAR_DEFS = {
   ranger: { name: 'Ford Ranger 2018', icon: '🛻', desc: 'La tanque: 4x4, pesada, ruedas grandes y suspensión alta; turbo diésel; los choques la dañan menos. Con snorkel: cruza el arroyo.', snorkel: true, make: makeRanger, color: 0x4d5054, mass: 2100, chY: .95, conn: -.182, wheelR: .4, wx: .82, wzf: 1.65, wzr: -1.55,
     stiff: 32, rest: .45, relax: 2.6, comp: 4.4, travel: .4, shapes: [[.93, .31, 2.65, 0, 0, 0], [.9, .33, 1.05, 0, .65, .25], [.06, .2, 1.0, .87, .5, -1.55], [.06, .2, 1.0, -.87, .5, -1.55], [.9, .2, .05, 0, .5, -2.6]],
     engine: 11100, vmax: 49, turbo: { vmax: 57, k: 1.36 }, drive: 'awd', gripF: 2.15, gripR: 2.02, hand: .68, brakeK: 1.10, downforce: .0008, roll: .115, rollFast: .085, rollFrom: 125, steer: .56, dmg: .55, len: 5.4, light: [1.12, 2.7], flipK: 2.2 },
-  ...motos.DEFS
+  ...motos.DEFS,
+  ...f1.DEFS
 };
 const cars = [];
 let cur = null, car = null, CAR = null, chassis = null, vehicle = null;   // el auto actual (el que manejás o el último que manejaste)
@@ -785,20 +788,20 @@ world.addEventListener('preStep', () => {
       const spd = Math.sqrt(v2);
       // Carga aerodinámica moderada (no pegado en rieles)
       const df = (c.def.downforce || .0004);
-      ch.applyForce(new CANNON.Vec3(0, -ch.mass * Math.min(26, v2 * df), 0));
+      ch.applyForce(new CANNON.Vec3(0, -ch.mass * Math.min(c.def.dfMax || 26, v2 * df * (c.wing & 1 ? .6 : 1) * (c.wing & 2 ? .55 : 1) * (c.drsOpen ? .8 : 1)), 0));   // sin alerones (F1) o con el DRS abierto, menos carga
 
       const locV = q.inverse().vmult(ch.velocity);
       const locAv = q.inverse().vmult(ch.angularVelocity);
 
       // Barra estabilizadora moderada: deja sentir el rolido sin volcar de la nada
-      locAv.z *= c.key === 'supra' ? .60 : .76;
+      locAv.z *= c.def.rollDamp ?? (c.key === 'supra' ? .60 : .76);
       if (c.braking) locAv.x *= .68;
 
       // Asistencia suave de estabilidad: deja sacar la cola y exige contravolante en powerslide
       const stIn = c.stInput || 0;
       if (wheelsOn >= 2 && spd > 2.8){
         if (!c.hand){
-          const latK = c.key === 'r12' ? .50 : c.key === 'supra' ? .95 : 1.15;
+          const latK = c.def.latK ?? (c.key === 'r12' ? .50 : c.key === 'supra' ? .95 : 1.15);
           const latF = -locV.x * ch.mass * latK;
           ch.applyForce(q.vmult(new CANNON.Vec3(latF, 0, 0)));
           if (stIn === 0) locAv.y *= .93;
@@ -969,6 +972,7 @@ function updateFx(dt){
   _debMesh.visible = anyDebris;
   if (_debDirty){ _debMesh.instanceMatrix.needsUpdate = true; _debDirty = false; }
   camShake *= Math.exp(-7 * dt);
+  f1.update(dt, (x, z) => ROAD_Y + ruralReliefY(x, z));   // alerones de F1 que salieron volando
 }
 // ---- Explosiones (helicóptero al caer/estrellarse) — todo prealojado para 0 lag al reventar ----
 const EXP_POOL = 3, EXP_DEB = 10;
@@ -1182,10 +1186,33 @@ function damageCar(d, target = cur){
   target.state.hp = Math.max(0, target.state.hp - d * target.def.dmg * dmgMult);
   refreshCarPaint(target);
   if (target.state.hp <= 0) target.state.broken = true;
+  if (target.def.f1) f1Wings(target, null, 0);
 }
+// F1: un golpe fuerte con la trompa o con la cola arranca ese alerón (sale volando); muy dañado se caen solos.
+// Sin alerón adelante dobla mucho menos; sin el de atrás la cola se va y no hay DRS
+function f1Wings(c, hit, kmh){
+  if (!c.def.f1 || dmgMult <= 0 || (ADMIN.on && ADMIN.inf)) return;
+  const ch = c.chassis; let lose = 0;
+  if (hit && kmh > 38){
+    const lz = ch.quaternion.inverse().vmult(new CANNON.Vec3(hit.x - ch.position.x, hit.y - ch.position.y, hit.z - ch.position.z)).z;
+    if (lz > 1.6) lose |= 1; else if (lz < -1.8) lose |= 2;
+  }
+  if (c.state.hp < 30) lose |= 1;
+  if (c.state.hp < 10) lose |= 2;
+  lose &= ~(c.wing | 0);
+  if (!lose) return;
+  c.wing = (c.wing | 0) | lose;
+  const v = ch.velocity, r = () => (Math.random() - .5) * 5;
+  if (lose & 1) f1.fling(c.model.fw, v.x * .55 + r(), 2.5 + Math.random() * 3, v.z * .55 + r());
+  if (lose & 2) f1.fling(c.model.rw, v.x * .45 + r(), 3.5 + Math.random() * 3, v.z * .45 + r());
+  c.model.setWings(c.wing);
+  if (lose & 2) c.drsOpen = false;
+  if (c === cur && driving) toast(lose & 1 ? '💥 ¡Perdiste el alerón delantero! Dobla mucho menos' : '💥 ¡Perdiste el alerón trasero! Sin DRS y la cola se va');
+}
+function f1Fix(c){ if (c?.def.f1){ c.wing = 0; c.drsOpen = false; c.model.setWings(0); } }
 function repairCar(target = cur){
   if (!target) return;
-  target.state.hp = 100; target.state.broken = false; target.state.drowned = false;
+  target.state.hp = 100; target.state.broken = false; target.state.drowned = false; f1Fix(target);
   if (target.state.flip) placeCar(target.state.x, Math.max(target.state.y, ROAD_Y + ruralReliefY(target.state.x, target.state.z)) + .4, target.state.z, target.state.h, target);
   refreshCarPaint(target);
 }
@@ -1219,10 +1246,21 @@ function controlCar(c, dt, me){
   // carreras: rebufo y ayuda al último (races.js) suben la velocidad máxima y la fuerza del motor
   const rb = me && c.raceBoost && !noFuel ? c.raceBoost : null;
   if (d.bike && me && ((c.surfT = (c.surfT || 0) - dt) <= 0)){ c.surfT = .12; const k = motos.suelo(s.x, s.z); c.sv = d.sv[k]; c.sg = d.sg[k]; }   // las motos cambian mucho según el piso
-  const vmax = (noFuel ? 5 : turbo ? td.vmax : d.vmax) * (rb ? rb.v : 1) * (d.bike ? c.sv ?? 1 : 1);
+  // F1: DRS (Shift). En carrera solo en las zonas de DRS y si la carrera lo habilita (races.js pone c.drsAllow);
+  // afuera de las carreras se abre con Shift en las rectas. Se cierra al frenar, al soltar fuera de la zona o si no hay alerón trasero
+  if (d.f1){
+    const sh = ctl && (keys.ShiftLeft || keys.ShiftRight);
+    if (!ctl || thr < 0 || (c.wing & 2) || noFuel) c.drsOpen = false;
+    else if (c.drsAllow == null) c.drsOpen = sh && speed > 22 && Math.abs(st) < 1;
+    else if (!c.drsAllow) c.drsOpen = false;
+    else if (sh) c.drsOpen = true;
+    s.turbo = !!c.drsOpen;   // así lo ven los demás (la aleta abierta)
+  }
+  const f1k = d.f1 ? (c.drsOpen ? 1.085 : 1) * (c.wing & 2 ? 1.03 : 1) : 1;
+  const vmax = (noFuel ? 5 : turbo ? td.vmax : d.vmax) * (rb ? rb.v : 1) * (d.bike ? c.sv ?? 1 : 1) * f1k;
   const brkPow = 195 * (d.brakeK || 1) * d.mass / 1150;
   let force = 0, brake = 0, braking = false;
-  if (thr > 0){ if (speed < -.4){ brake = brkPow * 1.15; braking = true; } else if (speed < vmax) force = (noFuel ? 900 : d.engine * (turbo ? td.k : 1) * (rb ? rb.f : 1)) * Math.max(.35, 1 - Math.pow(Math.max(0, speed) / vmax, 3.2)); }   // salida picante y empuje parejo hasta el tope
+  if (thr > 0){ if (speed < -.4){ brake = brkPow * 1.15; braking = true; } else if (speed < vmax) force = (noFuel ? 900 : d.engine * (turbo ? td.k : 1) * (rb ? rb.f : 1) * (c.drsOpen ? 1.12 : 1)) * Math.max(.35, 1 - Math.pow(Math.max(0, speed) / vmax, 3.2)); }   // salida picante y empuje parejo hasta el tope
   else if (thr < 0){ if (speed > .4){ brake = brkPow; braking = true; } else if (speed > -15) force = -d.engine * .62 * (rb && rb.r ? rb.r : 1); }   // rb.r: reversa más ágil (fútbol con autos)
   else brake = me ? 5.5 * d.mass / 1150 : 85 * d.mass / 1150;   // sin acelerar: frena suave; estacionado: freno de mano puesto
   if (dead) brake = 65 * d.mass / 1150;
@@ -1235,7 +1273,7 @@ function controlCar(c, dt, me){
   // agarre por eje; con el freno de mano (Espacio) la cola derrapa suave sin clavar el auto en seco si estás doblando
   const rollK = d.roll + d.rollFast * Math.min(1, Math.max(0, (Math.abs(speed) * 3.6 - d.rollFrom) / TUNE.rollSpan));
   const handBrk = (hand && st !== 0 && speed > 5) ? 108 * d.mass / 1150 : 155 * d.mass / 1150;
-  vh.wheelInfos.forEach((w, i) => { const rear = i > 1; w.frictionSlip = (rear ? (hand ? d.hand : d.gripR) : d.gripF) * (d.bike ? c.sg ?? 1 : 1); w.rollInfluence = rollK; if (rear && hand) vh.setBrake(Math.max(brake, handBrk), i); });
+  vh.wheelInfos.forEach((w, i) => { const rear = i > 1; w.frictionSlip = (rear ? (hand ? d.hand : d.gripR) * (c.wing & 2 ? .8 : 1) : d.gripF * (c.wing & 1 ? .7 : 1)) * (d.bike ? c.sg ?? 1 : 1); w.rollInfluence = rollK; if (rear && hand) vh.setBrake(Math.max(brake, handBrk), i); });
   // volante ágil pero exigiendo dosificar a alta velocidad
   // moto: dobla hasta donde da el agarre del piso (a más velocidad, menos manubrio y más inclinación). Shift: willy
   const maxSteer = d.bike ? Math.min(d.steer, Math.atan(d.lat * (c.sg ?? 1) * d.L / Math.max(1, speed * speed))) : Math.max(.19, d.steer / (1 + Math.abs(speed) * .035));
@@ -1286,12 +1324,12 @@ function afterStep(c, dt, me){
         audio.playCrash(Math.min(1.3, kmh / 55), true);
         mp.broadcastSfx('crash', worst.x, worst.z, Math.min(1.3, kmh / 55));
         const dmg = (kmh - 10) * .55;
-        damageCar(dmg, c); s.hitCd = .25;
+        damageCar(dmg, c); s.hitCd = .25; f1Wings(c, worst, kmh);
         // Si chocó contra otro auto local, se dañan los dos
         if (worst.kind === 'auto' && worst.otherBody){
           const other = cars.find(v => v.chassis === worst.otherBody);
           if (other && other !== c && other.state.hitCd <= 0){
-            damageCar(dmg, other);
+            damageCar(dmg, other); f1Wings(other, worst, kmh);
             other.state.hitCd = .25;
           }
         }
@@ -1339,6 +1377,10 @@ function afterStep(c, dt, me){
   for (const f of M.fronts) f.rotation.y = s.steer;
   const fire = s.turbo || !!(c.raceBoost && c.raceBoost.fx);   // llamas también con el rebufo activo
   for (const f of M.flames){ f.visible = fire; if (fire){ const k = .8 + Math.random() * .6; f.scale.set(1, 1, k); } }
+  if (M.setDrs){   // F1: la aleta del DRS se abre y la luz de lluvia titila al levantar el pie
+    M.setDrs(!!c.drsOpen);
+    M.rain.visible = !(me && (c.thr || 0) <= 0 && Math.abs(speed) > 12) || performance.now() % 260 < 130;
+  }
   if (me){
     // marcas de las gomas y chirrido cuando patinan o con el freno de mano
     const slide = vh.wheelInfos[2].skidInfo < .6 || vh.wheelInfos[3].skidInfo < .6;
@@ -1526,7 +1568,7 @@ const mp = createMultiplayer({
     if (rag.active && rag.torso) return { mode: 'rag', x: rag.torso.position.x, y: rag.torso.position.y, z: rag.torso.position.z, vx: rag.torso.velocity.x, vy: rag.torso.velocity.y, vz: rag.torso.velocity.z, q: { x: rag.torso.quaternion.x, y: rag.torso.quaternion.y, z: rag.torso.quaternion.z, w: rag.torso.quaternion.w }, facing, speed: rag.torso.velocity.length(), onGround: false };
     if (riding) return { mode: 'pass', uid: riding.uid, seat: riding.seat, carKey: riding.carKey || '', x: pos.x, y: pos.y, z: pos.z, vx: vel.x, vy: 0, vz: vel.y, facing, speed: vel.length(), onGround: false };
     if (flying) return { mode: 'heli', uid: heliUid(), vehColor: '#' + HELI.bodyMat.color.getHexString(), x: HELI.g.position.x, y: HELI.g.position.y, z: HELI.g.position.z, vx: heliBody.velocity.x, vy: heliBody.velocity.y, vz: heliBody.velocity.z, q: HELI.g.quaternion, facing: heli.h, speed: heli.speed, rpm: heli.rpm, onGround: heli.grounded };
-    if (driving && cur) return { mode: 'car', uid: cur.uid, carKey: cur.key, vehColor: '#' + CAR.bodyMat.color.getHexString(), x: CAR.g.position.x, y: CAR.g.position.y, z: CAR.g.position.z, vx: chassis.velocity.x, vy: chassis.velocity.y, vz: chassis.velocity.z, q: CAR.g.quaternion, facing: car.h, speed: car.speed, steer: car.steer, turbo: car.turbo, onGround: true };
+    if (driving && cur) return { mode: 'car', uid: cur.uid, carKey: cur.key, vehColor: '#' + CAR.bodyMat.color.getHexString(), x: CAR.g.position.x, y: CAR.g.position.y, z: CAR.g.position.z, vx: chassis.velocity.x, vy: chassis.velocity.y, vz: chassis.velocity.z, q: CAR.g.quaternion, facing: car.h, speed: car.speed, steer: car.steer, turbo: car.turbo, wing: cur.wing || 0, onGround: true };
     return { mode: 'foot', x: pos.x, y: pos.y, z: pos.z, vx: vel.x, vy, vz: vel.y, facing, speed: vel.length(), onGround, weapon: inv?.shownWeapon || '', ap: -pitch };
   },
   makeWeapon: id => WEAPONS[id] ? mountWeapon(THREE, lam, id) : null,   // el arma que tienen en la mano los demás
@@ -2945,9 +2987,9 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
     ...Object.entries(CAR_DEFS).map(([key, def]) => ({
       id: key,
       name: def.icon + ' ' + def.name,
-      tag: def.turbo ? 'TERRESTRE · TURBO' : 'TERRESTRE',
+      tag: def.f1 ? 'TERRESTRE · FÓRMULA 1 · DRS' : def.turbo ? 'TERRESTRE · TURBO' : 'TERRESTRE',
       tagCls: 'land',
-      desc: def.desc + ' W/S acelerar · A/D doblar' + (def.turbo ? ' · Shift turbo' : def.bike ? ' · Shift willy · entran 2' : '') + ' · Espacio freno de mano · H bocina.',
+      desc: def.desc + ' W/S acelerar · A/D doblar' + (def.turbo ? ' · Shift turbo' : def.f1 ? ' · Shift DRS (en recta)' : def.bike ? ' · Shift willy · entran 2' : '') + ' · Espacio freno de mano · H bocina.',
       spawn(mount) {
         if (riding) exitPassenger();
         if (flying) { flying = false; P.g.visible = true; }
@@ -3867,6 +3909,7 @@ races = createRaces({
     heal: (c, pct) => { c.state.hp = Math.min(100, c.state.hp + pct); if (c.state.hp > 0 && !c.state.drowned) c.state.broken = false; refreshCarPaint(c); },
     respawnCar: (c, x, z, h) => {
       placeCar(x, ROAD_Y + ruralReliefY(x, z), z, h, c);
+      f1Fix(c);   // F1: vuelve con los alerones nuevos (como una parada en boxes)
       if (c.state.broken){ c.state.broken = false; c.state.drowned = false; c.state.hp = Math.max(c.state.hp, 35); refreshCarPaint(c); }
       yaw = h + Math.PI; lastMouse = -10;
       mp.sendStateNow?.();
@@ -4230,5 +4273,5 @@ function loop(){
 }
 showMenu('menu');
 loop();
-window.__game = { pos, get car(){ return car; }, get chassis(){ return chassis; }, get vehicle(){ return vehicle; }, cars, SHELL_BAYS, getOrSpawnCar, clearAllVehicles, setCurrent, placeCar, CAR_DEFS, heli, placeHeli, despawnHeli, heliBody, repairHeli, openVehMenu, audio, mp, races, get pen(){ return pen; }, get juegos(){ return juegos; }, get caceria(){ return caceria; }, get social(){ return social; }, get inv(){ return inv; }, insideCol, groundY, mapRoads, mapLabels, streetAt, pointOnRoad, TUNE, segs, houses: walls.list.length, trees: trunks.list.length, view: (p, d, y) => { pitch = p; dist = d; yaw = y; } };
+window.__game = { pos, get car(){ return car; }, damageCar, repairCar, enterCar, get cur(){ return cur; }, get chassis(){ return chassis; }, get vehicle(){ return vehicle; }, cars, SHELL_BAYS, getOrSpawnCar, clearAllVehicles, setCurrent, placeCar, CAR_DEFS, heli, placeHeli, despawnHeli, heliBody, repairHeli, openVehMenu, audio, mp, races, get pen(){ return pen; }, get juegos(){ return juegos; }, get caceria(){ return caceria; }, get social(){ return social; }, get inv(){ return inv; }, insideCol, groundY, mapRoads, mapLabels, streetAt, pointOnRoad, TUNE, segs, houses: walls.list.length, trees: trunks.list.length, view: (p, d, y) => { pitch = p; dist = d; yaw = y; } };
 }

@@ -103,7 +103,7 @@ export function createCreador({ CAR_DEFS, races, calles, off, OFF, MAPROT, mapLa
     if (next && !st) next.s = 0;
     sel = at; changed(); water(spec.pts[at]); return true;
   }
-  function water(p) { if (api.deep(p.x, p.z) && spec.cars.some(k => !CAR_DEFS[k].snorkel)) msg('Ese punto está en lo hondo del arroyo: solo lo cruza la Ranger'); }
+  function water(p) { if (api.deep(p.x, p.z) && spec.cars.some(k => !CAR_DEFS[k]?.snorkel)) msg('Ese punto está en lo hondo del arroyo: solo lo cruza la Ranger'); }
   function delPoint(i) { if (!spec.pts[i]) return; save(); spec.pts.splice(i, 1); sel = -1; changed(); }
   function move(i, j) { if (j < 0 || j >= spec.pts.length || i === j) return; save(); const [p] = spec.pts.splice(i, 1); spec.pts.splice(j, 0, p); sel = j; changed(); }
   function reverse() {
@@ -266,13 +266,13 @@ export function createCreador({ CAR_DEFS, races, calles, off, OFF, MAPROT, mapLa
           : `<p class="h">Tocá el mapa o escribí una dirección arriba. El primer punto es la largada y el último la llegada; los del medio son los puntos de control.</p><p class="h">Para ir por el medio del campo, tocá directamente ahí. Arrastrá un punto para moverlo, tocá la línea para meter otro en el medio y usá clic derecho para quitarlo.</p>
           <h4>O partí de una carrera que ya existe</h4><select data-base><option value="">Elegir…</option>${races.RACES.filter(r => !r.hidden).map(r => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}</select>`}`;
     } else if (tab === 'rules') {
-      body.innerHTML = `<h4>Vehículos permitidos (uno o varios): autos o motos</h4><div class="row">${CARS.map(k => `<button data-car="${k}" style="flex:1 1 45%" class="${spec.cars.includes(k) ? 'on' : ''}">${CAR_DEFS[k].icon} ${esc(CAR_DEFS[k].name.replace(' de la Comuna', ''))}</button>`).join('')}</div>
+      body.innerHTML = `<h4>Vehículos permitidos (uno o varios): autos o motos</h4><div class="row">${CARS.map(k => `<button data-car="${k}" style="flex:1 1 45%" class="${spec.cars.includes(k) ? 'on' : ''}">${k === 'f1' ? '🏎️ Fórmula 1 (3 escuderías)' : CAR_DEFS[k].icon + ' ' + esc(CAR_DEFS[k].name.replace(' de la Comuna', ''))}</button>`).join('')}</div>
         ${spec.cars.length > 1 ? `<div class="row" style="margin-top:7px"><button data-set="pick" data-v="0" class="${spec.pick ? '' : 'on'}">Cada uno elige</button><button data-set="pick" data-v="1" class="${spec.pick ? 'on' : ''}">Al azar</button></div>` : ''}
         <h4>Velocidad de los vehículos</h4>${opts('speed', SPEEDS.map(s => s[0]))}
         <h4>Turbo</h4>${opts('turbo', TURBOS)}
         <h4>Hora del día (solo la ven los que corren)</h4>${opts('hour', HOURS.map(s => s[0]))}
         <h4>Cuenta regresiva</h4>${opts('count', COUNTS.map(s => s + ' s'))}
-        <h4>Reglas</h4>${chk('crash', 'Los vehículos se chocan entre sí')}${chk('dmg', 'Los choques rompen el vehículo')}${chk('heal', 'Cada aro repara un poco el vehículo')}${chk('draft', 'Rebufo: ir pegado atrás de otro da impulso')}${chk('last', 'El último va un poco más rápido')}${chk('signs', 'Carteles en las esquinas y banderines en el campo')}
+        <h4>Reglas</h4>${chk('crash', 'Los vehículos se chocan entre sí')}${chk('dmg', 'Los choques rompen el vehículo')}${chk('heal', 'Cada aro repara un poco el vehículo')}${chk('draft', 'Rebufo: ir pegado atrás de otro da impulso')}${chk('last', 'El último va un poco más rápido')}${chk('signs', 'Carteles en las esquinas y banderines en el campo')}${spec.cars.includes('f1') ? chk('drs', 'Zonas de DRS en las rectas largas (Fórmula 1): a menos de 1 s del de adelante, Shift abre el alerón') : ''}
         <h4>Color</h4><div class="cols">${COLORS.map(k => `<button data-col="${k}" aria-label="Color ${k}" style="background:${k}" class="${spec.color === k ? 'on' : ''}"></button>`).join('')}</div>
         <h4>Descripción (opcional)</h4><input type="text" data-txt="desc" maxlength="${DESC_MAX}" value="${esc(spec.desc)}" placeholder="Lo que leen los demás en el círculo">`;
     } else {

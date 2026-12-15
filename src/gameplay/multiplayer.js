@@ -55,6 +55,7 @@ export function makeBubble(THREE, scene){
 }
 
 export function maxSeatsOf(mode, carKey) {
+  if (mode === 'car' && typeof carKey === 'string' && carKey.startsWith('f1_')) return 1;   // Fórmula 1: monoplaza
   if (mode === 'car' && (carKey === 'supra' || MOTO_KEYS.includes(carKey))) return 2;
   if (mode === 'car' || mode === 'heli') return 4;
   return 0;
@@ -727,6 +728,7 @@ export function createMultiplayer(env) {
         p.speed = d.s || 0;
         p.steer = d.st || 0;
         p.turbo = !!d.tb;
+        p.wing = d.wg & 3;
         p.rpm = d.r || 0;
         p.onGround = d.g !== 0;
         p.weapon = typeof d.w === 'string' ? d.w.slice(0, 16) : '';
@@ -1023,6 +1025,7 @@ export function createMultiplayer(env) {
     if (s.vehColor) o.vc = s.vehColor;
     put('s', s.speed, 1); put('st', s.steer, 2); put('r', s.rpm, 2);
     if (s.turbo) o.tb = 1;
+    if (s.wing) o.wg = s.wing;   // F1: alerones rotos
     if (!s.onGround) o.g = 0;
     if (s.weapon) { o.w = s.weapon; o.ap = +(s.ap || 0).toFixed(2); }
     if (s.mode === 'car' || s.mode === 'heli') { const e = getVehExtra?.(); if (e) o.e = e; }
@@ -1211,6 +1214,7 @@ export function createMultiplayer(env) {
           for (const w of p.veh.wheels) w.rotation.x += p.speed * dt / wr;
           for (const f of p.veh.fronts) f.rotation.y = p.steer;
           for (const f of p.veh.flames) { f.visible = p.turbo; if (p.turbo) f.scale.set(1, 1, .8 + Math.random() * .6); }
+          if (p.veh.setDrs){ p.veh.setDrs(p.turbo); p.veh.setWings(p.wing); }   // F1: DRS abierto y alerones rotos
           p.tag.sp.position.set(p.pos.x, p.pos.y + 2.55, p.pos.z);
         }
       }
