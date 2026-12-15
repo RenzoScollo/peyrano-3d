@@ -1889,7 +1889,7 @@ const keys = {};
 // estado del juego: 'menu' (pantalla de inicio con cinemática) · 'play' · 'pause' (ESC: mismo cartel con REANUDAR y fondo borroso)
 let GS = 'menu', pauseDirty = true, skipPause = false, chatEscUntil = 0;
 // OPCIONES (se guardan en el navegador)
-const OPT_DEF = { sens: 1, invY: false, fov: 60, view: 1700, lod: 1, res: 1.5, shadows: 2048, vol: 70, volVeh: 80, volAmb: 70, volRain: 100, volThunder: 100, mute: false, mini: true, help: true, street: true, chatCol: '#5a6270', chatMute: false };
+const OPT_DEF = { sens: 1, invY: false, fov: 60, view: 1700, lod: 1, res: 1.5, shadows: 2048, vol: 70, volVeh: 80, volAmb: 70, volRain: 100, volThunder: 100, mute: false, mini: true, help: true, street: true, chatCol: '#5a6270', chatMute: false, chatNoBubbles: false };
 const OPT_MOBILE = { lod: .5, res: 0.6, shadows: 0, view: 400, sens: 1.2 };
 const OPT = Object.assign({}, OPT_DEF, (() => { try { return JSON.parse(localStorage.getItem('peyrano-opciones') || '{}'); } catch (e) { return {}; } })());
 // en el celular, por defecto todos los gráficos arrancan al mínimo (se puede cambiar en OPCIONES)
@@ -1902,7 +1902,7 @@ function applyOpts(save = true){
   if (OPT.shadows > 0 && sun.shadow.mapSize.x !== OPT.shadows){ sun.shadow.mapSize.set(OPT.shadows, OPT.shadows); if (sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map = null; } }
   renderer.shadowMap.needsUpdate = true;
   audio.setVolumes({ master: (OPT.vol ?? 70) / 100, vehicles: (OPT.volVeh ?? 80) / 100, ambient: (OPT.volAmb ?? 70) / 100, rain: (OPT.volRain ?? 100) / 100, thunder: (OPT.volThunder ?? 100) / 100, muted: !!OPT.mute });
-  mp?.setChatPrefs?.({ bubbleColor: OPT.chatCol || OPT_DEF.chatCol, muted: !!OPT.chatMute });
+  mp?.setChatPrefs?.({ bubbleColor: OPT.chatCol || OPT_DEF.chatCol, muted: !!OPT.chatMute, noBubbles: !!OPT.chatNoBubbles });
   document.body.classList.toggle('nomini', !OPT.mini); document.body.classList.toggle('nohelp', !OPT.help); document.body.classList.toggle('nostreet', !OPT.street);
   if (save) try { localStorage.setItem('peyrano-opciones', JSON.stringify(OPT)); } catch (e) {}
   pauseDirty = true;
@@ -3772,7 +3772,7 @@ let refreshOptsUi = null, keybinds = null;
     gfx: ['fov', 'view', 'lod', 'res', 'shadows', 'street'],
     snd: ['vol', 'volVeh', 'volAmb', 'volRain', 'volThunder', 'mute'],
     play: ['sens', 'invY', 'mini', 'help', 'keyboard', 'gamepad'],
-    mp: ['chatCol', 'chatMute'],
+    mp: ['chatCol', 'chatMute', 'chatNoBubbles'],
   };
   const defOf = k => (isTouchDevice() && k in OPT_MOBILE) ? OPT_MOBILE[k] : OPT_DEF[k];
   let activeTab = 'gfx';
@@ -3804,6 +3804,7 @@ let refreshOptsUi = null, keybinds = null;
     $('oChatPrev').style.borderColor = cLight ? 'rgba(0,0,0,.22)' : 'rgba(255,255,255,.30)';
     for (const sw of optsEl.querySelectorAll('.o-sw[data-col]')) sw.classList.toggle('sel', sw.dataset.col.toLowerCase() === cc);
     $('oChatMute').checked = !!OPT.chatMute;
+    $('oChatNoBub').checked = !!OPT.chatNoBubbles;
     for (const r of optsEl.querySelectorAll('.o-rst[data-rst]')) {
       const k = r.dataset.rst;
       const isDef = k === 'gamepad' ? (!gamepad || gamepad.isDefault())
@@ -3823,6 +3824,7 @@ let refreshOptsUi = null, keybinds = null;
   bind('oChatCol', 'chatCol', t => String(t.value || OPT_DEF.chatCol).toLowerCase(), 'input');
   bind('oChatCol', 'chatCol', t => String(t.value || OPT_DEF.chatCol).toLowerCase(), 'change');
   bind('oChatMute', 'chatMute', t => t.checked, 'change');
+  bind('oChatNoBub', 'chatNoBubbles', t => t.checked, 'change');
   optsEl.addEventListener('click', e => {
     const tb = e.target.closest('.opt-tab[data-tab]');
     if (tb) { setTab(tb.dataset.tab); return; }

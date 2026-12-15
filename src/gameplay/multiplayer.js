@@ -96,7 +96,7 @@ export function createMultiplayer(env) {
   let myLook = '';   // mi personaje (avatar.js): va en el estado cuando cambia y cada 4 s para los que recién entran
   let myChatBubble = null;
   const CHAT_BUBBLE_DEF = '#5a6270';
-  let chatBubbleColor = CHAT_BUBBLE_DEF, chatMuted = false;
+  let chatBubbleColor = CHAT_BUBBLE_DEF, chatMuted = false, chatNoBubbles = false;
   const parseBubbleCol = hex => {
     const clean = (typeof hex === 'string' && /^#[0-9a-f]{6}$/i.test(hex)) ? hex.toLowerCase() : CHAT_BUBBLE_DEF;
     const r = parseInt(clean.slice(1, 3), 16), g = parseInt(clean.slice(3, 5), 16), b = parseInt(clean.slice(5, 7), 16);
@@ -381,8 +381,10 @@ export function createMultiplayer(env) {
         if (!chatMuted) {
           pushChat(playerName, txt, playerColor);
           audio?.playChatPop?.();
-          if (!myChatBubble) myChatBubble = makeChatBubble(THREE, scene);
-          myChatBubble.show(txt, performance.now(), chatBubbleColor);
+          if (!chatNoBubbles) {
+            if (!myChatBubble) myChatBubble = makeChatBubble(THREE, scene);
+            myChatBubble.show(txt, performance.now(), chatBubbleColor);
+          }
         }
       }
       closeChat(true);
@@ -912,8 +914,10 @@ export function createMultiplayer(env) {
             const bc = (typeof e.bc === 'string' && /^#[0-9a-f]{6}$/i.test(e.bc)) ? e.bc : CHAT_BUBBLE_DEF;
             pushChat(p.name, msg, p.color);
             audio?.playChatPop?.();
-            if (!p.chatBubble) p.chatBubble = makeChatBubble(THREE, scene);
-            p.chatBubble.show(msg, performance.now(), bc);
+            if (!chatNoBubbles) {
+              if (!p.chatBubble) p.chatBubble = makeChatBubble(THREE, scene);
+              p.chatBubble.show(msg, performance.now(), bc);
+            }
           }
         } else if (e.t === 'ride') {
           // solo les avisa a los que van en ese auto (con 12 en la sala el chat se llenaba de esto)
@@ -1238,7 +1242,7 @@ export function createMultiplayer(env) {
     const loc = getLocalState();
     if (myChatBubble) {
       const myH = loc.mode === 'heli' ? 4.0 : loc.mode === 'car' ? 2.95 : loc.mode === 'rag' ? 1.85 : 2.35;
-      myChatBubble.update(now, loc.x, loc.y + myH, loc.z, !chatMuted && !isFirstPerson?.());
+      myChatBubble.update(now, loc.x, loc.y + myH, loc.z, !chatMuted && !chatNoBubbles && !isFirstPerson?.());
     }
     for (const p of peers.values()) {
       updateParked(p, dt);
@@ -1373,7 +1377,7 @@ export function createMultiplayer(env) {
           p.tag.sp.position.set(p.pos.x, p.pos.y + 2.55, p.pos.z);
         }
       }
-      if (p.chatBubble) p.chatBubble.update(now, p.tag.sp.position.x, p.tag.sp.position.y + (p.bubble?.sp.visible ? 1.15 : .36), p.tag.sp.position.z, !chatMuted && !p.hidden && tagD < 45);
+      if (p.chatBubble) p.chatBubble.update(now, p.tag.sp.position.x, p.tag.sp.position.y + (p.bubble?.sp.visible ? 1.15 : .36), p.tag.sp.position.z, !chatMuted && !chatNoBubbles && !p.hidden && tagD < 45);
     }
     // los que van en moto se ven sentados (al final, con todas las motos ya en su lugar)
     for (const p of riders) {
@@ -1438,7 +1442,7 @@ export function createMultiplayer(env) {
     update,
     openChat,
     closeChat,
-    setChatPrefs({ bubbleColor, muted } = {}) {
+    setChatPrefs({ bubbleColor, muted, noBubbles } = {}) {
       if (bubbleColor !== undefined) {
         chatBubbleColor = parseBubbleCol(bubbleColor).hex;
         myChatBubble?.recolor(chatBubbleColor);
@@ -1446,10 +1450,11 @@ export function createMultiplayer(env) {
       if (muted !== undefined) {
         chatMuted = !!muted;
         logEl.style.display = chatMuted ? 'none' : '';
-        if (chatMuted) {
-          myChatBubble?.hide();
-          for (const p of peers.values()) p.chatBubble?.hide();
-        }
+      }
+      if (noBubbles !== undefined) chatNoBubbles = !!noBubbles;
+      if (chatMuted || chatNoBubbles) {
+        myChatBubble?.hide();
+        for (const p of peers.values()) p.chatBubble?.hide();
       }
     },
     copyInviteLink,
