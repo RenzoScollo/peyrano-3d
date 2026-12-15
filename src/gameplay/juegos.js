@@ -496,14 +496,14 @@ export function createJuegos(env) {
   }
   function futClear(){ if (!fut) return; scene.remove(fut.mesh); scene.remove(fut.goals); fut = null; api.setRivaGoals(true); }
   const ballReset = () => { if (!fut) return; fut.b.p.set((FX0 + FX1) / 2, ruralReliefY((FX0 + FX1) / 2, FZC) + 4, FZC); fut.b.v.set(0, 0, 0); };
-  // física de la pelota: controlable para arrastrar y patear raso, con rebote limpio
+  // física de la pelota: controlable para arrastrar, con buen rebote y pique vivo
   function ballStep(dt){
     const { p, v } = fut.b;
-    v.y -= 12 * dt;
+    v.y -= 10.2 * dt;
     const air = Math.exp(-.65 * dt); v.x *= air; v.z *= air;
     p.addScaledVector(v, dt);
     const floorY = BGY + ruralReliefY(p.x, p.z);
-    if (p.y < floorY + BR){ p.y = floorY + BR; if (v.y < 0) v.y = -v.y * .42; if (Math.abs(v.y) < 1.5) v.y = 0; const roll = Math.exp(-1.1 * dt); v.x *= roll; v.z *= roll; }
+    if (p.y < floorY + BR){ p.y = floorY + BR; if (v.y < 0) v.y = -v.y * .68; if (Math.abs(v.y) < .9) v.y = 0; const roll = Math.exp(-1.0 * dt); v.x *= roll; v.z *= roll; }
     if (p.z < FZ0 + BR){ p.z = FZ0 + BR; v.z = Math.abs(v.z) * .6; }
     if (p.z > FZ1 - BR){ p.z = FZ1 - BR; v.z = -Math.abs(v.z) * .6; }
     for (const [x, s] of [[FX0, -1], [FX1, 1]]){
@@ -577,8 +577,8 @@ export function createJuegos(env) {
         v.x += (s.vx - v.x) * .22;
         v.z += (s.vz - v.z) * .22;
       } else {
-        // Solo se levanta si el golpe es realmente fuerte (>9 m/s) o con turbo (>6 m/s)
-        const lift = turbo ? Math.max(0, Math.min(4.0, (impact - 6) * .14)) : Math.max(0, Math.min(2.4, (impact - 9) * .10));
+        // En golpes medios/fuertes levanta un poco para que pique, y más todavía con turbo
+        const lift = turbo ? Math.max(0, Math.min(5.2, (impact - 3.5) * .19)) : Math.max(0, Math.min(3.8, (impact - 4.5) * .14));
         v.y += j * ny + lift;
       }
       p.set(qx + nx * (BR + .015), p.y, qz + nz * (BR + .015));
