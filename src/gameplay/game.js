@@ -1273,8 +1273,8 @@ function controlCar(c, dt, me){
   let force = 0, brake = 0, braking = false;
   if (thr > 0){ if (speed < -.4){ brake = brkPow * 1.15; braking = true; } else if (speed < vmax) force = (noFuel ? 900 : d.engine * (turbo ? td.k : 1) * (rb ? rb.f : 1) * (c.drsOpen ? 1.12 : 1)) * Math.max(.35, 1 - Math.pow(Math.max(0, speed) / vmax, 3.2)); }   // salida picante y empuje parejo hasta el tope
   else if (thr < 0){ if (speed > .4){ brake = brkPow; braking = true; } else if (speed > -15) force = -d.engine * .62 * (rb && rb.r ? rb.r : 1); }   // rb.r: reversa más ágil (fútbol con autos)
-  if (thr && Math.abs(thr) < 1){ force *= Math.abs(thr); brake *= Math.max(.15, Math.abs(thr)); }   // gatillos del mando: acelerar y frenar de a poco
   else brake = me ? 5.5 * d.mass / 1150 : 85 * d.mass / 1150;   // sin acelerar: frena suave; estacionado: freno de mano puesto
+  if (thr && Math.abs(thr) < 1){ force *= Math.abs(thr); brake *= Math.max(.15, Math.abs(thr)); }   // gatillos del mando: acelerar y frenar de a poco
   if (dead) brake = 65 * d.mass / 1150;
   c.braking = braking;
   const drv = DRIVEN[d.drive];
@@ -4199,6 +4199,7 @@ const gamepad = createGamepad({
     pitch = Math.min(1.35, Math.max(-1.35, pitch + dy * k * (OPT.invY ? -1 : 1)));
   },
   playing: () => GS === 'play',
+  optsEl,
   onMenuA: () => { if (GS === 'menu') document.getElementById('mPlay')?.click(); },
   onConnect: () => toast('🎮 Mando conectado: RT acelera, LT frena, stick izquierdo dobla, A salta / freno de mano, B sube y baja'),
 });

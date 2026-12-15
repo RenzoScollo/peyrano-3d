@@ -1,6 +1,7 @@
 // Registro de novedades: se ve en el panel Admin (º / F2) para saber si tenés la última versión.
 // Cada vez que se sube algo al juego, agregar una línea ARRIBA de todo (la versión es la cantidad de líneas).
 export const NOVEDADES = [
+  ['15/12', 'Arreglado: con el auto andando sin acelerar, la S vuelve a frenar. Nuevo en Opciones: 🎮 Botones del mando, para poner cada acción en el botón que quieras'],
   ['15/12', 'Volante más suave: con el teclado gira de a poco y vuelve solo al centro (sin zigzag). Motos: doblan y frenan mejor. Soporte de mando: RT acelera, LT frena, stick izquierdo dobla, A salta / freno de mano, B sube y baja, X turbo / DRS'],
   ['15/12', 'El Gran Premio de Peyrano ahora larga en Jujuy y Mendoza: ya no se pisa con La Vuelta de la Kangoo'],
   ['15/12', 'Fórmula 1: tres escuderías (Peyrano, Pampa Racing y Monte Racing), los más rápidos del juego, con alerones que se rompen. Solo en carreras o sacados por un admin. Zonas de DRS (Shift) y el Gran Premio de Peyrano'],
