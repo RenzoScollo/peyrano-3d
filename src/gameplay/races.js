@@ -62,8 +62,8 @@ const RACE_DEFS = [
     sub: 'Con la Supra por el norte: asfalto al principio, el bulevar al lado del Polideportivo y después tierra y ripio por las afueras (ojo que la cola se va)',
     route: [n(1, 9), n(4, 9), n(4, 11), n(8, 11), n(8, 13), n(3, 13), n(3, 10)] },
   { id: 'gp', car: 'f1', name: 'Gran Premio de Peyrano', laps: 3, color: '#e10600', drs: 1,
-    sub: 'Fórmula 1: 3 vueltas al cuadrado de Bolívar, Mendoza, Jujuy y Santa Fe, cruzando dos veces la Av. Centenario. Cuatro rectas de casi 400 m: frená fuerte en cada esquina y usá el DRS en las zonas marcadas (desde la 2.ª vuelta)',
-    route: [n(3, 1), n(7, 1), n(7, 5), n(3, 5), n(3, 1)] },
+    sub: 'Fórmula 1: larga en Jujuy y Mendoza y da 3 vueltas al cuadrado de Jujuy, Santa Fe, Bolívar y Mendoza, cruzando dos veces la Av. Centenario. Cuatro rectas de casi 400 m: frená fuerte en cada esquina y usá el DRS en las zonas marcadas (desde la 2.ª vuelta)',
+    route: [n(7, 5), n(3, 5), n(3, 1), n(7, 1), n(7, 5)] },   // larga en otra esquina que La Vuelta de la Kangoo (antes se pisaban los círculos)
   { id: 'plaza', car: 'r12', name: 'Vueltas a la Plaza', laps: 3, color: '#2ec4b6',
     sub: 'Circuito cerrado de 3 vueltas alrededor de las cuatro plazas del centro con el Renault 12: cruza la Av. Centenario dos veces por vuelta',
     route: [n(4, 2), n(6, 2), n(6, 4), n(4, 4), n(4, 2)] },
