@@ -85,6 +85,7 @@ const POLIDEPORTIVO_POLY = [[-353, 378], [-231, 378], [-231, 504], [-353, 504]];
 const CORDOBA_LAVALLE_SF_MONG_POLY = [[-188, -430.5], [-104.5, -430.5], [-104.5, -349.5], [-188, -349.5]];   // manzana completa Córdoba / Bv. Lavalle / Santa Fe / Monguillot (armada a mano)
 const MZ25_OESTE_POLY = [[-483, -331.5], [-394.5, -331.5], [-394.5, -247], [-398, -247], [-398, -55.5], [-483, -55.5]];   // tres manzanas entre Gran Av. 25 de Mayo y Buenos Aires, de Bv. Lavalle a Dr. Brunet (incluye San Luis y Jujuy, que solo excluyen relleno)
 const BRUNET_ER_RIOJA_POLY = [[32.0, -40.5], [90.5, -40.5], [90.5, 43.0], [44.0, 43.0], [44.0, 18.0], [38.0, 18.0], [38.0, -25.0], [32.0, -25.0]];   // manzana Dr. Brunet / Entre Ríos / La Rioja (resto este junto a Av. Centenario armada a mano)
+const SF_LAV_CORD_SL_POLY = [[-188.0, -330.5], [-104.5, -330.5], [-104.5, -249.5], [-188.0, -249.5]];   // manzana completa Santa Fe / Bv. Lavalle / Córdoba / San Luis (armada a mano)
 
 // rebajes de cordón: zonas [x0, z0, x1, z1] donde la vereda no frena al auto (entrada a la Shell)
 const CAR_OPEN = [[8.8, -624.5, 13.7, -586],
@@ -137,7 +138,12 @@ const CAR_OPEN = [[8.8, -624.5, 13.7, -586],
   // entradas vehiculares de manzana Dr. Brunet / Entre Ríos / La Rioja (mitad este)
   [37.8, -43.5, 41.0, -39.0], [46.0, -43.5, 49.2, -39.0], [62.0, -43.5, 65.2, -39.0], [66.0, -43.5, 69.0, -39.0], [79.0, -43.5, 81.8, -39.0],   // Dr. Brunet sur
   [89.0, -21.0, 93.5, -18.0], [89.0, -5.8, 93.5, -2.6], [89.0, 7.6, 93.5, 11.0], [89.0, 16.2, 93.5, 18.8], [89.0, 29.2, 93.5, 33.4],   // Entre Ríos oeste
-  [44.0, 41.5, 46.8, 46.0], [62.4, 41.5, 64.8, 46.0], [75.8, 41.5, 78.2, 46.0]];   // La Rioja norte
+  [44.0, 41.5, 46.8, 46.0], [62.4, 41.5, 64.8, 46.0], [75.8, 41.5, 78.2, 46.0],   // La Rioja norte
+  // entradas vehiculares de manzana Santa Fe / Bv. Lavalle / Córdoba / San Luis
+  [-160.0, -332.0, -156.5, -329.0], [-149.0, -332.0, -144.8, -329.0], [-144.4, -332.0, -140.2, -329.0], [-129.5, -332.0, -126.2, -329.0], [-116.4, -332.0, -112.8, -329.0],   // Bv. Lavalle norte
+  [-106.0, -321.5, -101.5, -317.8], [-106.0, -306.5, -101.5, -302.8], [-106.0, -296.0, -101.5, -292.6], [-106.0, -282.4, -101.5, -279.0], [-106.0, -272.2, -101.5, -268.8],   // Córdoba este
+  [-120.8, -251.0, -116.6, -246.5], [-126.4, -251.0, -121.6, -246.5], [-151.2, -251.0, -145.8, -246.5], [-170.0, -251.0, -166.0, -246.5], [-179.2, -251.0, -175.0, -246.5],   // San Luis sur
+  [-191.0, -269.5, -186.5, -265.2], [-191.0, -287.2, -186.5, -283.6], [-191.0, -291.5, -186.5, -287.5], [-191.0, -307.2, -186.5, -304.0], [-191.0, -317.2, -186.5, -313.5]];   // Santa Fe oeste
 
 export {
   ACC_PTS,
@@ -222,5 +228,6 @@ export {
   CORDOBA_LAVALLE_SF_MONG_POLY,
   BRUNET_ER_RIOJA_POLY,
   MZ25_OESTE_POLY,
+  SF_LAV_CORD_SL_POLY,
   CAR_OPEN
 };
