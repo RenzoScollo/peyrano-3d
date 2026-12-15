@@ -206,18 +206,18 @@ export function createMotos({ THREE, CANNON, lam, scene, mapRoads = [], inTownBo
   // riders: dónde va cada uno: asiento [y, z], inclinación del cuerpo, pie y mano (x, y, z)
   const DEFS = {
     wave: { name: 'Honda Wave 110', icon: '🛵', desc: 'La tranquila: liviana y fácil de llevar, 105 km/h. Ideal para el pueblo.', make: makeWave, color: 0xc4201d, mass: 175, chY: .5, wheelR: .29, wzf: .64, wzr: -.6,
-      stiff: 46, rest: .2, relax: 4.2, comp: 5, travel: .18, engine: 900, vmax: 29.2, steer: .62, lat: 9.5, wheelie: .26, dmg: .9, grip: [.3, 1.04, .33], eye: [1.5, .02], light: [1, .52],
+      stiff: 46, rest: .2, relax: 4.2, comp: 5, travel: .18, engine: 900, vmax: 29.2, steer: .62, lat: 12, wheelie: .26, dmg: .9, grip: [.3, 1.04, .33], eye: [1.5, .02], light: [1, .52],
       sv: [1, .95, .85, .62], sg: [1, .9, .8, .68], riders: [{ seat: [.77, -.1], tilt: .16, foot: [.19, .26, .07], hand: [.3, 1.05, .33] }, { seat: [.82, -.49], tilt: .1, foot: [.2, .32, -.36], hand: [.2, 1.05, -.12] }] },
     r6: { name: 'Yamaha R6', icon: '🏍️', desc: 'La más rápida de las tres: 250 km/h y un pique tremendo. Es de asfalto: en la tierra y el campo patina y no camina.', make: makeR6, color: 0x1a46c4, mass: 250, chY: .5, wheelR: .3, wzf: .7, wzr: -.68,
-      stiff: 62, rest: .19, relax: 5, comp: 6.2, travel: .14, engine: 2900, vmax: 70, steer: .5, lat: 14, wheelie: .72, dmg: 1, downforce: .0012, grip: [.27, .89, .44], eye: [1.4, .22], light: [.78, .92],
+      stiff: 62, rest: .19, relax: 5, comp: 6.2, travel: .14, engine: 2900, vmax: 70, steer: .55, lat: 17.5, wheelie: .72, dmg: 1, downforce: .0012, grip: [.27, .89, .44], eye: [1.4, .22], light: [.78, .92],
       sv: [1, .72, .52, .3], sg: [1, .78, .6, .42], riders: [{ seat: [.82, -.22], tilt: .72, foot: [.2, .39, -.28], hand: [.27, .9, .44] }, { seat: [.95, -.57], tilt: .5, foot: [.19, .53, -.5], hand: [.19, 1.12, -.14] }] },
     tornado: { name: 'Honda Tornado 250', icon: '🏍️', desc: 'La de off-road: suspensión larga y gomas con tacos. En la tierra y el campo anda igual que en la calle; 140 km/h.', make: makeTornado, color: 0xeceeee, mass: 205, chY: .62, wheelR: .33, wzf: .74, wzr: -.7,
-      stiff: 27, rest: .3, relax: 2.8, comp: 3.4, travel: .3, engine: 1650, vmax: 39, steer: .62, lat: 11, wheelie: .68, dmg: .6, grip: [.34, 1.18, .34], eye: [1.64, .05], light: [1, .58],
+      stiff: 27, rest: .3, relax: 2.8, comp: 3.4, travel: .3, engine: 1650, vmax: 39, steer: .62, lat: 14, wheelie: .68, dmg: .6, grip: [.34, 1.18, .34], eye: [1.64, .05], light: [1, .58],
       sv: [1, 1, 1, .96], sg: [1, 1, 1, .96], riders: [{ seat: [.93, -.14], tilt: .2, foot: [.2, .38, -.07], hand: [.34, 1.19, .34] }, { seat: [.97, -.55], tilt: .14, foot: [.2, .51, -.44], hand: [.2, 1.22, -.17] }] },
   };
   for (const d of Object.values(DEFS)) {
     const L = d.wzf - d.wzr;
-    Object.assign(d, { bike: true, wx: .2, conn: -d.chY + d.wheelR + d.rest - 9.82 / (4 * d.stiff), L, len: L + d.wheelR * 2, turbo: null, drive: 'awd', gripF: 2.2, gripR: 2.2, hand: .8, brakeK: .3, roll: .02, rollFast: 0, rollFrom: 100, flipK: 1,
+    Object.assign(d, { bike: true, wx: .2, conn: -d.chY + d.wheelR + d.rest - 9.82 / (4 * d.stiff), L, len: L + d.wheelR * 2, turbo: null, drive: 'awd', gripF: 2.2, gripR: 2.2, hand: .8, brakeK: .62, roll: .02, rollFast: 0, rollFrom: 100, flipK: 1,
       shapes: [[.17, .17, L / 2 + .06, 0, -.02, 0], [.14, .12, .42, 0, .25, -.05]] });
   }
 

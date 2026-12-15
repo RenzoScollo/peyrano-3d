@@ -6,6 +6,7 @@ import { createMultiplayer } from './multiplayer.js';
 import { createAutosCompartidos } from './autos_compartidos.js';
 import { createMotos } from './motos.js';
 import { createF1, isF1 } from './formula1.js';
+import { createGamepad } from './gamepad.js';
 import { createLod } from '../core/lod.js';
 import { createRaces } from './races.js';
 import { createCalles } from './calles.js';
@@ -805,7 +806,7 @@ world.addEventListener('preStep', () => {
           const latK = (c.def.latK ?? (c.key === 'r12' ? .50 : c.key === 'supra' ? .95 : 1.15)) * hiLat;
           const latF = -locV.x * ch.mass * latK;
           ch.applyForce(q.vmult(new CANNON.Vec3(latF, 0, 0)));
-          if (stIn === 0) locAv.y *= (spd > 50 ? .80 : .93);
+          if (Math.abs(stIn) < .06) locAv.y *= (spd > 50 ? .80 : .89);   // soltaste el volante: se endereza solo, sin coletazos
           else if (Math.sign(locAv.y) !== Math.sign(stIn * (locV.z >= 0 ? 1 : -1))) locAv.y *= .86;
           if (stIn !== 0 && locV.z > 5){
             const hiScale = spd > 50 ? Math.max(.32, 1 - (spd - 50) * .016) : 1;
@@ -1227,8 +1228,16 @@ const DRIVEN = { fwd: [0, 1], rwd: [2, 3], awd: [0, 1, 2, 3] };
 function controlCar(c, dt, me){
   const d = c.def, s = c.state, ch = c.chassis, vh = c.vehicle;
   const flipped = s.flip !== 0, dead = s.broken, ctl = me && !flipped && !dead && !raceLock;
-  const thr = ctl ? (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) : 0;
-  const st = ctl ? (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0) : 0;
+  // mando: gatillos y stick analógicos (si no se tocan, manda el teclado)
+  const pad = ctl ? gamepad?.drive : null;
+  const thr = ctl ? (pad?.thr != null ? pad.thr : (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0)) : 0;
+  const st = ctl ? (pad?.st != null ? pad.st : (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0)) : 0;
+  // volante: con el teclado gira de a poco (un toque corto dobla poquito, mantener dobla a fondo) y vuelve solo al centro;
+  // con el stick es proporcional. Así no hace falta ir corrigiendo en zigzag
+  { const k = c.stIn || 0;
+    if (pad?.st != null) c.stIn = st;
+    else { const rate = st === 0 ? 7 : st * k < 0 ? 10 : d.bike ? 3.4 : 2.6, dv = st - k; c.stIn = Math.abs(dv) <= rate * dt ? st : k + Math.sign(dv) * rate * dt; } }
+  const stv = c.stIn;
   const hand = me && !flipped && (!!keys.Space || raceLock || !!ruanos?.isOpen);
   ch.quaternion.vmult(new CANNON.Vec3(0, 0, 1), _fwd); ch.quaternion.vmult(new CANNON.Vec3(0, 1, 0), _up);
   const speed = ch.velocity.dot(_fwd);
@@ -1253,7 +1262,7 @@ function controlCar(c, dt, me){
   if (d.f1){
     const sh = ctl && (keys.ShiftLeft || keys.ShiftRight);
     if (!ctl || thr < 0 || (c.wing & 2) || noFuel) c.drsOpen = false;
-    else if (c.drsAllow == null) c.drsOpen = sh && speed > 22 && Math.abs(st) < 1;
+    else if (c.drsAllow == null) c.drsOpen = sh && speed > 22 && Math.abs(stv) < .5;
     else if (!c.drsAllow) c.drsOpen = false;
     else if (sh) c.drsOpen = true;
     s.turbo = !!(c.drsOpen || turbo);   // así lo ven los demás (la aleta abierta o turbo custom)
@@ -1264,6 +1273,7 @@ function controlCar(c, dt, me){
   let force = 0, brake = 0, braking = false;
   if (thr > 0){ if (speed < -.4){ brake = brkPow * 1.15; braking = true; } else if (speed < vmax) force = (noFuel ? 900 : d.engine * (turbo ? td.k : 1) * (rb ? rb.f : 1) * (c.drsOpen ? 1.12 : 1)) * Math.max(.35, 1 - Math.pow(Math.max(0, speed) / vmax, 3.2)); }   // salida picante y empuje parejo hasta el tope
   else if (thr < 0){ if (speed > .4){ brake = brkPow; braking = true; } else if (speed > -15) force = -d.engine * .62 * (rb && rb.r ? rb.r : 1); }   // rb.r: reversa más ágil (fútbol con autos)
+  if (thr && Math.abs(thr) < 1){ force *= Math.abs(thr); brake *= Math.max(.15, Math.abs(thr)); }   // gatillos del mando: acelerar y frenar de a poco
   else brake = me ? 5.5 * d.mass / 1150 : 85 * d.mass / 1150;   // sin acelerar: frena suave; estacionado: freno de mano puesto
   if (dead) brake = 65 * d.mass / 1150;
   c.braking = braking;
@@ -1282,9 +1292,9 @@ function controlCar(c, dt, me){
   const minSteer = absSpd > 55 ? Math.max(.055, .19 - (absSpd - 55) * .0038) : .19;
   const maxSteer = d.bike
     ? Math.min(d.steer, Math.atan(d.lat * 1.28 * (c.sg ?? 1) * d.L / Math.max(1, speed * speed)))
-    : Math.max(minSteer, d.steer / (1 + absSpd * .045));
+    : Math.max(minSteer * .8, d.steer / (1 + absSpd * .058));   // a más velocidad, menos volante: un toque a 100 km/h ya no te cruza el auto
   const steerRate = d.bike ? 8.2 : st ? (absSpd > 50 ? Math.max(4.5, 11.5 - (absSpd - 50) * .18) : 11.5) : 16.5;
-  s.steer += (st * maxSteer - s.steer) * (1 - Math.exp(-steerRate * dt));
+  s.steer += (stv * maxSteer - s.steer) * (1 - Math.exp(-steerRate * dt));
   if (d.bike){
     const up = ctl && thr > 0 && (keys.ShiftLeft || keys.ShiftRight) && speed > 2.5 && wheelsOn > 1 && !noFuel ? d.wheelie : 0;
     s.wheelie = (s.wheelie || 0) + (up - (s.wheelie || 0)) * (1 - Math.exp(-(up ? 4 : 7) * dt)); s.flipInput = 0;
@@ -1300,7 +1310,7 @@ function controlCar(c, dt, me){
     c.refueling = false;
   }
   c.thr = thr;
-  c.stInput = st;
+  c.stInput = stv;
   c.hand = hand;
 }
 function afterStep(c, dt, me){
@@ -4180,6 +4190,19 @@ const touch = isTouchDevice() ? createTouch({
   state: () => ({ gs: GS, tow: canTow(), testing: !!races?.testing, driving, flying, riding: !!riding, bike: !!(driving ? cur?.def.bike : riding?.bike), game: !!(juegos?.playing || pen?.playing), pen: !!pen?.playing, social: !!social?.busy, racing: !!races?.racing, connected: !!mp.connected, map: bigOpen, menu: vehMenuOpen || paintOpen || uiOpen() || !!inv?.modalOpen || !!mp.chatOpen, hasRpg: !!inv?.hasRpg, armed: !!inv?.armed, holding: !!inv?.holding, wheel: !!emoWheel?.isOpen, rag: rag.active, fp: isFirstPerson() }),
 }) : null;
 
+// mando: los botones aprietan las mismas teclas; el stick derecho mueve la cámara como el mouse
+const gamepad = createGamepad({
+  look: (dx, dy) => {
+    if (GS !== 'play' || vehMenuOpen || paintOpen || uiOpen() || inv?.modalOpen || mp.chatOpen || bigOpen) return;
+    const k = .0055 * OPT.sens * (inv?.zoom || 1);
+    yaw -= dx * k; lastMouse = performance.now() / 1000;
+    pitch = Math.min(1.35, Math.max(-1.35, pitch + dy * k * (OPT.invY ? -1 : 1)));
+  },
+  playing: () => GS === 'play',
+  onMenuA: () => { if (GS === 'menu') document.getElementById('mPlay')?.click(); },
+  onConnect: () => toast('🎮 Mando conectado: RT acelera, LT frena, stick izquierdo dobla, A salta / freno de mano, B sube y baja'),
+});
+
 /* =========================================================
    Sombras a demanda: el pase de sombras (redibujar el pueblo desde el sol) era lo más caro de cada cuadro.
    Ahora se rehace solo si se movió el sol / la cámara de sombras o algo que da sombra (vos, autos, helicóptero,
@@ -4282,6 +4305,7 @@ function loop(){
     lod.cullFar(1); renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); pauseDirty = false;
   }
   touch?.update();
+  gamepad?.update(dt);
   DBG.frame();
   requestAnimationFrame(loop);
 }

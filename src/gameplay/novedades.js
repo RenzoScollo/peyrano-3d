@@ -1,6 +1,7 @@
 // Registro de novedades: se ve en el panel Admin (º / F2) para saber si tenés la última versión.
 // Cada vez que se sube algo al juego, agregar una línea ARRIBA de todo (la versión es la cantidad de líneas).
 export const NOVEDADES = [
+  ['15/12', 'Volante más suave: con el teclado gira de a poco y vuelve solo al centro (sin zigzag). Motos: doblan y frenan mejor. Soporte de mando: RT acelera, LT frena, stick izquierdo dobla, A salta / freno de mano, B sube y baja, X turbo / DRS'],
   ['15/12', 'El Gran Premio de Peyrano ahora larga en Jujuy y Mendoza: ya no se pisa con La Vuelta de la Kangoo'],
   ['15/12', 'Fórmula 1: tres escuderías (Peyrano, Pampa Racing y Monte Racing), los más rápidos del juego, con alerones que se rompen. Solo en carreras o sacados por un admin. Zonas de DRS (Shift) y el Gran Premio de Peyrano'],
   ['15/12', 'Cacería: 9 lugares nuevos (casona de dos pisos, escuela rural, pulpería, mausoleo, invernadero, silos, tanque elevado, mirador y capilla), rediseño de cabaña, ruinas, galpón, cementerio y más; escaleras de verdad que se suben caminando (casa del árbol con caracol); unos 48 lugares por partida; más rosarios y fósforos y se ven de más lejos; los fósforos ahora con R'],
