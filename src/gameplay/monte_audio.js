@@ -229,6 +229,7 @@ export function createMonteAudio(ac, out, noiseBuf, brownBuf, fuerte = out){   /
   function update(dt, st){
     now += dt; yaw = st.yaw || 0; lx = st.x || 0; lz = st.z || 0;
     for (let i = queue.length - 1; i >= 0; i--) if (queue[i][0] <= now) queue.splice(i, 1)[0][1]();
+    czTick(dt);
     const k = st.flying ? 0 : st.k, nf = st.nf, day = 1 - nf, G = st.gust;
     set(bus, k * (st.driving ? .5 : 1), .3);
     const hayLlorona = llorona(dt, k < .01 ? null : st.llorona);
@@ -301,7 +302,68 @@ export function createMonteAudio(ac, out, noiseBuf, brownBuf, fuerte = out){   /
 
   // ---------- la Cacería (caceria.js) ----------
   const campana = (f, vol, n = 1, sep = 1.6) => { for (let k = 0; k < n; k++) later(k * sep, () => { const v = voice(yaw + Math.PI * .7, vol, 2.2, 7), t = T(); for (const [m, a, l] of [[1, 1, 4.5], [2, .5, 3], [2.4, .35, 2.6], [3, .3, 2], [4.2, .18, 1.4], [.5, .4, 5]]) tone(v, t, 'sine', [[0, f * m], [l, f * m * .998]], [[.004, a], [l, 0]]); hiss(v, t, 'bandpass', f * 6, 3, [[.002, .3], [.05, 0]]); }); };
+  // ---------- terror de la Cacería: música que reacciona al Pombero ----------
+  // caceria.js manda cada cuadro { m: qué tan cerca está el Pombero (0-1), ch: persecución (0-1), pb: si sos el Pombero }
+  // · zumbido grave que se abre y se ensucia · cuerdas desafinadas con trémolo · un pitido agudo de oído (muy cerca)
+  // · persecución: tambor que late y chirridos · el Pombero: un pulso grave de cazador cuando tiene a alguien cerca
+  let czA = null, czL = null, czPulT = 0, czPulN = 0;
+  function czCapas(){
+    const g = ac.createGain(); g.gain.value = 1; g.connect(bus);
+    const dF = filt('lowpass', 110, 4), dG = ac.createGain(); dG.gain.value = 0; dF.connect(dG); dG.connect(g);
+    const osc = (type, f, dst) => { const o = ac.createOscillator(); o.type = type; o.frequency.value = f; o.connect(dst); o.start(); return o; };
+    osc('sawtooth', 36.7, dF); osc('sawtooth', 38.9, dF); osc('sine', 27.5, dG);
+    const rG = bed(loop(brownBuf, .7, .6), filt('lowpass', 75));
+    const sF = filt('bandpass', 1500, .6), sG = ac.createGain(), sW = ac.createGain(); sG.gain.value = 0; sW.gain.value = .5; sF.connect(sG); sG.connect(g); sG.connect(sW); sW.connect(rev);
+    [554, 587, 622, 659, 740].forEach((f, i) => { const a = ac.createGain(), l = ac.createOscillator(), lg = ac.createGain(); a.gain.value = .45; l.frequency.value = 5.5 + i * 1.1; lg.gain.value = .4; l.connect(lg); lg.connect(a.gain); l.start(); osc('sawtooth', f * (i % 2 ? 1.004 : .997), a); a.connect(sF); });
+    const wG = ac.createGain(); wG.gain.value = 0; wG.connect(g); osc('sine', 3520, wG); osc('sine', 3533, wG);
+    return { g, dG, dF, rG, sG, sF, wG };
+  }
+  function czTick(dt){
+    if (!czA) return;
+    if (now - czA.t > 1.2){ if (czL) for (const n of [czL.dG, czL.sG, czL.wG, czL.rG]) set(n, 0, .5); if (now - czA.t > 5) czA = null; return; }
+    if (!czL) czL = czCapas();
+    const m = czA.m, ch = czA.ch, t = ac.currentTime;
+    if (czA.pb){
+      set(czL.dG, .05 + .1 * m, .8); czL.dF.frequency.setTargetAtTime(90 + 220 * m, t, .8); set(czL.rG, .06 + .06 * m, 1); set(czL.sG, 0, .5); set(czL.wG, 0, .5);
+      if (m > .3 && (czPulT -= dt) <= 0){ czPulT = 1.8 - m; const v = voice(yaw + Math.PI, .22 * m, .3, 1.5), tt = T(); tone(v, tt, 'sine', [[0, 58], [.3, 34]], [[.02, 1], [.42, 0]]); hiss(v, tt, 'lowpass', 140, 1, [[.01, .5], [.25, 0]], brownBuf); }
+      return;
+    }
+    set(czL.dG, .045 + .13 * m + .05 * ch, .7); czL.dF.frequency.setTargetAtTime(80 + 420 * m * m + 300 * ch, t, .6);
+    set(czL.rG, .05 + .12 * m, .8); set(czL.sG, .055 * Math.max(0, m - .3) / .7 + .05 * ch, .5); czL.sF.frequency.setTargetAtTime(1100 + 1600 * m, t, .5);
+    set(czL.wG, .006 * Math.max(0, m - .65) / .35, .8);
+    if (ch > .05 && (czPulT -= dt) <= 0){   // persecución
+      czPulT = .38 - .1 * ch; czPulN++;
+      const v = voice(yaw + Math.PI, .34 * ch, .5, 2), tt = T(); tone(v, tt, 'sine', [[0, 115], [.16, 42]], [[.008, 1], [.22, 0]]); hiss(v, tt, 'bandpass', 180, 2, [[.005, .7], [.1, 0]], brownBuf);
+      if (czPulN % 4 === 0){ const s2 = voice(yaw + Math.PI, .06 * ch, 1.2, 2); for (const f of [1320, 1397]) tone(s2, tt, 'sawtooth', [[0, f], [.6, f * 1.12]], [[.05, .6], [.55, .4], [.7, 0]], 30, 11); }
+    }
+  }
+  const fuerteG = (vol, life) => { const g = ac.createGain(); g.gain.value = vol; g.connect(fuerte); later(life, () => g.disconnect()); return g; };
   const czSon = {
+    amb: o => { czA = { m: Math.max(0, Math.min(1, +o.m || 0)), ch: Math.max(0, Math.min(1, +o.ch || 0)), pb: !!o.pb, t: now }; },
+    // lo viste: golpe de orquesta desafinado, de golpe (por la salida del grito)
+    stinger: () => { const g = fuerteG(.2, 4), t = T();
+      for (const f of [98, 103.8, 146.8, 207.7, 220, 311, 466, 493.9, 698]) tone(g, t, 'sawtooth', [[0, f * 1.02], [1.8, f * .96]], [[.008, .15], [.3, .065], [2.2, 0]], 6, 7);
+      hiss(g, t, 'bandpass', 2400, .7, [[.004, 1.1], [.5, .2], [1.4, 0]]); hiss(g, t, 'lowpass', 120, 1, [[.01, 2.4], [1.5, 0]], brownBuf); tone(g, t, 'sine', [[0, 80], [1.2, 28]], [[.01, 1.1], [1.4, 0]]);
+      calla = Math.max(calla, 6); },
+    // risita de nene a lo lejos
+    nene: o => desde(o.x, o.z, o.r0 || 14, () => { const v = voice(AZ(), .13, 2.6, 4), t = T(), f1 = filt('bandpass', 3100, 5), f2 = filt('bandpass', 1100, 4); f1.connect(v); f2.connect(v);
+      for (let k = 0, n = 5 + Math.floor(R(0, 3)); k < n; k++){ const f = R(480, 560) * (1 - k * .02), o0 = k * R(.13, .17); for (const fl of [f1, f2]) tone(fl, t + o0, 'sawtooth', [[0, f * 1.15], [.09, f]], [[.01, .8], [.1, 0]], 25, 24); hiss(v, t + o0, 'highpass', 4000, 1, [[.01, .15], [.05, 0]]); } }),
+    // cadenas que se arrastran
+    cadenas: o => desde(o.x, o.z, o.r0 || 14, () => { const v = voice(AZ(), .17, 2, 4), t = T();
+      for (let k = 0; k < 18; k++){ const t0 = t + k * R(.05, .12) + (k > 8 ? .4 : 0), f = R(1800, 3900); tone(v, t0, 'square', [[0, f], [.06, f * .98]], [[.002, .16], [.07, 0]]); tone(v, t0, 'triangle', [[0, f * 1.48], [.2, f * 1.47]], [[.002, .1], [.22, 0]]); }
+      hiss(v, t, 'bandpass', 900, 1.5, [[.3, .12], [1.8, .1], [2.2, 0]]); }),
+    // "veení..." susurrado, cerca
+    veni: o => desde(o.x, o.z, o.r0 || 6, () => { const v = voice(AZ(), .2, .9, 4), t = T();
+      for (const [o0, L, p] of [[0, .9, 1], [1.5, .7, 1.08]]){ hiss(v, t + o0, 'highpass', 4500, 1, [[.03, .35], [.09, 0]]); hiss(v, t + o0 + .06, 'bandpass', 520 * p, 8, [[.15, .9], [L * .7, .7], [L, 0]], noiseBuf, 300 * p); hiss(v, t + o0 + .06, 'bandpass', 1900 * p, 10, [[.15, .7], [L * .7, .6], [L, 0]], noiseBuf, 2500 * p); } }),
+    mujer: o => event('gritoLejos', o),
+    terr: o => { const f = terror[o.t]; if (f) desde(o.x, o.z, o.r0 || 12, () => f(null), rng(o.s | 0)); },
+    // el Pombero: pasitos rápidos cuando corre cerca, y un gruñido ronco muy cerca
+    pasoPb: o => desde(o.x, o.z, 3, () => pisada(AZ(), .32)),
+    grunido: o => desde(o.x, o.z, 4, () => { const v = voice(AZ(), .3, .4, 3), t = T(), f = filt('bandpass', 260, 3); f.connect(v); tone(f, t, 'sawtooth', [[0, 70], [.5, 62], [1.1, 55]], [[.15, .9], [.9, .7], [1.2, 0]], 18, 31); hiss(v, t, 'bandpass', 700, 2, [[.2, .25], [1.1, 0]], brownBuf); }),
+    // lo que oye el Pombero: el corazón del humano que tiene cerca
+    corazon: o => desde(o.x, o.z, 4, () => { const v = voice(AZ(), +o.v || .3, 0, 1), t = T(); for (const [q, a] of [[0, 1], [.23, .7]]) tone(v, t + q, 'sine', [[0, 72], [.13, 44]], [[.012, a], [.17, 0]]); }),
+    // fósforo: raspón, llamarada y chisporroteo
+    fosforo: o => desde(o.x, o.z, 3, () => { const v = voice(AZ(), .3, .5, 3), t = T(); hiss(v, t, 'highpass', 2500, 1, [[.01, .9], [.12, .3], [.18, 0]]); hiss(v, t + .14, 'bandpass', 600, 1.2, [[.08, .7], [.5, .2], [.9, 0]], noiseBuf, 1600); for (let k = 0; k < 8; k++) hiss(v, t + .3 + R(0, 1.2), 'highpass', 3000, 1, [[.003, .25], [.02, 0]]); }),
     latido: o => latido(+o.v || .4),
     tintin: o => desde(o.x, o.z, o.fuerte ? 9 : o.bajito ? 2.5 : 5, () => { const v = voice(AZ(), o.bajito ? .05 : .12, .6, 2), t = T(); for (let k = 0; k < 3; k++){ const f = R(2500, 3600); tone(v, t + k * R(.08, .16), 'sine', [[0, f], [.25, f * .996]], [[.002, .8], [.3, 0]]); tone(v, t + k * .12, 'sine', [[0, f * 2.76], [.12, f * 2.75]], [[.002, .25], [.14, 0]]); } }),
     ayuda: o => desde(o.x, o.z, 12, () => {   // "¡a-yu-da!" gritado de lejos

@@ -201,7 +201,7 @@ export function buildCaceriaMapa(env, seed){
   // claro: saca los árboles del monte de verdad que quedan adentro (solo sus choques; los troncos se ven, por eso los lugares van donde hay lugar)
   const despejado = (x, z, r) => { for (let i = 0; i < 10; i++){ const a = i / 10 * Math.PI * 2; if (!libre(x + Math.sin(a) * r, z + Math.cos(a) * r)) return false; } return libre(x, z); };
 
-  const spots = [], escondites = [], ladders = [], lugares = [], altares = [];
+  const spots = [], escondites = [], ladders = [], lugares = [], altares = [], rarezas = [];
   const spot = (x, y, z, lugar = '') => spots.push({ x, y, z, lugar });
 
   // ---------- los 12 lugares ----------
@@ -653,7 +653,7 @@ export function buildCaceriaMapa(env, seed){
   {
     const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
     const tron = [], copa = [];
-    for (let k = 0; k < 260; k++){
+    for (let k = 0; k < 330; k++){
       const p = punto(4, 1.6, 30); if (!p) continue;
       const [x, z] = p, r = R(.28, .5), h = R(13, 21); ocupados.push([x, z, 1.6]);
       tron.push([x, z, r, h, R(-.06, .06), R(-.06, .06)]); arboles.push({ x, z, r });
@@ -665,7 +665,7 @@ export function buildCaceriaMapa(env, seed){
     const cpm = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), lam({ color: 0xffffff }), copa.length);
     copa.forEach(([x, y, z, r], i) => { M4.compose(V.set(x, y, z), Q.identity(), S.set(r, r * .55, r)); cpm.setMatrixAt(i, M4); cpm.setColorAt(i, C.setHSL(R(.22, .3), R(.2, .35), R(.1, .18))); });
     const mat = [], logs = [];
-    for (let k = 0; k < 900; k++){ const x = R(870, 1530), z = R(595, 1370); if (!dentro(x, z) || distBorde(x, z) < 2 || !lejosDeSalidas(x, z, 14) || !libreDe(x, z, 2)) continue; mat.push([x, z, R(.5, 1.5)]); }
+    for (let k = 0; k < 1400; k++){ const x = R(870, 1530), z = R(595, 1370); if (!dentro(x, z) || distBorde(x, z) < 2 || !lejosDeSalidas(x, z, 14) || !libreDe(x, z, 2)) continue; mat.push([x, z, R(.5, 1.5)]); }
     const mm = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), lam({ color: 0xffffff }), mat.length);
     mat.forEach(([x, z, r], i) => { E.set(0, R(0, 6), 0); Q.setFromEuler(E); M4.compose(V.set(x, relief(x, z) + r * .35, z), Q, S.set(r * R(1, 1.6), r * R(.6, 1), r * R(1, 1.6))); mm.setMatrixAt(i, M4); mm.setColorAt(i, C.setHSL(R(.2, .3), R(.25, .45), R(.07, .15))); });
     for (let k = 0; k < 45; k++){
@@ -730,6 +730,141 @@ export function buildCaceriaMapa(env, seed){
     if (!mm2.empty){ const o = new THREE.Mesh(mm2.geo(), vmat()); o.castShadow = true; o.receiveShadow = true; root.add(o); disp.push(o.geometry); }
     // luciérnagas sueltas
     for (let k = 0; k < 12; k++){ const p = punto(8, 2, 20); if (p) luciernagas(root, p[0], relief(p[0], p[1]) + 1.2, p[1], R(3, 6)); }
+  }
+
+  // ---------- cosas tiradas por el monte (v31): rastros de gente que entró y no salió ----------
+  // bicis, sillas solas, muñecas, osos de peluche, teles viejas (alguna prendida), carteles, huesos, tumbas recién hechas, velas,
+  // valijas, heladeras, colchones, zapatillas colgadas de una rama, tranqueras solas, apachetas de piedra...
+  {
+    const mmR = merger(THREE), mmG = merger(THREE);   // mmG: lo que brilla un poco (llamitas, pantallas)
+    const loc = (m, x, y, z, a) => { const c = Math.cos(a), sn = Math.sin(a), P = (lx, lz) => [x + lx * c + lz * sn, z - lx * sn + lz * c];
+      return {
+        box: (lx, ly, lz, sx, sy, sz, cl, rx = 0, ry = 0, rz = 0) => { const [px, pz] = P(lx, lz); m.box(px, y + ly, pz, sx, sy, sz, cl, rx, a + ry, rz); },
+        cyl: (lx, ly, lz, r, h, cl, rx = 0, ry = 0, rz = 0, r2) => { const [px, pz] = P(lx, lz); m.cyl(px, y + ly, pz, r, h, cl, rx, a + ry, rz, r2 ?? r); },
+        ball: (lx, ly, lz, sx, sy, sz, cl) => { const [px, pz] = P(lx, lz); m.ball(px, y + ly, pz, sx, sy, sz, cl); },
+        w: P
+      };
+    };
+    const silla = (o, lx, lz, ry = 0, cl = '#5a4030') => { const c = Math.cos(ry), sn = Math.sin(ry), Q = (qx, qz) => [lx + qx * c + qz * sn, lz - qx * sn + qz * c];
+      for (const [qx, qz] of [[-.18, -.18], [.18, -.18], [-.18, .18], [.18, .18]]){ const [a, b] = Q(qx, qz); o.box(a, .23, b, .04, .46, .04, cl, 0, ry); }
+      let [a, b] = Q(0, 0); o.box(a, .47, b, .42, .04, .42, cl, 0, ry);
+      for (const qx of [-.18, .18]){ [a, b] = Q(qx, -.19); o.box(a, .72, b, .04, .5, .04, cl, 0, ry); }
+      for (const h of [.7, .86]){ [a, b] = Q(0, -.19); o.box(a, h, b, .38, .07, .025, cl, 0, ry); } };
+    const COSAS = {
+      bici(o){ for (const lx of [-.52, .52]){ o.cyl(lx, .025, 0, .34, .04, '#1a1a1a'); o.cyl(lx, .03, 0, .06, .05, '#6a6a6a'); }
+        o.box(0, .06, 0, 1.0, .04, .045, '#7a2a1a'); o.box(-.12, .06, .05, .55, .04, .04, '#7a2a1a', 0, .6); o.box(.5, .07, .02, .05, .04, .55, '#3a3a3a'); o.box(-.28, .08, .05, .24, .05, .1, '#1a1410'); },
+      silla(o){ silla(o, 0, 0, 0, pick(['#5a4030', '#3a4a3a', '#6a6a6a'])); },
+      ronda(o){ o.cyl(0, .22, 0, .3, .44, '#4a3626'); for (let k = 0; k < 3; k++){ const a = k / 3 * Math.PI * 2 + R(-.2, .2); silla(o, Math.sin(a) * 1.2, Math.cos(a) * 1.2, a + Math.PI); } o.cyl(0, .45, 0, .04, .1, '#e8dcc0'); },
+      muneca(o){ o.box(0, .05, 0, .14, .08, .24, '#c8909a'); o.ball(0, .07, .2, .075, .075, .075, '#ecd4c4'); o.ball(0, .09, .17, .08, .06, .07, '#3a2418');
+        o.box(-.11, .04, .03, .05, .04, .16, '#ecd4c4', 0, .5); o.box(.1, .04, .06, .05, .04, .16, '#ecd4c4', 0, -.3); o.box(-.04, .03, -.2, .05, .04, .16, '#ecd4c4'); o.box(.05, .03, -.19, .05, .04, .16, '#ecd4c4', 0, -.2);
+        o.box(-.025, .14, .26, .02, .02, .01, '#101010'); o.box(.025, .14, .26, .02, .02, .01, '#101010'); },
+      zapas(o){ for (const [lx, a] of [[-.08, .2], [.14, -.4]]){ o.box(lx, .05, 0, .11, .08, .27, pick(['#d8d8d8', '#3a4a8a', '#8a2a2a']), 0, a); o.box(lx, .012, 0, .12, .025, .28, '#eeeeee', 0, a); } },
+      goma(o){ o.cyl(0, .11, 0, .37, .22, '#1b1b1b'); o.cyl(0, .115, 0, .19, .225, '#090909'); },
+      tambor(o){ if (chance(.5)){ o.cyl(0, .45, 0, .3, .9, '#6e3518'); for (const h of [.2, .7]) o.cyl(0, h, 0, .31, .04, '#4a2410'); return 'col'; }
+        o.cyl(0, .3, 0, .3, .9, '#6e3518', 0, 0, Math.PI / 2); for (const lx of [-.25, .25]) o.cyl(lx, .3, 0, .31, .04, '#4a2410', 0, 0, Math.PI / 2); return 'col'; },
+      tele(o, m2){ o.box(0, .22, 0, .56, .44, .44, '#3a3530'); o.box(.2, .3, .225, .06, .06, .02, '#9a9a90'); o.box(.2, .18, .225, .06, .06, .02, '#9a9a90');
+        o.cyl(-.05, .52, -.05, .008, .4, '#8a8a8a', 0, 0, .5); o.cyl(.05, .52, -.05, .008, .4, '#8a8a8a', 0, 0, -.5);
+        if (chance(.35)) m2.box(-.06, .23, .222, .4, .32, .01, '#4a8a8a'); else o.box(-.06, .23, .222, .4, .32, .01, '#1d2a2a'); },
+      cartel(o){ o.box(0, .7, 0, .08, 1.4, .08, '#4a3a2a', R(-.1, .1)); o.box(0, 1.25, .05, .8, .5, .04, '#d8d0b8', R(-.12, .12));
+        if (chance(.5)){ for (const r of [.55, -.55]) o.box(0, 1.25, .075, .85, .06, .01, '#9a1010', 0, 0, r); } else { o.box(0, 1.36, .075, .7, .07, .01, '#9a1010'); o.box(0, 1.2, .075, .55, .05, .01, '#2a2a2a'); o.box(0, 1.1, .075, .45, .05, .01, '#2a2a2a'); } },
+      huesos(o){ for (let k = 0; k < 6; k++) o.cyl(R(-.5, .5), .03, R(-.5, .5), .025, R(.25, .45), '#e0d8c4', 0, R(0, 6), Math.PI / 2); o.box(R(-.3, .3), .05, R(-.3, .3), .3, .08, .12, '#d8ceb4', 0, R(0, 6)); },
+      carretilla(o){ o.box(0, .28, 0, .62, .3, .85, '#5a6a6a', 0, 0, 2.7); o.cyl(.2, .2, .5, .2, .07, '#1a1a1a', 0, 0, Math.PI / 2); for (const lx of [-.25, .25]) o.box(lx, .12, -.6, .04, .04, .7, '#4a3a2a', .2); },
+      valija(o){ o.box(0, .08, 0, .62, .16, .42, '#5a3a22'); o.box(0, .3, -.26, .62, .44, .05, '#5a3a22', -.4); o.box(0, .15, 0, .55, .04, .36, pick(['#8a7a9a', '#9a8a6a', '#6a8a9a'])); o.box(.1, .19, .05, .2, .05, .15, '#c8c0b0', 0, .4); },
+      osito(o){ o.ball(0, .2, 0, .17, .21, .15, '#7a5232'); o.ball(0, .46, 0, .14, .13, .13, '#7a5232'); for (const s2 of [-1, 1]){ o.ball(s2 * .1, .57, 0, .05, .05, .03, '#6a4428'); o.ball(s2 * .16, .22, .04, .06, .1, .06, '#7a5232'); o.ball(s2 * .09, .06, .1, .07, .06, .1, '#7a5232'); }
+        o.ball(0, .43, .11, .06, .045, .04, '#b08a62'); o.box(-.05, .49, .125, .025, .025, .01, '#0a0a0a'); o.box(.05, .5, .12, .03, .008, .01, '#2a1a10'); },
+      velas(o, m2){ o.box(0, .006, 0, .8, .01, .8, '#7a1010'); for (let k = 0; k < 7; k++){ const a = k / 7 * Math.PI * 2, h = R(.08, .2), lx = Math.sin(a) * .55, lz = Math.cos(a) * .55; o.cyl(lx, h / 2, lz, .03, h, '#e8dcc0'); m2.box(lx, h + .035, lz, .025, .05, .025, '#ffb04a'); } },
+      tumba(o){ o.ball(0, .08, 0, .6, .22, 1.05, '#4a3424'); o.cyl(.55, .6, .3, .025, 1.2, '#6a5030', .25, 0, -.3); o.box(.68, .1, .32, .2, .26, .03, '#7a7a7a', .25, 0, -.3); o.box(0, .45, -1.05, .05, .7, .05, '#3a2a1c'); o.box(0, .6, -1.05, .35, .05, .05, '#3a2a1c'); },
+      balde(o){ o.cyl(0, .14, 0, .16, .28, '#7a7a72', chance(.5) ? Math.PI / 2 : 0); },
+      botellas(o){ for (let k = 0; k < 4; k++){ const cl = pick(['#2a5a2a', '#5a3a1a', '#3a6a5a']); if (chance(.5)) o.cyl(R(-.4, .4), .14, R(-.4, .4), .04, .28, cl); else o.cyl(R(-.4, .4), .04, R(-.4, .4), .04, .28, cl, 0, R(0, 6), Math.PI / 2); } },
+      tranquera(o){ for (const lx of [-1.6, 1.6]) o.box(lx, .7, 0, .14, 1.4, .14, '#4a3a2a'); for (let k = 0; k < 5; k++) o.box(.1, .25 + k * .25, .6, 2.9, .07, .05, '#6a5640', 0, -.35); return 'col'; },
+      lena(o){ for (let f = 0; f < 3; f++) for (let k = 0; k < 4 - f; k++) o.cyl((k - (3 - f) / 2) * .3, .14 + f * .25, 0, .13, 1.1, pick(['#5a3e28', '#6a4a30']), Math.PI / 2); return 'col'; },
+      apacheta(o){ let h = 0; for (let k = 0; k < 5; k++){ const r = .4 - k * .07; o.ball(R(-.03, .03), h + r * .55, R(-.03, .03), r, r * .6, r, pick(['#6a6a62', '#7a766a', '#5a5a56'])); h += r * 1.05; } return 'col'; },
+      heladera(o){ o.box(0, .36, 0, .72, .72, 1.5, '#d8d4c8'); o.box(.37, .4, .2, .03, .3, .06, '#9a9a90'); o.box(0, .73, -.7, .7, .03, .05, '#8a8478'); return 'col'; },
+      colchon(o){ o.box(0, .08, 0, 1.0, .16, 1.9, '#a89a78', R(-.05, .05)); o.box(.2, .165, .3, .4, .01, .5, '#6a5a3a'); o.box(-.25, .165, -.5, .3, .01, .3, '#5a4a30'); },
+      espejo(o, m2){ o.box(0, .55, 0, .55, 1.0, .05, '#4a3020', -.18); m2.box(0, .56, .03, .45, .88, .01, '#5c6a6e', -.18); },
+      cuna(o){ o.box(0, .35, 0, .7, .04, 1.1, '#cfc2a8'); for (const lx of [-.33, .33]) for (let k = 0; k < 9; k++) o.box(lx, .55, -.5 + k * .125, .025, .42, .025, '#cfc2a8'); for (const lz of [-.53, .53]) o.box(0, .55, lz, .7, .42, .03, '#cfc2a8'); for (const [lx, lz] of [[-.33, -.53], [.33, -.53], [-.33, .53], [.33, .53]]) o.box(lx, .2, lz, .05, .4, .05, '#cfc2a8'); return 'col'; },
+    };
+    const PESO = [['bici', 2], ['silla', 3], ['ronda', 1], ['muneca', 3], ['zapas', 2], ['goma', 2], ['tambor', 2], ['tele', 2], ['cartel', 3], ['huesos', 3], ['carretilla', 1], ['valija', 2], ['osito', 2], ['velas', 2], ['tumba', 2], ['balde', 1], ['botellas', 2], ['tranquera', 1], ['lena', 2], ['apacheta', 2], ['heladera', 1], ['colchon', 1], ['espejo', 1], ['cuna', 1]];
+    const tot = PESO.reduce((a, q) => a + q[1], 0), elegir = () => { let r = R0() * tot; for (const [k, w] of PESO){ if ((r -= w) <= 0) return k; } return 'silla'; };
+    for (let k = 0; k < 170; k++){
+      const tipo = elegir(), grande = ['ronda', 'tranquera', 'colchon', 'tumba', 'heladera'].includes(tipo), p = punto(5, grande ? 2.4 : 1.4, 30); if (!p) continue;
+      const [x, z] = p, a = R(0, 6.28), y = relief(x, z) - .02, o = loc(mmR, x, y, z, a), o2 = loc(mmG, x, y, z, a);
+      const c = COSAS[tipo](o, o2); ocupados.push([x, z, grande ? 2.4 : 1.2]); rarezas.push({ x, z, a, tipo });
+      if (c === 'col') col(x, z, tipo === 'tranquera' ? 1.6 : tipo === 'heladera' ? .45 : tipo === 'cuna' ? .4 : .35, tipo === 'heladera' ? .8 : tipo === 'cuna' ? .6 : tipo === 'tranquera' ? .2 : .35, a, tipo === 'apacheta' ? 1.1 : .9);
+      if (tipo === 'ronda') col(x, z, .3, .3, 0, .5);
+    }
+    // de las ramas: zapatillas colgadas de un hilo y trapos
+    for (let k = 0; k < 26 && arboles.length; k++){
+      const t = arboles[Math.floor(R0() * arboles.length)], an = R(0, 6.28), y0 = relief(t.x, t.z), bx = t.x + Math.sin(an) * 1.1, bz = t.z + Math.cos(an) * 1.1;
+      palo(mmR, t.x + Math.sin(an) * t.r * .8, y0 + 3.3, t.z + Math.cos(an) * t.r * .8, bx, y0 + 3.4, bz, .045, '#4a3a2a');
+      if (chance(.5)){ mmR.box(bx, y0 + 2.95, bz, .008, .9, .008, '#c8c0a8'); for (const d of [-.07, .07]) mmR.box(bx + d, y0 + 2.45, bz, .1, .08, .26, '#d8d8d8', .6, an, 0); }
+      else mmR.box(bx, y0 + 3.0, bz, .4, .75, .015, pick(['#7a6a5a', '#8a8a7a', '#6a2a22', '#d8d0c0']), R(-.1, .1), an + Math.PI / 2, R(-.15, .15));
+    }
+    if (!mmR.empty){ const o = new THREE.Mesh(mmR.geo(), vmat()); o.castShadow = true; o.receiveShadow = true; root.add(o); disp.push(o.geometry); }
+    if (!mmG.empty){ const mt = new THREE.MeshBasicMaterial({ vertexColors: true }); mats.push(mt); const o = new THREE.Mesh(mmG.geo(), mt); root.add(o); disp.push(o.geometry); }
+  }
+
+  // ---------- el suelo alrededor tuyo (v31): pasto, helechos, hojarasca, ramitas, piedritas y niebla baja ----------
+  // es mucho para todo el monte, así que se arma solo cerca de la cámara (celdas de 9 m, hasta ~50 m) y siempre igual en cada celda
+  {
+    const CS = 9, RAD = 5, M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), SC = new THREE.Vector3(), C = new THREE.Color();
+    const conColor = (g, f) => { const p = g.attributes.position, c = []; for (let i = 0; i < p.count; i++){ const k = f(p.getX(i), p.getY(i), p.getZ(i)); c.push(k, k, k); } g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); return g; };
+    // mata de pasto: 7 hojitas finas que se abren (más oscuras abajo)
+    const pasto = (() => { const pos = []; for (let i = 0; i < 7; i++){ const a = i / 7 * Math.PI * 2 + Math.sin(i * 3.1) * .4, l = .1 + (i % 3) * .05, h = .5 + (i % 4) * .13, w = .028, ca = Math.cos(a), sa = Math.sin(a);
+      const bx = ca * .03, bz = sa * .03, tx = ca * l * 2.2, tz = sa * l * 2.2; pos.push(bx - sa * w, 0, bz + ca * w, bx + sa * w, 0, bz - ca * w, tx, h, tz); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return conColor(g, (x, y) => .45 + y * .9); })();
+    // helecho: 7 hojas largas que se arquean
+    const helecho = (() => { const pos = []; for (let i = 0; i < 7; i++){ const a = i / 7 * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), pts = [[0, 0, .07], [.35, .32, .11], [.7, .38, .07], [1, .2, 0]];
+      for (let j = 0; j < 3; j++){ const [r0, y0, w0] = pts[j], [r1, y1, w1] = pts[j + 1]; const A = [ca * r0 - sa * w0, y0, sa * r0 + ca * w0], B = [ca * r0 + sa * w0, y0, sa * r0 - ca * w0], Cc = [ca * r1 - sa * w1, y1, sa * r1 + ca * w1], D = [ca * r1 + sa * w1, y1, sa * r1 - ca * w1]; pos.push(...A, ...B, ...Cc, ...B, ...D, ...Cc); } }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return conColor(g, (x, y) => .55 + y * .9); })();
+    // hojarasca: un manchón chato e irregular
+    const hoja = (() => { const g = new THREE.CircleGeometry(1, 9); const p = g.attributes.position; for (let i = 1; i < p.count; i++){ const k = .7 + .3 * Math.sin(i * 2.7) * Math.cos(i * 1.3); p.setXY(i, p.getX(i) * k, p.getY(i) * k); } g.rotateX(-Math.PI / 2); g.computeVertexNormals(); return g; })();
+    const niebTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(.5, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); disp.push(t); return t; })();
+    const niebMat = new THREE.MeshLambertMaterial({ map: niebTex, color: 0xb8c4c0, transparent: true, opacity: .2, depthWrite: false, side: THREE.DoubleSide }); mats.push(niebMat);
+    const TIPOS = [   // geometría, material, por celda (mín, máx), tamaño, colores (hsl)
+      { g: pasto, m: lam({ vertexColors: true, side: THREE.DoubleSide }), n: [22, 40], s: [.42, .9], h: [.2, .3], sat: [.25, .45], l: [.14, .27] },
+      { g: helecho, m: lam({ vertexColors: true, side: THREE.DoubleSide }), n: [1, 4], s: [.5, 1.1], h: [.24, .32], sat: [.3, .5], l: [.12, .22] },
+      { g: hoja, m: lam({ color: 0xffffff, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), n: [2, 5], s: [.35, 1.0], h: [.06, .1], sat: [.25, .45], l: [.09, .16], flat: 1 },
+      { g: new THREE.BoxGeometry(1, 1, 1), m: lam({ color: 0xffffff }), n: [3, 7], s: [1, 1], h: [.07, .09], sat: [.2, .35], l: [.15, .28], palo: 1 },
+      { g: new THREE.IcosahedronGeometry(1, 0), m: lam({ color: 0xffffff }), n: [0, 3], s: [.08, .22], h: [.1, .2], sat: [.03, .1], l: [.26, .38], piedra: 1 },
+      { g: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), m: niebMat, n: [0, 2], s: [7, 15], niebla: 1 },
+    ];
+    const N = (2 * RAD + 1) ** 2, cerca = [...lugares.map(l => [l.x, l.z, 9]), ...altares.map(a => [a.x, a.z, 4]), ...SAL.map(q => [q.x, q.z, 8])];
+    const meshes = TIPOS.map(T => { const o = new THREE.InstancedMesh(T.g, T.m, N * T.n[1]); o.count = 0; o.frustumCulled = false; o.receiveShadow = !T.niebla; if (T.niebla) o.renderOrder = 3; root.add(o); disp.push(T.g, T.m); return o; });
+    const cache = new Map();
+    const celda = (cx, cz) => {
+      const key = cx + ',' + cz; let c = cache.get(key); if (c) return c;
+      const r = rng((Math.imul(cx, 73856093) ^ Math.imul(cz, 19349663) ^ seed) >>> 0), RR = (a, b) => a + r() * (b - a); c = TIPOS.map(() => []);
+      TIPOS.forEach((T, ti) => {
+        const n = Math.floor(RR(T.n[0], T.n[1] + .999));
+        for (let i = 0; i < n; i++){
+          const x = (cx + r()) * CS, z = (cz + r()) * CS;
+          if (!dentro(x, z) || cerca.some(([qx, qz, qr]) => Math.hypot(x - qx, z - qz) < qr)) continue;
+          if (!T.niebla && !libre(x, z)) continue;
+          const y = relief(x, z), sc = RR(T.s[0], T.s[1]);
+          if (T.niebla){ E.set(0, RR(0, 6), 0); Q.setFromEuler(E); M4.compose(V.set(x, y + RR(.35, 1.1), z), Q, SC.set(sc, 1, sc)); c[ti].push(M4.clone(), null); continue; }
+          if (T.palo){ const L = RR(.35, 1.1); E.set(0, RR(0, 6), RR(-.08, .08)); Q.setFromEuler(E); M4.compose(V.set(x, y + .02, z), Q, SC.set(L, .025, .03)); }
+          else if (T.piedra){ E.set(RR(0, 1), RR(0, 6), 0); Q.setFromEuler(E); M4.compose(V.set(x, y + sc * .25, z), Q, SC.set(sc * RR(1, 1.6), sc * .7, sc)); }
+          else if (T.flat){ E.set(0, RR(0, 6), 0); Q.setFromEuler(E); M4.compose(V.set(x, y + .02, z), Q, SC.set(sc, 1, sc * RR(.6, 1))); }
+          else { E.set(RR(-.12, .12), RR(0, 6), RR(-.12, .12)); Q.setFromEuler(E); M4.compose(V.set(x, y - .02, z), Q, SC.set(sc, sc * RR(.8, 1.25), sc)); }
+          c[ti].push(M4.clone(), C.setHSL(RR(T.h[0], T.h[1]), RR(T.sat[0], T.sat[1]), RR(T.l[0], T.l[1])).clone());
+        }
+      });
+      cache.set(key, c); if (cache.size > 900) cache.delete(cache.keys().next().value);
+      return c;
+    };
+    let ccx = 1e9, ccz = 1e9;
+    anims.push((dt, t, cam) => {
+      if (!cam) return;
+      const cx = Math.floor(cam.x / CS), cz = Math.floor(cam.z / CS); if (cx === ccx && cz === ccz) return; ccx = cx; ccz = cz;
+      const cnt = TIPOS.map(() => 0);
+      for (let i = -RAD; i <= RAD; i++) for (let j = -RAD; j <= RAD; j++){
+        if (i * i + j * j > RAD * RAD + 2) continue;
+        const c = celda(cx + i, cz + j);
+        c.forEach((L, ti) => { const o = meshes[ti]; for (let k = 0; k < L.length; k += 2){ if (cnt[ti] >= o.instanceMatrix.count) break; o.setMatrixAt(cnt[ti], L[k]); if (L[k + 1]) o.setColorAt(cnt[ti], L[k + 1]); cnt[ti]++; } });
+      }
+      meshes.forEach((o, ti) => { o.count = cnt[ti]; o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true; });
+    });
   }
 
   // ---------- TRAMPAS (solo las pisan los humanos; el Pombero se entera) ----------
@@ -836,5 +971,5 @@ export function buildCaceriaMapa(env, seed){
   }
   // ¿se puede caer acá con el Remolino? (adentro, lejos del borde, no adentro de algo)
   const puedeCaer = (x, z) => dentro(x, z) && distBorde(x, z) >= 10 && libre(x, z) && lejosDeSalidas(x, z, 25);
-  return { root, SAL, abrir, spots, escondites, ladders, lugares, altares, arboles, salida, afuera, pombero, dentro, distBorde, lugarAzar, puedeCaer, trampas, cerrarCepo, sonarHilo, update, dispose, POLY };
+  return { root, SAL, abrir, rarezas, spots, escondites, ladders, lugares, altares, arboles, salida, afuera, pombero, dentro, distBorde, lugarAzar, puedeCaer, trampas, cerrarCepo, sonarHilo, update, dispose, POLY };
 }

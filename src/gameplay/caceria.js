@@ -25,6 +25,7 @@ export const CZ = { NOCHE: 360, HUIDA: 120, INTRO: 4.5, ESPERA: 25, PERDIDO: 120
 const OFR = [{ k: 'tabaco', n: 'el tabaco', c: '#6b4a2a', ic: '🍂' }, { k: 'miel', n: 'la miel', c: '#e0a12a', ic: '🍯' }, { k: 'cana', n: 'la caña', c: '#c9d6d2', ic: '🍶' }, { k: 'charuto', n: 'el charuto', c: '#4a2e1a', ic: '🚬' }];
 const CD = { silbo: 45, remo: 55, disf: 75, imit: 20, burst: 25, atrapar: 7 };   // v30: buff (casi no se cruzaba con nadie en el monte)
 const fmt = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const sstep = (a, b, x) => { const q = Math.max(0, Math.min(1, (x - a) / (b - a))); return q * q * (3 - 2 * q); };
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 export function createCaceria(env){
@@ -52,16 +53,54 @@ export function createCaceria(env){
   #czLobby table{width:100%;border-collapse:collapse;font-size:12px;margin:6px 0}#czLobby td{padding:3px 4px;border-bottom:1px solid rgba(255,255,255,.08);vertical-align:top}
   #czLobby .tt{display:inline-block;background:#3a1a12;border:1px solid #a33a26;border-radius:10px;padding:1px 7px;margin:2px 2px 0 0;font-size:11px;color:#ffd8a8}
   #czLobby .win{font:900 18px Georgia,serif;text-align:center;margin:4px 0 8px;color:#ffcf5a}
-  #czHud{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:26;pointer-events:none;background:rgba(10,8,6,.82);color:#efe6d6;border:1px solid #5b1a12;border-radius:12px;padding:6px 16px;text-align:center;font:13px system-ui,sans-serif;display:none;min-width:280px}
-  #czHud .t{font:900 24px Georgia,serif;font-variant-numeric:tabular-nums}
-  #czHud .r{font-size:12px;opacity:.85}
+  #czHud{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:26;pointer-events:none;display:none;align-items:center;gap:12px;padding:8px 18px 8px 10px;border-radius:18px;background:linear-gradient(180deg,rgba(20,11,8,.86),rgba(8,5,4,.74));border:1px solid rgba(160,50,30,.5);box-shadow:0 6px 24px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,220,180,.07);color:#efe6d6;font:13px system-ui,sans-serif}
+  #czHud .luna{width:46px;height:46px;border-radius:50%;position:relative;flex:none;overflow:hidden;background:radial-gradient(circle at 38% 36%,#fffaf0,#e8dcb0 52%,#a8946a);box-shadow:0 0 20px rgba(255,236,180,.35)}
+  #czHud .luna i{position:absolute;inset:-1px;border-radius:50%;background:radial-gradient(circle at 60% 50%,#0d0806,#070403);transform:translateX(var(--s,-110%))}
+  #czHud .luna.roja{background:radial-gradient(circle at 38% 36%,#ffd0b0,#d0452a 55%,#6a120a);box-shadow:0 0 26px rgba(255,60,30,.55)}
+  #czHud .c{display:flex;flex-direction:column;align-items:center;min-width:170px}
+  #czHud .ph{font:800 10px system-ui;letter-spacing:2.5px;text-transform:uppercase;color:#d9a87a}
+  #czHud .t{font:900 28px Georgia,serif;font-variant-numeric:tabular-nums;line-height:1.05;text-shadow:0 2px 10px #000}
+  #czHud .t.rojo{color:#ff5a3a;animation:czLat .8s infinite}
+  #czHud .ofs{display:flex;gap:5px;margin-top:4px}
+  #czHud .of{width:25px;height:25px;border-radius:8px;display:grid;place-items:center;font-size:14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);filter:grayscale(1);opacity:.4}
+  #czHud .of.llevo{filter:none;opacity:1;border-color:#e8c46a;box-shadow:0 0 9px rgba(232,196,106,.6);animation:czLat 1.2s infinite}
+  #czHud .of.ok{filter:none;opacity:1;background:rgba(232,196,106,.2);border-color:#e8c46a}
+  #czHud .st{font-size:12px;opacity:.92;margin-top:4px;max-width:440px;text-align:center}
+  #czHud .ch{display:inline-block;padding:1px 8px;border-radius:9px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);margin:1px 2px;font-size:11px}
+  #czHud .ab{font-size:10px;opacity:.38;margin-top:2px}
+  #czPl{position:fixed;left:14px;top:50%;transform:translateY(-50%);z-index:26;pointer-events:none;display:none;flex-direction:column;gap:6px}
+  #czPl .p{display:flex;align-items:center;gap:8px;padding:3px 10px 3px 3px;border-radius:20px;background:rgba(10,6,5,.68);border:1px solid rgba(255,255,255,.1);color:#efe6d6;font:700 12px system-ui;min-width:130px;transition:opacity .4s}
+  #czPl .p b{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#3a2a20;font-size:12px;flex:none}
+  #czPl .p small{margin-left:auto;font-weight:600;opacity:.8;padding-left:8px}
+  #czPl .libre b{background:#e8dcc8;color:#2a1a10} #czPl .escondido b{background:#55607a;color:#fff} #czPl .perdido{border-color:#e8c46a;animation:czPulso 1s infinite} #czPl .perdido b{background:#e8c46a;color:#2a1a10}
+  #czPl .fantasma{opacity:.42} #czPl .escapo b{background:#4caf50;color:#fff} #czPl .pb b{background:#7a1d12;color:#fff} #czPl .pb{border-color:rgba(160,40,25,.6)} #czPl .yo{border-color:rgba(255,255,255,.5)}
+  #czPl h4{margin:0 0 2px 4px;font:800 10px system-ui;letter-spacing:2px;color:#d9a87a;opacity:.85}
+  #czFeed{position:fixed;right:14px;top:96px;z-index:27;pointer-events:none;display:flex;flex-direction:column;gap:5px;align-items:flex-end;max-width:360px}
+  #czFeed div{background:linear-gradient(90deg,rgba(0,0,0,0),rgba(14,8,6,.86) 16%);color:#efe6d6;font:600 13px system-ui;padding:5px 12px 5px 30px;border-radius:8px;border-right:3px solid var(--c,#a33a26);animation:czIn .35s ease-out;transition:opacity .8s,transform .8s;text-shadow:0 1px 3px #000}
+  #czFeed div.out{opacity:0;transform:translateX(30px)}
+  #czGrain{position:fixed;inset:-60px;z-index:23;pointer-events:none;opacity:0;display:none;mix-blend-mode:overlay}
+  #czFlash{position:fixed;inset:0;z-index:25;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(255,230,220,.25),rgba(110,0,0,.9))}
   #czSk{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:26;pointer-events:none;display:none;gap:8px}
-  #czSk .s{width:74px;height:62px;border-radius:10px;background:rgba(20,10,8,.85);border:1px solid #7a2a1c;color:#fff;text-align:center;font:11px system-ui,sans-serif;position:relative;overflow:hidden}
-  #czSk .s b{display:block;font-size:17px;margin-top:4px}
-  #czSk .s i{position:absolute;left:0;bottom:0;right:0;background:rgba(0,0,0,.7);font-style:normal}
-  #czSk .s.off{opacity:.45}
+  #czSk .s{width:70px;height:72px;border-radius:14px;background:linear-gradient(180deg,rgba(28,12,9,.9),rgba(12,6,5,.88));border:1px solid #6a2418;color:#efe6d6;text-align:center;font:700 10px system-ui,sans-serif;position:relative;overflow:hidden;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+  #czSk .s .ic{display:block;font-size:25px;margin-top:10px;line-height:1}
+  #czSk .s .k{position:absolute;left:6px;top:4px;font:900 11px system-ui;color:#e8c46a}
+  #czSk .s .n{position:absolute;left:2px;right:2px;bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #czSk .s .cd{position:absolute;inset:0;background:conic-gradient(rgba(0,0,0,.74) calc(var(--p) * 1turn),rgba(0,0,0,.12) 0);display:grid;place-items:center;font:900 21px Georgia,serif;color:#fff;text-shadow:0 1px 4px #000}
+  #czSk .s.ready{border-color:#d8a84a;box-shadow:0 0 12px rgba(232,170,70,.3),0 4px 14px rgba(0,0,0,.5)}
+  #czSk .s.off .ic{opacity:.35}
+  @keyframes czIn{from{opacity:0;transform:translateX(40px)}to{opacity:1;transform:none}}
+  @keyframes czPulso{50%{box-shadow:0 0 12px #e8c46a}}
+  @keyframes czLat{50%{opacity:.55}}
+  @keyframes czSube{from{opacity:0;transform:translateY(18px);letter-spacing:22px}to{opacity:1;transform:none}}
   #czBlack{position:fixed;inset:0;z-index:44;background:#050302;color:#efe6d6;display:none;align-items:center;justify-content:center;flex-direction:column;text-align:center;font:900 46px Georgia,serif;pointer-events:none}
   #czBlack small{font:600 18px system-ui,sans-serif;opacity:.85;margin-top:12px;max-width:80vw}
+  #czBlack .img{position:absolute;inset:0;background:center 40%/auto 92% no-repeat;opacity:.14;filter:grayscale(1) contrast(1.5) brightness(.8);pointer-events:none}
+  #czBlack .big{position:relative;font:900 66px Georgia,serif;letter-spacing:7px;animation:czSube 1.4s ease-out both;text-shadow:0 0 34px rgba(170,20,10,.75)}
+  #czBlack.pb .big{color:#ff3a26}
+  #czBlack .lin{position:relative;font:600 17px system-ui;opacity:.9;margin-top:8px;animation:czSube 1.4s .5s ease-out both}
+  #czBlack .obj{position:relative;display:flex;gap:16px;margin-top:22px;animation:czSube 1.4s 1s ease-out both;flex-wrap:wrap;justify-content:center;max-width:90vw}
+  #czBlack .obj div{font:600 13px system-ui;padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);max-width:190px}
+  #czBlack .obj b{display:block;font-size:24px;margin-bottom:3px}
   #czVig{position:fixed;inset:0;z-index:24;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 45%,rgba(30,0,0,.92) 100%)}
   #czBar{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);width:220px;height:10px;border-radius:5px;background:rgba(0,0,0,.6);z-index:27;display:none;overflow:hidden;border:1px solid #fff4}
   #czBar i{display:block;height:100%;background:#e8c46a;width:0}
@@ -75,14 +114,33 @@ export function createCaceria(env){
   #czMapa canvas{display:block;border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.75);border:2px solid #6b1d14}
   #czMapa .tt{position:absolute;left:0;right:0;top:-40px;text-align:center;color:#efe6d6;font:900 22px Georgia,serif;text-shadow:0 2px 8px #000;white-space:nowrap}
   #czMapa .ft{position:absolute;left:0;right:0;bottom:-30px;text-align:center;color:#d9cbb0;font:600 13px system-ui,sans-serif;text-shadow:0 1px 4px #000;white-space:nowrap}
-  body.nohud #czHud,body.nohud #czSk{display:none !important}`;
+  body.nohud #czHud,body.nohud #czSk,body.nohud #czPl,body.nohud #czFeed{display:none !important}`;
   document.head.appendChild(css);
   const mk = (id, tag = 'div') => { const d = document.createElement(tag); d.id = id; document.body.appendChild(d); return d; };
   const lobbyEl = mk('czLobby'), hudEl = mk('czHud'), skEl = mk('czSk'), blackEl = mk('czBlack'), vigEl = mk('czVig'), barEl = mk('czBar'), msgEl = mk('czMsg'), mapEl = mk('czMapa');
+  const plEl = mk('czPl'), feedEl = mk('czFeed'), grainEl = mk('czGrain'), flashEl = mk('czFlash');
+  // granito de película: más fuerte cuanto más cerca está el Pombero
+  { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), im = x.createImageData?.(128, 128); if (im && im.data){ for (let i = 0; i < im.data.length; i += 4){ const v = Math.random() * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; } x.putImageData?.(im, 0, 0); } try { const u = c.toDataURL?.(); if (u) grainEl.style.backgroundImage = `url(${u})`; } catch (err) {} }
+  // avisos de la partida (arriba a la derecha): se van solos
+  const feed = (ic, txt, col = '#a33a26') => { if (!M || !M.mine) return; const d = document.createElement('div'); d.textContent = ic + '  ' + txt; d.style.setProperty?.('--c', col); feedEl.appendChild(d); const ch = feedEl.children; if (ch && ch.length > 5) feedEl.removeChild?.(ch[0]); setTimeout(() => d.classList?.add('out'), 6000); setTimeout(() => d.remove?.(), 6900); };
+  // susto: destello rojo y la pantalla tiembla
+  let shakeT = 0, flashV = 0;
+  const susto = (f = 1) => { shakeT = Math.max(shakeT, .45 * f); flashV = Math.max(flashV, .75 * f); };
   barEl.innerHTML = '<i></i>';
   let msgT = 0;
   const msg = (t, sub = '', d = 2.5) => { msgEl.innerHTML = esc(t) + (sub ? `<small>${esc(sub)}</small>` : ''); msgEl.style.display = 'block'; msgT = d; };
-  const black = (t, sub) => { if (t == null){ blackEl.style.display = 'none'; return; } blackEl.innerHTML = esc(t) + (sub ? `<small>${esc(sub)}</small>` : ''); blackEl.style.display = 'flex'; };
+  const POMB_IMG = new URL('../../assets/pomberito.webp', import.meta.url).href;
+  let introK = '';
+  const intro = rol => {
+    if (introK === rol && blackEl.style.display === 'flex') return; introK = rol;
+    const pb = rol === 'pb', O = pb
+      ? [['🗺', 'M: mapa del monte'], ['🌀', 'R: elegí dónde aparecer'], ['😗', 'Q: silbá y velos en rojo'], ['🔔', 'Las trampas te avisan dónde están']]
+      : [['🍯', 'Llevá las ofrendas al altar'], ['🪢', 'Desatá a los atrapados'], ['📿', 'Un rosario lo aturde'], ['🔥', 'G: prendé un fósforo (te delata)'], ['🚪', 'Escapá cuando suene la campana']];
+    blackEl.className = pb ? 'pb' : '';
+    blackEl.innerHTML = `<div class="img" style="background-image:url('${POMB_IMG}')"></div><div class="big">${pb ? 'SOS EL POMBERO' : 'SOBREVIVÍ LA NOCHE'}</div><div class="lin">${pb ? 'Cazalos a todos antes de que escapen. Ellos saben que estás.' : 'Él ya está en el monte. Si lo escuchás lejos... está cerca.'}</div><div class="obj">${O.map(([i, t]) => `<div><b>${i}</b>${esc(t)}</div>`).join('')}</div>`;
+    blackEl.style.display = 'flex';
+  };
+  const black = (t, sub) => { introK = ''; blackEl.className = ''; if (t == null){ blackEl.style.display = 'none'; return; } blackEl.innerHTML = esc(t) + (sub ? `<small>${esc(sub)}</small>` : ''); blackEl.style.display = 'flex'; };
 
   // ---------- el cartel de la entrada ----------
   const { BOSQUE, inPoly } = mapEnv;
@@ -227,9 +285,12 @@ export function createCaceria(env){
     const of = []; for (let i = 0; i < nOf; i++){ const s = tomarSpot(R0() < .35); of.push({ s: 0, by: '', x: s.x, y: s.y, z: s.z }); }
     const rosC = [...map.spots.filter(s => s.ros)]; while (rosC.length < 24 && sp.length) rosC.push(tomarSpot(R0() < .3));
     M.ros = rosC.filter(s => of.every(o => Math.hypot(o.x - s.x, o.z - s.z) > 3)).slice(0, 24).filter(() => R0() < .3).slice(0, 7).map(s => ({ x: s.x, y: s.y, z: s.z }));
+    // fósforos: cajitas sueltas (cada una trae 2); desde el principio
+    M.fos = sp.slice().filter(s => of.every(o => Math.hypot(o.x - s.x, o.z - s.z) > 3) && M.ros.every(r => Math.hypot(r.x - s.x, r.z - s.z) > 3)).filter(() => R0() < .22).slice(0, 10).map(s => ({ x: s.x + .5, y: s.y, z: s.z + .3 }));
+    M.luz = new Map();
     M.altOrden = [0, 1, 2];
-    S = { ph: 'intro', tl: CZ.INTRO, el: 0, of, alt: Math.floor(R0() * 3), ros: 0, ex: 0, fur: 0, P: {}, ord: [], allOf: 0, cep: [] };
-    for (const [id] of e.pl) S.P[id] = { s: 'libre', c: 0, pt: 0, tr: -1, ro: 0, es: -1 };
+    S = { ph: 'intro', tl: CZ.INTRO, el: 0, of, alt: Math.floor(R0() * 3), ros: 0, ex: 0, fur: 0, P: {}, ord: [], allOf: 0, cep: [], fos: 0 };
+    for (const [id] of e.pl) S.P[id] = { s: 'libre', c: 0, pt: 0, tr: -1, ro: 0, es: -1, fo: 0 };
     construirObjetos();
     // los que no juegan y quedaron adentro del cercado: afuera, al lado de la tranquera
     if (!mine){
@@ -258,6 +319,11 @@ export function createCaceria(env){
     });
     M.rosM = M.ros.map(r => { const g = new THREE.Group(); const cuentas = new THREE.Mesh(new THREE.TorusGeometry(.12, .012, 5, 18), new THREE.MeshLambertMaterial({ color: 0xd9d4c9 })); cuentas.rotation.x = Math.PI / 2; g.add(cuentas);
       const cr = new THREE.Mesh(new THREE.BoxGeometry(.03, .1, .01), cuentas.material); cr.position.set(0, .0, .16); cr.rotation.x = Math.PI / 2; g.add(cr); const gl = glow(0xcfe6ff, .5); g.add(gl); g.userData.gl = gl; g.position.set(r.x, r.y + .05, r.z); g.visible = false; objs.add(g); return g; });
+    M.fosM = M.fos.map(f => { const g = new THREE.Group(); const cj = new THREE.Mesh(new THREE.BoxGeometry(.11, .025, .065), new THREE.MeshLambertMaterial({ color: 0xc8302a })); g.add(cj);
+      const tp = new THREE.Mesh(new THREE.BoxGeometry(.09, .026, .05), new THREE.MeshLambertMaterial({ color: 0xe8d04a })); tp.position.y = .002; g.add(tp); const gl = glow(0xffc070, .45); gl.position.y = .05; g.add(gl); g.userData.gl = gl;
+      g.position.set(f.x, f.y + .02, f.z); g.rotation.y = R(0, 6); objs.add(g); return g; });
+    // llamitas de fósforo: se ven de lejos (la luz te delata) y alumbran alrededor
+    M.llamas = [0, 1].map(() => { const g = new THREE.Group(), l = new THREE.PointLight(0xffa040, 0, 12, 1.6); g.add(l); const sp = glow(0xffb050, 1.4); g.add(sp); const nu = glow(0xff7a20, 3.2); nu.material.opacity = .35; g.add(nu); g.userData = { l, sp, nu }; sp.visible = nu.visible = false; objs.add(g); return g; });
     // altar: una cruz de palo con cintas rojas, velas y un platito para las ofrendas
     M.altM = M.map.altares.map(a => {
       const g = new THREE.Group(), w = new THREE.MeshLambertMaterial({ color: 0x3a2a1c }), red = new THREE.MeshLambertMaterial({ color: 0xa01212, side: THREE.DoubleSide });
@@ -330,7 +396,7 @@ export function createCaceria(env){
     const sp = ME.rol === 'pb' ? M.map.pombero : M.map.salida, k = M.pl.findIndex(p => p[0] === yo());
     const a = k * 2.399, rr = ME.rol === 'pb' ? 0 : 1.5 + (k % 3);
     api.place(sp[0] + Math.sin(a) * rr, sp[1] + Math.cos(a) * rr, Math.atan2(M.map.SAL[0].nx, M.map.SAL[0].nz));
-    hudEl.style.display = 'block';
+    hudEl.style.display = 'flex'; plEl.style.display = 'flex'; grainEl.style.display = ME.rol === 'pb' ? 'none' : 'block'; feedEl.innerHTML = '';
     skEl.style.display = ME.rol === 'pb' ? 'flex' : 'none';
     snd('inicio');
     screamer.prep();
@@ -340,6 +406,7 @@ export function createCaceria(env){
     canvas.style.filter = ''; monteFx.state.cz = null; api.setCamMax?.(null); api.setSpec?.(null); ME.spec = '';
     mp.unhideAll?.();
     hudEl.style.display = 'none'; skEl.style.display = 'none'; vigEl.style.opacity = 0; barEl.style.display = 'none'; black(null);
+    plEl.style.display = 'none'; grainEl.style.display = 'none'; grainEl.style.opacity = 0; flashEl.style.opacity = 0; canvas.style.transform = ''; shakeT = flashV = 0; ME.filt = '';
     mapaCerrar();
     ME.rol = '';
   }
@@ -368,12 +435,13 @@ export function createCaceria(env){
 
   // ---------- lo que decide el que manda ----------
   let snapT = 0;
-  function snap(){ return { k: 'st', m: M.m, ph: S.ph, tl: +S.tl.toFixed(1), el: +S.el.toFixed(1), of: S.of.map(o => [o.s, o.by, +o.x.toFixed(2), +o.y.toFixed(2), +o.z.toFixed(2)]), alt: S.alt, ros: S.ros, ex: S.ex, fur: S.fur, allOf: S.allOf, P: S.P, ord: S.ord, cep: S.cep }; }
+  function snap(){ return { k: 'st', m: M.m, ph: S.ph, tl: +S.tl.toFixed(1), el: +S.el.toFixed(1), of: S.of.map(o => [o.s, o.by, +o.x.toFixed(2), +o.y.toFixed(2), +o.z.toFixed(2)]), alt: S.alt, ros: S.ros, ex: S.ex, fur: S.fur, allOf: S.allOf, P: S.P, ord: S.ord, cep: S.cep, fos: S.fos }; }
   function aplicarSnap(e){
     const prevEx = S.ex;
     S.ph = e.ph; S.tl = +e.tl; S.el = +e.el; S.alt = e.alt | 0; S.ros = e.ros | 0; S.ex = e.ex | 0; S.fur = e.fur | 0; S.allOf = e.allOf | 0; S.ord = e.ord || [];
     if (Array.isArray(e.of)) e.of.forEach((o, i) => { if (S.of[i]) Object.assign(S.of[i], { s: o[0], by: o[1], x: o[2], y: o[3], z: o[4] }); });
     if (e.P) for (const id in e.P) S.P[id] = { ...S.P[id], ...e.P[id] };
+    S.fos = e.fos | 0;
     if (Array.isArray(e.cep)) for (const i of e.cep) if (!S.cep.includes(i)){ S.cep.push(i); M.map.cerrarCepo(i); }
     for (let k = 0; k < 2; k++) if ((S.ex & (1 << k)) && !(prevEx & (1 << k))) M.map.abrir(k);
   }
@@ -383,6 +451,8 @@ export function createCaceria(env){
     if (!S || M.fin) return;
     const P = S.P[from], pf = posDe(from);
     switch (e.a){
+      case 'fos': { const f = M.fos[e.i]; if (!P || P.s !== 'libre' || !f || (S.fos & (1 << e.i)) || (P.fo || 0) >= 4 || !pf || Math.hypot(pf.x - f.x, pf.z - f.z) > 3.5) return; avisar({ e: 'fos', i: e.i, id: from }); return; }
+      case 'luz': { if (!P || P.s !== 'libre' || !(P.fo > 0) || !pf) return; H().fos ||= {}; H().fos[from] = (H().fos[from] || 0) + 1; avisar({ e: 'luz', id: from, x: +pf.x.toFixed(1), z: +pf.z.toFixed(1) }); return; }
       case 'aband': { if (P && P.s !== 'fuera') avisar({ e: 'fuera', id: from }); return; }
       case 'catch': {
         if (!isPb(from) || S.ph !== 'noche' && S.ph !== 'huida') return;
@@ -518,24 +588,30 @@ export function createCaceria(env){
             if (P.s === 'perdido'){ api.place(+e.x, +e.z, R(0, 6)); api.setFoot(0, true); ME.ayudaT = 3; msg('Te atrapó el Pombero', 'Quedaste atado a un árbol: gritá "¡ayuda!" y esperá que te desaten', 4); }
             else { api.setFoot(1.4, false); msg('Te llevó el Pombero', 'Sos un fantasma: mirá cómo termina', 4); }
           });
-        } else if (M.mine) { snd('grito', { x: +e.px, z: +e.pz }); if (e.by === yo()) msg('¡Lo atrapaste!', `${nombre(e.id)} ${e.n >= 2 ? 'ya no vuelve' : 'quedó atado a un árbol'}`, 2.2); }
+        } else if (M.mine) { snd('grito', { x: +e.px, z: +e.pz }); feed(e.n >= 2 ? '💀' : '🪢', `${nombre(e.id)} ${e.n >= 2 ? 'se lo llevó el Pombero' : 'quedó atado a un árbol'}`, e.n >= 2 ? '#8a1010' : '#e8c46a'); if (e.by === yo()) msg('¡Lo atrapaste!', `${nombre(e.id)} ${e.n >= 2 ? 'ya no vuelve' : 'quedó atado a un árbol'}`, 2.2); }
         return;
       }
       case 'liberado': { const P = S.P[e.id]; if (!P) return; P.s = 'libre'; P.pt = 0; snd('soga', posDe(e.id) || {});
-        if (mio){ api.setFoot(1, false); msg('¡Te desataron!', `${nombre(e.by)} te rescató`, 2.5); } else if (e.by === yo()) msg('¡Lo desataste!', '', 1.8); return; }
-      case 'fantasma': { const P = S.P[e.id]; if (!P) return; P.s = 'fantasma'; P.ro = 0; if (mio){ api.setFoot(1.4, false); msg('Se te pasó el tiempo', 'Te llevó el Pombero: sos un fantasma', 3.5); } return; }
-      case 'fuera': { const P = S.P[e.id]; if (P) P.s = 'fuera'; return; }
+        if (mio){ api.setFoot(1, false); msg('¡Te desataron!', `${nombre(e.by)} te rescató`, 2.5); } else if (e.by === yo()) msg('¡Lo desataste!', '', 1.8);
+        if (!mio) feed('✂️', `${nombre(e.by)} desató a ${nombre(e.id)}`, '#7ad07a'); return; }
+      case 'fantasma': { const P = S.P[e.id]; if (!P) return; P.s = 'fantasma'; P.ro = 0; if (!mio) feed('👻', `Nadie desató a ${nombre(e.id)}: se lo llevó`, '#8a1010'); if (mio){ api.setFoot(1.4, false); msg('Se te pasó el tiempo', 'Te llevó el Pombero: sos un fantasma', 3.5); } return; }
+      case 'fuera': { const P = S.P[e.id]; if (P) P.s = 'fuera'; if (e.id !== yo()) feed('🚪', `${nombre(e.id)} abandonó`, '#777'); return; }
       case 'tomo': { const o = S.of[e.i]; if (!o) return; o.s = 1; o.by = e.id; if (mio) msg(`Agarraste ${OFR[e.i].n}`, 'Llevala al altar (las velas)', 2.4); snd('tintin', { x: o.x, z: o.z }); return; }
       case 'entrego': { const o = S.of[e.i]; if (!o) return; o.s = 3; o.by = e.id; S.alt = e.alt | 0; S.tl = +e.tl;
         const n = S.of.filter(q => q.s === 3).length;
         if (M.mine) msg(e.todas ? '¡Todas las ofrendas!' : 'Ofrenda entregada', e.todas ? 'El Pombero se calma: se abren las salidas' : `${n}/${S.of.length} · las salidas se abren 30 s antes · el altar se mudó`, 3);
-        snd('campanita'); return; }
+        snd('campanita'); feed('🕯', `${e.id === yo() ? 'Dejaste' : nombre(e.id) + ' dejó'} ${OFR[e.i].n} en el altar (${n}/${S.of.length})`, '#e8c46a'); return; }
+      case 'fos': { S.fos |= 1 << e.i; const P = S.P[e.id]; if (P) P.fo = (P.fo || 0) + 2; if (mio) msg('Encontraste fósforos', 'G: prendés uno. Ves más lejos... y el Pombero te ve a vos', 3.2); return; }
+      case 'luz': { const P = S.P[e.id]; if (P) P.fo = Math.max(0, (P.fo || 0) - 1); M.luz.set(e.id, 9); snd('fosforo', { x: +e.x, z: +e.z });
+        if (mio){ ME.luzT = 9; ME.st.fos = (ME.st.fos || 0) + 1; msg('Prendiste un fósforo', 'Ves más lejos... y la llamita se ve desde todo el monte', 2.2); }
+        else if (ME.rol === 'pb') feed('🔥', `Alguien prendió un fósforo, ${rumbo(+e.x, +e.z)}`, '#ff9a3a');
+        return; }
       case 'ros': { S.ros |= 1 << e.i; if (S.P[e.id]) S.P[e.id].ro = 1; if (mio) msg('Encontraste un rosario', 'Con F lo usás si el Pombero está a menos de 6 m', 3); return; }
       case 'usoRos': {
         if (S.P[e.id]) S.P[e.id].ro = 0; snd('rosario', { x: +e.x, z: +e.z }); snd('chillido', { x: +e.x + +e.dx, z: +e.z + +e.dz });
         const o = M.pbM.get(e.pb); if (o) o.stunT = 3;
         if (e.pb === yo()){ ME.stun = 3; ME.disf = ''; ME.hid = 0; const l = Math.hypot(+e.dx, +e.dz) || 1; api.place(api.pos.x + e.dx / l * 4, api.pos.z + e.dz / l * 4, api.facing()); msg('¡Un rosario!', 'Quedaste aturdido', 2); }
-        if (mio) msg('¡Lo aturdiste!', 'Corré', 1.6);
+        if (mio) msg('¡Lo aturdiste!', 'Corré', 1.6); else feed('📿', `${nombre(e.id)} aturdió al Pombero con un rosario`, '#cfe6ff');
         return;
       }
       case 'esc': { const P = S.P[e.id]; if (!P) return; P.s = 'escondido'; P.es = e.i; const ec = M.map.escondites[e.i]; snd('puerta', ec);
@@ -545,7 +621,7 @@ export function createCaceria(env){
       case 'vacio': { const ec = M.map.escondites[e.i]; if (ec) snd('puerta', ec); if (ME.rol === 'pb') msg('Vacío', '', 1); return; }
       case 'escapo': { const P = S.P[e.id]; if (!P) return; P.s = 'escapo'; P.sal = e.s;
         if (mio){ const [x, z] = M.map.afuera(e.s); api.place(x, z, 0); msg('¡ESCAPASTE!', `Saliste por ${M.map.SAL[e.s].nombre}`, 4); api.setHour(null); monteFx.state.cz = null; }
-        else if (M.mine) msg(`${nombre(e.id)} escapó`, '', 1.6); return; }
+        else if (M.mine){ msg(`${nombre(e.id)} escapó`, '', 1.6); feed('🏃', `${nombre(e.id)} escapó por ${M.map.SAL[e.s].nombre}`, '#4caf50'); } return; }
       case 'expulsa': {
         if (e.pb === yo()){
           const r = rng(e.s | 0), hum = humanos().map(posDe).filter(Boolean), [x, z] = M.map.lugarAzar(r, hum, 30);
@@ -699,8 +775,13 @@ export function createCaceria(env){
     if (a && Math.hypot(api.pos.x - a.x, api.pos.z - a.z) < 12 && (S.ph === 'noche' || S.ph === 'huida')){ ME.santo = (ME.santo || 0) + dt; if (ME.santo > 5){ ME.santo = -3; pedir({ a: 'expul' }); } else if (ME.santo > 2.5 && !ME.santoAv){ ME.santoAv = 1; msg('Tierra santa', 'Si te quedás acá, el altar te echa', 1.6); } }
     else { ME.santo = Math.max(0, (ME.santo || 0) - dt); ME.santoAv = 0; }
     pbPs(false);
+    // lo que oye el Pombero: el corazón del humano más cercano (escondido, solo muy cerca) y una música de cazador
+    { let dq = 1e9, qq = null; for (const id of humanos()){ const Ph = S.P[id]; if (!Ph || (Ph.s !== 'libre' && Ph.s !== 'escondido')) continue; const q = posDe(id); if (!q) continue; const d = Math.hypot(q.x - api.pos.x, q.z - api.pos.z) * (Ph.s === 'escondido' ? 2 : 1); if (d < dq){ dq = d; qq = q; } }
+      const cer = S.ph === 'noche' || S.ph === 'huida' ? sstep(40, 5, dq) : 0; snd('amb', { m: +cer.toFixed(3), pb: 1 });
+      if (qq && dq < 16){ if ((ME.corT = (ME.corT ?? 0) - dt) <= 0){ const k = 1 - dq / 16; ME.corT = 1.15 - .6 * k; snd('corazon', { x: qq.x, z: qq.z, v: .1 + .3 * k }); } } }
     // barra de habilidades
-    const sk = (k, l, n, cd, max, on = true) => `<div class="s ${cd > 0 || !on ? 'off' : ''}"><b>${l}</b>${n}${cd > 0 ? `<i>${Math.ceil(cd)}</i>` : ''}</div>`;
+    const IC = { q: '😗', e: '🪵', r: '🌀', f: '🎭', c: '🗣️', k: '✋', m: '🗺️' };
+    const sk = (k, l, n, cd, max, on = true) => `<div class="s ${cd > 0 || !on ? 'off' : 'ready'}"><span class="k">${l}</span><span class="ic">${IC[k]}</span><span class="n">${esc(n)}</span>${cd > 0 ? `<div class="cd" style="--p:${Math.min(1, cd / (max || 1)).toFixed(3)}">${Math.ceil(cd)}</div>` : ''}</div>`;
     const ok = puede();
     skEl.innerHTML = sk('q', 'Q', 'Silbido', ME.cd.silbo, CD.silbo, ok) + sk('e', 'E', ME.hid ? 'Salir' : 'Esconderse', ME.rehide, 6, ok || ME.hid) + sk('r', 'R', 'Remolino', ME.cd.remo, CD.remo, ok) + sk('f', 'F', ME.disf ? nombre(ME.disf).slice(0, 9) : 'Disfraz', ME.disf ? ME.disfT : ME.cd.disf, CD.disf, ok) + sk('c', 'C/V', 'Imitar', ME.cd.imit, CD.imit, ok) + sk('k', '🖱', 'Atrapar', ME.cd.atrapar, CD.atrapar, ok) + sk('m', 'M', 'Mapa', 0, 1, true);
   }
@@ -719,6 +800,7 @@ export function createCaceria(env){
     const a = M.map.altares[S.alt];
     if (lleva >= 0 && a && Math.hypot(api.pos.x - a.x, api.pos.z - a.z) < 4) return [`E: dejar ${OFR[lleva].n} en el altar`, () => pedir({ a: 'deliver' })];
     if (lleva < 0) for (let i = 0; i < S.of.length; i++){ const o = S.of[i]; if ((o.s === 0 || o.s === 2) && cerca(o, 2.1)) return [`E: agarrar ${OFR[i].n}`, () => pedir({ a: 'take', i })]; }
+    if ((P.fo || 0) < 4) for (let i = 0; i < M.fos.length; i++){ if (!(S.fos & (1 << i)) && cerca(M.fos[i], 2)) return ['E: agarrar los fósforos', () => pedir({ a: 'fos', i })]; }
     if (!P.ro && S.el >= 60) for (let i = 0; i < M.ros.length; i++){ if (!(S.ros & (1 << i)) && cerca(M.ros[i], 2)) return ['E: agarrar el rosario', () => pedir({ a: 'ros', i })]; }
     for (const id of humanos()){ if (id === yo() || S.P[id].s !== 'perdido') continue; const q = posDe(id); if (q && Math.hypot(q.x - api.pos.x, q.z - api.pos.z) < 2.6) return [`Mantené E: desatar a ${nombre(id)}`, null, id]; }
     if (ME.escCd <= 0) for (let i = 0; i < M.map.escondites.length; i++){ const ec = M.map.escondites[i]; if (Math.hypot(api.pos.x - ec.x, api.pos.z - ec.z) < 2 && !Object.values(S.P).some(q => q.s === 'escondido' && q.es === i)) return [`E: esconderte en ${ec.txt}`, () => pedir({ a: 'hide', i })]; }
@@ -839,6 +921,7 @@ export function createCaceria(env){
       return;
     }
     if (c === 'KeyE'){ const a = huAccion(); if (a && a[1]) a[1](); }
+    if (c === 'KeyG'){ const P = S.P[yo()]; if (P && P.s === 'libre' && (S.ph === 'noche' || S.ph === 'huida')){ if (!(P.fo > 0)) msg('No tenés fósforos', 'Buscá cajitas rojas tiradas por el monte', 1.6); else if (ME.luzT > 0) msg('Todavía tenés uno prendido', '', 1); else pedir({ a: 'luz' }); } }
     if (c === 'KeyF'){ const P = S.P[yo()]; if (P && P.ro && P.s === 'libre'){ const pb = M.pb.map(posDe).filter(Boolean).some(q => Math.hypot(q.x - api.pos.x, q.z - api.pos.z) < 6.5); if (pb) pedir({ a: 'usoRos' }); else msg('Todavía no', 'El rosario sirve con el Pombero a menos de 6 m', 1.6); } }
   }
   function huTick(dt){
@@ -877,8 +960,25 @@ export function createCaceria(env){
     }
     if (acecho > 0) ME.st.stalk += dt;
     { const ps = pbq && M.ps.get(pbq.id), cerca = pbq && vivo && S.ph !== 'intro' && !ps?.d && dmin < 24 ? 1 - dmin / 24 : 0;   // latido: más fuerte y rápido cuanto más cerca (sin pasarse)
-      if (cerca > 0){ if ((ME.latT -= dt) <= 0){ ME.latT = 1.25 - .7 * cerca; snd('latido', { v: .18 + .5 * cerca + .12 * acecho }); } } else ME.latT = .3; }
-    vigEl.style.opacity = (acecho * .85).toFixed(2);
+      if (cerca > 0){ if ((ME.latT -= dt) <= 0){ ME.latT = 1.25 - .7 * cerca; ME.latPulso = 1; snd('latido', { v: .18 + .5 * cerca + .12 * acecho }); } } else ME.latT = .3; }
+    // miedo: qué tan cerca está (la música y la pantalla lo cuentan; disfrazado casi no)
+    const psN = pbq && M.ps.get(pbq.id);
+    const miedo = pbq && vivo && S.ph !== 'intro' ? sstep(42, 6, dmin) * (psN?.d ? .3 : psN?.h ? .7 : 1) : 0;
+    ME.miedo = (ME.miedo || 0) + (miedo - (ME.miedo || 0)) * Math.min(1, dt * 2);
+    let persigue = 0; if (pbq && vivo && dmin < 15 && pbq.sp > 4.5 && !psN?.h){ const dx = api.pos.x - pbq.x, dz = api.pos.z - pbq.z; if ((dx * Math.sin(pbq.f) + dz * Math.cos(pbq.f)) / (dmin || 1) > .5) persigue = 1; }
+    ME.chase = Math.max(persigue, (ME.chase || 0) - dt * .35);
+    if (vivo || P.s === 'perdido') snd('amb', { m: +ME.miedo.toFixed(3), ch: +ME.chase.toFixed(3) });
+    ME.stingCd = Math.max(0, (ME.stingCd || 0) - dt);
+    if (pbq && vivo && S.ph !== 'intro' && dmin < 16 && !psN?.h && !psN?.d && ME.stingCd <= 0){   // lo viste: golpe de música y la pantalla salta
+      vProj.set(pbq.x, (pbq.y ?? api.groundY(pbq.x, pbq.z)) + .9, pbq.z).project(camera);
+      if (vProj.z < 1 && Math.abs(vProj.x) < .85 && Math.abs(vProj.y) < .9){ ME.stingCd = 28; snd('stinger'); susto(dmin < 8 ? 1 : .7); }
+    }
+    if (pbq && vivo && dmin < 20 && pbq.sp > 4 && !psN?.h){ ME.pbPaso = (ME.pbPaso || 0) + pbq.sp * dt; if (ME.pbPaso > 2.3){ ME.pbPaso = 0; snd('pasoPb', { x: pbq.x, z: pbq.z }); } }
+    if (pbq && vivo && dmin < 7 && !psN?.h && !psN?.d && (ME.gruT = (ME.gruT ?? 2) - dt) <= 0){ ME.gruT = R(3, 6); snd('grunido', { x: pbq.x, z: pbq.z }); }
+    if (ME.latPulso > 0) ME.latPulso = Math.max(0, ME.latPulso - dt * 2.4);
+    vigEl.style.opacity = Math.max(acecho * .85, ME.miedo * .35, (ME.latPulso || 0) * .45 * ME.miedo + ME.chase * .25).toFixed(2);
+    grainEl.style.opacity = (.05 + .16 * ME.miedo + .1 * ME.chase).toFixed(3);
+    { const f = ME.miedo > .03 ? `saturate(${(1 - .62 * ME.miedo).toFixed(2)}) contrast(${(1 + .14 * ME.miedo).toFixed(2)})` : ''; if (f !== ME.filt){ ME.filt = f; canvas.style.filter = f; } }
     // engañado por Imitar: si fuiste para donde sonó
     for (const g of ME.enganos){ g.t -= dt; const d = Math.hypot(api.pos.x - g.x, api.pos.z - g.z); if (!g.ok && g.d0 - d > 8){ g.ok = 1; ME.st.eng++; pedir({ a: 'eng', pb: g.pb }); } }
     ME.enganos = ME.enganos.filter(g => g.t > 0 && !g.ok);
@@ -889,7 +989,8 @@ export function createCaceria(env){
     for (const l of M.map.lugares) if (Math.hypot(api.pos.x - l.x, api.pos.z - l.z) < 16) ME.visit.add(l.nombre);
     ME.st.vis = ME.visit.size; ME.st.rosHeld = P.ro ? 1 : 0;
     // desde arriba de la casa del árbol se ve más lejos
-    if (monteFx.state.cz && P.s !== 'escapo') monteFx.state.cz.far = ME.arriba ? 34 : 24;
+    ME.luzT = Math.max(0, (ME.luzT || 0) - dt);
+    if (monteFx.state.cz && P.s !== 'escapo'){ const lz = ME.luzT > 0 ? Math.min(1, ME.luzT / 1.2, (9 - ME.luzT) / .4) : 0; monteFx.state.cz.far = (ME.arriba ? 34 : 24) + 16 * lz; monteFx.state.cz.near = 2 + 5 * lz; }
   }
 
   // ---------- estadísticas y títulos ----------
@@ -929,6 +1030,7 @@ export function createCaceria(env){
     ['Le Gusta el Peligro', 'hu', d => d.s.near || 0, 40],
     ['El Arbusto', 'hu', d => d.s.hideT || 0, 15],
     ['Turista', 'hu', d => d.s.vis || 0, 6],
+    ['Pirómano', 'hu', d => d.s.fos || 0, 3],
     ['El Maratonista', 'hu', d => d.s.dist || 0, 300],
     ['Se Durmió la Siesta', 'hu', d => d.s.idle || 0, 60],
     ['Planta de Maceta', 'hu', d => d.s.dist > 0 ? 1e5 / (d.s.dist + 1) : 0, 300],
@@ -993,33 +1095,70 @@ export function createCaceria(env){
     if (soyHost()) hostTick(dt);
     dibujar(dt);
     if (!M || !M.mine || !ME.rol) return;
-    if (S.ph === 'intro') black(ME.rol === 'pb' ? 'SOS EL POMBERO' : 'SOS HUMANO', ME.rol === 'pb' ? 'Cazalos a todos antes de que escapen. Saben que estás.' : 'Juntá las ofrendas, escondete, rescatá a los tuyos y escapá cuando suene la campana. Ojo con las trampas: cepos, hilos con cascabeles (se saltan) y ramas secas (no corras encima).');
+    if (S.ph === 'intro') intro(ME.rol); else if (false) black(ME.rol === 'pb' ? 'SOS EL POMBERO' : 'SOS HUMANO', ME.rol === 'pb' ? 'Cazalos a todos antes de que escapen. Saben que estás.' : 'Juntá las ofrendas, escondete, rescatá a los tuyos y escapá cuando suene la campana. Ojo con las trampas: cepos, hilos con cascabeles (se saltan) y ramas secas (no corras encima).');
     else if (ME.rol !== 'pb' || ME.esperaT <= 0) { if (blackEl.style.display !== 'none' && !M.fin) black(null); }
     if (ME.rol === 'pb') pbTick(dt); else huTick(dt);
+    if (shakeT > 0){ shakeT = Math.max(0, shakeT - dt); const a = shakeT * 22; canvas.style.transform = shakeT > 0 ? `translate(${R(-a, a).toFixed(1)}px,${R(-a, a).toFixed(1)}px)` : ''; }
+    if (flashV > 0){ flashV = Math.max(0, flashV - dt * 1.6); flashEl.style.opacity = flashV.toFixed(2); }
+    if (ME.rol !== 'pb' && grainEl.style.display !== 'none') grainEl.style.backgroundPosition = `${Math.floor(R(0, 128))}px ${Math.floor(R(0, 128))}px`;
+    ambienteMonte();
     if ((ME.stAcc -= dt) <= 0){ ME.stAcc = 3; mandarStats(); }
     hud();
   }
+  // ruidos del monte durante la Cacería: cada 13 s puede pasar algo (todos lo oyen igual: misma semilla y mismo lugar)
+  // nenes que se ríen, cadenas, una mujer que grita lejos, "vení..." al oído, llanto, golpes, aullidos, pasos alrededor
+  const AMB = [['nene', 2], ['cadenas', 2], ['mujer', 2], ['veni', 2], ['t:llanto', 1], ['t:golpes', 2], ['t:aullido', 1], ['t:lechuza', 1], ['t:susurro', 2], ['t:pasos', 2], ['t:crujido', 1], ['t:quiebre', 2]];
+  function ambienteMonte(){
+    if (S.ph !== 'noche' && S.ph !== 'huida') return;
+    const w = Math.floor(S.el / 13); if (w === ME.ambW) return; ME.ambW = w; if (w < 1) return;
+    const r = rng(((M.seed * 977) ^ (w * 7919 + 13)) >>> 0); if (r() > .7) return;
+    const vivos = humanos().filter(id => S.P[id] && (S.P[id].s === 'libre' || S.P[id].s === 'escondido')).sort(); if (!vivos.length) return;
+    const q = posDe(vivos[Math.floor(r() * vivos.length)]); if (!q) return;
+    const tot = AMB.reduce((a, x) => a + x[1], 0); let x0 = r() * tot, tipo = 'nene'; for (const [k, p] of AMB){ if ((x0 -= p) <= 0){ tipo = k; break; } }
+    const cerca = tipo === 'veni' || tipo === 't:susurro', d = cerca ? 4 + r() * 5 : 16 + r() * 30, a = r() * Math.PI * 2, x = +(q.x + Math.sin(a) * d).toFixed(1), z = +(q.z + Math.cos(a) * d).toFixed(1), sd = Math.floor(r() * 1e9);
+    if (tipo.startsWith('t:')) snd('terr', { t: tipo.slice(2), x, z, r0: d, s: sd }); else snd(tipo, { x, z, r0: d });
+  }
+  let plT = 0;
   function hud(){
     const P = S.P[yo()] || {};
     const ph = S.ph === 'intro' ? 'Empieza la noche' : S.ph === 'noche' ? 'Noche' : S.ph === 'huida' ? (S.ex === 3 ? '¡Escapá! Tranquera y puente' : S.ex === 1 ? '¡Escapá por la tranquera!' : '¡Escapá por el puente de fierro!') : 'Fin';
-    const nOf = S.of.filter(o => o.s === 3).length;
-    let r = `Ofrendas ${nOf}/${S.of.length}`;
+    // la luna se va tapando con la noche; en la huida se pone roja
+    if (S.ph !== ME.phK){ ME.phK = S.ph; ME.tlMax = S.tl; } ME.tlMax = Math.max(ME.tlMax || 1, S.tl);
+    const prog = S.ph === 'noche' ? 1 - S.tl / (ME.tlMax || 1) : S.ph === 'intro' ? 0 : 1;
+    const lleva = S.of.findIndex(o => o.s === 1 && o.by === yo());
+    const ofs = S.of.map((o, i) => `<div class="of ${o.s === 3 ? 'ok' : i === lleva ? 'llevo' : ''}" title="${esc(OFR[i].n)}">${OFR[i].ic}</div>`).join('');
+    const ch = []; let st = '';
     if (ME.rol === 'hu'){
-      const lleva = S.of.findIndex(o => o.s === 1 && o.by === yo());
-      if (P.s === 'perdido') r = `Atado a un árbol · te lleva en ${Math.ceil(P.pt)} s`;
+      if (P.s === 'perdido') st = `🪢 Atado a un árbol · te lleva en ${Math.ceil(P.pt)} s · gritá y esperá`;
       else if (P.s === 'fantasma' || P.s === 'escapo'){
-        r = P.s === 'fantasma' ? 'Sos un fantasma' : '¡Escapaste!';
+        st = P.s === 'fantasma' ? '👻 Sos un fantasma' : '🏃 ¡Escapaste!';
         if (ME.spec && !mirables().includes(ME.spec)) mirar(1);
-        r += ME.spec ? ` · 👁 mirando a ${nombre(ME.spec)}${isPb(ME.spec) ? ' (Pombero)' : ''} · E/clic: otro · Q: anterior · R: dejar` : ' · E: mirar a los demás';
+        st += ME.spec ? ` · mirando a ${nombre(ME.spec)}${isPb(ME.spec) ? ' (Pombero)' : ''} · E/clic: otro · Q: anterior · R: dejar` : ' · E: mirar a los demás';
       }
-      else if (P.s === 'escondido') r = `Escondido · ${Math.max(0, CZ.ESC_MAX - (ME.escT || 0)).toFixed(0)} s`;
-      else { if (lleva >= 0) r += ` · llevás ${OFR[lleva].n}`; if (P.ro) r += ' · 📿 rosario (F)'; }
-      const atados = humanos().filter(id => S.P[id].s === 'perdido').length; if (atados) r += ` · ${atados} atado${atados > 1 ? 's' : ''}`;
+      else if (P.s === 'escondido') st = `🫥 Escondido · ${Math.max(0, CZ.ESC_MAX - (ME.escT || 0)).toFixed(0)} s`;
+      else {
+        if (lleva >= 0) ch.push(`${OFR[lleva].ic} llevás ${OFR[lleva].n}`);
+        if (P.ro) ch.push('📿 rosario (F)');
+        if (P.fo > 0) ch.push(`🔥 ${P.fo} fósforo${P.fo > 1 ? 's' : ''} (G)`);
+        if (ME.luzT > 0) ch.push(`🔥 prendido ${Math.ceil(ME.luzT)} s`);
+      }
+      const atados = humanos().filter(id => S.P[id].s === 'perdido').length; if (atados) ch.push(`🪢 ${atados} atado${atados > 1 ? 's' : ''}`);
     } else {
       const libres = humanos().filter(id => ['libre', 'escondido'].includes(S.P[id].s)).length;
-      r += ` · ${libres} libre${libres !== 1 ? 's' : ''}`; if (furia()) r += ' · 🔥 furioso'; if (ME.disf) r += ` · disfrazado de ${nombre(ME.disf)} (${Math.ceil(ME.disfT)} s)`; if (ME.noHab > 0) r += ` · sin habilidades ${Math.ceil(ME.noHab)} s`;
+      ch.push(`👤 ${libres} libre${libres !== 1 ? 's' : ''}`); if (furia()) ch.push('🔥 furioso'); if (ME.disf) ch.push(`🎭 ${nombre(ME.disf)} (${Math.ceil(ME.disfT)} s)`); if (ME.noHab > 0) ch.push(`⛔ sin habilidades ${Math.ceil(ME.noHab)} s`);
     }
-    hudEl.innerHTML = `<div class="r">${esc(ph)}</div><div class="t">${fmt(S.tl)}</div><div class="r">${esc(r)}</div><div class="r" style="opacity:.45;font-size:10px">mantené X: abandonar</div>`;
+    const rojo = S.ph === 'huida' && S.tl < 30;
+    hudEl.innerHTML = `<div class="luna ${S.ph === 'huida' ? 'roja' : ''}"><i style="--s:${(-110 + 110 * prog).toFixed(0)}%"></i></div><div class="c"><div class="ph">${esc(ph)}</div><div class="t ${rojo ? 'rojo' : ''}">${fmt(S.tl)}</div><div class="ofs">${ofs}</div>${st || ch.length ? `<div class="st">${esc(st)}${ch.map(c => `<span class="ch">${esc(c)}</span>`).join('')}</div>` : ''}<div class="ab">mantené X: abandonar</div></div>`;
+    // los jugadores (a la izquierda): el Pombero no sabe quién está escondido
+    if ((plT -= 1 / 30) > 0) return; plT = .25;
+    const fila = (id, cls, ic, small = '') => `<div class="p ${cls} ${id === yo() ? 'yo' : ''}"><b>${ic}</b>${esc(nombre(id)).slice(0, 14)}${small ? `<small>${esc(small)}</small>` : ''}</div>`;
+    let h = '<h4>EN EL MONTE</h4>';
+    for (const id of M.pb) h += fila(id, 'pb', '👹', 'Pombero');
+    for (const id of humanos()){
+      const Q = S.P[id]; if (!Q || Q.s === 'fuera') continue; let s2 = Q.s; if (s2 === 'escondido' && ME.rol === 'pb') s2 = 'libre';
+      h += fila(id, s2, s2 === 'perdido' ? '🪢' : s2 === 'fantasma' ? '👻' : s2 === 'escapo' ? '✔' : s2 === 'escondido' ? '🫥' : (nombre(id)[0] || '?').toUpperCase(), s2 === 'perdido' ? `${Math.ceil(Q.pt)} s` : s2 === 'escapo' ? 'escapó' : s2 === 'fantasma' ? '' : '');
+    }
+    plEl.innerHTML = h;
   }
   // dibujar lo de la partida para todos (también para los que miran de afuera)
   // marcas para los humanos: un haz de luz que atraviesa la niebla y una flecha en pantalla (pegada al borde si queda fuera de vista)
@@ -1084,6 +1223,12 @@ export function createCaceria(env){
       if (visible){ g.position.set(o.x, o.y + .12 + .04 * Math.sin(t * 2 + i), o.z); g.rotation.y = t * .6; const d = Math.hypot(cam.x - o.x, cam.z - o.z); g.userData.gl.material.opacity = Math.max(0, 1 - d / 18) * (.6 + .3 * Math.sin(t * 3 + i)); }
     });
     if (ME.rol === 'hu' && (ME.tinT -= dt) <= 0){ ME.tinT = 3; for (const o of S.of) if ((o.s === 0 || o.s === 2) && Math.hypot(api.pos.x - o.x, api.pos.z - o.z) < 12) snd('tintin', { x: o.x, z: o.z, bajito: 1 }); }
+    // fósforos: cajitas con un destellito; llamitas de los que tienen uno prendido (se ven de lejos)
+    M.fos.forEach((f, i) => { const g = M.fosM[i]; if (!g) return; const on = !(S.fos & (1 << i)); g.visible = on; if (on){ const d = Math.hypot(cam.x - f.x, cam.z - f.z); g.userData.gl.material.opacity = Math.max(0, 1 - d / 12) * (.35 + .5 * Math.max(0, Math.sin(t * 3 + i * 2))); } });
+    { let k = 0; for (const [id, tl] of M.luz){ const nt = tl - dt; if (nt <= 0 || S.P[id]?.s !== 'libre'){ M.luz.delete(id); continue; } M.luz.set(id, nt); const L = M.llamas[k]; if (!L) continue; const q = posDe(id); if (!q || (id === yo() && false)) continue; k++;
+        const fl = .85 + .15 * Math.sin(t * 23 + k) * Math.sin(t * 9.7), a = Math.min(1, nt / 1, (9 - nt) / .3); L.position.set(q.x + Math.sin(q.f || 0) * .35, (q.y ?? api.groundY(q.x, q.z)) + 1.25, q.z + Math.cos(q.f || 0) * .35);
+        L.userData.l.intensity = 2.6 * a * fl; L.userData.sp.visible = L.userData.nu.visible = true; L.userData.sp.material.opacity = a * fl; L.userData.sp.scale.setScalar(.5 + .2 * fl); L.userData.nu.material.opacity = .3 * a * fl; }
+      for (; k < M.llamas.length; k++){ const L = M.llamas[k]; L.userData.l.intensity = 0; L.userData.sp.visible = L.userData.nu.visible = false; } }
     // rosarios: después del minuto 1, con un destellito de cerca
     M.ros.forEach((r, i) => { const g = M.rosM[i]; const on = S.el >= 60 && !(S.ros & (1 << i)); g.visible = on; if (on){ const d = Math.hypot(cam.x - r.x, cam.z - r.z); g.userData.gl.material.opacity = Math.max(0, 1 - d / 10) * (.4 + .6 * Math.max(0, Math.sin(t * 4 + i))); } });
     // altar: el de ahora, con las velas que se ven de lejos
