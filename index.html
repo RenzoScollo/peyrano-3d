@@ -83,6 +83,7 @@
       <button type="button" class="opt-tab active" data-tab="gfx">🖥 Gráficos</button>
       <button type="button" class="opt-tab" data-tab="snd">🔊 Sonido</button>
       <button type="button" class="opt-tab" data-tab="play">🎮 Jugabilidad</button>
+      <button type="button" class="opt-tab" data-tab="mp">👥 Multijugador</button>
     </div>
     <div class="opt-body">
       <div class="opt-pane active" data-pane="gfx">
@@ -108,6 +109,22 @@
         <div class="row"><span>Ayuda de controles</span><span class="o-ctrl"><input type="checkbox" id="oHelp"><button type="button" class="o-rst" data-rst="help" title="Restaurar">↺</button></span></div>
         <div class="row"><span>Teclas del teclado</span><span class="o-ctrl"><button type="button" class="o-pad-btn" id="oKeysBtn">⌨️ Configurar</button><button type="button" class="o-rst" data-rst="keyboard" title="Restaurar teclas del teclado">↺</button></span></div>
         <div class="row"><span>Botones del mando</span><span class="o-ctrl"><button type="button" class="o-pad-btn" id="oGamepadBtn">🎮 Configurar</button><button type="button" class="o-rst" data-rst="gamepad" title="Restaurar botones del mando">↺</button></span></div>
+      </div>
+      <div class="opt-pane" data-pane="mp">
+        <div class="row"><span>Color de tu burbuja</span><span class="o-ctrl"><span class="o-chat-prev" id="oChatPrev">Hola!</span><input type="color" id="oChatCol" class="o-col" value="#5a6270"><button type="button" class="o-rst" data-rst="chatCol" title="Restaurar">↺</button></span></div>
+        <div class="o-swatches" id="oChatSw">
+          <button type="button" class="o-sw" data-col="#5a6270" title="Gris (Original)" style="background:#5a6270"></button>
+          <button type="button" class="o-sw" data-col="#6e2a92" title="Violeta" style="background:#6e2a92"></button>
+          <button type="button" class="o-sw" data-col="#2563eb" title="Azul" style="background:#2563eb"></button>
+          <button type="button" class="o-sw" data-col="#0891b2" title="Celeste" style="background:#0891b2"></button>
+          <button type="button" class="o-sw" data-col="#16a34a" title="Verde" style="background:#16a34a"></button>
+          <button type="button" class="o-sw" data-col="#eab308" title="Amarillo" style="background:#eab308"></button>
+          <button type="button" class="o-sw" data-col="#ea580c" title="Naranja" style="background:#ea580c"></button>
+          <button type="button" class="o-sw" data-col="#dc2626" title="Rojo" style="background:#dc2626"></button>
+          <button type="button" class="o-sw" data-col="#db2777" title="Rosa" style="background:#db2777"></button>
+          <button type="button" class="o-sw" data-col="#18181b" title="Negro" style="background:#18181b"></button>
+        </div>
+        <div class="row"><span>Mutear todos los mensajes</span><span class="o-ctrl"><input type="checkbox" id="oChatMute"><button type="button" class="o-rst" data-rst="chatMute" title="Restaurar">↺</button></span></div>
       </div>
     </div>
     <div class="btns"><button type="button" class="mb sm" id="oReset">RESTAURAR SECCIÓN</button><button type="button" class="mb sm" id="oBack">VOLVER</button></div>

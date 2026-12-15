@@ -435,6 +435,30 @@ export function createAudioEngine() {
     }
   }
 
+  function playChatPop() {
+    if (!ready || muted || paused) return;
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator(); osc.type = 'sine';
+    osc.frequency.setValueAtTime(340, t);
+    osc.frequency.exponentialRampToValueAtTime(820, t + .045);
+    osc.frequency.exponentialRampToValueAtTime(640, t + .085);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(.001, t);
+    g.gain.linearRampToValueAtTime(.26, t + .008);
+    g.gain.exponentialRampToValueAtTime(.001, t + .088);
+    osc.connect(g); g.connect(master);
+    osc.start(t); osc.stop(t + .095);
+
+    const hi = ctx.createOscillator(); hi.type = 'triangle';
+    hi.frequency.setValueAtTime(1250, t);
+    hi.frequency.exponentialRampToValueAtTime(1750, t + .024);
+    const hg = ctx.createGain();
+    hg.gain.setValueAtTime(.065, t);
+    hg.gain.exponentialRampToValueAtTime(.001, t + .028);
+    hi.connect(hg); hg.connect(master);
+    hi.start(t); hi.stop(t + .035);
+  }
+
   function playExplosion(power = 1) {
     if (!ready || muted || paused) return;
     const t = ctx.currentTime, p = Math.min(1.4, Math.max(.2, power));
@@ -665,6 +689,7 @@ export function createAudioEngine() {
     playRocket,
     playShot,
     playClick,
+    playChatPop,
     playExplosion,
     playThunder,
     playHailHit,

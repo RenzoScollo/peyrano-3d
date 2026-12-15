@@ -69,6 +69,7 @@ export function createMultiplayer(env) {
     getParked, parkedGhost,
     onPeerGone, onVeh, onRules, onAdmin, getRules, getVehExtra, gameTag, myVehicle, findVehicle, lod, motos,   // autos compartidos, reglas de la sala y LOD
     makeWeapon, onPunch, onRemoteRocket, onShot,   // arma en la mano de los demás, piñas, cohetes y tiros de los otros
+    isFirstPerson,
   } = env;
 
   let trysteroMod = null;
@@ -91,8 +92,16 @@ export function createMultiplayer(env) {
   const sentToTarget = new Map();       // targetDirectId -> Map<sourceId, { seq, lk, pk }>
   const seenMsgs = new Map();           // msgId -> timestamp (antiduplicado de eventos)
   let evSeq = 0, stSeq = 0, relayAcc = 0, meshAcc = 0, pruneAcc = 0;
-  let sendAcc = 0, chatOpen = false;
+  let sentAcc = 0, chatOpen = false;
   let myLook = '';   // mi personaje (avatar.js): va en el estado cuando cambia y cada 4 s para los que recién entran
+  let myChatBubble = null;
+  const CHAT_BUBBLE_DEF = '#5a6270';
+  let chatBubbleColor = CHAT_BUBBLE_DEF, chatMuted = false;
+  const parseBubbleCol = hex => {
+    const clean = (typeof hex === 'string' && /^#[0-9a-f]{6}$/i.test(hex)) ? hex.toLowerCase() : CHAT_BUBBLE_DEF;
+    const r = parseInt(clean.slice(1, 3), 16), g = parseInt(clean.slice(3, 5), 16), b = parseInt(clean.slice(5, 7), 16);
+    return { hex: clean, r, g, b, light: (r * .299 + g * .587 + b * .114) / 255 > .68 };
+  };
   const RELAY_HZ = 15, MESH_SEC = 1.2;
   const sentAt = new Map();             // peerId -> última vez que le mandé mi estado (cada uno tiene su ritmo)
   const infoAt = new Map();             // peerId -> { t, pk, pkT }: última vez que le mandé nombre/personaje y autos
@@ -144,6 +153,134 @@ export function createMultiplayer(env) {
     sp.renderOrder = 10;
     scene.add(sp);
     return { sp, tex, update(t, col) { draw(t, col); tex.needsUpdate = true; } };
+  }
+
+  function wrapLines(c, text, maxW, maxLines = 3) {
+    const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+    const lines = [];
+    let cur = '';
+    const pushHard = w => {
+      let s = w;
+      while (s.length) {
+        let cut = s.length;
+        while (cut > 1 && c.measureText(s.slice(0, cut)).width > maxW) cut--;
+        if (lines.length < maxLines - 1) { lines.push(s.slice(0, cut)); s = s.slice(cut); }
+        else {
+          let tail = s.slice(0, cut);
+          while (tail.length > 1 && c.measureText(tail + '…').width > maxW) tail = tail.slice(0, -1);
+          cur = tail + '…';
+          return true;
+        }
+      }
+      return false;
+    };
+    let overflow = false;
+    for (let i = 0; i < words.length; i++) {
+      const w = words[i], test = cur ? cur + ' ' + w : w;
+      if (c.measureText(test).width <= maxW) { cur = test; continue; }
+      if (cur) {
+        if (lines.length < maxLines - 1) { lines.push(cur); cur = ''; i--; continue; }
+        overflow = true; break;
+      }
+      if (pushHard(w)) { overflow = true; break; }
+    }
+    if (cur) lines.push(cur);
+    if (overflow && lines.length) {
+      let last = lines[lines.length - 1];
+      if (!last.endsWith('…')) {
+        while (last.length > 1 && c.measureText(last + '…').width > maxW) last = last.slice(0, -1);
+        lines[lines.length - 1] = last + '…';
+      }
+    }
+    return lines.length ? lines.slice(0, maxLines) : [''];
+  }
+
+  function makeChatBubble(THREE, scene) {
+    const W = 512, H = 224;
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const c = cv.getContext('2d');
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: true, depthWrite: false });
+    const sp = new THREE.Sprite(mat);
+    sp.center.set(.5, 0);
+    sp.scale.set(3.2, 1.4, 1);
+    sp.renderOrder = 12;
+    sp.visible = false;
+    scene.add(sp);
+    let shownAt = 0, until = 0, lastMsg = '', lastCol = CHAT_BUBBLE_DEF;
+    const draw = (msg, colHex = CHAT_BUBBLE_DEF) => {
+      const { r: cr, g: cg, b: cb, light } = parseBubbleCol(colHex);
+      c.clearRect(0, 0, W, H);
+      c.font = 'bold 30px "Trebuchet MS", "Segoe UI", system-ui, sans-serif';
+      const lines = wrapLines(c, msg, 432, 3);
+      const lineH = 36, padX = 32, padY = 20, tailH = 18;
+      const maxLineW = Math.max(80, ...lines.map(l => c.measureText(l).width));
+      const bw = Math.min(476, Math.max(140, Math.ceil(maxLineW + padX * 2)));
+      const bh = Math.max(76, lines.length * lineH + padY * 2);
+      const bx = (W - bw) / 2, by = H - 8 - tailH - bh;
+      const r = Math.min(34, bh / 2);
+      const txL = W / 2 - 14, txR = W / 2 + 14;
+      c.save();
+      c.shadowColor = 'rgba(0, 0, 0, 0.34)'; c.shadowBlur = 10; c.shadowOffsetY = 3;
+      c.beginPath();
+      c.moveTo(bx + r, by);
+      c.lineTo(bx + bw - r, by);
+      c.arcTo(bx + bw, by, bx + bw, by + r, r);
+      c.lineTo(bx + bw, by + bh - r);
+      c.arcTo(bx + bw, by + bh, bx + bw - r, by + bh, r);
+      c.lineTo(txR, by + bh);
+      c.quadraticCurveTo(txR - 2, by + bh + tailH * .7, W / 2 + 22, by + bh + tailH);
+      c.quadraticCurveTo(txL + 10, by + bh + tailH * .65, txL, by + bh);
+      c.lineTo(bx + r, by + bh);
+      c.arcTo(bx, by + bh, bx, by + bh - r, r);
+      c.lineTo(bx, by + r);
+      c.arcTo(bx, by, bx + r, by, r);
+      c.closePath();
+      c.fillStyle = `rgba(${cr}, ${cg}, ${cb}, 0.80)`;
+      c.fill();
+      c.restore();
+      c.lineWidth = 2.5;
+      c.strokeStyle = light ? 'rgba(0, 0, 0, 0.22)' : 'rgba(255, 255, 255, 0.30)';
+      c.stroke();
+      c.fillStyle = light ? '#141820' : '#ffffff';
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      const y0 = by + bh / 2 - ((lines.length - 1) * lineH) / 2;
+      for (let i = 0; i < lines.length; i++) c.fillText(lines[i], W / 2, y0 + i * lineH);
+      tex.needsUpdate = true;
+    };
+    return {
+      sp,
+      show(msg, now = performance.now(), colHex = CHAT_BUBBLE_DEF) {
+        const clean = String(msg || '').slice(0, 120);
+        lastMsg = clean; lastCol = colHex;
+        draw(clean, colHex);
+        shownAt = now;
+        const dur = Math.min(8500, Math.max(5500, 4600 + clean.length * 40));
+        until = now + dur;
+        mat.opacity = 1;
+        sp.scale.set(.01, .01, 1);
+        sp.visible = true;
+      },
+      recolor(colHex) {
+        lastCol = colHex;
+        if (sp.visible && lastMsg) draw(lastMsg, colHex);
+      },
+      update(now, x, y, z, allow = true) {
+        if (!allow || now >= until) { sp.visible = false; return; }
+        sp.visible = true;
+        sp.position.set(x, y, z);
+        const age = now - shownAt, rem = until - now;
+        let sc = 1;
+        if (age < 180) {
+          const u = age / 180;
+          sc = u < .65 ? (u / .65) * 1.06 : 1.06 - ((u - .65) / .35) * .06;
+        }
+        sp.scale.set(3.2 * sc, 1.4 * sc, 1);
+        mat.opacity = rem < 450 ? Math.max(0, rem / 450) : 1;
+      },
+      hide() { until = 0; sp.visible = false; },
+      dispose() { scene.remove(sp); tex.dispose(); mat.dispose(); },
+    };
   }
 
   // ---- UI: HUD de sala + Chat rápido ----
@@ -240,8 +377,13 @@ export function createMultiplayer(env) {
       const txt = inEl.value.trim();
       if (txt && sendEvt && !chatLimit()) pushChat('', 'Esperá unos segundos para seguir escribiendo');
       else if (txt && sendEvt) {
-        emitEvt({ t: 'chat', n: playerName, c: playerColor, m: txt });
-        pushChat(playerName, txt, playerColor);
+        emitEvt({ t: 'chat', n: playerName, c: playerColor, m: txt, bc: chatBubbleColor });
+        if (!chatMuted) {
+          pushChat(playerName, txt, playerColor);
+          audio?.playChatPop?.();
+          if (!myChatBubble) myChatBubble = makeChatBubble(THREE, scene);
+          myChatBubble.show(txt, performance.now(), chatBubbleColor);
+        }
       }
       closeChat(true);
     }
@@ -446,6 +588,7 @@ export function createMultiplayer(env) {
     scene.remove(p.tag.sp);
     p.tag.tex.dispose();
     if (p.bubble) scene.remove(p.bubble.sp);
+    if (p.chatBubble) p.chatBubble.dispose();
     hitCdByPeer.delete(id);
     refreshHud();
   }
@@ -764,7 +907,14 @@ export function createMultiplayer(env) {
           }
           refreshHud();
         } else if (e.t === 'chat' && e.m) {
-          if (p.chatOk()) pushChat(p.name, String(e.m).slice(0, 120), p.color);
+          if (!chatMuted && p.chatOk()) {
+            const msg = String(e.m).slice(0, 120);
+            const bc = (typeof e.bc === 'string' && /^#[0-9a-f]{6}$/i.test(e.bc)) ? e.bc : CHAT_BUBBLE_DEF;
+            pushChat(p.name, msg, p.color);
+            audio?.playChatPop?.();
+            if (!p.chatBubble) p.chatBubble = makeChatBubble(THREE, scene);
+            p.chatBubble.show(msg, performance.now(), bc);
+          }
         } else if (e.t === 'ride') {
           // solo les avisa a los que van en ese auto (con 12 en la sala el chat se llenaba de esto)
           if (e.u && myVehicle?.(true) === e.u) pushChat('', e.j ? `${p.name} se subió al auto` : `${p.name} se bajó del auto`);
@@ -944,6 +1094,7 @@ export function createMultiplayer(env) {
 
   function leave(silent = false) {
     closeChat(false);
+    if (myChatBubble) myChatBubble.hide();
     if (connected) emitEvt({ t: 'bye' });   // así los demás lo sacan (y adoptan sus autos) en el momento, sin esperar a que se corte la conexión
     connected = false; connecting = false;
     if (room) {
@@ -1085,6 +1236,10 @@ export function createMultiplayer(env) {
 
     // 2) Interpolar con predicción de velocidad (dead-reckoning) para que viajar de acompañante sea fluido a 60+ FPS
     const loc = getLocalState();
+    if (myChatBubble) {
+      const myH = loc.mode === 'heli' ? 4.0 : loc.mode === 'car' ? 2.95 : loc.mode === 'rag' ? 1.85 : 2.35;
+      myChatBubble.update(now, loc.x, loc.y + myH, loc.z, !chatMuted && !isFirstPerson?.());
+    }
     for (const p of peers.values()) {
       updateParked(p, dt);
       if (!p.hasState) continue;
@@ -1218,6 +1373,7 @@ export function createMultiplayer(env) {
           p.tag.sp.position.set(p.pos.x, p.pos.y + 2.55, p.pos.z);
         }
       }
+      if (p.chatBubble) p.chatBubble.update(now, p.tag.sp.position.x, p.tag.sp.position.y + (p.bubble?.sp.visible ? 1.15 : .36), p.tag.sp.position.z, !chatMuted && !p.hidden && tagD < 45);
     }
     // los que van en moto se ven sentados (al final, con todas las motos ya en su lugar)
     for (const p of riders) {
@@ -1265,7 +1421,7 @@ export function createMultiplayer(env) {
     sysMsg: t => { if (connected) pushChat('', t); },
     getPeer: id => peers.get(id) || null,
     // todo lo que se ve de los demás (personaje, vehículo, nombre, globito, estacionados): la repetición de las carreras los esconde
-    visuals: fn => { for (const p of peers.values()){ for (const o of [p.avatar?.g, p.veh?.g, p.tag?.sp, p.bubble?.sp, p.rpg]) if (o) fn(o); for (const o of p.parked?.values() || []) if (o.veh?.g) fn(o.veh.g); } },
+    visuals: fn => { for (const p of peers.values()){ for (const o of [p.avatar?.g, p.veh?.g, p.tag?.sp, p.bubble?.sp, p.chatBubble?.sp, p.rpg]) if (o) fn(o); for (const o of p.parked?.values() || []) if (o.veh?.g) fn(o.veh.g); } if (myChatBubble?.sp) fn(myChatBubble.sp); },
     setPeerHidden: (id, on) => { const p = peers.get(id); if (p) p.hidden = !!on; },
     unhideAll: () => { for (const p of peers.values()) p.hidden = false; },
     sendEmote: k => emitEvt({ t: 'emo', k }),
@@ -1282,6 +1438,20 @@ export function createMultiplayer(env) {
     update,
     openChat,
     closeChat,
+    setChatPrefs({ bubbleColor, muted } = {}) {
+      if (bubbleColor !== undefined) {
+        chatBubbleColor = parseBubbleCol(bubbleColor).hex;
+        myChatBubble?.recolor(chatBubbleColor);
+      }
+      if (muted !== undefined) {
+        chatMuted = !!muted;
+        logEl.style.display = chatMuted ? 'none' : '';
+        if (chatMuted) {
+          myChatBubble?.hide();
+          for (const p of peers.values()) p.chatBubble?.hide();
+        }
+      }
+    },
     copyInviteLink,
     getInviteUrl,
     broadcastTime,

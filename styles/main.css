@@ -13,10 +13,10 @@
   #menu button.mb{display:block;width:100%;margin:10px 0;padding:13px 0 13px 3px;font-size:20px;font-weight:700;letter-spacing:3px;color:#fff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.35);border-radius:10px;cursor:pointer;transition:background .15s,transform .15s,color .15s}
   #menu button.mb:hover,#menu button.mb:focus-visible{background:#f2c21b;color:#1d2a38;border-color:#f2c21b;transform:scale(1.03);outline:none}
   #menu button.sm{font-size:15px;padding:9px 0;letter-spacing:2px}
-  #opts{width:470px !important;text-align:left !important}
+  #opts{width:515px !important;max-width:calc(100vw - 24px);text-align:left !important}
   #opts h2{text-align:center}
-  #opts .opt-tabs{display:flex;gap:6px;margin-bottom:12px}
-  #opts .opt-tab{flex:1;padding:7px 6px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.09);color:#fff;font-size:13px;font-weight:700;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
+  #opts .opt-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+  #opts .opt-tab{flex:1;padding:7px 6px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.09);color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap;transition:background .15s,color .15s,border-color .15s}
   #opts .opt-tab:hover{background:rgba(255,255,255,.2)}
   #opts .opt-tab.active{background:#f2c21b;color:#141b24;border-color:#f2c21b}
   #opts .opt-body{max-height:calc(100vh - 240px);overflow-y:auto;padding-right:2px;scrollbar-width:thin;scrollbar-color:#f2c21b transparent}
@@ -33,6 +33,12 @@
   #opts .o-rst:hover{opacity:1;background:#f2c21b;color:#141b24;border-color:#f2c21b}
   #opts .o-pad-btn{padding:4px 11px;border-radius:6px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;font-size:13px;font-weight:600;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
   #opts .o-pad-btn:hover{background:#f2c21b;color:#141b24;border-color:#f2c21b}
+  #opts .o-col{width:38px;height:28px;border:1px solid rgba(255,255,255,.35);border-radius:6px;background:none;padding:2px;cursor:pointer}
+  #opts .o-chat-prev{padding:4px 12px;border-radius:14px;font-size:12.5px;font-weight:700;border:1.5px solid rgba(255,255,255,.28);line-height:1.25}
+  #opts .o-swatches{display:flex;flex-wrap:wrap;gap:7px;margin:2px 0 12px;justify-content:flex-end}
+  #opts .o-sw{width:24px;height:24px;border-radius:50%;border:2px solid rgba(255,255,255,.28);cursor:pointer;padding:0;transition:transform .12s,border-color .12s}
+  #opts .o-sw:hover{transform:scale(1.12);border-color:#fff}
+  #opts .o-sw.sel{border-color:#f2c21b;box-shadow:0 0 0 2px #f2c21b}
   #opts .btns{display:flex;gap:10px;margin-top:10px}
   #cineCap{position:fixed;right:32px;bottom:34px;text-align:right;color:#fff;font-size:26px;font-weight:700;text-shadow:0 2px 8px #000;z-index:49;pointer-events:none;transition:opacity .7s}
   #cineCap small{display:block;font-size:12px;font-weight:400;opacity:.85;letter-spacing:3px}
