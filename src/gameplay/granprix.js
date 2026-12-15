@@ -128,12 +128,13 @@ export function createGranPrix({ THREE, calles, solid, reliefY }) {
     const atS = sv => { sv = ((sv % total) + total) % total; let i = 0; while (i < X.length - 1 && X[i + 1].s <= sv) i++; return X[i]; };
     const sOf = (x, z) => X[nearCut(x, z).i].s;
     // aros al medio de la pista, del ancho de toda la calzada (en la avenida toman las dos manos); al volver con R, a la mano derecha
-    const seen = new Set();
+    // (los aros de cada vuelta comparten el mismo punto: se calcula una vez por punto y se copia a todas las vueltas)
+    const fit = new Map();
     for (const cp of r.cps){
-      if (seen.has(cp.p)) continue; seen.add(cp.p);
-      const c = X[nearCut(cp.p[0], cp.p[1]).i]; cp.p[0] = c.m[0]; cp.p[1] = c.m[1]; cp.gpR = Math.max(4.4, c.hw - .2); cp.gpLo = c.div ? 5 : 0;
+      let f = fit.get(cp.p);
+      if (!f){ const c = X[nearCut(cp.p[0], cp.p[1]).i]; f = { R: Math.max(4.4, c.hw - .2), lo: c.div ? 5 : 0 }; cp.p[0] = c.m[0]; cp.p[1] = c.m[1]; fit.set(cp.p, f); }
+      cp.R = f.R; cp.lo = f.lo;
     }
-    for (const cp of r.cps){ cp.R = cp.gpR; cp.lo = cp.gpLo; }
     // grilla de largada: de a dos, escalonados (en la avenida, uno por mano)
     const s0 = sOf(r.start[0], r.start[1]);
     r.slot = q => { const row = Math.floor(q / 2), col = q % 2, c = atS(s0 - 8 - row * 7.4 - col * 3.2), lat = (c.div ? 5 : Math.min(1.9, c.hw - 1.5)) * (col ? 1 : -1), rx = -c.d[1], rz = c.d[0];

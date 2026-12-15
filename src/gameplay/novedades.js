@@ -1,6 +1,7 @@
 // Registro de novedades: se ve en el panel Admin (º / F2) para saber si tenés la última versión.
 // Cada vez que se sube algo al juego, agregar una línea ARRIBA de todo (la versión es la cantidad de líneas).
 export const NOVEDADES = [
+  ['15/12', 'Arreglado: el Gran Prix Peyranense se congelaba al terminar la primera vuelta (frente a Lo del Tío)'],
   ['15/12', 'Gran Prix Peyranense más real: usa toda la avenida (las dos manos), escapatorias en las esquinas, gente en las veredas, guardarraíl y arena en las curvas del campo, carteles de frenado. En las carreras no hay lomas de burro'],
   ['15/12', 'Nueva carrera: Gran Prix Peyranense 🏎️ Fórmula 1 callejera de 2 vueltas con paredes, todo asfaltado, tribunas con público, cordones, gomas y pórtico de largada (solo se ven durante la carrera)'],
   ['15/12', 'Arreglado: con el auto andando sin acelerar, la S vuelve a frenar. Nuevo en Opciones: 🎮 Botones del mando, para poner cada acción en el botón que quieras'],
