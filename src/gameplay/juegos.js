@@ -576,14 +576,14 @@ export function createJuegos(env) {
     p.addScaledVector(v, dt);
     const floorY = BGY + ruralReliefY(p.x, p.z);
     if (p.y < floorY + BR){ p.y = floorY + BR; if (v.y < 0) v.y = -v.y * .68; if (Math.abs(v.y) < .9) v.y = 0; const roll = Math.exp(-1.0 * dt); v.x *= roll; v.z *= roll; }
-    if (p.z < FZ0 + BR){ p.z = FZ0 + BR; v.z = Math.abs(v.z) * .6; }
-    if (p.z > FZ1 - BR){ p.z = FZ1 - BR; v.z = -Math.abs(v.z) * .6; }
+    if (p.z < FZ0 + BR){ p.z = FZ0 + BR; v.z = Math.abs(v.z) * .88; }
+    if (p.z > FZ1 - BR){ p.z = FZ1 - BR; v.z = -Math.abs(v.z) * .88; }
     for (const [x, s] of [[FX0, -1], [FX1, 1]]){
       const gTop = ruralReliefY(x, FZC) + GH;
       const mouth = Math.abs(p.z - FZC) < GW - BR * .6 && p.y < gTop;
       const past = s < 0 ? p.x < x + BR : p.x > x - BR;
       if (!past) continue;
-      if (!mouth && (s < 0 ? p.x > x - BR : p.x < x + BR)){ p.x = x - s * BR; v.x = -s * Math.abs(v.x) * .78; continue; }   // pega en la línea de fondo / palo
+      if (!mouth && (s < 0 ? p.x > x - BR : p.x < x + BR)){ p.x = x - s * BR; v.x = -s * Math.abs(v.x) * .90; continue; }   // pega en la línea de fondo / palo
       // adentro del arco: red atrás, a los costados y arriba
       const xb = x + s * (GD - BR); if (s < 0 ? p.x < xb : p.x > xb){ p.x = xb; v.x = -s * Math.abs(v.x) * .25; }
       if (s < 0 ? p.x < x : p.x > x){
@@ -671,17 +671,30 @@ export function createJuegos(env) {
   function futKickoff(G){ const s = futSlot(G); api.placeCar(G.d.car, s.x, s.z, s.h); G.d.lockT = G.t + 2.5; api.setLock(true); ballReset(); }
   function ballNet(e, from, host){
     if (!fut) return;
-    if (e.k === 'kick'){ fut.b.p.set(...e.p); fut.b.v.set(...e.v); fut.hold = .3; }
-    else if (e.k === 'b' && from === host){ if (fut.hold > 0) return; fut.tgt = { p: e.p, v: e.v, at: performance.now() }; }
+    if (e.k === 'kick'){
+      const d = Math.hypot(e.p[0] - fut.b.p.x, e.p[1] - fut.b.p.y, e.p[2] - fut.b.p.z);
+      if (d > 3.5) fut.b.p.set(...e.p);
+      else fut.b.p.set(fut.b.p.x + (e.p[0] - fut.b.p.x) * .45, fut.b.p.y + (e.p[1] - fut.b.p.y) * .45, fut.b.p.z + (e.p[2] - fut.b.p.z) * .45);
+      fut.b.v.set(...e.v);
+      fut.tgt = { p: e.p, v: e.v, at: performance.now() };
+      fut.hold = .12;
+    } else if (e.k === 'b' && from === host){
+      if (fut.hold > 0) return;
+      fut.tgt = { p: e.p, v: e.v, at: performance.now() };
+    }
   }
-  function ballFollow(dt){   // corrige suave hacia lo que manda el anfitrión
+  function ballFollow(dt){   // corrige suave hacia lo que manda el anfitrión sin micro-cortes ni saltos
     fut.hold -= dt;
     const T = fut.tgt; if (!T || fut.hold > 0) return;
-    const age = Math.min(.3, (performance.now() - T.at) / 1000), k = 1 - Math.exp(-6 * dt), { p, v } = fut.b;
-    const tx = T.p[0] + T.v[0] * age, tz = T.p[2] + T.v[2] * age, ty = Math.max(BGY + ruralReliefY(tx, tz) + BR, T.p[1] + T.v[1] * age);
-    if (Math.hypot(tx - p.x, ty - p.y, tz - p.z) > 8){ p.set(tx, ty, tz); v.set(...T.v); return; }
-    p.x += (tx - p.x) * k; p.y += (ty - p.y) * k; p.z += (tz - p.z) * k;
-    v.x += (T.v[0] - v.x) * k; v.y += (T.v[1] - v.y) * k; v.z += (T.v[2] - v.z) * k;
+    const age = Math.min(.22, (performance.now() - T.at) / 1000), { p, v } = fut.b;
+    const tx = T.p[0] + T.v[0] * age, tz = T.p[2] + T.v[2] * age;
+    const ty = Math.max(BGY + ruralReliefY(tx, tz) + BR, T.p[1] + T.v[1] * age - 5.1 * age * age);
+    const err = Math.hypot(tx - p.x, ty - p.y, tz - p.z);
+    if (err > 8){ p.set(tx, ty, tz); v.set(...T.v); return; }
+    if (err < .08) return;
+    const kP = 1 - Math.exp(-8.5 * dt), kV = 1 - Math.exp(-4.5 * dt);
+    p.x += (tx - p.x) * kP; p.y += (ty - p.y) * kP; p.z += (tz - p.z) * kP;
+    v.x += (T.v[0] - v.x) * kV; v.y += (T.v[1] - v.y) * kV; v.z += (T.v[2] - v.z) * kV;
   }
   function ballDraw(dt){
     const { p, v } = fut.b; fut.mesh.position.copy(p);
@@ -710,8 +723,8 @@ export function createJuegos(env) {
       if (G.t >= D.lockT && api.state().driving) carHitsBall(G, dt);
       const b = fut.b;
       if (G.isHost){
-        // el anfitrión manda la pelota y cuenta los goles
-        if ((fut.sendT += dt) > .1){ fut.sendT = 0; G.send({ k: 'b', p: [b.p.x, b.p.y, b.p.z].map(v => +v.toFixed(2)), v: [b.v.x, b.v.y, b.v.z].map(v => +v.toFixed(2)) }); }
+        // el anfitrión manda la pelota a 20 Hz para evitar micro-cortes y cuenta los goles
+        if ((fut.sendT += dt) > .05){ fut.sendT = 0; G.send({ k: 'b', p: [b.p.x, b.p.y, b.p.z].map(v => +v.toFixed(2)), v: [b.v.x, b.v.y, b.v.z].map(v => +v.toFixed(2)) }); }
         if (D.goalT < 0){
           const inMouth = Math.abs(b.p.z - FZC) < GW && b.p.y < ruralReliefY(b.p.x, FZC) + GH;
           if (inMouth && b.p.x < FX0 - BR) G.emit({ k: 'goal', team: 1 });

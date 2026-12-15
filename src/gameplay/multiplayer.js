@@ -92,7 +92,7 @@ export function createMultiplayer(env) {
   const sentToTarget = new Map();       // targetDirectId -> Map<sourceId, { seq, lk, pk }>
   const seenMsgs = new Map();           // msgId -> timestamp (antiduplicado de eventos)
   let evSeq = 0, stSeq = 0, relayAcc = 0, meshAcc = 0, pruneAcc = 0;
-  let sentAcc = 0, chatOpen = false;
+  let sendAcc = 0, chatOpen = false;
   let myLook = '';   // mi personaje (avatar.js): va en el estado cuando cambia y cada 4 s para los que recién entran
   let myChatBubble = null;
   const CHAT_BUBBLE_DEF = '#5a6270';

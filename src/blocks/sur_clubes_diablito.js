@@ -51,7 +51,26 @@ export function buildSurClubesDiablito(ctx) {
     addFloodLight(tx, 14.6, tz + dirZ * 3.5);
     addCol(tx - .35, tz - .35, tx + .35, tz + .35);
   }
-  for (const sx of [fcx - 10, fcx + 10]){ const bg = group(sx, 134.75); bx(bg, 0, 0, 0, 4.5, 2.0, 1.3, '#16448a'); bx(bg, 0, 2.0, 0, 4.6, .22, 1.4, '#f2c21b'); }
+  // Bancos de suplentes abiertos hacia la cancha (-z) con techo inclinado amarillo, fondo azul, laterales y asiento interior
+  for (const sx of [fcx - 10, fcx + 10]){
+    const bg = group(sx, 134.85);
+    bx(bg, 0, 0, 0, 5.0, .12, 1.55, '#c6c2b8');                  // platea de hormigón
+    bx(bg, 0, .12, .68, 4.9, 1.98, .12, '#16448a');              // pared trasera azul
+    bx(bg, 0, .12, .61, 4.9, .45, .04, '#f2c21b');               // zócalo amarillo interior
+    for (const s of [-1, 1]){
+      bx(bg, s * 2.40, .12, 0, .12, 1.98, 1.44, '#16448a');      // laterales azules
+      bx(bg, s * 2.40, .12, -.68, .08, 2.08, .08, '#e8e8e4');    // parantes frontales
+    }
+    bx(bg, 0, .12, -.68, .07, 2.08, .07, '#e8e8e4');             // parante central
+    // asiento y respaldo interior del banco
+    bx(bg, 0, .48, .22, 4.5, .07, .46, '#2b5cb0');
+    bx(bg, 0, .82, .52, 4.5, .36, .06, '#2b5cb0');
+    for (const lx of [-1.8, 0, 1.8]) bx(bg, lx, .12, .22, .08, .36, .38, '#5a6066');
+    // techo amarillo levemente inclinado hacia atrás
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(5.15, .14, 1.78), lam({ color: '#f2c21b' }));
+    roof.position.set(0, 2.22, -.02); roof.rotation.x = .08; roof.castShadow = true; bg.add(roof);
+    addCol(sx - 2.5, 134.1, sx + 2.5, 135.6);
+  }
 
   // ======== Edificios y tapiales (Street View de las esquinas Entre Ríos y La Rioja, La Rioja de punta a punta, Mendoza y huellas) ========
   // Entre Ríos = x 105.5 (frente mira a -x) · La Rioja = z 58 (mira a -z) · Mendoza = x 187 (mira a +x) · Catamarca = z 139.5 (mira a +z)
@@ -303,21 +322,39 @@ export function buildSurClubesDiablito(ctx) {
     mapRects.push([XA, ZA, 111.4, ZB, '#6b86c6']);
   }
 
-  // ---- 3) Galpón grande de ladrillo sobre La Rioja (x = 122.6..153.5, Z0 = 58.35) ----
+  // ---- 3) Galpón grande de ladrillo sobre La Rioja (x = 122.6..153.5, Z0 = 58.35, sv_cr1 y sv_cr2):
+  //    tres franjas bien marcadas abajo (azul, blanca, amarilla), ladrillo visto con pilastras blancas verticales, "1940", placa, escudo y portón doble blanco ----
   { const X0 = 122.6, X1 = 153.5, Z0 = 58.35, Z1 = 77, H = 8.2, W = X1 - X0, U = x => X1 - x;
     bx(g, (X0 + X1) / 2, 0, (Z0 + Z1) / 2, W, H, Z1 - Z0, '#be8e76');
     cara((X0 + X1) / 2, 0, Z0 - .02, W, H, N, c => {
-      ladrillos(c, 0, 2.55, W, H, ['#c99b82', '#bc8c74', '#d1a58c', '#b3826b'], '#d8c5b4', 3);
-      R2(c, 0, 0, W, 2.6, '#f3f2ee'); R2(c, 0, 0, W, .56, '#4670b8'); manchas(c, 0, W, 1.90, 2.52, '#ebbf38', 4);
+      ladrillos(c, 0, 2.65, W, H, ['#c9967c', '#ba866d', '#d3a288', '#b07b62'], '#d9c7b6', 3);
+      // tres franjas reales en la parte baja: azul abajo, blanca ancha al medio y amarilla arriba (sv_cr1 y sv_cr2)
+      R2(c, 0, 0, W, .52, '#4572b8');
+      R2(c, 0, .52, W, 1.72, '#f5f4f0');
+      R2(c, 0, 2.24, W, .44, '#e6b828');
+      // pilastras verticales blancas de hormigón cada ~6 m en la pared de ladrillos (sv_cr2)
+      for (const px of [125.5, 131.8, 138.0, 144.2, 150.4]) R2(c, U(px) - .16, 2.65, .32, H - 2.95, '#e6e3dc');
       R2(c, 0, H - .28, W, .28, '#6a584c');
-      for (const x of [126.0, 132.0, 138.0, 144.0, 150.0]) reja(c, U(x) - .75, 5.15, 1.5, 1.15, '#46545e', '#f0f0ec', .28);
-      R2(c, U(138.0) - 1.85, .20, 3.70, 2.42, '#f4f4f0');
-      reja(c, U(138.0) - 1.75, .92, 1.68, 1.62, '#626d75', '#f4f4f0', .22);
-      reja(c, U(138.0) + .07, .92, 1.68, 1.62, '#626d75', '#f4f4f0', .22);
-      R2(c, U(138.0) - 1.75, .24, 3.50, .66, '#e8e7e2');
-      letra(c, '2020', U(127.8), 1.35, .42, '#2d4e8c');
-      escudo(c, U(148.6), 1.42, .56);
+      // ventanas rectangulares de aluminio arriba (3 paños como en sv_cr2)
+      for (const x of [128.6, 134.9, 141.1, 147.3]){
+        R2(c, U(x) - 1.05, 5.20, 2.10, 1.25, '#e8e8e4');
+        for (let k = 0; k < 3; k++) R2(c, U(x) - .98 + k * .67, 5.27, .61, 1.11, '#3d4c58');
+      }
+      // gran portón doble blanco con vidrios cuadriculados arriba y chapa abajo (sv_cr2)
+      R2(c, U(141.1) - 2.05, .14, 4.10, 2.52, '#1f2328');
+      R2(c, U(141.1) - 2.00, .18, 1.96, 2.44, '#f2f2ee');
+      R2(c, U(141.1) + .04, .18, 1.96, 2.44, '#e8e8e2');
+      for (const gx of [U(141.1) - 1.92, U(141.1) + .12]){
+        for (let c2 = 0; c2 < 4; c2++) for (let r2 = 0; r2 < 2; r2++) R2(c, gx + c2 * .45, 1.02 + r2 * .74, .39, .66, '#586773');
+        R2(c, gx, .24, 1.80, .68, '#e3e2dc');
+      }
+      // "1940" en azul + placa blanca redonda + escudo del club sobre la franja blanca (sv_cr1 y sv_cr2)
+      letra(c, '1940', U(145.6), 1.02, .38, '#2b4d8e');
+      R2(c, U(145.1) - .45, 2.65, .90, .95, '#f2f1ec');
+      escudo(c, U(130.6), 1.26, .62);
     });
+    // farolito curvo arriba del portón central (sv_cr2)
+    bx(g, 141.1, 7.1, Z0 - .22, .32, .22, .38, '#dad8d0');
     const techo = new THREE.Mesh(new THREE.CylinderGeometry((Z1 - Z0) / 2 + .2, (Z1 - Z0) / 2 + .2, W + .3, 24, 1, true, 0, Math.PI).rotateZ(Math.PI / 2), lam({ color: '#6c6560', side: THREE.DoubleSide }));
     techo.position.set((X0 + X1) / 2, H, (Z0 + Z1) / 2); techo.scale.set(1, .2, 1); techo.castShadow = true; g.add(techo);
     for (const x of [X0 + .1, X1 - .1]){ const tapa = new THREE.Mesh(new THREE.CircleGeometry((Z1 - Z0) / 2 + .2, 24, 0, Math.PI).rotateY(Math.PI / 2), lam({ color: '#c4967e', side: THREE.DoubleSide })); tapa.position.set(x, H, (Z0 + Z1) / 2); tapa.scale.set(1, .2, 1); g.add(tapa); }
@@ -332,6 +369,54 @@ export function buildSurClubesDiablito(ctx) {
     bx(g, (X0 + XP) / 2, 0, (ZP + Z1) / 2, XP - X0, H, Z1 - ZP, '#f4f4f1');
     bx(g, (XP + X1) / 2, 3.0, (ZP + Z1) / 2, X1 - XP, H - 3.0, Z1 - ZP, '#f4f4f1');
     flat.rect(XP, ZP, X1, 79.5, .062, '#a4a096');
+    // ---- BUFFET a la izquierda dentro del pasillo (x = 158.0, mirando al este +x, z = 71.0..77.0, fotos reales del buffet) ----
+    { const BW = Z1 - ZP;
+      cara(XP + .02, 0, (ZP + Z1) / 2, BW, 3.0, E, c => {
+        const U = z => Z1 - z;
+        // ladrillo visto cálido + viga superior amarilla brillante
+        ladrillos(c, 0, 0, BW, 2.42, ['#b26d4f', '#9f5d42', '#bd7858', '#96563c'], '#cbb6a2', 71);
+        R2(c, 0, 2.42, BW, .58, '#e8b814');
+        // cartel blanco "BUFFET" centrado sobre la viga amarilla
+        R2(c, BW / 2 - .82, 2.47, 1.64, .46, '#ecebe4');
+        letra(c, 'BUFFET', BW / 2, 2.70, .30, '#1c1f24');
+        // dos ventanales de atención con cortina enrollable azul oscuro semi-baja y fondo interior azul/heladera
+        for (const [vz, vw] of [[72.2, 2.15], [75.3, 2.05]]){
+          const vx = U(vz) - vw / 2;
+          R2(c, vx, 1.02, vw, 1.38, '#173878');
+          R2(c, vx + .12, 1.06, vw * .42, 1.15, '#1d4690');
+          R2(c, vx + vw * .58, 1.06, vw * .34, 1.24, '#dadcd8'); // heladera blanca adentro
+          // cortina enrollable azul oscuro arriba con tablillas horizontales
+          R2(c, vx, 1.92, vw, .50, '#142c72');
+          for (let y = 1.95; y < 2.40; y += .07) R2(c, vx, y, vw, .02, '#2446a8');
+        }
+        // cartelito blanco informativo en el pilar central de ladrillo
+        R2(c, BW / 2 - .34, 1.48, .68, .58, '#f4f4f0');
+        R2(c, BW / 2 - .26, 1.88, .52, .08, '#1e428c');
+        R2(c, BW / 2 - .26, 1.66, .52, .08, '#c63626');
+      });
+      // barra/mostrador blanco de mármol saliendo del buffet + luz LED blanca en el cielorraso del pasillo
+      bx(g, XP + .22, .96, (ZP + Z1) / 2, .44, .09, BW - .3, '#efeee8');
+      bx(g, XP + .14, 0, (ZP + Z1) / 2, .28, .96, BW - .3, '#8b4e38');
+      bx(g, (XP + X1) / 2, 2.97, (ZP + Z1) / 2, .85, .04, .35, '#ffffff');
+    }
+    // ---- Pared superior sobre el pasillo (x = 162.0, mirando al este +x, y = 3.0..6.7, foto real): viga hormigón gastada, caño blanco, pilares de ladrillo y galería semicubierta con lona blanca ----
+    cara(X1 + .02, 3.0, (ZP + Z1) / 2, Z1 - ZP, H - 3.0, E, c => {
+      const W2 = Z1 - ZP, H2 = H - 3.0;
+      // interior oscuro de la planta alta semiabierta + lona/toldo blanco gastado colgando + estructura metálica
+      R2(c, 0, 0, W2, H2, '#262b30');
+      R2(c, .55, .95, W2 - 1.1, 1.85, '#c8c3b8');
+      for (let u = .55; u < W2 - .55; u += .45) R2(c, u, .85, .04, 2.05, '#7e868c');
+      for (let v = 1.05; v < 2.75; v += .35) R2(c, .55, v, W2 - 1.1, .03, '#9a968c');
+      // dos pilares de ladrillo visto en los extremos izquierdo y derecho
+      ladrillos(c, 0, 0, .58, H2, ['#a86f56', '#945f48', '#b57b60'], '#cfc2b2', 75);
+      ladrillos(c, W2 - .58, 0, W2, H2, ['#a86f56', '#945f48', '#b57b60'], '#cfc2b2', 77);
+      // viga de hormigón manchada abajo + viga de techo arriba
+      R2(c, 0, 0, W2, .68, '#b5b1a8');
+      for (let i = 0; i < 18; i++){ c.globalAlpha = .25; R2(c, hs(i + 80) * W2, hs(i + 83) * .55, .3 + hs(i) * .8, .25, '#5b5852'); } c.globalAlpha = 1;
+      R2(c, 0, H2 - .30, W2, .30, '#8d9296');
+    });
+    // caño blanco horizontal cruzando arriba de la viga de hormigón
+    poleIn(g, [X1 + .10, 3.78, ZP + .15], [X1 + .10, 3.78, Z1 - .15], .065, '#ecece8');
     bx(g, (X0 + X1) / 2, H, (Z0 + Z1) / 2, W + .1, .14, Z1 - Z0 + .1, '#d2d2cc');
     cara((X0 + X1) / 2, 0, Z0 - .02, W, H, N, c => {
       R2(c, 0, 0, W, H, '#f4f4f1');
