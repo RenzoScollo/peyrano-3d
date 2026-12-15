@@ -56,7 +56,7 @@ export function buildSurTerminalQuinta(ctx) {
       idx++;
     }
   };
-  addGuardrail(-5.4, -24.5, -3.4);                                         // guardarrail largo lado derecho SO
+  addGuardrail(-5.4, -10.5, -3.4);                                         // guardarrail acortado lado derecho SO (deja libre el giro hacia Chacabuco)
   addGuardrail(-5.2, 14.5, 22.0);                                          // guardarrail corto lado derecho NE
 
   // Cruces de San Andrés detalladas (poste blanco con franjas negras + aspas blancas/rojas + doble V de múltiples vías)

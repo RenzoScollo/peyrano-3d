@@ -58,9 +58,9 @@ export function initDayNight(ctx) {
     [0.0,  0x0b1224, 0x6f8ec9, 0x1a2848, 0x101820, 0.42, 0.36], // medianoche
     [5.0,  0x121c36, 0x7c9ad4, 0x223254, 0x161f28, 0.40, 0.40], // madrugada
     [6.3,  0xe08d63, 0xff9a52, 0xffb88c, 0x4c4a38, 1.35, 0.78], // amanecer
-    [8.0,  0x9cc4e8, 0xfff0d4, 0xd8ecff, 0x5d6b3a, 2.25, 1.22], // mañana
-    [13.0, 0xa9c9e8, 0xfff4e0, 0xdcecff, 0x5d6b3a, 2.45, 1.32], // mediodía / día
-    [16.8, 0x9fc0de, 0xffe2b5, 0xd8d8e6, 0x5c6438, 2.15, 1.15], // tarde
+    [8.0,  0x82bef0, 0xfff0d4, 0xd4ebff, 0x5d6b3a, 2.25, 1.22], // mañana
+    [13.0, 0x7cc0f4, 0xfff4e0, 0xd4ecff, 0x5d6b3a, 2.45, 1.32], // mediodía / día
+    [16.8, 0x86bce8, 0xffe2b5, 0xd4e2f2, 0x5c6438, 2.15, 1.15], // tarde
     [18.3, 0xe87a48, 0xff7b38, 0xf29c72, 0x483c34, 1.45, 0.78], // atardecer dorado
     [19.5, 0x352e52, 0xb86d8a, 0x463d68, 0x20222a, 0.55, 0.48], // crepúsculo
     [20.8, 0x0e172e, 0x6f8ec9, 0x1c2b4c, 0x111922, 0.42, 0.38], // noche

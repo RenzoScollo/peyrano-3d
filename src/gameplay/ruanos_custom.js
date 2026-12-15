@@ -92,10 +92,28 @@ export function createRuanos({ taller, api }){
         { label: 'Color a elección', picker: true, desc: 'Cualquier color que se te ocurra.' },
         { label: 'Color original', swatch: api.originalOf(c), right: same(api.colorOf(c), api.originalOf(c)) ? 'Puesto' : '', desc: 'Como salió de fábrica.', preview: () => api.preview(c, api.originalOf(c)), apply: () => pintar(null, 'Color original') },
       ] } }),
+    () => {
+      if (c.def.turbo) return { label: 'Turbo', right: 'De fábrica', off: true, desc: 'Este vehículo ya viene con turbo de fábrica (usalo con Shift).' };
+      const on = api.hasCustomTurbo?.(c);
+      return { label: 'Turbo', right: on ? 'Instalado' : 'Sin turbo', desc: 'Instalale turbo deportivo (+24 % vel. máx., usalo con Shift).', sub: {
+        title: 'Turbo',
+        start: () => on ? 1 : 0,
+        items: () => [
+          { label: 'Sin turbo', right: !on ? 'Puesto' : '', desc: 'Configuración original de fábrica.', apply: () => setTurbo(false) },
+          { label: 'Turbo deportivo', right: on ? 'Puesto' : 'Instalar', desc: 'Más empuje y +24 % de velocidad máxima apretando Shift.', apply: () => setTurbo(true) },
+        ],
+      } };
+    },
   ];
   const MAIN = { title: 'Categorías', items: () => [...CATEGORIAS.map(f => f()), { label: 'Salir del taller', desc: 'Volver a la calle.', apply: () => leave() }] };
 
   const say = s => { note.textContent = s; note.style.opacity = 1; noteT = 1.9; };
+  function setTurbo(on){
+    const curOn = !!api.hasCustomTurbo?.(c);
+    if (curOn === on){ say(on ? 'Ya tiene turbo' : 'No tiene turbo'); return; }
+    say(on ? 'Instalando turbo…' : 'Sacando turbo…');
+    work = { t: 0, dur: 1.3, k: 'fix', n: 0, end: () => { api.setCustomTurbo?.(c, on); api.sfx('ok'); say(on ? '¡Turbo instalado!' : 'Turbo quitado'); } };
+  }
   function pintar(hex, label){
     if (same(api.colorOf(c), hex || api.originalOf(c))){ api.preview(c, null); say('Ya tiene ese color'); return; }
     api.preview(c, null); work = { t: 0, dur: .7, k: 'spray', end: () => { api.paint(c, hex); say(label); } };

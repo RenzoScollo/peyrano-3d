@@ -175,7 +175,7 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
-const SKY = 0xa9c9e8;
+const SKY = 0x7cc0f4;
 scene.background = new THREE.Color(SKY);
 scene.fog = new THREE.Fog(SKY, 250, 1700);
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.12, 2200);   // la niebla tapa todo a 1700 m: más lejos no hace falta dibujar

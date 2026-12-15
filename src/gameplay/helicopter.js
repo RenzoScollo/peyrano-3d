@@ -459,7 +459,8 @@ export function createHelicopter(env) {
     y: heli.y + .2,
   })) : [];
 
-  placeHeli(heli.x, ROAD_Y + ruralReliefY(heli.x, heli.z), heli.z, heli.h, 0);
+  // No spawnea automáticamente al iniciar: lo spawnean los jugadores desde el menú de vehículos
+  despawnHeli();
 
   return { HELI, heli, heliBody, placeHeli, despawnHeli, repairHeli, damageHeli, setHeliColor, updateHeli, nearHeli, heliCircles };
 }

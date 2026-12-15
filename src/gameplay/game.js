@@ -359,7 +359,7 @@ function setCurrent(c){
   c.model.g.add(carHeadlight, carHeadlight.target);
   carHeadlight.position.set(0, c.def.light[0], c.def.light[1]); carHeadlight.target.position.set(0, .2, c.def.light[1] + 14);
   if (carNameEl) carNameEl.textContent = c.def.name;
-  if (nitroRowEl) nitroRowEl.style.display = (c.def.turbo || c.gameTurbo) ? '' : 'none';   // el turbo es solo de los autos más piola
+  if (nitroRowEl) nitroRowEl.style.display = (c.def.turbo || c.gameTurbo || c.customTurbo) ? '' : 'none';   // el turbo es solo de los autos más piola o instalado en taller
 }
 let driving = false, flying = false, riding = null;
 let ruanos = null;   // "Los Ruanos Custom", el taller de la Shell (ruanos_custom.js)
@@ -797,18 +797,20 @@ world.addEventListener('preStep', () => {
       locAv.z *= c.def.rollDamp ?? (c.key === 'supra' ? .60 : .76);
       if (c.braking) locAv.x *= .68;
 
-      // Asistencia suave de estabilidad: deja sacar la cola y exige contravolante en powerslide
+      // Asistencia de estabilidad: firme en recta a alta velocidad (250+ km/h) y sin sobregirar al corregir
       const stIn = c.stInput || 0;
       if (wheelsOn >= 2 && spd > 2.8){
         if (!c.hand){
-          const latK = c.def.latK ?? (c.key === 'r12' ? .50 : c.key === 'supra' ? .95 : 1.15);
+          const hiLat = spd > 50 ? 1 + (spd - 50) * .018 : 1;
+          const latK = (c.def.latK ?? (c.key === 'r12' ? .50 : c.key === 'supra' ? .95 : 1.15)) * hiLat;
           const latF = -locV.x * ch.mass * latK;
           ch.applyForce(q.vmult(new CANNON.Vec3(latF, 0, 0)));
-          if (stIn === 0) locAv.y *= .93;
-          else if (Math.sign(locAv.y) !== Math.sign(stIn * (locV.z >= 0 ? 1 : -1))) locAv.y *= .88;
+          if (stIn === 0) locAv.y *= (spd > 50 ? .80 : .93);
+          else if (Math.sign(locAv.y) !== Math.sign(stIn * (locV.z >= 0 ? 1 : -1))) locAv.y *= .86;
           if (stIn !== 0 && locV.z > 5){
-            const wantYaw = stIn * Math.min(1.45, .65 + spd * .028);
-            locAv.y += (wantYaw - locAv.y) * .025;
+            const hiScale = spd > 50 ? Math.max(.32, 1 - (spd - 50) * .016) : 1;
+            const wantYaw = stIn * Math.min(1.45, .65 + spd * .028) * hiScale;
+            locAv.y += (wantYaw - locAv.y) * (spd > 50 ? .012 : .025);
           }
         } else if (stIn !== 0 && locV.z > 5.5){
           // Powerslide más desafiante: saca la cola más rápido y tenés que regular/contravolantear para no pasarte
@@ -1238,7 +1240,7 @@ function controlCar(c, dt, me){
   // turbo: solo los autos que lo tienen; recarga ágil (8 s). Con menos del 25 % no se puede volver a tirar:
   // si ya venías tirando sigue hasta vaciarse, pero para arrancar otra vez hay que esperar a que pase el 25 %
   if (s.nitro <= 0) s.nitroLock = true; else if (s.nitro >= .25) s.nitroLock = false; else if (!s.turbo) s.nitroLock = true;
-  const td = c.gameTurbo || d.turbo;   // los minijuegos pueden darle turbo a un auto que no lo trae (fútbol con autos)
+  const td = c.gameTurbo || c.customTurbo || d.turbo;   // turbo de fábrica, de minijuego o instalado en Los Ruanos Custom
   const turbo = !!(td && ctl && (keys.ShiftLeft || keys.ShiftRight) && thr > 0 && s.nitro > 0 && !s.nitroLock && !noFuel);
   s.turbo = turbo;
   if (td) s.nitro = turbo ? Math.max(0, s.nitro - dt / 4.2) : Math.min(1, s.nitro + dt / 8);
@@ -1254,7 +1256,7 @@ function controlCar(c, dt, me){
     else if (c.drsAllow == null) c.drsOpen = sh && speed > 22 && Math.abs(st) < 1;
     else if (!c.drsAllow) c.drsOpen = false;
     else if (sh) c.drsOpen = true;
-    s.turbo = !!c.drsOpen;   // así lo ven los demás (la aleta abierta)
+    s.turbo = !!(c.drsOpen || turbo);   // así lo ven los demás (la aleta abierta o turbo custom)
   }
   const f1k = d.f1 ? (c.drsOpen ? 1.085 : 1) * (c.wing & 2 ? 1.03 : 1) : 1;
   const vmax = (noFuel ? 5 : turbo ? td.vmax : d.vmax) * (rb ? rb.v : 1) * (d.bike ? c.sv ?? 1 : 1) * f1k;
@@ -1274,10 +1276,15 @@ function controlCar(c, dt, me){
   const rollK = d.roll + d.rollFast * Math.min(1, Math.max(0, (Math.abs(speed) * 3.6 - d.rollFrom) / TUNE.rollSpan));
   const handBrk = (hand && st !== 0 && speed > 5) ? 108 * d.mass / 1150 : 155 * d.mass / 1150;
   vh.wheelInfos.forEach((w, i) => { const rear = i > 1; w.frictionSlip = (rear ? (hand ? d.hand : d.gripR) * (c.wing & 2 ? .8 : 1) : d.gripF * (c.wing & 1 ? .7 : 1)) * (d.bike ? c.sg ?? 1 : 1); w.rollInfluence = rollK; if (rear && hand) vh.setBrake(Math.max(brake, handBrk), i); });
-  // volante ágil pero exigiendo dosificar a alta velocidad
-  // moto: dobla hasta donde da el agarre del piso (a más velocidad, menos manubrio y más inclinación). Shift: willy
-  const maxSteer = d.bike ? Math.min(d.steer, Math.atan(d.lat * (c.sg ?? 1) * d.L / Math.max(1, speed * speed))) : Math.max(.19, d.steer / (1 + Math.abs(speed) * .035));
-  s.steer += (st * maxSteer - s.steer) * (1 - Math.exp(-(d.bike ? 6.5 : st ? 11.5 : 15.5) * dt));
+  // volante progresivo: ágil en ciudad y más preciso/suave arriba de 200-250+ km/h (incl. F1) para no sobregirar al corregir en recta
+  // moto: mayor capacidad de giro lateral y respuesta más ágil de manubrio. Shift: willy
+  const absSpd = Math.abs(speed);
+  const minSteer = absSpd > 55 ? Math.max(.055, .19 - (absSpd - 55) * .0038) : .19;
+  const maxSteer = d.bike
+    ? Math.min(d.steer, Math.atan(d.lat * 1.28 * (c.sg ?? 1) * d.L / Math.max(1, speed * speed)))
+    : Math.max(minSteer, d.steer / (1 + absSpd * .045));
+  const steerRate = d.bike ? 8.2 : st ? (absSpd > 50 ? Math.max(4.5, 11.5 - (absSpd - 50) * .18) : 11.5) : 16.5;
+  s.steer += (st * maxSteer - s.steer) * (1 - Math.exp(-steerRate * dt));
   if (d.bike){
     const up = ctl && thr > 0 && (keys.ShiftLeft || keys.ShiftRight) && speed > 2.5 && wheelsOn > 1 && !noFuel ? d.wheelie : 0;
     s.wheelie = (s.wheelie || 0) + (up - (s.wheelie || 0)) * (1 - Math.exp(-(up ? 4 : 7) * dt)); s.flipInput = 0;
@@ -1715,7 +1722,6 @@ function setRule(k, on){   // solo admins
 }
 function resetRules(){   // al entrar a una sala o irse
   Object.assign(RULES, { v: 0, arm: 0, pvp: 1 }); applyRules();
-  if (!heli.spawned){ repairHeli(); placeHeli(92, ROAD_Y + ruralReliefY(92, -702), -702, Math.PI, 0); }   // en la sala puede haber quedado uno solo para todos
 }
 let rulT = 0;
 function rulesTick(dt){   // cada 12 s el de menor id las repite (por si alguien entró solo por puente)
@@ -2309,7 +2315,7 @@ function update(dt){
       const n = mp.connected ? share.count({ uid: cur.uid, key: cur.key, driver: 'yo' }) : 1;
       carNameEl.textContent = n > 1 ? `${cur.def.name} · 👥 ${n}/${share.seatsOf(cur.key)}` : cur.def.name;
     }
-    if (nitroRowEl) nitroRowEl.style.display = (cur.def.turbo || cur.gameTurbo) ? '' : 'none';
+    if (nitroRowEl) nitroRowEl.style.display = (cur.def.turbo || cur.gameTurbo || cur.customTurbo) ? '' : 'none';
     spdEl.textContent = Math.round(Math.abs(car.speed) * 3.6);
     fuelEl.style.width = (car.fuel * 100).toFixed(1) + '%'; fuelEl.style.background = car.fuel < .15 ? '#e0453a' : '#f2c21b';
     nitroEl.style.width = (car.nitro * 100).toFixed(1) + '%'; nitroEl.style.background = car.nitroLock ? '#7d8a94' : '#5ec8ff';   // gris: recargando, todavía no se puede usar
@@ -3832,7 +3838,7 @@ races = createRaces({
     fits: fitsAt, solid: (x, z) => insideCol(x, z), isAdmin: () => !!ADMIN.ok, toast, setFences, setHour: setRaceHour,
     cars: () => cars, dropCar: c => { if (!share.hasRiders(c.uid)) removeCar(c); },
     setDmg: m => { dmgMult = m; },
-    setTurbo: (c, t) => { c.gameTurbo = t || null; if (t) c.state.nitro = 1; if (c === cur && nitroRowEl) nitroRowEl.style.display = (c.def.turbo || c.gameTurbo) ? '' : 'none'; },
+    setTurbo: (c, t) => { c.gameTurbo = t || null; if (t) c.state.nitro = 1; if (c === cur && nitroRowEl) nitroRowEl.style.display = (c.def.turbo || c.gameTurbo || c.customTurbo) ? '' : 'none'; },
     // raceCar = el auto de la carrera (o null al terminar): todos los demás autos locales pasan a ser fantasmas
     setRaceGhosts: raceCar => { for (const c of cars) setLocalRaceGhost(c, !!raceCar && c !== raceCar); },
     // impulso de la carrera: v = multiplica la velocidad máxima, f = la fuerza del motor, fx = llamas del escape
@@ -3906,7 +3912,12 @@ races = createRaces({
       audio.playSpawn();
     },
     setTempPaint: (c, hex) => { c.raceColor = hex || null; refreshCarPaint(c); },
-    heal: (c, pct) => { c.state.hp = Math.min(100, c.state.hp + pct); if (c.state.hp > 0 && !c.state.drowned) c.state.broken = false; refreshCarPaint(c); },
+    heal: (c, pct) => {
+      c.state.hp = Math.min(100, c.state.hp + pct);
+      if (c.state.hp > 0 && !c.state.drowned) c.state.broken = false;
+      if (c.state.hp >= 100 && c.def.f1 && c.wing){ f1Fix(c); mp.sendStateNow?.(); }
+      refreshCarPaint(c);
+    },
     respawnCar: (c, x, z, h) => {
       placeCar(x, ROAD_Y + ruralReliefY(x, z), z, h, c);
       f1Fix(c);   // F1: vuelve con los alerones nuevos (como una parada en boxes)
@@ -3941,6 +3952,13 @@ ruanos = createRuanos({
     preview: (c, hex) => { if ((c.previewColor || null) === hex) return; c.previewColor = hex; refreshCarPaint(c); },
     paint: (c, hex) => { c.previewColor = null; setCarColor(c, hex); mp.sendStateNow?.(); },
     repair: c => { repairCar(c); mp.sendStateNow?.(); },
+    hasCustomTurbo: c => !!c.customTurbo,
+    setCustomTurbo: (c, on) => {
+      c.customTurbo = on ? { vmax: c.def.vmax * 1.24, k: 1.55 } : null;
+      if (on) { c.state.nitro = 1; c.state.nitroLock = false; }
+      if (c === cur && nitroRowEl) nitroRowEl.style.display = (c.def.turbo || c.gameTurbo || c.customTurbo) ? '' : 'none';
+      mp.sendStateNow?.();
+    },
     light: on => { if (!comunaLuz) return; if (on){ comunaLuz.position.set(ruanos.ADENTRO.x - 1, 4.3 + ruralReliefY(ruanos.ADENTRO.x, ruanos.ADENTRO.z), ruanos.ADENTRO.z); comunaLuz.intensity = 26; } else { comunaLuz.position.set(COMUNA_IX, 4.1, COMUNA_IZ); comunaLuz.intensity = 1.1; } },
     sfx: k => k === 'move' ? audio.playClick(1, .09, 1500) : k === 'pick' ? audio.playClick(2, .05, 2300) : k === 'no' ? audio.playBeep([[0, 170]], .12, .06)
       : k === 'fix' ? audio.playClick(3, .06, 900 + Math.random() * 1600) : k === 'spray' ? audio.playClick(14, .045, 4200) : audio.playSpawn(),
@@ -4025,7 +4043,7 @@ juegos = createJuegos({
     setFoot: (mult, lock) => { footMult = mult; footLock = !!lock; },
     setDmg: m => { dmgMult = m; },
     setLock: v => { raceLock = !!v; },
-    setTurbo: (c, t) => { c.gameTurbo = t || null; if (t) c.state.nitro = 1; if (c === cur && nitroRowEl) nitroRowEl.style.display = (c.def.turbo || c.gameTurbo) ? '' : 'none'; },
+    setTurbo: (c, t) => { c.gameTurbo = t || null; if (t) c.state.nitro = 1; if (c === cur && nitroRowEl) nitroRowEl.style.display = (c.def.turbo || c.gameTurbo || c.customTurbo) ? '' : 'none'; },
     setBoost: (c, v, f, r = 1) => { c.raceBoost = (v > 1 || f > 1 || r > 1) ? { v, f, r, fx: false } : null; },
     setCarFriction: m => { cmCars.friction = .18 * m; cmCars.restitution = m < 1 ? .2 : .32; },   // fútbol: los autos se resbalan entre sí y no se traban pegados
     setPush: m => { pushMult = m; },

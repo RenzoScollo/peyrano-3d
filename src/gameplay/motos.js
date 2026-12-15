@@ -246,7 +246,7 @@ export function createMotos({ THREE, CANNON, lam, scene, mapRoads = [], inTownBo
       ch.applyForce(F.set(0, -ch.mass * Math.min(8, spd * spd * (d.downforce || .0004)), 0));
       if (spd > 1) {
         q.vmult(F.set(-v.x * ch.mass * (c.hand ? .8 : 7 * k), 0, 0), F); ch.applyForce(F);   // no se va de costado (menos con el freno de mano o en piso flojo)
-        const want = v.z * Math.tan(s.steer) / d.L; w.y += (clamp(want * (c.hand ? 1.7 : 1), -3.4, 3.4) - w.y) * (c.hand ? .08 : .16 + .12 * k);
+        const want = v.z * Math.tan(s.steer) / d.L; w.y += (clamp(want * (c.hand ? 1.7 : 1.15), -4.0, 4.0) - w.y) * (c.hand ? .10 : .22 + .14 * k);
       }
       const top = d.vmax * (c.sv ?? 1); if (c.sv < .99 && spd > top) { const a = Math.max(0, 1 - 5 / 60 / spd); ch.velocity.x *= a; ch.velocity.z *= a; }   // moto de calle en el campo: se frena sola
     }
