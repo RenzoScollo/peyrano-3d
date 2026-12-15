@@ -25,6 +25,7 @@ import { senderoY, nearTrail, BOSQUE } from '../world/sendero.js';
 import { createMonteFx } from './monte_fx.js';
 import { createLlorona } from './llorona.js';
 import { initRealism } from '../world/realism.js';
+import { buildIglesiaInterior } from '../world/iglesia_interior.js';
 import { createPomberito } from './pomberito.js';
 import { createMonteNet } from './monte_net.js';
 import { NOVEDADES, VERSION } from './novedades.js';
@@ -1775,18 +1776,18 @@ document.body.appendChild(underwaterFx);
 
 // Altura del suelo caminable bajo (x, z): calles (ROAD_Y = 0.015), veredas y edificios/manzanas elevados (0.215), escaleras con step-up automático
 function groundY(x, z, curY){
-  if (x > 7000 && z > 7000) return 0;   // interior de la Comuna (plano en y = 0)
+  const ty = (x > 7000 && z > 7000) ? 0 : ruralReliefY(x, z);
   const pl = poolAt(x, z);
   if (pl) return pl.floorY;             // adentro de una pileta nadable manda el fondo real del vaso
   let gy;
-  const ty = ruralReliefY(x, z);
-  const rv = riverAt(x, z);   // adentro del Arroyo del Medio manda el cauce (aunque pase una calle o la vía): los puentes tienen su propio piso caminable
-  if (rv) gy = Math.max(rv.ground + .03, rv.water - 1.32);   // se baja por la barranca y en lo hondo se nada
+  const rv = (x > 7000 && z > 7000) ? null : riverAt(x, z);
+  if (x > 7000 && z > 7000) gy = 0;      // interiores (Comuna / Parroquia): plano base en y = 0 + escalones/pisos de walkHash
+  else if (rv) gy = Math.max(rv.ground + .03, rv.water - 1.32);   // se baja por la barranca y en lo hondo se nada
   else if (inCarHash(x, z)) gy = ((pointOnRoad && pointOnRoad(x, z)) ? .24 : .215) + ty;
   else if (pointOnRoad && pointOnRoad(x, z)) gy = ROAD_Y + ty;
   else if (inTownBox(x, z, 15) && !inRailZone(x, z)) gy = .215 + ty;
   else gy = .04 + ty;
-  if (!rv){ const sy = senderoY(x, z); if (sy > -.03) gy = Math.max(gy, ty + sy); }   // lomos y pozos de las huellas del Monte sobre el relieve
+  if (!rv && !(x > 7000 && z > 7000)){ const sy = senderoY(x, z); if (sy > -.03) gy = Math.max(gy, ty + sy); }   // lomos y pozos de las huellas del Monte sobre el relieve
   const maxStep = (curY === undefined || curY === null ? gy : curY) + .55;
   const pad = .22;
   const ci = Math.floor(x / CELL), cj = Math.floor(z / CELL);
@@ -2003,7 +2004,7 @@ addEventListener('keydown', e => {
     else if (pen?.playing || pen?.tryStart()) {}
     else if (nearCreador()) creador.open();
     else if (nearTaller()){ if (Math.abs(car.speed) < 14) ruanos.enter(cur); else toast('Frená un poco para entrar al taller'); }
-    else if (!toggleComuna()) toggleVehicle();
+    else if (!toggleComuna() && !toggleChurch()) toggleVehicle();
   }
   if (e.code === 'KeyF' && !e.repeat && canTow()) ruanos.enter(cur, true);   // roto: la grúa lo lleva al taller
   // bocina que escuchan todos
@@ -2121,7 +2122,7 @@ function updateFoot(dt){
   const inWater = inPool || !!(rvP && pos.y < rvP.water - .2);
   // sin bunnyhop: saltar no suma velocidad; en el aire se controla menos (k más bajo); en el agua pierde inercia al dejar de nadar
   const now = performance.now() / 1000;
-  { const snowSlip = (onGround && !fly && !inWater && !isInsideComuna() && ctx.weather) ? ctx.weather.getFootSlip() : 0;
+  { const snowSlip = (onGround && !fly && !inWater && !isInsideInterior() && ctx.weather) ? ctx.weather.getFootSlip() : 0;
     let rate = (onGround || fly) ? 10 : inWater ? (l > 0 ? 5.5 : 8.5) : 2;
     if (snowSlip > 0.01) {
       const onPaved = (pointOnRoad && pointOnRoad(pos.x, pos.z)) || inTownBox(pos.x, pos.z, 20);
@@ -2281,8 +2282,8 @@ function update(dt){
   else if (pen?.controls()) pen.foot(dt, keys);
   else updateFoot(dt);
   social?.applyLocal(P, dt, !driving && !flying && !riding && !rag.active);
-  // stamina (correr gasta, ~5 s a full; si llegás a 0 no corrés hasta recuperar un 35 %) y vida (se recupera sola si no te pegan por 6 s)
-  if (ranNow && !ADMIN.on){ plSt = Math.max(0, plSt - (footCfg?.drain ?? 20) * dt); if (plSt <= 0) stTired = true; }
+  // stamina (correr gasta, ~7.7 s a full; si llegás a 0 no corrés hasta recuperar un 35 %) y vida (se recupera sola si no te pegan por 6 s)
+  if (ranNow && !ADMIN.on){ plSt = Math.max(0, plSt - (footCfg?.drain ?? 13) * dt); if (plSt <= 0) stTired = true; }
   else { plSt = Math.min(100, plSt + (stTired ? 14 : footCfg?.regen ?? 24) * dt); if (stTired && plSt >= 35) stTired = false; }
   if (hpCalmT > 0) hpCalmT -= dt; else if (plHp > 0 && plHp < 100 && !rag.active) plHp = Math.min(100, plHp + 5 * dt);
   inv?.update(dt);
@@ -2296,6 +2297,8 @@ function update(dt){
     if (nearCreador()) return 'E: crear una carrera o cargar un código';
     if (nearComunaOut()) return 'E: entrar a la Comuna de Peyrano (adentro se crean carreras)';
     if (nearComunaIn()) return 'E: salir de la Comuna (volver a la plaza)';
+    if (nearChurchOut()) return 'Pulsa E para entrar';
+    if (nearChurchIn()) return 'Pulsa E para salir';
     if (share.menuOpen) return '';
     if (share.pending) return 'Pidiendo el auto…';
     const v = share.near(pos);
@@ -2337,9 +2340,9 @@ function update(dt){
     footSpeed: (riding || rag.active) ? 0 : vel.length(),
     running: !!(keys.ShiftLeft || keys.ShiftRight),
     surface: surf,
-    insideComuna: isInsideComuna(),
+    insideComuna: isInsideInterior(),
     nightFactor: ctx.dayNight ? ctx.dayNight.state.nightFactor : 0,
-    weather: ctx.weather ? ctx.weather.getAudioState(isInsideComuna()) : null,
+    weather: ctx.weather ? ctx.weather.getAudioState(isInsideInterior()) : null,
     monte: {
       k: mfx.aud, water: mfx.water, gust: mfx.gust, nf: ctx.dayNight ? ctx.dayNight.state.nightFactor : 0, yaw,
       flying, driving: driving || !!riding, onFoot: !driving && !flying && !riding && !rag.active && onGround, speed: vel.length(),
@@ -2352,7 +2355,7 @@ function update(dt){
   document.body.classList.toggle('inveh', !!(driving || flying || riding));
   carHud.style.display = (driving || ridingCar) ? 'block' : 'none';
   heliHud.style.display = (flying || ridingHeli) ? 'block' : 'none';
-  if ((streetT -= dt) <= 0){ streetT = .25; streetEl.textContent = '📍 ' + streetAt(pos.x, pos.z); }
+  if ((streetT -= dt) <= 0){ streetT = .25; streetEl.textContent = '📍 ' + (isInsideChurch() ? 'Parroquia Ntra. Sra. de Luján' : streetAt(pos.x, pos.z)); }
   if (driving && cur){
     if (carNameEl){
       const n = mp.connected ? share.count({ uid: cur.uid, key: cur.key, driver: 'yo' }) : 1;
@@ -2418,14 +2421,15 @@ function update(dt){
     const armed = !driving && !flying && !riding && !rag.active && !!inv?.armed, ads = armed ? inv.aiming : 0;
     camSide += ((armed ? .55 + ads * .1 : 0) - camSide) * (1 - Math.exp(-10 * dt));
     tgt.y += armed ? .05 : 0;
-    let cd = isInsideComuna() ? Math.min(dist, 5.2) : dist;
+    let cd = isInsideInterior() ? Math.min(dist, isInsideChurch() ? 5.5 : 5.2) : dist;
     if (camMax != null) cd = Math.min(cd, spec ? 8 : camMax);   // la cámara no se mete adentro de las paredes ni atraviesa el techo de la Comuna
     if (armed) cd = Math.min(cd, 3.6) + (1.6 - Math.min(cd, 3.6)) * ads;
     // interiores de bloques (ctx.interiors: p. ej. el galpón grande junto al comedor): cámara más cerca y techo escondido
     { let inn = null; for (const f of (ctx.interiors || [])){ const inside = !inn && f.test(pos.x, pos.z); if (inside) inn = f; if (f._in !== inside){ f._in = inside; f.setInside(inside); } } if (inn) cd = Math.min(cd, inn.cam); }
-    for (let d = 1.5; d <= cd; d += .5){
+    const _church = isInsideChurch();
+    for (let d = _church ? .35 : 1.5; d <= cd; d += _church ? .2 : .5){
       const x = tgt.x + dir.x * d, y = tgt.y + dir.y * d, z = tgt.z + dir.z * d;
-      if (!(ADMIN.on && ADMIN.noclip) && y < 7 + ruralReliefY(x, z) && insideCol(x, z)){ cd = Math.max(1.2, d - .7); break; }
+      if (!(ADMIN.on && ADMIN.noclip) && y < 7 + ruralReliefY(x, z) && insideCol(x, z)){ cd = Math.max(_church ? .28 : 1.2, d - (_church ? .25 : .7)); break; }
     }
     camDist += (cd - camDist) * (cd < camDist ? 1 : 1 - Math.exp(-4 * dt));
     camera.position.copy(tgt).addScaledVector(dir, camDist);
@@ -2434,6 +2438,7 @@ function update(dt){
     const gy = groundY(camera.position.x, camera.position.z, camera.position.y + 1) + .35;
     { const rvC = riverAt(camera.position.x, camera.position.z), plC = poolAt(camera.position.x, camera.position.z) || poolAt(pos.x, pos.z), baseY = ROAD_Y + ruralReliefY(camera.position.x, camera.position.z); const minY = plC ? (plC.floorY + .22) : rvC ? Math.max(gy, rvC.water + .3) : Math.max(baseY + .38, gy); if (camera.position.y < minY) camera.position.y = minY; }   // en el arroyo la cámara baja por la barranca; en la pileta se puede sumergir con el jugador
     if (isInsideComuna() && camera.position.y > 4.25) camera.position.y = 4.25;
+    if (_church) iglesiaInt.clampCam(camera.position, pos);
     if (camShake > .01){ const k = camShake * .22; camera.position.x += (Math.random() - .5) * k; camera.position.y += (Math.random() - .5) * k; camera.position.z += (Math.random() - .5) * k; }   // sacudón de cordones, choques y caídas
     camera.lookAt(camera.position.x - dir.x * 30, camera.position.y - dir.y * 30, camera.position.z - dir.z * 30);
   }
@@ -2478,6 +2483,28 @@ const off = document.createElement('canvas'); off.width = off.height = OFF / OSC
 const COMUNA_IX = 8000, COMUNA_IZ = 8000;
 const COMUNA_DOOR_OUT = [32.0, -402.1];
 const COMUNA_DOOR_IN  = [COMUNA_IX, COMUNA_IZ + 6.7];
+const iglesiaInt = buildIglesiaInterior(ctx);
+function isInsideChurch(){ return Math.hypot(pos.x - iglesiaInt.IX, pos.z - iglesiaInt.IZ) < 55; }
+function isInsideInterior(){ return isInsideComuna() || isInsideChurch(); }
+function nearChurchOut(){ return !driving && !flying && !riding && !rag.active && Math.hypot(pos.x - iglesiaInt.DOOR_OUT[0], pos.z - iglesiaInt.DOOR_OUT[1]) < 4.2; }
+function nearChurchIn(){ return !driving && !flying && !riding && !rag.active && pos.y < 2.2 && Math.hypot(pos.x - iglesiaInt.DOOR_IN[0], pos.z - iglesiaInt.DOOR_IN[1]) < 3.0; }
+function toggleChurch(){
+  if (nearChurchOut()){
+    if (ADMIN.on && ADMIN.fly){ ADMIN.fly = false; vy = 0; }
+    pos.set(iglesiaInt.SPAWN_IN[0], iglesiaInt.SPAWN_IN[1], iglesiaInt.SPAWN_IN[2]); vel.set(0, 0);
+    facing = Math.PI; yaw = 0; pitch = .16; dist = 5.0; camDist = 5.0;
+    streetT = 0; iglesiaInt.setActive(true); lod.cullFar(1);
+    return true;
+  }
+  if (nearChurchIn()){
+    const ox = iglesiaInt.EXIT_OUT[0], oz = iglesiaInt.EXIT_OUT[1];
+    pos.set(ox, groundY(ox, oz), oz); vel.set(0, 0);
+    facing = Math.PI / 2; yaw = -Math.PI / 2; pitch = .28; dist = 6; camDist = 6;
+    streetT = 0; iglesiaInt.setActive(false);
+    return true;
+  }
+  return false;
+}
 function isInsideComuna(){ return Math.hypot(pos.x - COMUNA_IX, pos.z - COMUNA_IZ) < 40; }
 function nearComunaOut(){ return !driving && !flying && !riding && !rag.active && Math.hypot(pos.x - COMUNA_DOOR_OUT[0], pos.z - COMUNA_DOOR_OUT[1]) < 3.6; }
 function nearComunaIn(){ return !driving && !flying && !riding && !rag.active && Math.hypot(pos.x - COMUNA_DOOR_IN[0], pos.z - COMUNA_DOOR_IN[1]) < 2.8; }
@@ -4406,6 +4433,7 @@ function loop(){
   if (GS !== 'pause') lod.update(dt);
   const t = clock.elapsedTime;
   if (GS === 'play'){
+    iglesiaInt.setActive(isInsideChurch());
     update(dt);
     if (ctx.dayNight) {
       ctx.dayNight.update(dt, pos.x, pos.z);
@@ -4419,7 +4447,7 @@ function loop(){
       if (ctx.weather) {
         if (hailToastT > 0) hailToastT -= dt;
         ctx.weather.update(dt, camera.position, pos, {
-          inside: isInsideComuna(),
+          inside: isInsideInterior(),
           inVehicle: !!(driving || flying || riding),
           protected: !!(ADMIN.on && ADMIN.noclip) || rag.active || !!gameTag(),
           monteK: monteFx.state.k,
