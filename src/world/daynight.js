@@ -4,11 +4,11 @@ import { ruralReliefY } from './terrain.js';
 export function initDayNight(ctx) {
   const { THREE, scene, sun, hemi, setSunDir, balls, ledHeads, lampSpots } = ctx;
 
-  // Estado del ciclo (arranca al mediodía y pausado hasta que se destilde en Modo Admin)
+  // Estado del ciclo (arranca al mediodía; ciclo completo de ~20 minutos reales)
   const state = {
     hour: 13.0,
-    paused: true,
-    speed: 0.16,
+    paused: false,
+    speed: 0.02,
     nightFactor: 0,
   };
 
@@ -73,6 +73,17 @@ export function initDayNight(ctx) {
   const cH2 = new THREE.Color(), cH2b = new THREE.Color();
   const lampDayEmissive = new THREE.Color(0x28323c);
   const lampNightEmissive = new THREE.Color(0xdff3ff);
+  const base = {
+    sky: new THREE.Color(),
+    sun: new THREE.Color(),
+    h1: new THREE.Color(),
+    h2: new THREE.Color(),
+    sunInt: 2.45,
+    hemiInt: 1.32,
+    starOp: 0,
+    sunVis: true,
+    moonVis: false,
+  };
   let lastLampUpdate = 0;
 
   function applyHour(h) {
@@ -93,13 +104,20 @@ export function initDayNight(ctx) {
     cH1.setHex(a[3]).lerp(cH1b.setHex(b[3]), s);
     cH2.setHex(a[4]).lerp(cH2b.setHex(b[4]), s);
 
+    base.sky.copy(cSky);
+    base.sun.copy(cSun);
+    base.h1.copy(cH1);
+    base.h2.copy(cH2);
+    base.sunInt = a[5] + (b[5] - a[5]) * s;
+    base.hemiInt = a[6] + (b[6] - a[6]) * s;
+
     scene.background.copy(cSky);
     if (scene.fog) scene.fog.color.copy(cSky);
     sun.color.copy(cSun);
-    sun.intensity = a[5] + (b[5] - a[5]) * s;
+    sun.intensity = base.sunInt;
     hemi.color.copy(cH1);
     hemi.groundColor.copy(cH2);
-    hemi.intensity = a[6] + (b[6] - a[6]) * s;
+    hemi.intensity = base.hemiInt;
 
     // Arco del sol (sale ~6:00, cenit ~12:30, se pone ~19:00)
     const sunAngle = ((h - 6.0) / 13.0) * Math.PI; // 0..PI de día
@@ -110,12 +128,14 @@ export function initDayNight(ctx) {
     // Posición visual del sol y la luna en la bóveda
     const sx = -sunHoriz * 1350, sy = sunElev * 1250, sz = 420;
     sunDisc.position.set(sx, sy, sz);
-    sunDisc.visible = sy > -120;
+    base.sunVis = sy > -120;
+    sunDisc.visible = base.sunVis;
     sunDisc.material.color.copy(cSun);
 
     const mx = sunHoriz * 1350, my = -sunElev * 1100, mz = -380;
     moonDisc.position.set(mx, my, mz);
-    moonDisc.visible = my > -80;
+    base.moonVis = my > -80;
+    moonDisc.visible = base.moonVis;
 
     // Dirección de la luz principal (sol de día, luna de noche para mantener sombras suaves)
     if (sunElev > 0.08) {
@@ -132,7 +152,8 @@ export function initDayNight(ctx) {
     else if (h >= 5.2 && h < 7.2) night = 1 - (h - 5.2) / 2.0;
     state.nightFactor = night;
 
-    starMat.opacity = Math.max(0, (night - 0.35) / 0.65) * 0.92;
+    base.starOp = Math.max(0, (night - 0.35) / 0.65) * 0.92;
+    starMat.opacity = base.starOp;
     stars.visible = starMat.opacity > 0.02;
 
     // Encender las luminarias LED y bochas al anochecer
@@ -158,6 +179,7 @@ export function initDayNight(ctx) {
     if (ctx.stadiumFloodLights) {
       for (const pl of ctx.stadiumFloodLights) pl.intensity = night * 85;
     }
+    if (ctx.weather) ctx.weather.applyAtmosphere();
   }
 
   function updateLamps(cx, cz) {
@@ -206,8 +228,8 @@ export function initDayNight(ctx) {
 
   function update(dt, cx, cz) {
     if (!state.paused && dt > 0) {
-      // de 3:33 a 5:00 el reloj va 20 veces más lento (~3 min reales en vez de 9 s): es la hora de La Llorona
-      applyHour(state.hour + dt * state.speed * (horaLlorona(state.hour) ? .05 : 1));
+      // de 3:33 a 5:00 el reloj va más lento (~3 min reales): es la hora de La Llorona
+      applyHour(state.hour + dt * state.speed * (horaLlorona(state.hour) ? .4 : 1));
     }
     skyGroup.position.set(cx, 0, cz);
     lastLampUpdate += dt;
@@ -218,5 +240,5 @@ export function initDayNight(ctx) {
   }
 
   applyHour(state.hour);
-  ctx.dayNight = { state, applyHour, update, updateLamps, formatHour };
+  ctx.dayNight = { state, base, skyGroup, sunDisc, moonDisc, stars, starMat, applyHour, update, updateLamps, formatHour };
 }

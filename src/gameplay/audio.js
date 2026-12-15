@@ -11,7 +11,7 @@ export function createAudioEngine() {
   let turboOsc, turboGain, nitroFilt, nitroGain;
   let skidFilt1, skidFilt2, skidGain;
   let heliTurbOsc, heliTurbGain, heliChopFilt, heliChopGain, heliLfo, heliLfoGain;
-  let windFilt, windGain, monte = null;
+  let windFilt, windGain, rainFilt, rainGain, monte = null;
   let fuelFilt, fuelGain;
   let hornOsc1 = null, hornOsc2 = null, hornGain = null, hornActive = false;
 
@@ -140,11 +140,16 @@ export function createAudioEngine() {
     fuelGain = ctx.createGain(); fuelGain.gain.value = 0;
     fuelSrc.connect(fuelFilt); fuelFilt.connect(fuelGain); fuelGain.connect(vehBus);
 
-    // ---- 5) Ambiente del pueblo (viento suave + pájaros de día) ----
+    // ---- 5) Ambiente del pueblo (viento suave + lluvia + pájaros de día) ----
     const windSrc = loopNoise(ctx, brownBuf);
     windFilt = ctx.createBiquadFilter(); windFilt.type = 'lowpass'; windFilt.frequency.value = 260;
     windGain = ctx.createGain(); windGain.gain.value = 0;
     windSrc.connect(windFilt); windFilt.connect(windGain); windGain.connect(ambBus);
+
+    const rainSrc = loopNoise(ctx, noiseBuf);
+    rainFilt = ctx.createBiquadFilter(); rainFilt.type = 'bandpass'; rainFilt.frequency.value = 1050; rainFilt.Q.value = .55;
+    rainGain = ctx.createGain(); rainGain.gain.value = 0;
+    rainSrc.connect(rainFilt); rainFilt.connect(rainGain); rainGain.connect(ambBus);
 
     ready = true;
     applyMaster();
@@ -156,6 +161,50 @@ export function createAudioEngine() {
   }
 
   // ---- Efectos puntuales (one-shots) ----
+  function playThunder(close = false) {
+    if (!ready || muted || paused) return;
+    const t = ctx.currentTime;
+    const dur = close ? 2.8 : 3.6;
+    const src = ctx.createBufferSource(); src.buffer = brownBuf; src.loop = true;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(close ? 420 : 210, t);
+    lp.frequency.exponentialRampToValueAtTime(55, t + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(.001, t);
+    g.gain.linearRampToValueAtTime(close ? .52 : .24, t + (close ? .06 : .35));
+    g.gain.exponentialRampToValueAtTime(.001, t + dur);
+    src.connect(lp); lp.connect(g); g.connect(ambBus);
+    src.start(t); src.stop(t + dur + .05);
+
+    if (close) {
+      const cr = ctx.createBufferSource(); cr.buffer = noiseBuf;
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1200; bp.Q.value = 1.2;
+      const cg = ctx.createGain();
+      cg.gain.setValueAtTime(.28, t);
+      cg.gain.exponentialRampToValueAtTime(.001, t + .24);
+      cr.connect(bp); bp.connect(cg); cg.connect(ambBus);
+      cr.start(t); cr.stop(t + .26);
+    }
+  }
+
+  function playHailHit() {
+    if (!ready || muted || paused) return;
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator(); osc.type = 'triangle';
+    osc.frequency.setValueAtTime(780, t); osc.frequency.exponentialRampToValueAtTime(260, t + .06);
+    const og = ctx.createGain();
+    og.gain.setValueAtTime(.16, t); og.gain.exponentialRampToValueAtTime(.001, t + .07);
+    osc.connect(og); og.connect(ambBus);
+    osc.start(t); osc.stop(t + .08);
+
+    const src = ctx.createBufferSource(); src.buffer = noiseBuf;
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2400;
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(.18, t); ng.gain.exponentialRampToValueAtTime(.001, t + .07);
+    src.connect(hp); hp.connect(ng); ng.connect(ambBus);
+    src.start(t); src.stop(t + .08);
+  }
+
   function playBlowOff(strength = .8) {
     if (!ready || muted || paused) return;
     const t = ctx.currentTime;
@@ -514,12 +563,20 @@ export function createAudioEngine() {
       stepDist = 0;
     }
 
-    // 6) Ambiente del pueblo (viento suave + pájaros de día)
+    // 6) Ambiente del pueblo (viento suave + clima + pájaros de día)
     const inside = !!st.insideComuna;
+    const w = st.weather;
     const altWind = st.flying ? Math.min(.11, (st.heli?.alt || 0) * .0012 + (st.heli?.speed || 0) * .0015) : 0;
     const carWind = st.driving ? Math.min(.07, Math.abs(st.car?.speed || 0) * .0012) : 0;
-    windGain.gain.setTargetAtTime(inside ? .005 : (.022 + altWind + carWind), t, .15);
-    windFilt.frequency.setTargetAtTime(220 + (altWind + carWind) * 2800, t, .15);
+    const wWind = w ? (w.storm * .045 + w.snow * .018) * (inside ? .25 : 1) : 0;
+    windGain.gain.setTargetAtTime((inside ? .005 : (.022 + altWind + carWind)) + wWind, t, .15);
+    windFilt.frequency.setTargetAtTime(220 + (altWind + carWind + wWind * 3) * 2800, t, .15);
+
+    const rTgt = w ? (w.rain * (w.storm > .3 ? .14 : .09) * (inside ? .3 : 1)) : 0;
+    rainGain.gain.setTargetAtTime(rTgt, t, .2);
+    if (w && w.rain > .02) {
+      rainFilt.frequency.setTargetAtTime(w.storm > .3 ? 1250 : 950, t, .25);
+    }
 
     const nf = st.nightFactor || 0;
     // 7) Monte de Eucaliptus (se arma recién la primera vez que te acercás)
@@ -527,7 +584,7 @@ export function createAudioEngine() {
       if (!monte) monte = createMonteAudio(ctx, ambBus, noiseBuf, brownBuf, master);
       monte.update(dt, st.monte);
     }
-    if (!inside && !st.flying && nf < .35 && !(st.monte && st.monte.k > .3)) {
+    if (!inside && !st.flying && nf < .35 && !(st.monte && st.monte.k > .3) && !(w && (w.rain > .25 || w.snow > .25))) {
       birdTimer -= dt;
       if (birdTimer <= 0) {
         birdTimer = 4.5 + Math.random() * 7.5;
@@ -562,5 +619,7 @@ export function createAudioEngine() {
     playShot,
     playClick,
     playExplosion,
+    playThunder,
+    playHailHit,
   };
 }

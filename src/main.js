@@ -13,8 +13,8 @@ try {
     import('./world/roads.js'), import('./world/plazas.js'), import('./world/civic.js'),
     import('./blocks/index.js'), import('./world/autofill.js'), import('./world/arroyo.js'),
     import('./world/collisions.js'), import('./world/terrain.js'), import('./world/daynight.js'),
-    import('./gameplay/game.js')]));
-  const [roads, plazas, civic, blocks, autofill, arroyo, colls, terrain, dn, game] = m;
+    import('./world/weather.js'), import('./gameplay/game.js')]));
+  const [roads, plazas, civic, blocks, autofill, arroyo, colls, terrain, dn, weather, game] = m;
   await step(30, 'Construyendo calles…', () => roads.buildRoads(ctx));
   await step(38, 'Plazas y edificios públicos…', () => { plazas.buildPlazas(ctx); civic.buildCivic(ctx); });
   await step(50, 'Levantando manzanas…', () => { ctx.inRiver = arroyo.inRiver; blocks.buildAllBlocks(ctx); });
@@ -22,7 +22,7 @@ try {
   await step(76, 'Arbolado y terrenos…', () => autofill.buildAutofill(ctx));
   await step(86, 'Colisiones…', () => colls.buildMissingCollisions(ctx));
   await step(92, 'Relieve del terreno…', () => terrain.applyWorldRelief(ctx));
-  await step(96, 'Ciclo día/noche…', () => dn.initDayNight(ctx));
+  await step(96, 'Ciclo día/noche y clima…', () => { dn.initDayNight(ctx); weather.initWeather(ctx); });
   await step(99, 'Preparando jugador…', () => game.startGame(ctx));
   setPct(100);
 } catch (e) {

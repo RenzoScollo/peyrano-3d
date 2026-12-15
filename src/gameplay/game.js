@@ -1285,7 +1285,8 @@ function controlCar(c, dt, me){
   // agarre por eje; con el freno de mano (Espacio) la cola derrapa suave sin clavar el auto en seco si estás doblando
   const rollK = d.roll + d.rollFast * Math.min(1, Math.max(0, (Math.abs(speed) * 3.6 - d.rollFrom) / TUNE.rollSpan));
   const handBrk = (hand && st !== 0 && speed > 5) ? 108 * d.mass / 1150 : 155 * d.mass / 1150;
-  vh.wheelInfos.forEach((w, i) => { const rear = i > 1; w.frictionSlip = (rear ? (hand ? d.hand : d.gripR) * (c.wing & 2 ? .8 : 1) : d.gripF * (c.wing & 1 ? .7 : 1)) * (d.bike ? c.sg ?? 1 : 1); w.rollInfluence = rollK; if (rear && hand) vh.setBrake(Math.max(brake, handBrk), i); });
+  const wg = ctx.weather ? ctx.weather.getVehicleGrip() : null;
+  vh.wheelInfos.forEach((w, i) => { const rear = i > 1; w.frictionSlip = (rear ? (hand ? d.hand : d.gripR) * (c.wing & 2 ? .8 : 1) : d.gripF * (c.wing & 1 ? .7 : 1)) * (d.bike ? c.sg ?? 1 : 1) * (wg ? (rear ? wg.r : wg.f) : 1); w.rollInfluence = rollK; if (rear && hand) vh.setBrake(Math.max(brake, handBrk), i); });
   // volante progresivo: ágil en ciudad y más preciso/suave arriba de 200-250+ km/h (incl. F1) para no sobregirar al corregir en recta
   // moto: mayor capacidad de giro lateral y respuesta más ágil de manubrio. Shift: willy
   const absSpd = Math.abs(speed);
@@ -2096,7 +2097,14 @@ function updateFoot(dt){
   const inWater = inPool || !!(rvP && pos.y < rvP.water - .2);
   // sin bunnyhop: saltar no suma velocidad; en el aire se controla menos (k más bajo); en el agua pierde inercia al dejar de nadar
   const now = performance.now() / 1000;
-  { const rate = (onGround || fly) ? 10 : inWater ? (l > 0 ? 5.5 : 8.5) : 2;
+  { const snowSlip = (onGround && !fly && !inWater && !isInsideComuna() && ctx.weather) ? ctx.weather.getFootSlip() : 0;
+    let rate = (onGround || fly) ? 10 : inWater ? (l > 0 ? 5.5 : 8.5) : 2;
+    if (snowSlip > 0.01) {
+      const onPaved = (pointOnRoad && pointOnRoad(pos.x, pos.z)) || inTownBox(pos.x, pos.z, 20);
+      const slipAccel = onPaved ? 2.8 : 4.5;
+      const slipDecel = onPaved ? 1.55 : 2.8;
+      rate = 10 + ((l > 0 ? slipAccel : slipDecel) - 10) * snowSlip;
+    }
     const k = 1 - Math.exp(-rate * dt);
     vel.x += (tx - vel.x) * k; vel.y += (tz - vel.y) * k;
     if (inWater && l === 0 && Math.hypot(vel.x, vel.y) < 0.04) { vel.x = 0; vel.y = 0; } }
@@ -2307,6 +2315,7 @@ function update(dt){
     surface: surf,
     insideComuna: isInsideComuna(),
     nightFactor: ctx.dayNight ? ctx.dayNight.state.nightFactor : 0,
+    weather: ctx.weather ? ctx.weather.getAudioState(isInsideComuna()) : null,
     monte: {
       k: mfx.aud, water: mfx.water, gust: mfx.gust, nf: ctx.dayNight ? ctx.dayNight.state.nightFactor : 0, yaw,
       flying, driving: driving || !!riding, onFoot: !driving && !flying && !riding && !rag.active && onGround, speed: vel.length(),
@@ -2947,6 +2956,19 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
       <button id="adDusk" style="padding:1px 5px;font-size:11px">Tarde</button>
       <button id="adNight" style="padding:1px 5px;font-size:11px">Noche</button>
     </span><br>
+    <div style="margin:5px 0 3px">
+      Clima: <span id="adClimaV" style="font-size:11px;color:#8ad8ff"></span>
+      <label style="float:right;font-size:11px"><input type="checkbox" id="adClimaAuto"> Auto</label>
+      <div id="adClimaBtns" style="display:flex;flex-wrap:wrap;gap:3px;margin-top:3px">
+        <button data-w="soleado" style="padding:1px 5px;font-size:11px">☀️ Soleado</button>
+        <button data-w="despejado" style="padding:1px 5px;font-size:11px">🌤 Despejado</button>
+        <button data-w="nublado" style="padding:1px 5px;font-size:11px">☁️ Nublado</button>
+        <button data-w="lluvia" style="padding:1px 5px;font-size:11px">🌧 Lluvia</button>
+        <button data-w="tormenta" style="padding:1px 5px;font-size:11px">⛈ Tormenta</button>
+        <button data-w="granizo" style="padding:1px 5px;font-size:11px">🧊 Granizo</button>
+        <button data-w="nieve" style="padding:1px 5px;font-size:11px">❄️ Nieve</button>
+      </div>
+    </div>
     <select id="adTp" style="width:100%;margin:4px 0"></select>
     <button id="adGo" style="width:49%">Ir</button> <button id="adVeh" style="width:49%;background:#f2c21b;color:#141b24;border:1px solid #f2c21b;font-weight:700;cursor:pointer;border-radius:4px">🚗 Vehículos [B]</button>
     <hr style="border:0;border-top:1px solid rgba(255,255,255,.18);margin:6px 0">
@@ -3098,7 +3120,20 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
     $('adTimeV').textContent = dn.formatHour();
     $('adPauseT').checked = dn.state.paused;
   };
-  const sync = () => { $('adFly').checked = ADMIN.fly; $('adClip').checked = ADMIN.noclip; $('adInf').checked = ADMIN.inf; $('adSpd').value = ADMIN.speed; $('adSpdV').textContent = ADMIN.speed + ' m/s'; syncTime(); };
+  const syncWeatherUi = () => {
+    const wt = ctx.weather; if (!wt) return;
+    $('adClimaV').textContent = wt.state.label;
+    $('adClimaAuto').checked = !!wt.state.auto;
+    const act = (wt.state.mode === 'tormenta' && wt.state.hail) ? 'granizo' : wt.state.mode;
+    for (const b of $('adClimaBtns').querySelectorAll('button[data-w]')) {
+      const on = b.dataset.w === act;
+      b.style.background = on ? '#f2c21b' : '';
+      b.style.color = on ? '#141b24' : '';
+      b.style.borderColor = on ? '#f2c21b' : '';
+      b.style.fontWeight = on ? '700' : '';
+    }
+  };
+  const sync = () => { $('adFly').checked = ADMIN.fly; $('adClip').checked = ADMIN.noclip; $('adInf').checked = ADMIN.inf; $('adSpd').value = ADMIN.speed; $('adSpdV').textContent = ADMIN.speed + ' m/s'; syncTime(); syncWeatherUi(); };
   const fillTp = () => { $('adTp').innerHTML = places().map((p, i) => `<option value="${i}">${p[0]}</option>`).join(''); };
   const teleport = (x, z) => {
     if (riding) exitPassenger();
@@ -3171,6 +3206,12 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
     else if (confirm(`¿Echar a ${p.name} de la sala?`)) mp.sendRace({ t: 'adm', k: 'echar' }, p.id);
   };
   onAdminMsg = e => {   // lo que le pide un admin a mi compu
+    if (e.k === 'clima' && ctx.weather) {
+      ctx.weather.setWeather(e.mode, { hail: !!e.hail, auto: e.auto });
+      syncWeatherUi(); pauseDirty = true;
+      toast(`Clima: ${ctx.weather.state.label}`);
+      return;
+    }
     if (e.k === 'echar'){ mp.leave(); resetRules(); mpStatusCb?.({ connected: false, error: 'Un admin te sacó de la sala' }); toast('Un admin te sacó de la sala'); return; }
     if (e.k !== 'traer' || GS === 'menu' || gameTag() || races?.racing || social?.busy || !Number.isFinite(e.x) || !Number.isFinite(e.z)) return;
     toFootNow();
@@ -3217,6 +3258,24 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
   $('adDay').onclick = () => setPreset(13.0);
   $('adDusk').onclick = () => setPreset(18.25);
   $('adNight').onclick = () => setPreset(22.5);
+  $('adClimaBtns').onclick = e => {
+    const b = e.target.closest('button[data-w]');
+    if (!b || !ctx.weather) return;
+    const w = b.dataset.w;
+    const mode = w === 'granizo' ? 'tormenta' : w;
+    const hail = w === 'granizo';
+    ctx.weather.setWeather(mode, { hail, auto: false });
+    syncWeatherUi(); pauseDirty = true;
+    if (mp.connected) mp.sendRace({ t: 'adm', k: 'clima', mode, hail, auto: false });
+    toast(`Clima: ${ctx.weather.state.label}`);
+  };
+  $('adClimaAuto').onchange = e => {
+    if (!ctx.weather) return;
+    const auto = !!e.target.checked;
+    ctx.weather.setWeather(ctx.weather.state.mode, { hail: ctx.weather.state.hail, auto });
+    syncWeatherUi();
+    if (mp.connected) mp.sendRace({ t: 'adm', k: 'clima', mode: ctx.weather.state.mode, hail: ctx.weather.state.hail, auto });
+  };
   $('adGo').onclick = () => { const p = places()[+$('adTp').value]; if (p) teleport(p[1], p[2]); };
   $('adFix').onclick = () => { for (const c of cars) repairCar(c); repairHeli(); };
   $('adClearVeh').onclick = () => { clearAllVehicles(); fillTp(); };
@@ -3243,6 +3302,7 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
     const [a, b] = AB(pos.x, pos.z), [lat, lon] = abToLatLon(a, b);
     $('adPos').textContent = `x ${pos.x.toFixed(1)}  y ${pos.y.toFixed(1)}  z ${pos.z.toFixed(1)}\na ${a.toFixed(1)}  b ${b.toFixed(1)}\n${lat.toFixed(6)}, ${lon.toFixed(6)}`;
     if (dn && document.activeElement !== $('adTime')) syncTime();
+    syncWeatherUi();
     if (colVis) rebuildColVis();
   }, 200);
 }
@@ -4268,6 +4328,7 @@ function cullMonteChunks(dt){
     }
   }
 }
+let hailToastT = 0;
 function loop(){
   const dt = Math.min(clock.getDelta(), .05);
   if (GS !== 'pause') lod.update(dt);
@@ -4283,6 +4344,33 @@ function loop(){
       for (const o of audio.monteTomar()) monteNet.send('sp', o);
       monteFx.update(dt, camera.position, pos, yaw, ctx.dayNight.state.nightFactor, OPT.view);
       cullMonteChunks(dt);
+      if (ctx.weather) {
+        if (hailToastT > 0) hailToastT -= dt;
+        ctx.weather.update(dt, camera.position, pos, {
+          inside: isInsideComuna(),
+          inVehicle: !!(driving || flying || riding),
+          protected: !!(ADMIN.on && ADMIN.noclip) || rag.active || !!gameTag(),
+          monteK: monteFx.state.k,
+          viewDist: OPT.view,
+          groundY,
+          onThunder: close => audio.playThunder(close),
+          onLightningHit: (dx, dz) => {
+            camShake = Math.max(camShake, 1.15);
+            inv?.flashDamage(1.4);
+            audio.playThunder(true);
+            hurtPlayer(35, dx, dz);
+            if (!rag.active) triggerRagdoll(dx * 5, 4.4, dz * 5, 6.5);
+            toast('⚡ ¡Te cayó un rayo!');
+          },
+          onHailHit: () => {
+            camShake = Math.max(camShake, 0.25);
+            inv?.flashDamage(0.45);
+            audio.playHailHit();
+            hurtPlayer(7);
+            if (hailToastT <= 0) { hailToastT = 8; toast('🧊 ¡Te golpeó el granizo!'); }
+          },
+        });
+      }
       carHeadlight.intensity = (!car || car.broken) ? 0 : ctx.dayNight.state.nightFactor * 42;
       HELI.light.intensity = (!heli.spawned || heli.broken) ? 0 : ctx.dayNight.state.nightFactor * 75;
     }
@@ -4297,6 +4385,7 @@ function loop(){
     if (ctx.dayNight) {
       ctx.dayNight.update(dt, camera.position.x, camera.position.z);
       cullMonteChunks(dt);
+      if (ctx.weather) ctx.weather.update(dt, camera.position, camera.position, { menu: true, monteK: 0, viewDist: OPT.view, groundY });
       carHeadlight.intensity = (!car || car.broken) ? 0 : ctx.dayNight.state.nightFactor * 42;
       HELI.light.intensity = (!heli.spawned || heli.broken) ? 0 : ctx.dayNight.state.nightFactor * 75;
     }
@@ -4311,10 +4400,10 @@ function loop(){
   requestAnimationFrame(loop);
 }
 { // el piso grande, los personajes y los vehículos no entran: se mueven o hacen de horizonte
-  const skip = new Set(); for (const r of [P.g, HELI.g, ctx.ground, ...cars.map(c => c.model.g)]) r?.traverse(o => skip.add(o));
+  const skip = new Set(); for (const r of [P.g, HELI.g, ctx.ground, ctx.dayNight?.skyGroup, ctx.weather?.group, ...cars.map(c => c.model.g)]) r?.traverse(o => skip.add(o));
   lod.addFar(skip);
 }
 showMenu('menu');
 loop();
-window.__game = { pos, get car(){ return car; }, damageCar, repairCar, enterCar, get cur(){ return cur; }, get chassis(){ return chassis; }, get vehicle(){ return vehicle; }, cars, SHELL_BAYS, getOrSpawnCar, clearAllVehicles, setCurrent, placeCar, CAR_DEFS, heli, placeHeli, despawnHeli, heliBody, repairHeli, openVehMenu, audio, mp, races, get pen(){ return pen; }, get juegos(){ return juegos; }, get caceria(){ return caceria; }, get social(){ return social; }, get inv(){ return inv; }, insideCol, groundY, mapRoads, mapLabels, streetAt, pointOnRoad, TUNE, segs, houses: walls.list.length, trees: trunks.list.length, view: (p, d, y) => { pitch = p; dist = d; yaw = y; } };
+window.__game = { pos, get car(){ return car; }, damageCar, repairCar, enterCar, get cur(){ return cur; }, get chassis(){ return chassis; }, get vehicle(){ return vehicle; }, cars, SHELL_BAYS, getOrSpawnCar, clearAllVehicles, setCurrent, placeCar, CAR_DEFS, heli, placeHeli, despawnHeli, heliBody, repairHeli, openVehMenu, audio, mp, races, get pen(){ return pen; }, get juegos(){ return juegos; }, get caceria(){ return caceria; }, get social(){ return social; }, get inv(){ return inv; }, weather: ctx.weather, insideCol, groundY, mapRoads, mapLabels, streetAt, pointOnRoad, TUNE, segs, houses: walls.list.length, trees: trunks.list.length, view: (p, d, y) => { pitch = p; dist = d; yaw = y; } };
 }
