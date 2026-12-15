@@ -95,10 +95,19 @@ export function createJuegos(env) {
   #jgBlack{position:fixed;inset:0;background:#05070a;z-index:45;display:none;align-items:center;justify-content:center;flex-direction:column;color:#fff;font-weight:900;font-size:40px;text-align:center}
   #jgBlack small{font-size:18px;font-weight:600;opacity:.8;margin-top:10px}
   #jgArrow{position:fixed;left:50%;top:96px;transform:translateX(-50%);z-index:24;pointer-events:none;display:none;font-size:34px;color:#ffe14a;text-shadow:0 2px 6px #000}
-  body.nohud #jgHud,body.nohud #jgArrow{display:none !important}`;
+  #jgLobby{position:fixed;right:14px;top:228px;width:290px;display:none;flex-direction:column;gap:8px;background:rgba(12,18,26,.92);color:#fff;border:1px solid rgba(255,255,255,.22);border-radius:14px;padding:12px;z-index:26;font-size:13px;box-shadow:0 12px 32px rgba(0,0,0,.55)}
+  #jgLobby h3{margin:0;font-size:16px;letter-spacing:.3px}
+  #jgLobby .jl-sub{opacity:.78;font-size:11.5px;line-height:1.35}
+  #jgLobby .jl-box{background:rgba(255,255,255,.07);border-radius:8px;padding:7px 9px}
+  #jgLobby .jl-box b.t{display:block;font-size:11px;opacity:.7;letter-spacing:.6px;margin-bottom:4px}
+  #jgLobby .jl-btn{border:0;border-radius:8px;padding:10px;font-weight:800;font-size:15px;cursor:pointer;background:#2eb85c;color:#fff;width:100%}
+  #jgLobby .jl-btn:hover{filter:brightness(1.1)}
+  #jgLobby .jl-btn.gray{background:#5b6570}
+  #jgLobby .jl-hint{font-size:10.5px;opacity:.65}
+  body.nohud #jgHud,body.nohud #jgArrow,body.nohud #jgLobby{display:none !important}`;
   document.head.appendChild(css);
   const mk = id => { const d = document.createElement('div'); d.id = id; document.body.appendChild(d); return d; };
-  const hudEl = mk('jgHud'), bigEl = mk('jgBig'), warnEl = mk('jgWarn'), blackEl = mk('jgBlack'), arrowEl = mk('jgArrow');
+  const hudEl = mk('jgHud'), bigEl = mk('jgBig'), warnEl = mk('jgWarn'), blackEl = mk('jgBlack'), arrowEl = mk('jgArrow'), lobbyEl = mk('jgLobby');
   arrowEl.textContent = '⬆';
   let bigT = 0;
   function big(txt, sub = '', t = 2){ bigEl.innerHTML = esc(txt) + (sub ? `<small>${esc(sub)}</small>` : ''); bigEl.style.display = 'block'; bigT = t; }
@@ -153,22 +162,85 @@ export function createJuegos(env) {
     return m;
   }
 
-  // ---------- empezar ----------
+  // ---------- sala de espera (sistema de PREPARADO / LISTO como en las carreras) ----------
+  const lobbies = {};           // gameId -> Map(peerId -> { ready, name, t })
+  let inCirc = null, myReady = false, lobT = 0, goT = 0, lobKey = '';
+  const lobMap = id => lobbies[id] || (lobbies[id] = new Map());
   function inCircleOf(){ const s = api.state(); if (!s.onFoot || M) return null; for (const d of DEFS){ if (!d.circle.g.visible) continue; if (Math.hypot(s.pos.x - d.spot[0], s.pos.z - d.spot[1]) < CIRC_R) return d; } return null; }
   function others(d){ const out = []; for (const r of (mp.getRemoteMarkers?.() || [])) if (r.id && r.mode === 'foot' && Math.hypot(r.x - d.spot[0], r.z - d.spot[1]) < CIRC_R + .6) out.push([r.id, r.name]); return out; }
-  function tryStart(){
-    const d = inCircleOf(); if (!d || !api.canAct()) return false;
-    const pl = [[selfId(), mp.playerName || 'Vos'], ...others(d).sort((a, b) => a[0] < b[0] ? -1 : 1)].slice(0, d.max || 12);
-    if (pl.length < d.min){ big(`Faltan jugadores`, `${d.name} necesita ${d.min} en el círculo`, 2); return true; }
-    emit({ k: 'start', g: d.id, m: Math.random().toString(36).slice(2, 9), pl, h: selfId(), seed: Math.floor(Math.random() * 2 ** 31) });
+  function lobbyMembers(d){
+    const now = performance.now(), out = [], map = lobMap(d.id);
+    if (inCirc === d) out.push({ id: selfId(), name: mp.playerName || 'Vos', ready: myReady, me: true });
+    if (d.max !== 1){
+      for (const [id, v] of map){ if (now - v.t < 4500 && mp.getPeer?.(id)) out.push({ id, name: v.name, ready: v.ready, me: false }); }
+      for (const [id, nm] of others(d)){ if (!out.some(m => m.id === id)) out.push({ id, name: nm, ready: false, me: false }); }
+    }
+    return out.sort((a, b) => a.id < b.id ? -1 : 1);
+  }
+  function sendLob(d, inside){
+    if (!d || !mp.connected) return;
+    send({ k: 'lob', g: d.id, in: inside ? 1 : 0, rd: inside && myReady ? 1 : 0, n: (mp.playerName || 'Vos').slice(0, 18) });
+  }
+  function refreshLobby(){
+    if (!inCirc || M){ lobbyEl.style.display = 'none'; lobKey = ''; return; }
+    const d = inCirc, mem = lobbyMembers(d), need = mem.length < d.min;
+    const act = myReady
+      ? `<div class="jl-box">✅ Listo. ${need ? `Faltan jugadores (mínimo ${d.min})…` : mem.length > 1 ? 'Esperando que estén todos listos…' : 'Empezando…'}</div><button class="jl-btn gray" data-a="toggle">CANCELAR</button>`
+      : `<button class="jl-btn" data-a="toggle">LISTO</button><div class="jl-hint">Tecla L o E · Salí del círculo para cancelar</div>`;
+    const html = `<h3>${d.icon} ${esc(d.name)}</h3>
+      <div class="jl-sub">${esc(d.desc)}.</div>
+      <div class="jl-box"><b class="t">EN EL CÍRCULO (${mem.length}${d.min > 1 ? ` · mín. ${d.min}` : ''})</b>${mem.map(m => `<div>${esc(m.name)}${m.me ? ' (vos)' : ''} ${m.ready ? '✅' : '⏳'}</div>`).join('')}</div>${act}`;
+    if (html !== lobKey){ lobbyEl.innerHTML = html; lobKey = html; }
+    lobbyEl.style.display = 'flex';
+  }
+  function toggleReady(){
+    const d = inCirc || inCircleOf(); if (!d || M || !api.canAct()) return false;
+    if (inCirc !== d){ inCirc = d; myReady = false; }
+    myReady = !myReady; lobT = 0; goT = 0;
+    sendLob(d, true); refreshLobby();
     return true;
+  }
+  lobbyEl.addEventListener('click', e => { if (e.target.closest('button[data-a="toggle"]')) toggleReady(); });
+  addEventListener('keydown', e => {
+    if (e.code === 'KeyL' && !e.repeat && inCirc && !M && api.canAct()){ e.preventDefault(); toggleReady(); }
+  });
+  function tryStart(){ return toggleReady(); }
+  function stepLobby(dt){
+    const cur = inCircleOf();
+    if (cur !== inCirc){
+      if (inCirc) sendLob(inCirc, false);
+      inCirc = cur; myReady = false; lobT = 0; goT = 0;
+      if (inCirc) sendLob(inCirc, true);
+      refreshLobby();
+    }
+    if (!inCirc) return;
+    if ((lobT += dt) >= 1.2){ lobT = 0; sendLob(inCirc, true); }
+    refreshLobby();
+    const mem = lobbyMembers(inCirc);
+    if (mem.length < inCirc.min || !mem.every(m => m.ready)){ goT = 0; return; }
+    if (mem[0].id !== selfId()) return;
+    goT += dt;
+    if (goT < (mem.length > 1 ? .6 : .3)) return;
+    goT = 0;
+    const pl = mem.slice(0, inCirc.max || 12).map(m => [m.id, m.name]);
+    emit({ k: 'start', g: inCirc.id, m: Math.random().toString(36).slice(2, 9), pl, h: selfId(), seed: Math.floor(Math.random() * 2 ** 31) });
   }
 
   // ---------- red ----------
   function handle(e, from){
     const d = def(e.g) || (M && e.m === M.m ? M.def : null) || watch.get(e.m)?.def;
+    if (e.k === 'lob'){
+      if (!d || from === selfId()) return;
+      const map = lobMap(d.id);
+      if (e.in) map.set(from, { ready: !!e.rd, name: String(e.n || mp.getPeer?.(from)?.name || 'Jugador').slice(0, 18), t: performance.now() });
+      else map.delete(from);
+      if (inCirc === d) refreshLobby();
+      return;
+    }
     if (e.k === 'start'){
       if (!d) return;
+      lobMap(d.id).clear();
+      if (inCirc === d){ inCirc = null; myReady = false; refreshLobby(); }
       busy[d.id] = { m: e.m, t: performance.now() };
       const mine = e.pl.some(p => p[0] === selfId());
       if (mine && !M && !api.otherGame()){
@@ -779,7 +851,7 @@ export function createJuegos(env) {
       if (d.circle.g.visible) d.circle.ringM.opacity = .6 + .35 * Math.sin(anim * 3);
     }
     for (const [m, w] of watch){ w.t += dt; w.def.watchUpdate?.(w, dt); }
-    if (!M) return;
+    if (!M){ stepLobby(dt); return; }
     M.t = (performance.now() - M.t0) / 1000;   // con el reloj (no sumando cuadros): si a uno se le traba un cuadro, la cuenta sigue pareja con los demás
     if (M.isHost && (M.hbT = (M.hbT || 0) + dt) > 15){ M.hbT = 0; send({ k: 'hb', m: M.m, g: M.def.id }); }
     checkDrops(dt);
@@ -791,9 +863,9 @@ export function createJuegos(env) {
   function prompt(){
     if (M) return '';
     const d = inCircleOf(); if (!d) return '';
-    const n = 1 + (d.max === 1 ? 0 : others(d).length);
-    if (n < d.min) return `${d.icon} ${d.name}: hacen falta ${d.min} jugadores en el círculo (hay ${n})`;
-    return `E: jugar ${d.name}${d.max === 1 || n === 1 ? '' : ` con los ${n} del círculo`} · ${d.desc}`;
+    return myReady
+      ? `✅ Listo para ${d.name} · L / E para cancelar`
+      : `L / E: marcar LISTO para ${d.name}`;
   }
   // puntos extra en el mapa (la mancha en rojo) y si hay que esconder a los demás del mapa
   function mapDots(){ return M && M.def.mapDots ? M.def.mapDots(M) : []; }

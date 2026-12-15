@@ -105,6 +105,15 @@ export function createPenales(env) {
   #penPow i{position:absolute;left:80%;top:0;bottom:0;width:2px;background:#fff}
   #penBig{position:fixed;left:50%;top:43%;transform:translate(-50%,-50%);font-size:52px;font-weight:900;color:#fff;text-shadow:0 4px 18px rgba(0,0,0,.75),0 0 3px #000;z-index:31;pointer-events:none;display:none;text-align:center;max-width:90vw}
   #penBig small{display:block;font-size:20px;font-weight:700}
+  #penLobby{position:fixed;right:14px;top:228px;width:290px;display:none;flex-direction:column;gap:8px;background:rgba(12,18,26,.92);color:#fff;border:1px solid rgba(255,255,255,.22);border-radius:14px;padding:12px;z-index:26;font-size:13px;box-shadow:0 12px 32px rgba(0,0,0,.55)}
+  #penLobby h3{margin:0;font-size:16px;letter-spacing:.3px}
+  #penLobby .pl-sub{opacity:.78;font-size:11.5px;line-height:1.35}
+  #penLobby .pl-box{background:rgba(255,255,255,.07);border-radius:8px;padding:7px 9px}
+  #penLobby .pl-box b.t{display:block;font-size:11px;opacity:.7;letter-spacing:.6px;margin-bottom:4px}
+  #penLobby .pl-btn{border:0;border-radius:8px;padding:10px;font-weight:800;font-size:15px;cursor:pointer;background:#2eb85c;color:#fff;width:100%}
+  #penLobby .pl-btn:hover{filter:brightness(1.1)}
+  #penLobby .pl-btn.gray{background:#5b6570}
+  #penLobby .pl-hint{font-size:10.5px;opacity:.65}
   body.touch #penHud{top:8px;padding:5px 10px;min-width:220px}
   body.touch #penHud .ph-sc{font-size:22px}
   body.touch #penPick{bottom:10px;padding:6px 10px;max-width:48vw}
@@ -113,10 +122,10 @@ export function createPenales(env) {
   body.touch #penPick .ph-grid b{font-size:13px}
   body.touch #penBig{font-size:36px;top:44%}
   body.touch #penBig small{font-size:15px}
-  body.nohud #penHud,body.nohud #penPick,body.nohud #penPow{display:none !important}`;
+  body.nohud #penHud,body.nohud #penPick,body.nohud #penPow,body.nohud #penLobby{display:none !important}`;
   document.head.appendChild(css);
   const mk = id => { const d = document.createElement('div'); d.id = id; document.body.appendChild(d); return d; };
-  const hudEl = mk('penHud'), pickEl = mk('penPick'), bigEl = mk('penBig');
+  const hudEl = mk('penHud'), pickEl = mk('penPick'), bigEl = mk('penBig'), lobbyEl = mk('penLobby');
   const pickBody = document.createElement('div');
   const powEl = document.createElement('div'); powEl.id = 'penPow';
   powEl.innerHTML = '<u></u><i></i>'; const powBar = powEl.querySelector('u');
@@ -152,15 +161,65 @@ export function createPenales(env) {
   // manda a todos y lo procesa acá también (sirve igual sin conexión)
   function emit(o){ send(o); handle(o, selfId()); }
 
-  // ---------- empezar ----------
-  function tryStart(){
+  // ---------- sala de espera (sistema de PREPARADO / LISTO como en las carreras) ----------
+  const lobbies = FIELDS.map(() => new Map());
+  let inField = null, myReady = false, lobT = 0, goT = 0, lobKey = '';
+  function lobbyMembers(f){
+    const fi = FIELDS.indexOf(f), now = performance.now(), out = [], map = lobbies[fi];
+    if (inField === f) out.push({ id: selfId(), name: mp.playerName || 'Vos', ready: myReady, me: true });
+    for (const [id, v] of map){ if (now - v.t < 4500 && mp.getPeer?.(id)) out.push({ id, name: v.name, ready: v.ready, me: false }); }
+    for (const [id, nm] of others(f)){ if (!out.some(m => m.id === id)) out.push({ id, name: nm, ready: false, me: false }); }
+    return out.sort((a, b) => a.id < b.id ? -1 : 1);
+  }
+  function sendLob(f, inside){
+    if (!f || !mp.connected) return;
+    send({ k: 'lob', f: FIELDS.indexOf(f), in: inside ? 1 : 0, rd: inside && myReady ? 1 : 0, n: (mp.playerName || 'Vos').slice(0, 18) });
+  }
+  function refreshLobby(){
+    if (!inField || M){ lobbyEl.style.display = 'none'; lobKey = ''; return; }
+    const f = inField, mem = lobbyMembers(f);
+    const modeTxt = mem.length === 1 ? 'Vos contra la compu (si se paran más, juegan entre ustedes)' : `${Math.ceil(mem.length / 2)} contra ${Math.floor(mem.length / 2)} · 5 penales por equipo`;
+    const act = myReady
+      ? `<div class="pl-box">✅ Listo. ${mem.length > 1 ? 'Esperando que estén todos listos…' : 'Empezando…'}</div><button class="pl-btn gray" data-a="toggle">CANCELAR</button>`
+      : `<button class="pl-btn" data-a="toggle">LISTO</button><div class="pl-hint">Tecla L o E · Salí del círculo para cancelar</div>`;
+    const html = `<h3>⚽ Penales</h3>
+      <div class="pl-sub">${esc(f.name)} · ${modeTxt}.</div>
+      <div class="pl-box"><b class="t">EN EL CÍRCULO (${mem.length})</b>${mem.map(m => `<div>${esc(m.name)}${m.me ? ' (vos)' : ''} ${m.ready ? '✅' : '⏳'}</div>`).join('')}</div>${act}`;
+    if (html !== lobKey){ lobbyEl.innerHTML = html; lobKey = html; }
+    lobbyEl.style.display = 'flex';
+  }
+  function toggleReady(){
     if (M || !api.canAct()) return false;
-    const f = circleField(); if (!f || api.blocked?.(f)) return false;
-    const list = [[selfId(), mp.playerName || 'Vos'], ...others(f).sort((a, b) => a[0] < b[0] ? -1 : 1)].slice(0, 12);
-    const pl = list.map((p, i) => [p[0], String(p[1]).slice(0, 18), i % 2]);
-    const bots = pl.length === 1;
-    emit({ k: 'start', m: Math.random().toString(36).slice(2, 9), f: FIELDS.indexOf(f), pl, b: bots ? 1 : 0, h: selfId() });
+    const f = inField || circleField(); if (!f || api.blocked?.(f)) return false;
+    if (inField !== f){ inField = f; myReady = false; }
+    myReady = !myReady; lobT = 0; goT = 0;
+    sendLob(f, true); refreshLobby();
     return true;
+  }
+  lobbyEl.addEventListener('click', e => { if (e.target.closest('button[data-a="toggle"]')) toggleReady(); });
+  addEventListener('keydown', e => {
+    if (e.code === 'KeyL' && !e.repeat && inField && !M && api.canAct()){ e.preventDefault(); toggleReady(); }
+  });
+  function tryStart(){ return toggleReady(); }
+  function stepLobby(dt){
+    const cur = M ? null : circleField();
+    if (cur !== inField){
+      if (inField) sendLob(inField, false);
+      inField = cur; myReady = false; lobT = 0; goT = 0;
+      if (inField) sendLob(inField, true);
+      refreshLobby();
+    }
+    if (!inField) return;
+    if ((lobT += dt) >= 1.2){ lobT = 0; sendLob(inField, true); }
+    refreshLobby();
+    const mem = lobbyMembers(inField);
+    if (!mem.length || !mem.every(m => m.ready)){ goT = 0; return; }
+    if (mem[0].id !== selfId()) return;
+    goT += dt;
+    if (goT < (mem.length > 1 ? .6 : .3)) return;
+    goT = 0;
+    const pl = mem.slice(0, 12).map((m, i) => [m.id, String(m.name).slice(0, 18), i % 2]);
+    emit({ k: 'start', m: Math.random().toString(36).slice(2, 9), f: FIELDS.indexOf(inField), pl, b: pl.length === 1 ? 1 : 0, h: selfId() });
   }
 
   function teamOf(id){ if (id === 'bot') return 1; const p = M.pl.find(q => q[0] === id); return p ? p[2] : -1; }
@@ -186,7 +245,16 @@ export function createPenales(env) {
   const newMatch = (e, f, mine) => ({ rondas: Math.max(RONDAS, Math.ceil(e.pl.length / 2)), m: e.m, f, pl: e.pl, host: e.h, mine, bots: !!e.b, goals: [0, 0], hist: [[], []], n: -1, phase: 'prep', t0: performance.now(), t: 0, kickT: 0, pk: { sh: null, kp: null } });
   function handle(e, from){
     for (const f of FIELDS) if (f.busy && f.busy === e.m) f.busyT = performance.now();
+    if (e.k === 'lob'){
+      const map = lobbies[e.f]; if (!map || from === selfId()) return;
+      if (e.in) map.set(from, { ready: !!e.rd, name: String(e.n || mp.getPeer?.(from)?.name || 'Jugador').slice(0, 18), t: performance.now() });
+      else map.delete(from);
+      if (inField === FIELDS[e.f]) refreshLobby();
+      return;
+    }
     if (e.k === 'start'){
+      if (lobbies[e.f]) lobbies[e.f].clear();
+      if (inField === FIELDS[e.f]){ inField = null; myReady = false; refreshLobby(); }
       if (FIELDS[e.f]) FIELDS[e.f].busyT = performance.now();
       const f = FIELDS[e.f]; if (!f) return;
       f.busy = e.m;
@@ -436,7 +504,7 @@ export function createPenales(env) {
     if (bigT > 0){ bigT -= dt; if (bigT <= 0) bigEl.style.display = 'none'; }
     const now = performance.now();
     for (const f of FIELDS){ if (f.busy && (!M || M.f !== f) && now - (f.busyT || 0) > 40000) f.busy = ''; f.circleG.visible = !f.busy && !api.blocked?.(f); }
-    if (!M) return;
+    if (!M){ stepLobby(dt); return; }
     M.t = (now - M.t0) / 1000;
     if (M.phase === 'shot') M.kickT = (now - M.kickW) / 1000;
     // gente que se fue de la sala: la saca el anfitrión (y si se fue él, el de menor id de los que quedan)
@@ -543,8 +611,9 @@ export function createPenales(env) {
   function prompt(){
     if (M) return '';
     const f = circleField(); if (!f) return '';
-    const n = 1 + others(f).length;
-    return n === 1 ? 'E: patear penales contra la compu (si se paran más en el círculo, juegan entre ustedes)' : `E: empezar los penales con los ${n} del círculo (${n === 2 ? '1 contra 1' : Math.ceil(n / 2) + ' contra ' + Math.floor(n / 2)})`;
+    return myReady
+      ? '✅ Listo para Penales · L / E para cancelar'
+      : 'L / E: marcar LISTO para Penales';
   }
 
   return {

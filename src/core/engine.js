@@ -187,8 +187,8 @@ const sun = new THREE.DirectionalLight(0xfff1dc, 2.4);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -80, right: 80, top: 80, bottom: -80, near: 20, far: 260 });
-sun.shadow.bias = -0.00025;
-sun.shadow.normalBias = 0.035;
+sun.shadow.bias = -0.00035;
+sun.shadow.normalBias = 0.045;
 scene.add(sun, sun.target);
 // Anclado de la cámara de sombras a la grilla de téxeles en espacio de luz (evita el parpadeo/temblor de sombras al moverse)
 const SUN_OFF = new THREE.Vector3(70, 130, 45);

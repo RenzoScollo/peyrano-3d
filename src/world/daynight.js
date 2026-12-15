@@ -84,7 +84,7 @@ export function initDayNight(ctx) {
     sunVis: true,
     moonVis: false,
   };
-  let lastLampUpdate = 0;
+  let lastLampUpdate = 0, lastSunHQ = NaN;
 
   function applyHour(h) {
     h = ((h % 24) + 24) % 24;
@@ -137,12 +137,18 @@ export function initDayNight(ctx) {
     base.moonVis = my > -80;
     moonDisc.visible = base.moonVis;
 
-    // Dirección de la luz principal (sol de día, luna de noche para mantener sombras suaves)
-    if (sunElev > 0.08) {
-      setSunDir(-sunHoriz * dist, Math.max(24, sunElev * dist), 48);
-    } else {
-      const mElev = Math.max(0.32, -sunElev);
-      setSunDir(sunHoriz * dist * 0.7, mElev * dist, -42);
+    // Dirección de la luz principal (cuantizada cada 7,5 min de juego para que la grilla de sombras no titile al moverse el sol)
+    const hQ = Math.round(h * 8) / 8;
+    if (hQ !== lastSunHQ) {
+      lastSunHQ = hQ;
+      const qAng = ((hQ - 6.0) / 13.0) * Math.PI;
+      const qElev = Math.sin(qAng), qHoriz = Math.cos(qAng);
+      if (qElev > 0.08) {
+        setSunDir(-qHoriz * dist, Math.max(24, qElev * dist), 48);
+      } else {
+        const mElev = Math.max(0.32, -qElev);
+        setSunDir(qHoriz * dist * 0.7, mElev * dist, -42);
+      }
     }
 
     // Factor de noche (0 = día pleno, 1 = noche cerrada)

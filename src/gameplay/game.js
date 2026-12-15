@@ -1688,7 +1688,7 @@ const mp = createMultiplayer({
   onStatusChange: st => mpStatusCb?.(st),
   onChatLock: (open, relock) => {
     if (open) { for (const k in keys) keys[k] = false; if (document.pointerLockElement) { skipPause = true; document.exitPointerLock?.(); } }
-    else if (relock && GS === 'play') lockMouse();
+    else { chatEscUntil = performance.now() + 260; if (relock && GS === 'play') lockMouse(); }
   },
 });
 share = createAutosCompartidos({
@@ -1886,7 +1886,7 @@ function pushOut(pos, r, H = hash){
    ========================================================= */
 const keys = {};
 // estado del juego: 'menu' (pantalla de inicio con cinemática) · 'play' · 'pause' (ESC: mismo cartel con REANUDAR y fondo borroso)
-let GS = 'menu', pauseDirty = true, skipPause = false;
+let GS = 'menu', pauseDirty = true, skipPause = false, chatEscUntil = 0;
 // OPCIONES (se guardan en el navegador)
 const OPT_DEF = { sens: 1, invY: false, fov: 60, view: 1700, lod: 1, res: 1.5, shadows: 2048, vol: 70, volVeh: 80, volAmb: 70, volRain: 100, volThunder: 100, mute: false, mini: true, help: true, street: true };
 const OPT_MOBILE = { lod: .5, res: 0.6, shadows: 0, view: 400, sens: 1.2 };
@@ -1910,7 +1910,7 @@ addEventListener('pointerdown', () => audio.unlock(), { passive: true });
 addEventListener('keydown', () => audio.unlock(), { passive: true });
 document.addEventListener('pointerlockchange', () => {
   if (document.pointerLockElement !== canvas && emoWheel?.isOpen && !isTouchDevice()) emoWheel.close();
-  if (document.pointerLockElement !== canvas && GS === 'play'){ if (skipPause) skipPause = false; else if (!vehMenuOpen && !paintOpen && !uiOpen() && !inv?.modalOpen && !mp.chatOpen) openPause(); }
+  if (document.pointerLockElement !== canvas && GS === 'play'){ if (skipPause) skipPause = false; else if (performance.now() >= chatEscUntil && !vehMenuOpen && !paintOpen && !uiOpen() && !inv?.modalOpen && !mp.chatOpen) openPause(); }
 });
 // ---- Selector flotante de pintura del helicóptero (tecla C al volar). Los autos y las motos se pintan en Los Ruanos Custom ----
 {
@@ -1964,7 +1964,7 @@ document.addEventListener('pointerlockchange', () => {
 }
 addEventListener('keydown', e => {
   if (GS !== 'play'){ if (e.code === 'Escape') menuEsc(); if (e.code === 'Space' && e.target.tagName !== 'INPUT') e.preventDefault(); return; }
-  if (mp.chatOpen) return;
+  if (mp.chatOpen){ if (e.code === 'Escape'){ e.preventDefault(); chatEscUntil = performance.now() + 260; mp.closeChat(true); } return; }
   if (share.menuOpen && !e.repeat && share.key(e.code)){ e.preventDefault(); return; }   // eligiendo asiento
   if (creador?.isOpen){ if (e.code === 'Escape') creador.close(); return; }
   if (ruanos?.isOpen){ ruanos.key(e); return; }
@@ -1979,7 +1979,7 @@ addEventListener('keydown', e => {
     if (e.code === 'KeyG'){ e.preventDefault(); if (!e.repeat) emoWheel.confirm(); return; }
   }
   if (caceria?.key(e)){ e.preventDefault(); keys[e.code] = true; return; }   // la Cacería (sala de espera y habilidades)
-  if (e.code === 'Escape' && document.pointerLockElement !== canvas){ openPause(); return; }
+  if (e.code === 'Escape' && document.pointerLockElement !== canvas){ if (performance.now() < chatEscUntil) return; openPause(); return; }
   if (e.code === 'KeyT' && !e.repeat && mp.connected){ e.preventDefault(); mp.openChat(); return; }
   if (e.code === 'KeyC' && !e.repeat && flying && !races?.racing){ e.preventDefault(); openPaintMenu(); return; }
   if (e.code === 'KeyI' && !e.repeat && !bigOpen){ e.preventDefault(); inv?.toggleModal(); return; }

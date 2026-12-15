@@ -594,9 +594,17 @@ export function createRaces(env) {
     } else if (e.k === 'go'){
       lobbies[r.id].clear();
       if (Array.isArray(e.ids) && e.ids.includes(selfId()) && (!race || race.sid !== e.sid)){
-        if (!race) startRace(r, e.sid, e.ids, e.cols || {}, isFinite(e.at) && isFinite(e.sent) ? goAtFromPacket(e, id, r.count) : Date.now() + r.count * 1000);
+        if (!race) startRace(r, e.sid, e.ids, e.cols || {}, isFinite(e.at) && isFinite(e.sent) ? goAtFromPacket(e, id, r.count) : Date.now() + r.count * 1000, !!e.wl);
       }
     } else if (race && e.sid === race.sid){
+      if (e.k === 'ld'){ race.loaded?.add(id); return; }
+      if (e.k === 'cd'){
+        if (race.phase === 'load'){
+          race.goAt = isFinite(e.at) && isFinite(e.sent) ? goAtFromPacket(e, id, r.count) : Date.now() + r.count * 1000;
+          race.phase = 'count'; bigEl.style.fontSize = ''; bigEl.textContent = '';
+        }
+        return;
+      }
       const rc = race.racers.get(id); if (!rc) return;
       if (e.k === 'cp') rc.cp = e.n | 0;
       else if (e.k === 'fin'){ rc.ms = e.ms; rc.done = true; noteTime(r.id, rc.name, e.ms); }
@@ -692,7 +700,7 @@ export function createRaces(env) {
 
   // ---------- largada ----------
   // goAt = hora (Date.now() de esta compu) del "¡YA!"; es la misma para todos los competidores
-  function startRace(r, sid, ids, cols, goAt){
+  function startRace(r, sid, ids, cols, goAt, waitLoad = false){
     const uIds = [...new Set(ids)];
     const idx = uIds.indexOf(selfId());
     if (idx < 0) return;
@@ -706,7 +714,9 @@ export function createRaces(env) {
     c.state.nitroLock = false;
     const racers = new Map(uIds.map(id => [id, { id, name: nameOf(id), color: okColor(cols[id]) || '#fff', cp: 0, ms: null, done: false, out: false }]));
     for (const q of uIds) activeRacers.set(q, sid);
-    race = { r, sid, ids: uIds, racers, car: c, phase: 'count', goAt: isFinite(goAt) ? goAt : Date.now() + r.count * 1000, run: 0, t0: 0, cp: 0, last: -1, ms: null, respawnGhostT: 0, ghostSet: new Set(uIds),
+    const useLoad = !!(waitLoad && uIds.length > 1);
+    race = { r, sid, ids: uIds, racers, car: c, phase: useLoad ? 'load' : 'count', goAt: isFinite(goAt) ? goAt : Date.now() + r.count * 1000, run: 0, t0: 0, cp: 0, last: -1, ms: null, respawnGhostT: 0, ghostSet: new Set(uIds),
+      loaded: new Set(), loadDone: false, loadFrames: 0, loadT0: performance.now(), loadPingT: 0, cdSent: false,
       outT: 0, draft: 0, draftT: 0, catchUp: false, keep };
     homeGo = null; lastRes = null; repDone = false; pendRep = null; podName = null; X.podium.remove();
     X.ghost.start(r.id, c, uIds.length === 1);
@@ -739,14 +749,14 @@ export function createRaces(env) {
     if (goT < .65) return;
     goT = 0;
     const sid = selfId() + ':' + Date.now().toString(36), ids = mem.map(m => m.id), cols = Object.fromEntries(mem.map(m => [m.id, m.color]));
-    // largada sincronizada: el "¡YA!" es a una hora fija (en mi reloj); cada uno la pasa al suyo con la diferencia de relojes medida
+    const multiP = ids.length > 1;
+    // Con 2+ jugadores se chequea primero que a todos les haya cargado la pista/auto antes de arrancar la cuenta regresiva
     const at = Date.now() + r.count * 1000 + LARGADA_MARGEN_MS;
-    const pkt = () => ({ k: 'go', r: r.id, sid, ids, cols, at, sent: Date.now() });
+    const pkt = () => multiP ? ({ k: 'go', r: r.id, sid, ids, cols, wl: 1 }) : ({ k: 'go', r: r.id, sid, ids, cols, at, sent: Date.now() });
     send(pkt());
-    // reenvío breve por si algún peer (3+ jugadores en malla WebRTC) perdió el primer paquete
     setTimeout(() => { if (race && race.sid === sid) send(pkt()); }, 250);
     setTimeout(() => { if (race && race.sid === sid) send(pkt()); }, 600);
-    startRace(r, sid, ids, cols, at);
+    startRace(r, sid, ids, cols, at, multiP);
   }
 
   function endRace(reason){
@@ -756,7 +766,7 @@ export function createRaces(env) {
     api.setLock(false); api.setBumps?.(true);
     const c = race.car, r = race.r, test = race.test, race_keep = race.keep; r.lastCar = c; r.chevG.visible = false; if (r.gp) api.setRaceWalls?.(null);
     race = null; beam.visible = false;
-    X.ghost.stop(); X.lights.remove(); bigEl.style.visibility = '';
+    X.ghost.stop(); X.lights.remove(); bigEl.style.visibility = ''; bigEl.style.fontSize = '';
     if (reason !== 'fin') X.replay.stop();
     if (r.custom){ api.setDmg(1); api.setHour(null); if (r.field) api.setFences(true); if (r.opt.turbo === 2) api.setTurbo(c, null); }
     c.drsAllow = null; c.drsOpen = false; drsEl.style.display = 'none'; drsKey = '';
@@ -908,6 +918,39 @@ export function createRaces(env) {
         if (pid === selfId()){ race.ghostSet.delete(pid); continue; }
         const pr = mp.getPeer(pid);
         if (!pr || Math.hypot(s.x - pr.pos.x, s.z - pr.pos.z) >= 5.2) race.ghostSet.delete(pid);
+      }
+    }
+    if (race.phase === 'load'){
+      // chequeo de carga: esperar 4 cuadros renderizados locales (pista, auto y shaders) y avisar a los demás;
+      // recién cuando cargaron todos (o tras 10 s de tope) el anfitrión dispara la cuenta regresiva sincronizada
+      race.loadFrames++;
+      if (!race.loadDone && race.loadFrames >= 4){
+        race.loadDone = true;
+        race.loaded.add(selfId());
+        send({ k: 'ld', r: r.id, sid: race.sid });
+        race.loadPingT = 0;
+      } else if (race.loadDone){
+        race.loadPingT += dt;
+        if (race.loadPingT >= .45){ race.loadPingT = 0; send({ k: 'ld', r: r.id, sid: race.sid }); }
+      }
+      const total = race.ids.length;
+      const doneN = race.ids.filter(id => race.loaded.has(id)).length;
+      bigEl.style.display = 'block';
+      bigEl.style.visibility = '';
+      bigEl.style.fontSize = '34px';
+      bigEl.textContent = race.loadDone ? `Esperando que carguen todos… (${doneN}/${total})` : 'Cargando pista…';
+      if (race.ids[0] === selfId() && race.loadDone && !race.cdSent){
+        const allReady = race.ids.every(id => race.loaded.has(id) || (id !== selfId() && !mp.getPeer(id)));
+        const timedOut = performance.now() - race.loadT0 > 10000;
+        if (allReady || timedOut){
+          race.cdSent = true;
+          const sid = race.sid, at = Date.now() + r.count * 1000 + LARGADA_MARGEN_MS;
+          const pkt = () => ({ k: 'cd', r: r.id, sid, at, sent: Date.now() });
+          send(pkt());
+          setTimeout(() => { if (race && race.sid === sid && race.phase === 'count') send(pkt()); }, 250);
+          setTimeout(() => { if (race && race.sid === sid && race.phase === 'count') send(pkt()); }, 600);
+          race.goAt = at; race.phase = 'count'; bigEl.style.fontSize = ''; bigEl.textContent = '';
+        }
       }
     }
     if (race.phase === 'count'){
