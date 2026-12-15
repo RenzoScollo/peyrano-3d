@@ -237,8 +237,6 @@ export function buildCivic(ctx) {
   flat.rect(nx0, -279.5, nx1, -277.9, .065, '#668b3e');                      // franja verde de pasto hasta la calle perimetral
   // Dos huellas paralelas de hormigón cruzando el pasto frente al garaje (local z = -34.1 y -35.7 -> world x = -52.6 y -54.2)
   for (const hx of [-52.6, -54.2]) flat.rect(hx - .24, -279.5, hx + .24, -277.9, .073, '#c8c2b6');
-  // Cordón amarillo en la esquina de Av. Centenario × calle perimetral
-  bx(g, 14.85, 0, 2.2, .18, .22, 4.2, '#e2b82a');
   // Canasto de basura de alambre con techito de chapa inclinado en la franja de pasto (View 2)
   {
     const cx0 = 14.05, cz0 = -4.2;

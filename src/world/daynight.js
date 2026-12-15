@@ -151,6 +151,13 @@ export function initDayNight(ctx) {
     if (ctx.warmLights) {
       for (const pl of ctx.warmLights) pl.intensity = 0.35 + night * 3.6;
     }
+    // Reflectores de la cancha (Club Rivadavia): se encienden al atardecer y de noche
+    if (ctx.stadiumFloodMats) {
+      for (const m of ctx.stadiumFloodMats) m.emissiveIntensity = 0.25 + night * 4.5;
+    }
+    if (ctx.stadiumFloodLights) {
+      for (const pl of ctx.stadiumFloodLights) pl.intensity = night * 85;
+    }
   }
 
   function updateLamps(cx, cz) {

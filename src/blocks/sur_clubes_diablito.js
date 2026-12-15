@@ -30,12 +30,25 @@ export function buildSurClubesDiablito(ctx) {
     rg.cols.push(addCol(gx - dir * .5 - .15, fcz - 3.7, gx - dir * .5 + .15, fcz - 3.5), addCol(gx - dir * .5 - .15, fcz + 3.5, gx - dir * .5 + .15, fcz + 3.7));
   }
   // Torres reticuladas de iluminación (como se ven en las fotos desde Mendoza y Entre Ríos) y bancos de suplentes del lado de Catamarca
-  for (const [tx, tz] of [[fx0 + 10, 81.05], [fx1 - 10, 81.05], [fx0 + 10, 137.4], [fx1 - 10, 137.4]]){   // afuera del alambrado
+  const floodMat = lam({ color: 0xfffaf0, emissive: 0xfff5dc, emissiveIntensity: .25 });
+  (ctx.stadiumFloodMats || (ctx.stadiumFloodMats = [])).push(floodMat);
+  const floodLights = ctx.stadiumFloodLights || (ctx.stadiumFloodLights = []);
+  const addFloodLight = (x, y, z) => {
+    const pl = new THREE.PointLight(0xfff6e0, 0, 74, 1.5);
+    pl.position.set(x, y, z); scene.add(pl); floodLights.push(pl);
+  };
+  for (const [tx, tz] of [[112.5, 81.3], [176.5, 81.05], [fx0 + 10, 137.4], [fx1 - 10, 137.4]]){   // afuera del alambrado (corridos para liberar pasillo y entrada a la cancha)
+    const dirZ = tz < fcz ? 1 : -1;
     const tg = group(tx, tz), Lg = [0, 1, 2].map(k => k * Math.PI * 2 / 3).map(a => [Math.cos(a) * .42, Math.sin(a) * .42]);
     for (let s = 0; s < 15; s += 1.5){ const s1 = s + 1.5, k0 = 1 - s / 30, k1 = 1 - s1 / 30;
       Lg.forEach(([a, b], k) => { const [c2, d2] = Lg[(k + 1) % 3]; poleIn(tg, [a * k0, s, b * k0], [a * k1, s1, b * k1], .045, '#a7adb3'); poleIn(tg, [a * k0, s, b * k0], [c2 * k1, s1, d2 * k1], .02, '#a7adb3'); }); }
     bx(tg, 0, 15, 0, 2.4, .12, .9, '#8f969c');
-    for (const u of [-.8, 0, .8]){ bx(tg, u, 15.15, 0, .6, .55, .3, '#3d4348'); bx(tg, u, 15.2, .16, .5, .45, .03, '#eef2f5'); }
+    for (const u of [-.8, 0, .8]){
+      bx(tg, u, 15.15, 0, .6, .55, .3, '#3d4348');
+      const fm = new THREE.Mesh(new THREE.BoxGeometry(.5, .45, .04), floodMat);
+      fm.position.set(u, 15.42, dirZ * .16); tg.add(fm);
+    }
+    addFloodLight(tx, 14.6, tz + dirZ * 3.5);
     addCol(tx - .35, tz - .35, tx + .35, tz + .35);
   }
   for (const sx of [fcx - 10, fcx + 10]){ const bg = group(sx, 134.75); bx(bg, 0, 0, 0, 4.5, 2.0, 1.3, '#16448a'); bx(bg, 0, 2.0, 0, 4.6, .22, 1.4, '#f2c21b'); }
@@ -77,9 +90,8 @@ export function buildSurClubesDiablito(ctx) {
 
   // ---- 1) Esquina Entre Ríos × La Rioja: Gimnasio retirado (x = 108.8, z = 61.8) + Conserjería crema-amarilla con atrio abierto + anexo vidriado adelantado ----
   flat.rect(102.4, 55.2, 119.8, 61.9, .213, '#d7cbb4');
-  flat.rect(102.4, 61.9, 109.0, 84.0, .213, '#d7cbb4');
-  bx(g, 105.6, .245, 55.26, 6.2, .016, .16, '#dfb838');
-  bx(g, 102.46, .245, 58.2, .16, .016, 6.0, '#dfb838');
+  flat.rect(102.4, 61.9, 108.8, 77.8, .213, '#d7cbb4');
+  flat.rect(102.4, 77.8, 105.6, 85.5, .213, '#d7cbb4');
   { const X0 = 108.8, X1 = 119.6, Z0 = 61.8, ZR = 72.65, Z1 = 75.5, H = 7.4;
     const CONS_CREMA = '#ebdaac';
     // Cuerpo principal del gimnasio RETIRADO a x = 108.8 y z = 61.8
@@ -165,6 +177,54 @@ export function buildSurClubesDiablito(ctx) {
       bx(g, PX0 + .28, 1.65, PZ0 - .04, .18, .18, .02, '#c82824');
       addCol(PX0, PZ0, PX1, PZ1);
     }
+    // Cara sur del gimnasio hacia la cancha (z = 75.5, cabr1 y cabr3): planta baja azul marino con 2 aires acondicionados, balcón volado amarillo con baranda azul, planta alta amarilla con lona azul + ventana + franja superior azul oscuro
+    { const GW = X1 - X0, GZ = Z1;
+      cara((X0 + X1) / 2, 0, GZ + .02, GW, H, 0, c => {
+        R2(c, 0, 0, GW, 3.05, '#153766');
+        R2(c, 0, 3.05, GW, 3.10, '#e5b822');
+        R2(c, 0, 6.15, GW, H - 6.15, '#1d3c78');
+        // lona azul central y ventanal horizontal derecho en planta alta
+        R2(c, 2.5, 3.75, 4.4, 2.15, '#1e3e8f');
+        R2(c, 7.6, 4.35, 2.6, 1.45, '#d5dae0'); R2(c, 7.68, 4.43, 1.20, 1.29, '#2a3742'); R2(c, 8.92, 4.43, 1.20, 1.29, '#2a3742');
+      });
+      // dos unidades exteriores de aire acondicionado blancas bajo la viga amarilla (cabr1)
+      for (const [ax, red] of [[112.2, true], [116.2, false]]){
+        bx(g, ax, 2.15, GZ + .22, .86, .58, .38, '#e8e8e4');
+        bx(g, ax - .12, 2.22, GZ + .42, .44, .44, .03, '#2b3036');
+        if (red) bx(g, ax + .26, 2.52, GZ + .42, .18, .14, .03, '#b82532');
+      }
+      // losa/balcón amarillo volado + baranda metálica azul oscuro (cabr1), alineado a y = 3.13 para caminar desde el descanso
+      bx(g, (X0 + X1) / 2, 2.73, GZ + .62, GW + .2, .40, 1.24, '#d8ae1e');
+      addFloor(X0, GZ, X1, GZ + 1.24, 3.13);
+      poleIn(g, [X0, 4.10, GZ + 1.18], [X1, 4.10, GZ + 1.18], .03, '#1a3868');
+      cara((X0 + X1) / 2, 3.13, GZ + 1.18, GW, .97, 0, (c, w, h) => { for (let u = 0; u < w; u += .14) R2(c, u, 0, .03, h, '#1a3868'); }, true);
+    }
+    // Cierre del hueco entre gimnasio (x = 119.6) y galpón (x = 122.6) + descanso superior caminable que une escalera, balcón amarillo y galería de ladrillos
+    bx(g, 121.1, 0, 75.3, 3.1, 6.6, .45, '#9e6c56');
+    bx(g, 121.05, 2.95, 78.15, 1.15, .18, 5.30, '#c8c4ba');
+    addFloor(119.5, 75.5, 122.0, 80.80, 3.13);
+    // Escalera azul con laterales amarillos (cabr1 y cabr2): pegada al voladizo amarillo (z = 76.78..78.55), sube de OESTE (x = 116.6, y = 0) hasta el borde del descanso (x = 120.48, y = 3.13) sin clipear arriba
+    { const SX0 = 116.6, SX1 = 120.48, SZ0 = 76.78, SZ1 = 78.55, SW = SZ1 - SZ0, NS = 12, dxS = (SX1 - SX0) / NS;
+      for (let i = 0; i < NS; i++){
+        const hStep = (i + 1) * (3.13 / NS), xStep = SX0 + (i + .5) * dxS;
+        bx(g, xStep, 0, (SZ0 + SZ1) / 2, dxS + .04, hStep, SW, '#4f8ec4');
+        addFloor(xStep - dxS / 2 - .04, SZ0, xStep + dxS / 2 + .04, SZ1, hStep);
+      }
+      // laterales amarillos escalonados al ras del descanso (sin sobresalir por arriba) + baranda azul al frente
+      for (const sz of [SZ0 - .08, SZ1 + .08]){
+        for (let i = 0; i < 6; i++){
+          const hh = Math.min(3.12, (i + 1) * .52), xx = SX0 + (i + .5) * ((SX1 - SX0) / 6);
+          bx(g, xx, 0, sz, (SX1 - SX0) / 6 + .04, hh, .16, '#e0b81c');
+        }
+      }
+      poleIn(g, [SX0, 1.10, SZ1 + .08], [SX1, 4.10, SZ1 + .08], .035, '#1a3868');
+    }
+    // Columna alta de hormigón con escalerita y reflectores detrás de la escalera (cabr1 y cabr3)
+    { const px = 120.9, pz = 75.3;
+      cylIn(g, px, 7.2, pz, .22, 14.4, '#a8a59c');
+      bx(g, px, 13.8, pz + .25, 1.6, 1.1, .3, '#2d3238');
+      const fm = new THREE.Mesh(new THREE.BoxGeometry(1.4, .9, .08), floodMat); fm.position.set(px, 14.35, pz + .42); g.add(fm);
+    }
     addCol(X0, Z0, X1, Z1);
     addCol(AX0, AZ0, AX1, Z0);
     mapRects.push([X0, Z0, X1, Z1, '#e7ca84']);
@@ -224,8 +284,22 @@ export function buildSurClubesDiablito(ctx) {
       reja(c, px + .06, 1.45, pw / 2 - .09, 1.20, '#1e2c38', '#2b4ba8', .14);
       reja(c, px + pw / 2 + .03, 1.45, pw / 2 - .09, 1.20, '#1e2c38', '#2b4ba8', .14);
     });
+    // Cara interior azul marino hacia el pasillo de la cancha + dos sillitas blancas (cabr2)
+    cara(XB + .32, 0, (ZB + ZE) / 2, ZE - ZB, PH, E, c => {
+      const W = ZE - ZB, U = z => ZE - z;
+      R2(c, 0, 0, W, PH, '#0e2d66');
+      const pw = PD1 - PD0, px = U(PD1);
+      R2(c, px, .14, pw, 2.48, '#173e8c');
+      R2(c, px + .06, 1.12, pw / 2 - .09, 1.44, '#0f2f72');
+      R2(c, px + pw / 2 + .03, 1.12, pw / 2 - .09, 1.44, '#0f2f72');
+    });
+    for (const cz of [80.7, 81.6]){
+      bx(g, XB + .62, .42, cz, .42, .05, .42, '#cfd4d8');
+      bx(g, XB + .44, .45, cz, .05, .48, .42, '#cfd4d8');
+      for (const [dx, dz] of [[-.16, -.16], [.16, -.16], [-.16, .16], [.16, .16]]) bx(g, XB + .62 + dx, 0, cz + dz, .04, .42, .04, '#bcc2c7');
+    }
     addCol(XB, ZB, XB + .32, ZE);
-    flat.rect(XB + .3, ZB, 119.6, 81.6, .06, '#b9b4a8');
+    flat.rect(XB + .3, 75.5, 162.0, 81.6, .062, '#a4a096');
     mapRects.push([XA, ZA, 111.4, ZB, '#6b86c6']);
   }
 
@@ -252,9 +326,12 @@ export function buildSurClubesDiablito(ctx) {
     mapRects.push([X0, Z0, X1, Z1, '#be8e76']);
   }
 
-  // ---- 4) Sede "C.A.B.R." blanca de dos pisos AL MISMO NIVEL (Z0 = 58.35, x = 153.5..162.0) ----
-  { const X0 = 153.5, X1 = 162.0, Z0 = 58.35, Z1 = 77.0, H = 6.7, W = X1 - X0, U = x => X1 - x;
-    bx(g, (X0 + X1) / 2, 0, (Z0 + Z1) / 2, W, H, Z1 - Z0, '#f4f4f1');
+  // ---- 4) Sede "C.A.B.R." blanca de dos pisos AL MISMO NIVEL (Z0 = 58.35, x = 153.5..162.0), dejando pasillo abierto en planta baja atrás (x = 158.0..162.0, z = 71.0..77.0) para pasar al buffet y a la entrada de la cancha ----
+  { const X0 = 153.5, X1 = 162.0, Z0 = 58.35, Z1 = 77.0, ZP = 71.0, XP = 158.0, H = 6.7, W = X1 - X0, U = x => X1 - x;
+    bx(g, (X0 + X1) / 2, 0, (Z0 + ZP) / 2, W, H, ZP - Z0, '#f4f4f1');
+    bx(g, (X0 + XP) / 2, 0, (ZP + Z1) / 2, XP - X0, H, Z1 - ZP, '#f4f4f1');
+    bx(g, (XP + X1) / 2, 3.0, (ZP + Z1) / 2, X1 - XP, H - 3.0, Z1 - ZP, '#f4f4f1');
+    flat.rect(XP, ZP, X1, 79.5, .062, '#a4a096');
     bx(g, (X0 + X1) / 2, H, (Z0 + Z1) / 2, W + .1, .14, Z1 - Z0 + .1, '#d2d2cc');
     cara((X0 + X1) / 2, 0, Z0 - .02, W, H, N, c => {
       R2(c, 0, 0, W, H, '#f4f4f1');
@@ -273,12 +350,13 @@ export function buildSurClubesDiablito(ctx) {
       poleIn(b, [-.52, .34, 0], [0, .38, 0], .02, cuadro); poleIn(b, [0, .38, 0], [.38, .78, 0], .02, cuadro); poleIn(b, [-.52, .34, 0], [-.18, .8, 0], .02, cuadro);
       poleIn(b, [-.18, .8, 0], [.38, .78, 0], .02, cuadro); poleIn(b, [.52, .34, 0], [.38, .78, 0], .02, cuadro); poleIn(b, [.38, .78, 0], [.42, .98, 0], .02, cuadro); poleIn(b, [.42, .98, -.25], [.42, .98, .25], .015, '#2a2a2a');
       bx(b, -.2, .82, 0, .22, .05, .1, '#222222'); g.add(b); }
-    addCol(X0, Z0, X1, Z1);
+    addCol(X0, Z0, X1, ZP);
+    addCol(X0, ZP, XP, Z1);
     mapRects.push([X0, Z0, X1, Z1, '#f4f4f1']);
   }
 
-  // ---- 5) Club de Bochas / Galpón techo curvo ACHICADO (x = 162.0..180.0, 18 m, Z0 = 58.35) ----
-  { const X0 = 162.0, X1 = 180.0, Z0 = 58.35, Z1 = 76.5, H = 3.55, W = X1 - X0, U = x => X1 - x;
+  // ---- 5) Club de Bochas / Galpón techo curvo REDUCIDO A LA MITAD EN PROFUNDIDAD (x = 162.0..180.0, Z0 = 58.35..68.0) ----
+  { const X0 = 162.0, X1 = 180.0, Z0 = 58.35, Z1 = 68.0, H = 3.55, W = X1 - X0, U = x => X1 - x;
     bx(g, (X0 + X1) / 2, 0, (Z0 + Z1) / 2, W, H, Z1 - Z0, '#f0efe9');
     cara((X0 + X1) / 2, 0, Z0 - .02, W, H, N, c => {
       R2(c, 0, 0, W, H, '#f2f1ec'); R2(c, 0, 0, W, .62, '#3d63b6'); manchas(c, 0, W, 1.55, 2.30, '#e6ab2c', 9);
@@ -297,22 +375,21 @@ export function buildSurClubesDiablito(ctx) {
     const ct = tela(12, 4, c => { for (let x = 0, i = 0; x < 12; x += .18, i++){ R2(c, x, 0, .18, 4, hs(i) < .35 ? '#8f5538' : hs(i + 1) < .5 ? '#757d73' : '#828780'); R2(c, x + .16, 0, .02, 4, '#5a5f59'); } });
     ct.wrapS = ct.wrapT = THREE.RepeatWrapping; ct.repeat.set(2, 1);
     const curvo = new THREE.Mesh(new THREE.CylinderGeometry((Z1 - Z0) / 2 + .2, (Z1 - Z0) / 2 + .2, W + .3, 24, 1, true, 0, Math.PI).rotateZ(Math.PI / 2), lam({ map: ct, side: THREE.DoubleSide }));
-    curvo.position.set((X0 + X1) / 2, H, (Z0 + Z1) / 2); curvo.scale.set(1, .34, 1); curvo.castShadow = true; g.add(curvo);
-    for (const x of [X0 + .1, X1 - .1]){ const tapa = new THREE.Mesh(new THREE.CircleGeometry((Z1 - Z0) / 2 + .2, 24, 0, Math.PI).rotateY(Math.PI / 2), lam({ map: ct, side: THREE.DoubleSide })); tapa.position.set(x, H, (Z0 + Z1) / 2); tapa.scale.set(1, .34, 1); g.add(tapa); }
-    for (const [x, s] of [[165.0, 1.15], [171.2, 1.25], [177.2, 1.15]]) treeSpots.push([x, 56.2, s, false]);
-    bx(g, 181.2, .245, 55.26, 5.2, .016, .16, '#dfb838');
+    curvo.position.set((X0 + X1) / 2, H, (Z0 + Z1) / 2); curvo.scale.set(1, .42, 1); curvo.castShadow = true; g.add(curvo);
+    for (const x of [X0 + .1, X1 - .1]){ const tapa = new THREE.Mesh(new THREE.CircleGeometry((Z1 - Z0) / 2 + .2, 24, 0, Math.PI).rotateY(Math.PI / 2), lam({ map: ct, side: THREE.DoubleSide })); tapa.position.set(x, H, (Z0 + Z1) / 2); tapa.scale.set(1, .42, 1); g.add(tapa); }
+    for (const [x, s] of [[165.0, 1.15], [171.2, 1.25]]) treeSpots.push([x, 56.2, s, false]);
     addCol(X0, Z0, X1, Z1);
     mapRects.push([X0, Z0, X1, Z1, '#7d8379']);
   }
 
-  // ---- 6) Casilla de bloque/ladrillo blanco desgastado en la esquina de Mendoza MÁS ANGOSTA dejando pasto hacia Mendoza (x = 180.0..183.6, sv_riv9) ----
-  { const X0 = 180.0, X1 = 183.6, Z0 = 58.35, Z1 = 76.5, H = 3.25;
+  // ---- 6) Casilla de bloque/ladrillo blanco desgastado en la esquina de Mendoza (x = 180.0..183.6, Z0 = 58.35..68.0) ----
+  { const X0 = 180.0, X1 = 183.6, Z0 = 58.35, Z1 = 68.0, H = 3.25;
     const blanco = (c, w, h, k) => { ladrillos(c, 0, 0, w, h, ['#eeeeea', '#e4e5e0', '#f3f3ef', '#dcded8'], '#c9cac4', k); for (let i = 0; i < 24; i++){ c.globalAlpha = .14; R2(c, hs(i + k) * w, hs(i + k + 3) * h * .75, .5 + hs(i) * 1.4, .4 + hs(i + 1) * 1.5, '#68706b'); } c.globalAlpha = 1; };
     bx(g, (X0 + X1) / 2, 0, (Z0 + Z1) / 2, X1 - X0, H, Z1 - Z0, '#e8e8e3');
     cara(X1 + .02, 0, (Z0 + Z1) / 2, Z1 - Z0, H, E, c => {
       blanco(c, Z1 - Z0, H, 21); const U = z => Z1 - z;
-      for (const z of [74.5, 73.1]) reja(c, U(z) - .42, 1.65, .84, .56, '#263440', '#2b3238', .14);
-      R2(c, U(71.0) - .78, 1.15, 1.56, 1.38, '#26323a'); R2(c, U(71.0) - .03, 1.15, .06, 1.38, '#d8dde2'); R2(c, U(71.0) - .78, 1.82, 1.56, .05, '#d8dde2');
+      for (const z of [66.6, 65.2]) reja(c, U(z) - .42, 1.65, .84, .56, '#263440', '#2b3238', .14);
+      R2(c, U(63.2) - .78, 1.15, 1.56, 1.38, '#26323a'); R2(c, U(63.2) - .03, 1.15, .06, 1.38, '#d8dde2'); R2(c, U(63.2) - .78, 1.82, 1.56, .05, '#d8dde2');
       R2(c, 0, 2.72, Z1 - Z0, .05, '#505860');
     });
     cara((X0 + X1) / 2, 0, Z0 - .02, X1 - X0, H, N, c => blanco(c, X1 - X0, H, 27));
@@ -320,54 +397,168 @@ export function buildSurClubesDiablito(ctx) {
     t.position.set((X0 + X1) / 2, H + .25, (Z0 + Z1) / 2); t.rotation.z = -.08; t.castShadow = true; g.add(t);
     bx(g, X1 - .8, H, Z0 + .75, .62, .92, .62, '#b8b1a2');
     poleIn(g, [X1 - .8, H + .92, Z0 + .75], [X1 - .8, H + 2.35, Z0 + .75], .065, '#4c4640');
-    // Muro blanco de transición desde la casilla angosta (183.6) hasta la línea de Mendoza (186.7) en z = 76.5
+    // Muro blanco de transición desde la casilla angosta (183.6) hasta la línea de Mendoza (186.7) en z = 68.0
     bx(g, (X1 + 186.7) / 2, 0, Z1 - .12, 186.7 - X1, 2.35, .24, '#e6e6e0');
     addCol(X1, Z1 - .24, 186.7, Z1);
     addCol(X0, Z0, X1, Z1);
     mapRects.push([X0, Z0, X1, Z1, '#e8e8e3']);
   }
 
-  // ---- 6b) Cara del edificio de ladrillos hacia la cancha: llega hasta el final del edificio blanco C.A.B.R. (X0 = 119.6, X1 = 162.0) ----
-  { const X0 = 119.6, X1 = 162.0, Z0 = 77, Z1 = 79.5, H = 6.6, W = X1 - X0, U = x => x - X0;
-    bx(g, (X0 + X1) / 2, 0, (Z0 + Z1) / 2, W, H, Z1 - Z0, '#a8735c');
+  // ---- 6b) Cara del edificio de ladrillos hacia la cancha (cabr1, cabr3, cabr4): SIN columnas azules en el pasillo, galería en voladizo, ladrillo visto con pilastras blancas, ventanas de aluminio, banners C.A.B.R. y paso abierto al buffet al fondo (x = 158.0..161.6) ----
+  { const X0 = 121.6, X1 = 162.0, XP = 158.0, Z0 = 77.0, Z1 = 79.5, H = 6.6, W = X1 - X0, WP = XP - X0;
+    // Planta baja cerrada hasta XP = 158.0; de 158.0 a 161.6 queda PASO ABIERTO hacia atrás (buffet) con pilar en 161.8
+    bx(g, (X0 + XP) / 2, 0, (Z0 + Z1) / 2, WP, 3.0, Z1 - Z0, '#9e6c56');
+    bx(g, X1 - .22, 0, Z1 - .22, .44, 3.0, .44, '#e2e0da');
+    bx(g, (X0 + X1) / 2, 3.0, (Z0 + Z1) / 2, W, H - 3.0, Z1 - Z0, '#9e6c56');
     bx(g, (X0 + X1) / 2, H, (Z0 + Z1) / 2, W + .1, .14, Z1 - Z0 + .2, '#7d5a48');
-    cara((X0 + X1) / 2, 0, Z1 + .02, W, H, 0, c => {
-      ladrillos(c, 0, 3, W, H, undefined, undefined, 41);
-      R2(c, 0, 0, W, 3.05, '#e2c246'); R2(c, 0, 0, W, 1.05, '#6f8bc8'); manchas(c, 0, W, 1.05, 2.9, '#c9a63a', 44);
-      for (let x = 2; x < W; x += 4.5){
-        R2(c, x - .22, 0, .44, 3.05, '#3f63b8');
-        reja(c, x + 1.4, 4.0, 1.5, 1.25, '#2d353b', '#e5e5e0', .16);                            // ventanas de arriba
-        if (Math.round(x / 4.5) % 2) R2(c, x + .9, 3.1, 1.0, 2.15, '#3b3029');                   // puertas a la galería
+    // Planta baja (ladrillo visto hasta XP = 158.0)
+    cara((X0 + XP) / 2, 0, Z1 + .02, WP, 3.0, 0, c => {
+      ladrillos(c, 0, 0, WP, 3.0, ['#a8745e', '#96634e', '#b37f68', '#8c5c48'], '#cfc5b8', 41);
+      R2(c, 0, 0, 2.6, 3.0, '#194278');
+      R2(c, .95, .05, 1.05, 2.25, '#12325c'); R2(c, 1.02, .12, .91, 2.12, '#1f4e8c');
+      for (let x = 2.8; x < WP - .3; x += 4.5) R2(c, x - .16, 0, .32, 3.0, '#e2e0da');
+      for (const px of [18.5, 32.2]){
+        R2(c, px, .05, 1.65, 2.28, '#ecebe6');
+        R2(c, px + .08, .12, .72, 2.12, '#cfd3d6');
+        R2(c, px + .85, .12, .72, 2.12, '#cfd3d6');
       }
-      for (const x of [9, 22.5, 36, 49.5, 63]){ R2(c, x, .05, 1.1, 2.3, '#e9e7e0'); R2(c, x + .07, .1, .96, 2.18, '#2a3a55'); }   // vestuarios y depósitos
-      R2(c, 0, H - .25, W, .25, '#7a5444');
     });
-    // galería con baranda (losa, pilares, pasamanos y barrotes)
-    bx(g, (X0 + X1) / 2 - .3, 2.95, Z1 + .55, W - .6, .15, 1.1, '#bdb7aa');
-    for (let x = X0 + 1; x < X1 - .5; x += 4.5) bx(g, x, 0, Z1 + 1.0, .3, 2.95, .3, '#3f63b8');
-    poleIn(g, [X0 + .2, 4.05, Z1 + 1.05], [X1 - .6, 4.05, Z1 + 1.05], .035, '#e8e8e4');
-    poleIn(g, [X0 + .2, 3.55, Z1 + 1.05], [X1 - .6, 3.55, Z1 + 1.05], .02, '#e8e8e4');
-    cara((X0 + X1) / 2 - .2, 3.1, Z1 + 1.05, W - .8, .95, 0, (c, w, h) => { for (let u = 0; u < w; u += .13) R2(c, u, 0, .035, h, '#e8e8e4'); }, true);
-    addCol(X0, Z0, X1, Z1 + 1.15);
-    mapRects.push([X0, Z0, X1, Z1, '#a8735c']);
+    // Planta alta (ladrillo visto completo hasta X1 = 162.0)
+    cara((X0 + X1) / 2, 3.0, Z1 + .02, W, H - 3.0, 0, c => {
+      ladrillos(c, 0, 0, W, H - 3.0, ['#a8745e', '#96634e', '#b37f68', '#8c5c48'], '#cfc5b8', 43);
+      for (let x = 2.8; x < W - .4; x += 4.5){
+        R2(c, x - .16, 0, .32, H - 3.2, '#e2e0da');
+        if (x + 2.4 < W){
+          R2(c, x + 1.55, 1.15, 1.38, 1.02, '#c8cdd2');
+          R2(c, x + 1.62, 1.22, .60, .88, '#303b45');
+          R2(c, x + 2.26, 1.22, .60, .88, '#303b45');
+        }
+      }
+      R2(c, 12.2, 2.45, 16.5, .52, '#1f4496');
+      R2(c, 0, H - 3.22, W, .22, '#7a5444');
+    });
+    // Galería superior EN VOLADIZO (sin columnas azules abajo!): losa gris con borde azul en esquina oeste + baranda metálica fina + piso caminable
+    bx(g, (X0 + X1) / 2, 2.95, Z1 + .65, W, .18, 1.30, '#c8c4ba');
+    addFloor(X0, Z1, X1, Z1 + 1.30, 3.13);
+    bx(g, X0 + 1.3, 2.78, Z1 + 1.24, 2.6, .35, .14, '#245892');
+    bx(g, (X0 + 2.6 + X1) / 2, 2.95, Z1 + 1.26, W - 2.6, .20, .10, '#e2e0da');
+    poleIn(g, [X0 + .1, 4.05, Z1 + 1.25], [X1 - .1, 4.05, Z1 + 1.25], .03, '#464d54');
+    poleIn(g, [X0 + .1, 3.58, Z1 + 1.25], [X1 - .1, 3.58, Z1 + 1.25], .018, '#464d54');
+    cara((X0 + X1) / 2, 3.12, Z1 + 1.25, W - .2, .92, 0, (c, w, h) => { for (let u = 0; u < w; u += .15) R2(c, u, 0, .025, h, '#464d54'); }, true);
+    // Cartel "C.A.B.R. PEYRANO" y banderas amarillas en el tramo derecho de la baranda (cabr3)
+    cara(155.2, 3.16, Z1 + 1.29, 3.8, .92, 0, c => {
+      R2(c, 0, 0, 3.8, .92, '#1a3c82');
+      letra(c, 'C.A.B.R.', 1.9, .62, .34, '#f4f4f0');
+      letra(c, 'PEYRANO', 1.9, .24, .28, '#f0c63a');
+    });
+    for (const bxF of [151.6, 158.6, 160.6]) bx(g, bxF, 3.18, Z1 + 1.29, 1.55, .86, .04, '#e6be2e');
+    // Columna de reflectores a la altura de C.A.B.R. (cabr3)
+    cylIn(g, 152.6, 7.0, Z1 + .6, .18, 14.0, '#a8a59c');
+    bx(g, 152.6, 13.6, Z1 + .82, 1.4, .95, .28, '#2d3238');
+    { const fm = new THREE.Mesh(new THREE.BoxGeometry(1.2, .75, .06), floodMat); fm.position.set(152.6, 14.08, Z1 + .98); g.add(fm); }
+    addFloodLight(152.6, 13.8, Z1 + 4.0);
+    // Colisión solo hasta XP = 158.0 para dejar caminable el paso al buffet (158..161.6)
+    addCol(X0, Z0, XP, Z1 + .15);
+    mapRects.push([X0, Z0, X1, Z1, '#9e6c56']);
+  }
+
+  // ---- 6b-este) Sector derecho frente a la cancha: pared de ladrillos PEGADA al galpón de atrás (Z0 = 68.0..71.0), escalera azul retirada atrás (x = 162.0..165.6), piso de pasto y muro con portones blancos hacia Mendoza ----
+  { flat.rect(162.0, 71.0, 186.4, 81.6, .055, '#4f8434');
+    // Bloque bajo de ladrillo visto PEGADO al fondo del Club de Bochas (Z0 = 68.0..71.0) dejando asomar el techo curvo oxidado arriba (cabr3)
+    const X0 = 162.0, X1 = 179.5, Z0 = 68.0, Z1 = 71.0, H = 3.55, W = X1 - X0;
+    bx(g, (X0 + X1) / 2, 0, (Z0 + Z1) / 2, W, H, Z1 - Z0, '#a36e58');
+    bx(g, (X0 + X1) / 2, H, (Z0 + Z1) / 2, W + .1, .12, Z1 - Z0 + .1, '#85604f');
+    cara((X0 + X1) / 2, 0, Z1 + .02, W, H, 0, c => {
+      ladrillos(c, 0, 0, W, H, ['#a8745e', '#96634e', '#b07c66', '#8d5d4a'], '#cfc5b8', 53);
+      for (const dx of [5.8, 9.6]){
+        R2(c, dx, .05, 2.35, 2.35, '#1e4a96');
+        R2(c, dx + 1.15, .05, .05, 2.35, '#112c5c');
+      }
+      for (let x = 3.5; x < W - .5; x += 4.2) R2(c, x, 0, .24, H, '#d8d5cc');
+    });
+    addCol(X0, Z0, X1, Z1);
+    mapRects.push([X0, Z0, X1, Z1, '#a36e58']);
+    // Escalera de metal desplegado (patrón diagonal) ALINEADA con la galería de C.A.B.R. (z = 79.55..80.75, x = 162.0 -> 165.8), con hitbox caminable escalón por escalón
+    { const SX0 = 162.0, SX1 = 165.8, SZ0 = 79.55, SZ1 = 80.75, NS = 11;
+      const metalMesh = (() => {
+        const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d');
+        c.strokeStyle = '#4e555c'; c.lineWidth = 5;
+        for (let d = -64; d <= 128; d += 16){
+          c.beginPath(); c.moveTo(d, 0); c.lineTo(d + 64, 64); c.stroke();
+          c.beginPath(); c.moveTo(d, 64); c.lineTo(d + 64, 0); c.stroke();
+        }
+        const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 1.5); return t;
+      })();
+      const matStep = new THREE.MeshLambertMaterial({ map: metalMesh, transparent: true, alphaTest: .3, side: THREE.DoubleSide });
+      const dxS = (SX1 - SX0) / NS, dyS = 3.13 / NS;
+      for (let i = 0; i < NS; i++){
+        const xx = SX0 + (i + .5) * dxS, yy = (NS - i) * dyS;
+        const stM = new THREE.Mesh(new THREE.BoxGeometry(dxS + .04, .05, SZ1 - SZ0), matStep);
+        stM.position.set(xx, yy, (SZ0 + SZ1) / 2); g.add(stM);
+        addFloor(xx - dxS / 2 - .04, SZ0, xx + dxS / 2 + .04, SZ1, yy + .03);
+      }
+      // zancas metálicas laterales + barandas con malla diagonal (metal desplegado)
+      for (const sz of [SZ0, SZ1]){
+        poleIn(g, [SX0, 3.13, sz], [SX1, .05, sz], .045, '#3b4147');
+        poleIn(g, [SX0, 4.13, sz], [SX1, 1.05, sz], .03, '#3b4147');
+        for (let k = 0; k <= 4; k++){
+          const f = k / 4;
+          poleIn(g, [SX0 + (SX1 - SX0) * f, 3.13 * (1 - f), sz], [SX0 + (SX1 - SX0) * f, 3.13 * (1 - f) + 1.0, sz], .025, '#3b4147');
+        }
+      }
+      // malla diagonal en el costado sur de la escalera (patrón romboidal)
+      const sideM = new THREE.Mesh(new THREE.PlaneGeometry(Math.hypot(SX1 - SX0, 3.13), .95), matStep);
+      sideM.position.set((SX0 + SX1) / 2, 2.09, SZ1 + .02);
+      sideM.rotation.z = -Math.atan2(3.08, SX1 - SX0); g.add(sideM);
+    }
+    // Recuadro de alambrado con lona azul (x = 162.0..167.2, z = 74.5..81.6): cerrado al pasillo oeste con lona y ABIERTO del lado de la cancha para entrar y subir la escalera
+    { const RX0 = 162.0, RX1 = 167.2, RZ0 = 74.5, RZ1 = 81.6, RH = 2.45;
+      const lonaWall = (ax, az, bx2, bz) => {
+        const L = Math.hypot(bx2 - ax, bz - az), cx = (ax + bx2) / 2, cz = (az + bz) / 2, ry = Math.atan2(-(bz - az), bx2 - ax);
+        const m = new THREE.Mesh(new THREE.BoxGeometry(L, RH - .2, .06), lam({ color: '#1b3f8c' }));
+        m.position.set(cx, .15 + (RH - .2) / 2, cz); m.rotation.y = ry; m.castShadow = true; g.add(m);
+        const n = Math.max(1, Math.ceil(L / 2.4));
+        for (let i = 0; i <= n; i++){
+          const px = ax + (bx2 - ax) * i / n, pz = az + (bz - az) * i / n;
+          walls.add(px, 0, pz, .09, RH + .08, .09, 0, '#8d949a');
+        }
+        poleIn(g, [ax, RH, az], [bx2, RH, bz], .03, '#9aa1a7');
+        addCol(Math.min(ax, bx2) - .06, Math.min(az, bz) - .06, Math.max(ax, bx2) + .06, Math.max(az, bz) + .06);
+      };
+      lonaWall(RX0, RZ0, RX1, RZ0);   // fondo norte del recuadro
+      lonaWall(RX1, RZ0, RX1, RZ1);   // lateral este del recuadro (separa de la entrada a la cancha)
+      lonaWall(RX0, RZ0, RX0, RZ1);   // lateral oeste completo con lona cerrando el hueco hacia el pasillo
+    }
+    // Muro bajo de ladrillo/gris con portones blancos entre el bloque (179.5) y Mendoza (186.4) pegado a z = 71.0
+    bx(g, 183.0, 0, 70.9, 6.8, 2.35, .24, '#a68270');
+    for (const gx of [181.2, 184.5]) bx(g, gx, 0, 70.95, 2.2, 2.15, .08, '#e6e6e2');
+    addCol(179.5, 70.7, 186.4, 71.1);
+    // Tercera columna de reflectores del lado derecho (cabr3)
+    cylIn(g, 175.4, 7.0, 72.0, .18, 14.0, '#a8a59c');
+    bx(g, 175.4, 13.6, 72.22, 1.4, .95, .28, '#2d3238');
+    { const fm = new THREE.Mesh(new THREE.BoxGeometry(1.2, .75, .06), floodMat); fm.position.set(175.4, 14.08, 72.38); g.add(fm); }
   }
 
   // ---- 6c) Alambrado alrededor de la cancha; entre el alambrado y los tapiales se para la gente a ver el partido ----
   { const A0 = 108.4, A1 = 184.2, B0 = 81.6, B1 = 135.8;
-    // piso de los costados (tierra apisonada y pasto gastado)
+    // piso de los costados (tierra apisonada y pasto gastado; cemento del pasillo solo hasta x = 162.0)
     flat.rect(106.2, 83.5, A0, 139.1, .052, '#a39a82'); flat.rect(106.2, B1, 186.4, 139.1, .052, '#a39a82');
-    flat.rect(A1, 79.5, 186.4, 139.1, .052, '#a39a82'); flat.rect(110.2, 79.5, A1, B0, .052, '#b3ad9f');
+    flat.rect(A1, 79.5, 186.4, 139.1, .052, '#a39a82'); flat.rect(110.2, 79.5, 162.0, B0, .052, '#b3ad9f');
     const malla = (() => {   // tejido romboidal
       const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d');
       c.strokeStyle = '#c9ced2'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, 32); c.lineTo(32, 0); c.lineTo(64, 32); c.lineTo(32, 64); c.closePath(); c.stroke();
       const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
     })();
     const AH = 2.5;
-    const alam = (ax, az, bx2, bz) => {
+    const alam = (ax, az, bx2, bz, posteBlanco = false) => {
       const L = Math.hypot(bx2 - ax, bz - az), n = Math.max(1, Math.ceil(L / 2.5)), t = malla.clone(); t.needsUpdate = true; t.repeat.set(L / .55, AH / .55);
       const m = new THREE.Mesh(new THREE.PlaneGeometry(L, AH - .1), new THREE.MeshLambertMaterial({ map: t, transparent: true, alphaTest: .35, side: THREE.DoubleSide }));
       m.position.set((ax + bx2) / 2, .05 + (AH - .1) / 2, (az + bz) / 2); m.rotation.y = Math.atan2(-(bz - az), bx2 - ax); g.add(m);
-      for (let i = 0; i <= n; i++){ const x = ax + (bx2 - ax) * i / n, z = az + (bz - az) * i / n; walls.add(x, 0, z, .08, AH + .05, .08, 0, '#8d949a'); }
+      for (let i = 0; i <= n; i++){
+        const x = ax + (bx2 - ax) * i / n, z = az + (bz - az) * i / n;
+        walls.add(x, 0, z, posteBlanco ? .12 : .08, AH + .05, posteBlanco ? .12 : .08, 0, posteBlanco ? '#e8e8e4' : '#8d949a');
+        if (posteBlanco) poleIn(g, [x, AH, z], [x, AH + .45, z - .38], .045, '#e2c63a');
+      }
       poleIn(g, [ax, AH, az], [bx2, AH, bz], .03, '#9aa1a7'); poleIn(g, [ax, .1, az], [bx2, .1, bz], .015, '#7c8389');
       addCol(Math.min(ax, bx2) - .06, Math.min(az, bz) - .06, Math.max(ax, bx2) + .06, Math.max(az, bz) + .06);
     };
@@ -376,19 +567,18 @@ export function buildSurClubesDiablito(ctx) {
       for (const s of [-1, 1]) bx(g2, s * ancho / 2, 0, 0, .1, AH + .1, .1, '#7c8389');
       bx(g2, 0, AH, 0, ancho, .08, .08, '#7c8389');
     };
-    // norte (contra el edificio): la esquina de Entre Ríos queda abierta (entran los autos derecho desde el portón doble) y una puerta al medio
-    alam(115, B0, 150, B0); alam(151.2, B0, A1, B0); puerta(150.6, B0, 1.2, 0);
-    for (const [x, z] of [[115, B0], [A0, 86]]) bx(g, x, 0, z, .14, AH + .1, .14, '#7c8389');
+    // norte (contra el edificio): cerrado en la entrada principal (A0..162.0), abierto en el recuadro de la escalera (162.0..167.2), entrada a la cancha más angosta (167.4..170.6)
+    alam(A0, B0, 162.0, B0, true); puerta(169.0, B0, 3.2, 0); alam(170.6, B0, A1, B0, true);
     // sur (Catamarca): puerta frente a los bancos de suplentes
     alam(A0, B1, 145.6, B1); alam(146.8, B1, A1, B1); puerta(146.2, B1, 1.2, 0);
-    // cabeceras (Entre Ríos y Mendoza)
-    alam(A0, 86, A0, B1); alam(A1, B0, A1, B1);
+    // cabeceras (Entre Ríos cerrado hasta B0 y Mendoza)
+    alam(A0, B0, A0, B1); alam(A1, B0, A1, B1);
   }
 
   // ---- 7) Fondo sobre Mendoza (sv_riv9 y sv_riv10): muro blanco desgastado, portón corredizo semiabierto, ladrillo con portón chapa vertical y tapial azul y amarillo ----
   const XM = 186.7;
   { const tramo = (a, b, h, draw) => { bx(g, XM - .12, 0, (a + b) / 2, .24, h, b - a, '#d9d4c8'); cara(XM + .005, 0, (a + b) / 2, b - a, h, E, draw); cara(XM - .245, 0, (a + b) / 2, b - a, h, O, draw); };
-    tramo(76.5, 85.8, 2.35, (c, w, h) => { ladrillos(c, 0, 0, w, h, ['#eeeeea', '#e2e3de', '#f1f1ec'], '#c9cac4', 5); for (let i = 0; i < 16; i++){ c.globalAlpha = .16; R2(c, hs(i) * w, hs(i + 4) * h, .6, .9, '#6e7370'); } c.globalAlpha = 1; });
+    tramo(68.0, 85.8, 2.35, (c, w, h) => { ladrillos(c, 0, 0, w, h, ['#eeeeea', '#e2e3de', '#f1f1ec'], '#c9cac4', 5); for (let i = 0; i < 16; i++){ c.globalAlpha = .16; R2(c, hs(i) * w, hs(i + 4) * h, .6, .9, '#6e7370'); } c.globalAlpha = 1; });
     bx(g, XM - .12, 0, 85.9, .32, 2.45, .32, '#d8d5cc'); // pilar
     // Portón corredizo de chapa acanalada gris horizontal semiabierto (z = 86.0..91.2, sv_riv10!)
     tramo(88.6, 91.2, 2.15, (c, w, h) => { R2(c, 0, 0, w, h, '#c9cfd3'); for (let y = 0; y < h; y += .11) R2(c, 0, y, w, .045, '#9ea5aa'); });
@@ -398,7 +588,7 @@ export function buildSurClubesDiablito(ctx) {
     // Portón doble cerrado de chapa acanalada vertical gris con mojón blanco (z = 95.0..98.4, sv_riv10)
     for (const s of [0, 1]){ const a = 95.0 + s * 1.7; cara(XM + .01, 0, a + .85, 1.68, 2.45, E, c => { R2(c, 0, 0, 1.68, 2.45, '#bfc5c8'); for (let u = 0; u < 1.68; u += .15) R2(c, u, 0, .05, 2.45, '#9ca3a6'); R2(c, 0, 0, 1.68, .1, '#8b9295'); }); bx(g, XM - .08, 0, a + .85, .05, 2.45, 1.68, '#b5bbbe'); }
     bx(g, XM + .55, 0, 96.4, .16, .58, .16, '#dcd8cc');   // mojón
-    addCol(XM - .3, 76.5, XM + .1, 86.0);
+    addCol(XM - .3, 68.0, XM + .1, 86.0);
     addCol(XM - .3, 88.6, XM + .1, 102.4);
   }
   // tapial premoldeado: paños azules y amarillos, postes con brazo inclinado hacia afuera y alambre de púa
@@ -3001,7 +3191,6 @@ diffuseColor.rgb = mix(vec3(.14, .64, .88), vec3(.52, .88, .98), caus * .55);`);
   flat.rect(9.22, 125.5, 11.4, 142.86, .2062, '#6f9a47');
   flat.rect(11.4, 125.5, 12.5, 140.2, .2072, '#c8c4b8');
   flat.rect(12.5, 125.5, 13.6, 140.2, .2062, '#6f9a47');
-  bx(g, 9.12, .05, 138.0, .18, .12, 4.8, '#d9b536');         // cordón amarillo esquina Catamarca (foto 9)
   // Vereda La Rioja sur (x = 16.5..44.0, z = 54.6..58.6)
   flat.rect(16.5, 54.6, 31.5, 58.6, .2062, '#6f9a47');
   flat.rect(16.5, 57.6, 31.5, 58.6, .2072, '#cfc9bc');       // umbral limpio bajo aberturas sobre La Rioja

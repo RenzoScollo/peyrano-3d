@@ -1459,10 +1459,6 @@ const RP26_F = (d, t) => { const [x, z, ux, uz] = RP26_AT(d); return [x + uz * t
     // Tramo amarillo esquina Córdoba y Bv. Ferrocarril (sf1)
     const yl = 5.2, ux = dx / len, uz = dz / len;
     box(-102.14 + ux * (yl / 2) + ox, .01, 68.88 + uz * (yl / 2) + oz, yl, .122, .16, '#d9b536', ry);
-    box(-102.06, .01, 66.25, .16, .122, 5.4, '#d9b536');
-    // Cordón amarillo esquina Córdoba y La Rioja (sf4)
-    box(-102.06, .01, 56.15, .16, .122, 3.2, '#d9b536');
-    box(-104.70, .01, 54.56, 5.2, .122, .16, '#d9b536');
   }
 
   // Veredas de hormigón claro (#d4cfc3) y explanada trapezoidal del monumento (contiguas sin solapes)

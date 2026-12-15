@@ -325,15 +325,18 @@ function drawSeg(s){
     const cornerArc = (uK, eu, sg, Rr, h, node) => {
       const edge = st.w / 2, cu = uK - eu * Rr, co = sg * (edge + Rr);
       const at = (t, r) => P(cu + eu * Math.sin(t) * r, co - sg * Math.cos(t) * r);
-      const N = 10, K = P(uK, sg * edge);
+      const N = 10, K = P(uK, sg * edge), Kcut = P(uK + eu * .12, sg * (edge - .12));
       const rcol = node && node.best ? node.best.c : st.c;
+      const cutTris = [];
       for (let i = 0; i < N; i++){
         const t0 = i / N * Math.PI / 2, t1 = (i + 1) / N * Math.PI / 2;
         roadLayer.addPoly([K, at(t0, Rr + .04), at(t1, Rr + .04)], .5, rcol);
+        cutTris.push([Kcut, at(t0, Rr - .02), at(t1, Rr - .02)]);
         const [x0, z0] = at(t0, Rr - .06), [x1, z1] = at(t1, Rr - .06), dx = x1 - x0, dz = z1 - z0;
         trims.add((x0 + x1) / 2, -.04, (z0 + z1) / 2, Math.hypot(dx, dz) + .04, h + .04, .12, Math.atan2(-dz, dx), CURB_YEL);
         if (i % 2 === 0) addCarCol(Math.min(x0, x1) - .1, Math.min(z0, z1) - .1, Math.max(x0, x1) + .1, Math.max(z0, z1) + .1);
       }
+      roadLayer.addCornerCut(cutTris);
     };
     const swStrip = (off, w, a0, a1, col) => {
       const lo = c + off - w/2, hi = c + off + w/2;

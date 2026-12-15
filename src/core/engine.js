@@ -265,17 +265,44 @@ class Flat {
     // Alinea veredas custom y canteros (0.195..0.255) con SW_Y = 0.215 y ROAD_Y = 0.015 (+20 cm sobre la calle)
     return (y >= .195 && y <= .255) ? (y + .015) : y;
   }
+  _emitPoly(pts, y, yr, col){
+    if (y >= .195 && y <= .255 && roadLayer.cornerCuts.length){
+      const p0 = roadLayer._norm(pts);
+      if (!p0) return;
+      const [ax0, az0, ax1, az1] = roadLayer._bbox(p0);
+      let pieces = null;
+      for (const cc of roadLayer.cornerCuts){
+        const [bx0, bz0, bx1, bz1] = cc.bb;
+        if (ax1 <= bx0 + 1e-4 || ax0 >= bx1 - 1e-4 || az1 <= bz0 + 1e-4 || az0 >= bz1 - 1e-4) continue;
+        if (!pieces) pieces = [p0];
+        for (const cut of cc.polys){
+          const next = [];
+          for (const p of pieces){
+            const sub = roadLayer._subtract(p, cut);
+            for (const s of sub) next.push(s);
+          }
+          pieces = next;
+          if (!pieces.length) return;
+        }
+      }
+      if (pieces){
+        for (const p of pieces) for (let i = 1; i < p.length - 1; i++) this._triRaw(p[0], p[i], p[i + 1], yr, col);
+        return;
+      }
+    }
+    for (let i = 1; i < pts.length - 1; i++) this._triRaw(pts[0], pts[i], pts[i + 1], yr, col);
+  }
   tri(a, b, c, y, col){
     const yr = this._resolveY(Math.min(a[0], b[0], c[0]), Math.min(a[1], b[1], c[1]), Math.max(a[0], b[0], c[0]), Math.max(a[1], b[1], c[1]), this._remapY(y));
-    this._triRaw(a, b, c, yr, col);
+    this._emitPoly([a, b, c], y, yr, col);
   }
   quad(a, b, c, d, y, col){
     const yr = this._resolveY(Math.min(a[0], b[0], c[0], d[0]), Math.min(a[1], b[1], c[1], d[1]), Math.max(a[0], b[0], c[0], d[0]), Math.max(a[1], b[1], c[1], d[1]), this._remapY(y));
-    this._triRaw(a, b, c, yr, col); this._triRaw(a, c, d, yr, col);
+    this._emitPoly([a, b, c, d], y, yr, col);
   }
   rect(x0, z0, x1, z1, y, col){
     const yr = this._resolveY(x0, z0, x1, z1, this._remapY(y));
-    this._triRaw([x0,z0],[x0,z1],[x1,z1], yr, col); this._triRaw([x0,z0],[x1,z1],[x1,z0], yr, col);
+    this._emitPoly([[x0, z0], [x0, z1], [x1, z1], [x1, z0]], y, yr, col);
   }
   ribbon(pts, width, y, col, off = 0){
     const L = [], Rr = [];
@@ -333,7 +360,18 @@ const flat = new Flat();
 // Capa de calzadas sin superposiciones: recorta calles de menor prioridad contra las de mayor prioridad en 2D
 const ROAD_Y = .015;
 class RoadLayer {
-  constructor(){ this.items = []; this.sidewalks = []; }
+  constructor(){ this.items = []; this.sidewalks = []; this.cornerCuts = []; }
+  addCornerCut(tris){
+    const polys = [];
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (const tri of tris){
+      const p = this._norm(tri);
+      if (!p) continue;
+      polys.push(p);
+      for (const [x, z] of p){ if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+    }
+    if (polys.length) this.cornerCuts.push({ bb: [x0, z0, x1, z1], polys });
+  }
   _area2(pts){
     let a = 0;
     for (let i = 0, n = pts.length; i < n; i++){

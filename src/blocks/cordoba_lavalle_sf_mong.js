@@ -379,12 +379,6 @@ export function buildCordobaLavalleSfMong(ctx) {
   flat.rect(-111.4, -408.4, -109.8, -405.8, 0.072, '#dbd7cd');   // piso galería C5
   flat.rect(-106.4, -420.9, -102.1, -416.0, 0.213, '#c5c0b5');   // entrada portón galpón ladrillo C6
 
-  // Cordón amarillo pintado en esquinas sobre Bv. Lavalle (Santa Fe / Lavalle y Lavalle / Córdoba)
-  bx(g, -188.0, 0.112, -348.56, 5.2, 0.014, 0.14, '#d8b13a');
-  bx(g, -190.56, 0.112, -351.2, 0.14, 0.014, 5.2, '#d8b13a');
-  bx(g, -104.8, 0.112, -348.56, 5.4, 0.014, 0.14, '#d8b13a');
-  bx(g, -102.06, 0.112, -351.2, 0.14, 0.014, 5.4, '#d8b13a');
-
   // =========================================================================
   // 2) L1 / S6 — GRAN GALPÓN PARABÓLICO (esquina Santa Fe y Bv. Lavalle)
   //    x ∈ [-186.8, -170.8] (16 m), z ∈ [-367.6, -352.4] (15.2 m)

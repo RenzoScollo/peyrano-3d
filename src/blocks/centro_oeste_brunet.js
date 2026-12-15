@@ -1596,7 +1596,6 @@ export function buildCentroOesteBrunet(ctx) {
   // Esquina Catamarca (z = 132.2..142.86): pasto + senderito losas + cordón amarillo + vereda Catamarca (libre 2 cm antes del cordón)
   flat.rect(-14.5, 132.2, -9.2, 142.86, .2062, '#6f9a47');
   flat.rect(-12.4, 132.2, -11.3, 140.2, .2072, '#c8c4b8');
-  bx(g, -9.12, .05, 138.0, .18, .12, 4.8, '#d9b536');          // cordón amarillo esquina Catamarca (foto 1)
   flat.rect(-22.2, 139.5, -13.6, 142.86, .2062, '#6f9a47');    // vereda verde Catamarca frente al tapial de esquina (libre 2 cm del cordón)
 
   // ---- 1) Esquina La Rioja: Casa moderna blanca con laja beige, madera rojiza, torre alta, portón madera y camioneta roja (fotos 9, 10 y 11) ----
@@ -2105,7 +2104,6 @@ export function buildCentroOesteBrunet(ctx) {
   addCurbSeg([-52.04, 95.6], [-52.04, 90.9], '#c8c3b8');       // curva norte tramo 1
   addCurbSeg([-52.04, 90.9], [-53.04, 88.1], '#c8c3b8');       // curva norte transición
   addCurbSeg([-53.04, 88.1], [-56.10, 84.2], '#c8c3b8');       // curva norte tramo 2
-  bx(g, -61.0, .01, 142.94, 9.6, .112, .14, '#d9b536');        // cordón amarillo esquina sobre Catamarca (bf4)
 
   // =========================================================================
   // 2) CATAMARCA NORTE (bf1, bf2, bf3): ANEXO BLANCO, CASA "SE VENDE", LOTE ALAMBRADO + RUINA Y CASA ROSA
@@ -3179,9 +3177,6 @@ export function buildCentroOesteBrunet(ctx) {
   flat.rect(-69.0, 43.85, -65.5, 45.38, .2072, '#c6c0b4');                 // entrada portón blanco galpón L3
   flat.rect(-75.2, 43.85, -73.8, 45.38, .2072, '#c6c0b4');                 // senderito casona L4
   flat.rect(-92.88, 40.5, -86.2, 45.38, .2065, '#c7bfb2');                 // vereda ancha esquina La Rioja × Córdoba
-  // Cordón amarillo esquina La Rioja × Córdoba (sv_09)
-  bx(g, -90.2, .01, 45.42, 5.4, .112, .14, '#d9b536');
-  bx(g, -92.95, .01, 42.5, .14, .112, 5.8, '#d9b536');
   // Vereda Córdoba este (z = -19.5 .. 40.5, libre 2 cm del cordón x = -93.0)
   flat.rect(-91.4, -19.5, XC, 40.5, .206, '#c7bfb2');
   flat.rect(-92.88, -19.5, -91.4, 40.5, .205, '#6d9144');

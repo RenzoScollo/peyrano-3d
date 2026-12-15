@@ -570,12 +570,6 @@ export function buildBrunetEntreRiosRioja(ctx) {
   flat.rect(76.2, 42.0, 78.4, 45.4, 0.213, '#c4bfb5');     // entrada portón madera arqueado LR2
   flat.rect(78.4, 42.0, 92.9, 43.8, 0.213, '#cac6bd');     // vereda larga junto a hiedra + esquina Entre Ríos
 
-  // Cordones amarillos en esquina Dr. Brunet/Entre Ríos y esquina Entre Ríos/La Rioja (alineados a h = 0.245)
-  bx(g, 87.2, 0.245, -39.56, 5.2, 0.014, 0.14, '#d8b13a');
-  bx(g, 92.96, 0.245, -37.2, 0.14, 0.014, 5.0, '#d8b13a');
-  bx(g, 87.2, 0.245, 45.46, 5.2, 0.014, 0.14, '#d8b13a');
-  bx(g, 92.96, 0.245, 40.0, 0.14, 0.014, 5.2, '#d8b13a');
-
   // =========================================================================
   // 2) FRENTE DR. BRUNET (x = 32.0 -> 89.5, z = -39.5, mirando a -Z)
   //    Con ry = Math.PI: +X local = oeste (-X), -X local = este (+X), +Z local = calle (-Z)
