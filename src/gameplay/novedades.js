@@ -1,6 +1,7 @@
 // Registro de novedades: se ve en el panel Admin (º / F2) para saber si tenés la última versión.
 // Cada vez que se sube algo al juego, agregar una línea ARRIBA de todo (la versión es la cantidad de líneas).
 export const NOVEDADES = [
+  ['15/12', 'Cacería: 9 lugares nuevos (casona de dos pisos, escuela rural, pulpería, mausoleo, invernadero, silos, tanque elevado, mirador y capilla), rediseño de cabaña, ruinas, galpón, cementerio y más; escaleras de verdad que se suben caminando (casa del árbol con caracol); unos 48 lugares por partida; más rosarios y fósforos y se ven de más lejos; los fósforos ahora con R'],
   ['15/12', 'Cacería más terrorífica: música que reacciona al Pombero, susto cuando lo ves, ruidos del monte que oyen todos, monte lleno de pasto, niebla y cosas abandonadas, fósforos (G), pantalla nueva con luna, jugadores y avisos'],
   ['14/12', 'Cacería: el Pombero tiene mapa (M) y elige dónde cae con el Remolino; 16 lugares nuevos en el monte (Gauchito Gil, vagón, molino, puesto de caza y más), trampas (cepos, hilos con cascabeles, ramas secas) y un Pombero más fuerte'],
   ['14/12', 'Manzana Jujuy/Brunet: la casa del medio va al lado de la obra, con tapial. Esquina Jujuy y Buenos Aires: lote grande con tapial hacia los otros lotes'],
