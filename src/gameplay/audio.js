@@ -16,7 +16,7 @@ export function createAudioEngine() {
   let hornOsc1 = null, hornOsc2 = null, hornGain = null, hornActive = false;
 
   // Estado suavizado para evitar saltos bruscos
-  let curRpm = 0, prevBoost = 0, lastCarKey = '', birdTimer = 2.5, stepDist = 0;
+  let curRpm = 0, prevBoost = 0, lastCarKey = '', birdTimer = 2.5, hailDropTimer = 0, stepDist = 0;
 
   const CAR_PROFILES = {
     kangoo: { f0: 50, f1: 175, wave1: 'sawtooth', wave2: 'triangle', h2: .5, h3: 2.0, g3: .14, lp0: 360, lp1: 1150, gears: 5, turbo: 0, horn: [415, 520] },
@@ -164,17 +164,30 @@ export function createAudioEngine() {
   function playThunder(close = false) {
     if (!ready || muted || paused) return;
     const t = ctx.currentTime;
-    const dur = close ? 2.8 : 3.6;
+    const dur = close ? 3.0 : 3.8;
+    const peak = close ? .62 : .44;
     const src = ctx.createBufferSource(); src.buffer = brownBuf; src.loop = true;
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(close ? 420 : 210, t);
-    lp.frequency.exponentialRampToValueAtTime(55, t + dur);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 1.6;
+    lp.frequency.setValueAtTime(close ? 520 : 340, t);
+    lp.frequency.exponentialRampToValueAtTime(close ? 65 : 78, t + dur);
     const g = ctx.createGain();
     g.gain.setValueAtTime(.001, t);
-    g.gain.linearRampToValueAtTime(close ? .52 : .24, t + (close ? .06 : .35));
+    g.gain.linearRampToValueAtTime(peak, t + (close ? .06 : .28));
+    g.gain.linearRampToValueAtTime(peak * .52, t + (close ? .45 : .75));
+    g.gain.linearRampToValueAtTime(peak * .82, t + (close ? .78 : 1.15));
     g.gain.exponentialRampToValueAtTime(.001, t + dur);
     src.connect(lp); lp.connect(g); g.connect(ambBus);
     src.start(t); src.stop(t + dur + .05);
+
+    // Textura media-grave para que el trueno lejano se distinga bien en parlantes chicos
+    const mid = ctx.createBufferSource(); mid.buffer = noiseBuf; mid.loop = true;
+    const mbp = ctx.createBiquadFilter(); mbp.type = 'bandpass'; mbp.frequency.value = close ? 380 : 260; mbp.Q.value = 1.4;
+    const mg = ctx.createGain();
+    mg.gain.setValueAtTime(.001, t);
+    mg.gain.linearRampToValueAtTime(close ? .18 : .11, t + (close ? .05 : .22));
+    mg.gain.exponentialRampToValueAtTime(.001, t + (close ? 1.4 : 1.6));
+    mid.connect(mbp); mbp.connect(mg); mg.connect(ambBus);
+    mid.start(t); mid.stop(t + 1.65);
 
     if (close) {
       const cr = ctx.createBufferSource(); cr.buffer = noiseBuf;
@@ -203,6 +216,27 @@ export function createAudioEngine() {
     ng.gain.setValueAtTime(.18, t); ng.gain.exponentialRampToValueAtTime(.001, t + .07);
     src.connect(hp); hp.connect(ng); ng.connect(ambBus);
     src.start(t); src.stop(t + .08);
+  }
+
+  function playHailDrop(intensity = 1, inside = false) {
+    if (!ready || muted || paused) return;
+    const t = ctx.currentTime;
+    const lv = (0.045 + Math.random() * 0.055) * Math.min(1, intensity) * (inside ? .45 : 1);
+    const f0 = 1350 + Math.random() * 1200;
+    const osc = ctx.createOscillator(); osc.type = 'triangle';
+    osc.frequency.setValueAtTime(f0, t);
+    osc.frequency.exponentialRampToValueAtTime(420 + Math.random() * 300, t + .032);
+    const og = ctx.createGain();
+    og.gain.setValueAtTime(lv, t); og.gain.exponentialRampToValueAtTime(.0008, t + .036);
+    osc.connect(og); og.connect(ambBus);
+    osc.start(t); osc.stop(t + .04);
+
+    const src = ctx.createBufferSource(); src.buffer = noiseBuf;
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2800 + Math.random() * 1400;
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(lv * .8, t); ng.gain.exponentialRampToValueAtTime(.0008, t + .032);
+    src.connect(hp); hp.connect(ng); ng.connect(ambBus);
+    src.start(t); src.stop(t + .036);
   }
 
   function playBlowOff(strength = .8) {
@@ -568,14 +602,25 @@ export function createAudioEngine() {
     const w = st.weather;
     const altWind = st.flying ? Math.min(.11, (st.heli?.alt || 0) * .0012 + (st.heli?.speed || 0) * .0015) : 0;
     const carWind = st.driving ? Math.min(.07, Math.abs(st.car?.speed || 0) * .0012) : 0;
-    const wWind = w ? (w.storm * .045 + w.snow * .018) * (inside ? .25 : 1) : 0;
+    const wWind = w ? (w.storm * .028 + w.snow * .018) * (inside ? .25 : 1) : 0;
     windGain.gain.setTargetAtTime((inside ? .005 : (.022 + altWind + carWind)) + wWind, t, .15);
     windFilt.frequency.setTargetAtTime(220 + (altWind + carWind + wWind * 3) * 2800, t, .15);
 
-    const rTgt = w ? (w.rain * (w.storm > .3 ? .14 : .09) * (inside ? .3 : 1)) : 0;
+    const rTgt = w ? (w.rain * (w.storm > .3 ? .048 : .032) * (inside ? .32 : 1)) : 0;
     rainGain.gain.setTargetAtTime(rTgt, t, .2);
     if (w && w.rain > .02) {
-      rainFilt.frequency.setTargetAtTime(w.storm > .3 ? 1250 : 950, t, .25);
+      rainFilt.frequency.setTargetAtTime(w.storm > .3 ? 1020 : 820, t, .25);
+    }
+
+    if (w && w.hail > .15) {
+      hailDropTimer -= dt;
+      if (hailDropTimer <= 0) {
+        playHailDrop(w.hail, inside);
+        if (Math.random() < .25) playHailDrop(w.hail * .65, inside);
+        hailDropTimer = (.045 + Math.random() * .105) / Math.max(.35, w.hail);
+      }
+    } else {
+      hailDropTimer = 0;
     }
 
     const nf = st.nightFactor || 0;

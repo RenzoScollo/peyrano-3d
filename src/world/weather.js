@@ -562,7 +562,7 @@ export function initWeather(ctx) {
       warnRing.visible = false;
     }
     if (mode === 'nublado') {
-      cloudThunderTimer = Math.min(cloudThunderTimer, 6 + Math.random() * 10);
+      cloudThunderTimer = 3.5 + Math.random() * 4.5;
     }
     applyAtmosphere();
   }
@@ -628,12 +628,12 @@ export function initWeather(ctx) {
       }
     }
 
-    // Nublado: probabilidad de truenos lejanos
+    // Nublado: probabilidad de truenos lejanos de vez en cuando
     if (state.mode === 'nublado' && !opts.menu && kCloudCov > 0.72) {
       cloudThunderTimer -= dt;
       if (cloudThunderTimer <= 0) {
-        cloudThunderTimer = 15 + Math.random() * 17;
-        if (Math.random() < 0.55) opts.onThunder?.(false);
+        cloudThunderTimer = 12 + Math.random() * 12;
+        if (Math.random() < 0.75) opts.onThunder?.(false);
       }
     }
 
@@ -827,7 +827,7 @@ export function initWeather(ctx) {
   }
 
   function getAudioState(inside) {
-    return { rain: kRain, storm: kStorm, snow: kSnow, inside: !!inside };
+    return { rain: kRain, storm: kStorm, snow: kSnow, hail: kHail, inside: !!inside };
   }
 
   applyAtmosphere();
