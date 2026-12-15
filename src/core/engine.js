@@ -221,6 +221,20 @@ function updateSun(cx, cz){
    Helpers de geometría
    ========================================================= */
 // Todo lo plano (pasto, calles, veredas, vías...) va en una sola malla con colores por vértice
+// Clasifica cada triángulo de Flat según su altura y color lineal para sombreado procedural en GPU
+function classifyFlat(y, r, g, b){
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), chr = mx - mn;
+  const lum = r * 0.299 + g * 0.587 + b * 0.114;
+  if ((g > r * 1.10 && g > b * 1.35 && g > 0.03) || (y < -0.01 && g > b * 1.20 && lum > 0.04)) return 1; // pasto / campos
+  if (y < 0.15 && r > g * 1.12 && g > b * 1.25 && chr > 0.04) return 4;                                    // tierra
+  if (y >= 0.18 && y <= 0.30 && lum >= 0.24 && lum < 0.72 && chr < 0.08) return 5;                         // veredas y senderos
+  if (y >= -0.02 && y <= 0.14 && chr < 0.08){
+    if (lum >= 0.25 && lum < 0.62) return 3;                                                               // hormigón
+    if (lum >= 0.135 && lum < 0.25) return 6;                                                              // ripio / escoria
+    if (lum >= 0.035 && lum < 0.135) return 2;                                                             // asfalto
+  }
+  return 0;
+}
 class Flat {
   constructor(){ this.p = []; this.c = []; this.col = new THREE.Color(); this._placed = []; this._cells = new Map(); this._big = []; this._stamp = []; this._q = 0; }
   _triRaw(a, b, c, y, col){
@@ -334,21 +348,27 @@ class Flat {
   build(){
     this._placed = []; this._cells = new Map(); this._big = []; this._stamp = [];   // ya no se necesitan: liberar memoria
     // apoyar sobre el relieve todo lo que cae en las lomas de afuera (pastos, zanjas, caminos): cada capa conserva su altura sobre el terreno
-    const P0 = this.p, C0 = this.c, P = [], C = [], nrmL = new Map();
+    const P0 = this.p, C0 = this.c, P = [], C = [], S = [], nrmL = new Map();
     for (let i = 0; i < P0.length; i += 9){
       const y = P0[i + 1];
+      const surf = classifyFlat(y, C0[i], C0[i + 1], C0[i + 2]);
       const done = drapePoly([[P0[i], P0[i + 2]], [P0[i + 3], P0[i + 5]], [P0[i + 6], P0[i + 8]]], poly => {
         for (let k = 1; k < poly.length - 1; k++) for (const v of [poly[0], poly[k], poly[k + 1]]){
           const r = ruralReliefY(v[0], v[1]); if (r) nrmL.set(P.length, reliefNormal(v[0], v[1]));
-          P.push(v[0], y + r, v[1]); C.push(C0[i], C0[i + 1], C0[i + 2]);
+          P.push(v[0], y + r, v[1]); C.push(C0[i], C0[i + 1], C0[i + 2]); S.push(surf);
         }
       });
-      if (!done) for (let k = 0; k < 9; k++){ P.push(P0[i + k]); C.push(C0[i + k]); }
+      if (!done) for (let k = 0; k < 9; k += 3){
+        P.push(P0[i + k], P0[i + k + 1], P0[i + k + 2]);
+        C.push(C0[i + k], C0[i + k + 1], C0[i + k + 2]);
+        S.push(surf);
+      }
     }
     this.p = P; this.c = C;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
+    g.setAttribute('aSurf', new THREE.Float32BufferAttribute(S, 1));
     const nrm = new Float32Array(this.p.length); for (let i = 1; i < nrm.length; i += 3) nrm[i] = 1;
     for (const [i, n] of nrmL) nrm.set(n, i);
     g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
@@ -603,8 +623,44 @@ const walls  = new Inst(boxGeo, lam());
 const roofs  = new Inst(gableGeo(), lam({ side: THREE.DoubleSide }));
 const trims  = new Inst(boxGeo, lam());
 const darks  = new Inst(boxGeo, lam());
-const trunks = new Inst(new THREE.CylinderGeometry(.5,.6,1,6).translate(0,.5,0), lam());
-const crowns = new Inst(new THREE.IcosahedronGeometry(1,0), lam({ flatShading: true }));
+function smoothNormals(g){
+  g.computeVertexNormals();
+  const pa = g.attributes.position, na = g.attributes.normal, acc = new Map();
+  for (let i = 0; i < pa.count; i++){
+    const k = `${Math.round(pa.getX(i)*1e3)},${Math.round(pa.getY(i)*1e3)},${Math.round(pa.getZ(i)*1e3)}`;
+    let a = acc.get(k); if (!a) acc.set(k, a = [0, 0, 0]);
+    a[0] += na.getX(i); a[1] += na.getY(i); a[2] += na.getZ(i);
+  }
+  for (let i = 0; i < pa.count; i++){
+    const k = `${Math.round(pa.getX(i)*1e3)},${Math.round(pa.getY(i)*1e3)},${Math.round(pa.getZ(i)*1e3)}`;
+    const a = acc.get(k), l = Math.hypot(a[0], a[1], a[2]) || 1;
+    na.setXYZ(i, a[0] / l, a[1] / l, a[2] / l);
+  }
+  return g;
+}
+const trunks = new Inst((() => {
+  const g = new THREE.CylinderGeometry(.44, .64, 1, 8, 3).translate(0, .5, 0);
+  const pa = g.attributes.position;
+  for (let i = 0; i < pa.count; i++){
+    const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i);
+    const ang = Math.atan2(z, x);
+    const flare = y < .22 ? 1 + (.22 - y) * .72 * (1 + .25 * Math.cos(ang * 4)) : 1;
+    const bend = Math.sin(y * Math.PI) * .04;
+    pa.setXYZ(i, x * flare + bend, y, z * flare);
+  }
+  g.computeVertexNormals();
+  return g;
+})(), lam());
+const crowns = new Inst((() => {
+  const g = new THREE.IcosahedronGeometry(1, 1);
+  const pa = g.attributes.position;
+  for (let i = 0; i < pa.count; i++){
+    const vx = pa.getX(i), vy = pa.getY(i), vz = pa.getZ(i);
+    const lobe = 1 + .15 * Math.sin(vx * 3.7 + vy * 2.4) * Math.cos(vz * 3.5 - vx * 1.6);
+    pa.setXYZ(i, vx * lobe, vy * (vy < 0 ? .96 : 1.02) * lobe, vz * lobe);
+  }
+  return smoothNormals(g);
+})(), lam());
 const poles  = new Inst(new THREE.CylinderGeometry(.5,.5,1,6).translate(0,.5,0), lam());
 const sleepers = new Inst(boxGeo, lam());
 const balls  = new Inst(new THREE.SphereGeometry(1, 16, 10), lam({ emissive: 0x2c343e }));
@@ -669,11 +725,11 @@ const eucCrowns = new Inst((() => {
       pa.setXYZ(i, vx * sx * n, vy * sy * n * droop, vz * sz * n);
     }
     g.translate(cx, cy, cz);
-    g.computeVertexNormals();
+    smoothNormals(g);
     parts.push(g);
   }
   return mergeGeometries(parts.map(p => p.index ? p.toNonIndexed() : p));
-})(), lam({ flatShading: true }));
+})(), lam());
 // Tronco caído de eucalipto low-poly (escala real 10 m en eje X, ~26 tris)
 const eucLogs = new Inst((() => {
   const parts = [];
@@ -740,10 +796,10 @@ const tunaCacti = new Inst((() => {
 const pineCrowns = new Inst((() => {
   const parts = [];
   for (const [r, h, y] of [[.94, .30, .15], [.82, .30, .33], [.66, .30, .51], [.48, .28, .69], [.28, .26, .86]]) {
-    parts.push(new THREE.ConeGeometry(r, h, 6).translate(0, y, 0));
+    parts.push(new THREE.ConeGeometry(r, h, 8).translate(0, y, 0));
   }
   return mergeGeometries(parts.map(p => p.index ? p.toNonIndexed() : p));
-})(), lam({ flatShading: true }));
+})(), lam());
 const PINE_COLS = ['#1c3820', '#234226', '#18301b', '#284829', '#1f3c23', '#2b4d2b'];
 function addPine(x, z, s = 1, y0 = 0, rngFn = rnd){
   const r = (a, b) => a + rngFn() * (b - a);

@@ -24,6 +24,7 @@ import { ruralReliefY } from '../world/terrain.js';
 import { senderoY, nearTrail, BOSQUE } from '../world/sendero.js';
 import { createMonteFx } from './monte_fx.js';
 import { createLlorona } from './llorona.js';
+import { initRealism } from '../world/realism.js';
 import { createPomberito } from './pomberito.js';
 import { createMonteNet } from './monte_net.js';
 import { NOVEDADES, VERSION } from './novedades.js';
@@ -83,7 +84,8 @@ const pomberito = createPomberito({
 
 
 roadLayer.build();
-scene.add(flat.build());
+const flatMesh = flat.build();
+scene.add(flatMesh);
 [walls, roofs, trims, darks, trunks, crowns, poles, balls, palmTrunks, palmCrowns, bikeWheels].forEach(m => m.build(true));
 // Vegetación del Monte con tiling fino (100 m) + culling dinámico por neblina/distancia/sombras para 60 FPS incluso en PCs modestas
 eucTrunks.build(true, 100, 1, true);
@@ -95,6 +97,7 @@ tunaCacti.build(false, 100, 1, true);
 tallGrass.build(false, 100, 1, false);
 sleepers.build(false);
 ledHeads.build(false);
+const realism = initRealism(ctx, flatMesh);
 // ---- LOD de lo instanciado: [desde cuántos metros (al borde del grupo), geometría con menos polígonos] ----
 {
   const cyl = (rt, rb, n) => new THREE.CylinderGeometry(rt, rb, 1, n, 1, true).translate(0, .5, 0);
@@ -112,7 +115,7 @@ ledHeads.build(false);
   lod.inst(trunks.meshes, [[90, cyl(.5, .6, 4)]]);
   lod.inst(poles.meshes, [[90, cyl(.5, .5, 3)]]);
   lod.inst(palmTrunks.meshes, [[90, cyl(.42, .55, 4)]]);
-  lod.inst(crowns.meshes, [[130, blob(0, [[0, 0, 0, 1.08, 1.08, 1.08]])]]);
+  lod.inst(crowns.meshes, [[85, blob(0, [[0, 0, 0, 1.08, 1.08, 1.08]])]]);
   lod.inst(balls.meshes, [[40, new THREE.SphereGeometry(1, 8, 5)], [150, new THREE.OctahedronGeometry(1.05, 0)]]);
   lod.inst(palmCrowns.meshes, [[80, palmFar]]);
   lod.inst(pineCrowns.meshes, [[110, cones([[.95, .42, .21], [.74, .42, .5], [.42, .4, .8]])]]);
@@ -4444,6 +4447,7 @@ function loop(){
       HELI.light.intensity = (!heli.spawned || heli.broken) ? 0 : ctx.dayNight.state.nightFactor * 75;
     }
     for (const a of anims) a(t, dt);
+    realism?.update(dt);
     lod.cullFar(dt); shadowTick(dt); renderer.render(scene, camera);
     drawMini();
     if (bigOpen) drawBig();
@@ -4459,6 +4463,7 @@ function loop(){
       HELI.light.intensity = (!heli.spawned || heli.broken) ? 0 : ctx.dayNight.state.nightFactor * 75;
     }
     for (const a of anims) a(t, dt);
+    realism?.update(dt);
     lod.cullFar(dt); shadowTick(dt); renderer.render(scene, camera);
   } else if (pauseDirty){   // pausa: el mundo queda quieto; se redibuja solo si cambia algo (opciones, tamaño de ventana)
     lod.cullFar(1); renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); pauseDirty = false;
