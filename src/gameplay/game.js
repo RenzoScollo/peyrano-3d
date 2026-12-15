@@ -649,6 +649,19 @@ function streamStatics(x, z, force = false, x2 = null, z2 = null){
   }
 }
 
+// paredes de la pista del Gran Prix: solo durante la carrera, y se cargan las que están cerca del auto
+let raceWalls = null, raceWallT = 0;
+const raceWallOn = new Map();
+function setRaceWalls(list){ for (const b of raceWallOn.values()) world.removeBody(b); raceWallOn.clear(); raceWalls = list || null; raceWallT = 0; }
+function streamRaceWalls(x, z){
+  if (!raceWalls || (raceWallT -= 1) > 0) return; raceWallT = 4;
+  for (const w of raceWalls){
+    const d = Math.hypot(w.x - x, w.z - z), on = raceWallOn.get(w);
+    if (d < 48 && !on){ const b = new CANNON.Body({ mass: 0, material: matGround }); b.addShape(new CANNON.Box(new CANNON.Vec3(w.hl, 1.5, .3))); b.position.set(w.x, w.y + .3, w.z); b.quaternion.setFromAxisAngle(Y_AXIS, w.a); b.kind = 'pared'; world.addBody(b); raceWallOn.set(w, b); }
+    else if (d > 64 && on){ world.removeBody(on); raceWallOn.delete(w); }
+  }
+}
+
 // ---- Relieve físico dinámico (Heightfield de 72 m) para autos, helicóptero, ragdoll, huellas del Monte y Arroyo del Medio ----
 // Mantiene parches mínimos no redundantes alrededor de los vehículos activos y el ragdoll: si varios autos están juntos
 // (playón de la Shell, grilla de largada) comparten el mismo parche. Todos ignoran PLANE (grupo 2) y usan el relieve real.
@@ -1420,6 +1433,7 @@ function updateCar(dt){
   if (flying) streamStatics(heliBody.position.x, heliBody.position.z, false, chassis ? chassis.position.x : null, chassis ? chassis.position.z : null);
   else if (chassis) streamStatics(chassis.position.x, chassis.position.z, false, hx2, hz2);
   else streamStatics(pos.x, pos.z, false, hx2, hz2);
+  if (chassis) streamRaceWalls(chassis.position.x, chassis.position.z);
   for (const c of cars) c.hits = [];
   world.step(1 / 60, dt, 5);
   for (const c of cars) afterStep(c, dt, c === cur);
@@ -3949,7 +3963,7 @@ function setFences(on){
 races = createRaces({
   THREE, scene, mp, segs, CAR_DEFS, off, OFF, OSC, MAPROT, calles,
   api: {
-    fits: fitsAt, solid: (x, z) => insideCol(x, z), isAdmin: () => !!ADMIN.ok, toast, setFences, setHour: setRaceHour,
+    fits: fitsAt, solid: (x, z) => insideCol(x, z), isAdmin: () => !!ADMIN.ok, toast, setFences, setRaceWalls, setHour: setRaceHour,
     cars: () => cars, dropCar: c => { if (!share.hasRiders(c.uid)) removeCar(c); },
     setDmg: m => { dmgMult = m; },
     setTurbo: (c, t) => { c.gameTurbo = t || null; if (t) c.state.nitro = 1; if (c === cur && nitroRowEl) nitroRowEl.style.display = (c.def.turbo || c.gameTurbo || c.customTurbo) ? '' : 'none'; },

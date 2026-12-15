@@ -6,6 +6,7 @@ import { ruralReliefY } from '../world/terrain.js';
 import { createExtras, REP_DIF } from './carreras_extra.js';
 import { SIZES, HOURS, SPEEDS, TURBOS, COUNTS, encode, decode, idOf, problem, hash } from './carreras_datos.js';
 import { F1_KEYS } from './formula1.js';
+import { createGranPrix, GPP_CODE } from './granprix.js';
 
 // ---------- ajustes de las carreras (tocar acá para cambiar cómo se sienten) ----------
 const CUENTA_S = 3;               // segundos de la cuenta regresiva de la largada
@@ -266,6 +267,13 @@ export function createRaces(env) {
     return r;
   }
   const RACES = RACE_DEFS.map(build);
+  // Gran Prix Peyranense: carrera fija del juego armada con un código del creador; la pista (paredes, asfalto, tribunas) solo existe en carrera
+  const GP = createGranPrix({ THREE, calles, solid: (x, z) => api.solid(x, z), reliefY: ruralReliefY });
+  { const sp = decode(GPP_CODE);
+    if (sp){ const r = buildCustom('gpp', GPP_CODE, { ...sp, name: 'Gran Prix Peyranense', desc: '', color: '#38bdf8' }, { by: 'Peyrano' });
+      r.fixed = true; r.gp = true; r.by = '';
+      r.sub = 'Fórmula 1 callejera: 2 vueltas de unos 7 km entre paredes, por la Av. Centenario, el Acceso hasta el portal, el camino del campo y de vuelta por el pueblo. Todo asfaltado, con tribunas, cordones y gomas en las curvas: frená fuerte en las esquinas y usá el DRS en las rectas';
+      try { GP.track(r); RACES.push(r); } catch (e) { console.warn('Gran Prix:', e); } } }
 
   // ---------- estilos y DOM ----------
   const css = document.createElement('style');
@@ -477,7 +485,7 @@ export function createRaces(env) {
   // ---------- carreras creadas en la Comuna: se publican para toda la sala y aparecen con su círculo como las demás ----------
   function removeRace(id){
     const i = RACES.findIndex(q => q.id === id); if (i < 0) return;
-    const r = RACES[i]; if (race && race.r === r){ r.dead = true; return false; }   // la estoy corriendo: se borra al terminar
+    const r = RACES[i]; if (r.fixed) return false; if (race && race.r === r){ r.dead = true; return false; }   // la estoy corriendo: se borra al terminar
     freeRace(r); RACES.splice(i, 1);
     if (inCircle === r){ inCircle = null; lobbyStage = 'idle'; refreshLobby(); }
     return true;
@@ -489,7 +497,7 @@ export function createRaces(env) {
     if (!lobbies[r.id]) lobbies[r.id] = new Map();
     return r;
   }
-  const customs = () => RACES.filter(r => r.custom && !r.hidden);
+  const customs = () => RACES.filter(r => r.custom && !r.hidden && !r.fixed);
   // '' si se publicó; si no, por qué no
   function publish(spec){
     if (!online()) return 'Para publicar una carrera tenés que estar en una sala online (podés probarla igual)';
@@ -503,7 +511,7 @@ export function createRaces(env) {
     return '';
   }
   const canRemove = r => r.owner === selfId() || api.isAdmin() || !mp.getPeer(r.owner);
-  function unpublish(id){ const r = RACES.find(q => q.id === id); if (!r?.custom || !canRemove(r)) return false; send({ k: 'undef', r: id, adm: api.isAdmin() ? 1 : 0 }); removeRace(id); return true; }
+  function unpublish(id){ const r = RACES.find(q => q.id === id); if (!r?.custom || r.fixed || !canRemove(r)) return false; send({ k: 'undef', r: id, adm: api.isAdmin() ? 1 : 0 }); removeRace(id); return true; }
   function gotDef(e, from){
     if (typeof e.code !== 'string' || e.code.length > 1200) return;
     const spec = decode(e.code); if (!spec || problem(spec)) return;
@@ -715,6 +723,7 @@ export function createRaces(env) {
     api.setRaceGhosts?.(c);
     outEl.style.display = 'none'; warnEl.style.display = 'none'; warnT = 0;
     r.chevG.visible = true;
+    if (r.gp){ try { GP.decorate(r, r.chevG); } catch (e) { console.warn('Gran Prix:', e); } api.setRaceWalls?.(r.gpT.walls); }
     inCircle = null; lobbyStage = 'idle'; leaveT = 0; refreshLobby();
     document.body.classList.add('racing');
     hudEl.style.display = 'flex'; resEl.style.display = 'none'; bigEl.textContent = ''; warnTxt = ''; holdR = 0;
@@ -743,7 +752,7 @@ export function createRaces(env) {
     if (reason === 'abandon') send({ k: 'ab', r: race.r.id, sid: race.sid });
     activeRacers.delete(selfId());
     api.setLock(false);
-    const c = race.car, r = race.r, test = race.test, race_keep = race.keep; r.lastCar = c; r.chevG.visible = false;
+    const c = race.car, r = race.r, test = race.test, race_keep = race.keep; r.lastCar = c; r.chevG.visible = false; if (r.gp) api.setRaceWalls?.(null);
     race = null; beam.visible = false;
     X.ghost.stop(); X.lights.remove(); bigEl.style.visibility = '';
     if (reason !== 'fin') X.replay.stop();
@@ -1143,7 +1152,7 @@ export function createRaces(env) {
   }
   function onNetAll(e, id){
     if (e.k === 'def'){ gotDef(e, id); return; }
-    if (e.k === 'undef'){ const q = RACES.find(q => q.id === e.r); if (q?.custom && !q.hidden && (q.owner === id || e.adm || !(q.owner === selfId() || mp.getPeer(q.owner)))) removeRace(q.id); return; }
+    if (e.k === 'undef'){ const q = RACES.find(q => q.id === e.r); if (q?.custom && !q.fixed && !q.hidden && (q.owner === id || e.adm || !(q.owner === selfId() || mp.getPeer(q.owner)))) removeRace(q.id); return; }
     if (e.k === 'go' && Array.isArray(e.ids)) for (const q of e.ids) activeRacers.set(q, e.sid);
     else if ((e.k === 'fin' || e.k === 'ab') && activeRacers.get(id) === e.sid) activeRacers.delete(id);
     if (lateRace && e.sid === lateRace.sid && performance.now() < lateRace.until){
