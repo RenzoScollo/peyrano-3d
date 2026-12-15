@@ -491,19 +491,19 @@ export function createJuegos(env) {
     }
     scene.add(goals);
     const fcy = ruralReliefY((FX0 + FX1) / 2, FZC);
-    fut = { b: { p: new THREE.Vector3((FX0 + FX1) / 2, fcy + 4, FZC), v: new THREE.Vector3() }, mesh, goals, sendT: 0, hold: 0, kickCd: 0, tgt: null };
+    fut = { b: { p: new THREE.Vector3((FX0 + FX1) / 2, fcy + 4, FZC), v: new THREE.Vector3() }, mesh, goals, sendT: 0, hold: 0, kickCd: 0, netCd: 0, sfxCd: 0, tgt: null };
     api.setRivaGoals(false);
   }
   function futClear(){ if (!fut) return; scene.remove(fut.mesh); scene.remove(fut.goals); fut = null; api.setRivaGoals(true); }
   const ballReset = () => { if (!fut) return; fut.b.p.set((FX0 + FX1) / 2, ruralReliefY((FX0 + FX1) / 2, FZC) + 4, FZC); fut.b.v.set(0, 0, 0); };
-  // física de la pelota de playa: liviana, cae despacio, rebota mucho y frena con el aire
+  // física de la pelota: controlable para arrastrar y patear raso, con rebote limpio
   function ballStep(dt){
     const { p, v } = fut.b;
-    v.y -= 8 * dt;
-    const air = Math.exp(-.85 * dt); v.x *= air; v.z *= air;
+    v.y -= 12 * dt;
+    const air = Math.exp(-.65 * dt); v.x *= air; v.z *= air;
     p.addScaledVector(v, dt);
     const floorY = BGY + ruralReliefY(p.x, p.z);
-    if (p.y < floorY + BR){ p.y = floorY + BR; if (v.y < 0) v.y = -v.y * .4; if (Math.abs(v.y) < 1.3) v.y = 0; const roll = Math.exp(-.9 * dt); v.x *= roll; v.z *= roll; }
+    if (p.y < floorY + BR){ p.y = floorY + BR; if (v.y < 0) v.y = -v.y * .42; if (Math.abs(v.y) < 1.5) v.y = 0; const roll = Math.exp(-1.1 * dt); v.x *= roll; v.z *= roll; }
     if (p.z < FZ0 + BR){ p.z = FZ0 + BR; v.z = Math.abs(v.z) * .6; }
     if (p.z > FZ1 - BR){ p.z = FZ1 - BR; v.z = -Math.abs(v.z) * .6; }
     for (const [x, s] of [[FX0, -1], [FX1, 1]]){
@@ -521,51 +521,75 @@ export function createJuegos(env) {
     }
     if (p.y > floorY + 40) v.y = Math.min(v.y, 0);
   }
-  // mi auto contra la pelota: abajo una caja en los ejes del auto y arriba un domo ovalado (techo redondeado), así la pelota
-  // se resbala para los costados en vez de quedar picando arriba del techo. Empuje según la velocidad (el auto casi no lo siente)
+  // mi auto contra la pelota: carrocería vertical hasta s.y + 1.85 (permite arrastrar y patear raso sin levantarla)
+  // y domo en el techo solo cuando la pelota cae realmente arriba del auto (p.y > s.y + 1.95).
   function carHitsBall(G, dt){
     const c = G.d.car, s = c.state, def = api.carDef(c.key) || { len: 4, wx: .8 }, { p, v } = fut.b;
-    fut.kickCd -= dt; if (fut.kickCd > 0) return;
-    const L = def.len / 2 + .05, W = def.wx + .28, sh = Math.sin(s.h), ch = Math.cos(s.h);
+    fut.kickCd = Math.max(0, fut.kickCd - dt);
+    fut.netCd = Math.max(0, fut.netCd - dt);
+    fut.sfxCd = Math.max(0, fut.sfxCd - dt);
+    if (fut.kickCd > 0) return;
+    const L = def.len / 2 + .08, W = def.wx + .30, sh = Math.sin(s.h), ch = Math.cos(s.h);
     const dx = p.x - s.x, dz = p.z - s.z, lz = dx * sh + dz * ch, lx = dx * ch - dz * sh;
-    const YB = s.y + 1.05, HD = .85;   // altura donde termina la caja y alto del domo (arriba de todo: s.y + 1.9)
+    const YTOP = s.y + 1.85, HD = .55;
+    const onRoof = p.y > YTOP + .10 && Math.abs(lx) < W + BR * .55 && Math.abs(lz) < L + BR * .55;
     let qx, qy, qz, nx, ny, nz, d, dome = false;
-    if (p.y <= YB){
-      const cx = Math.max(-W, Math.min(W, lx)), cz = Math.max(-L, Math.min(L, lz)); qy = Math.max(s.y + .2, p.y);
+    if (!onRoof){
+      const cx = Math.max(-W, Math.min(W, lx)), cz = Math.max(-L, Math.min(L, lz));
+      qy = Math.max(s.y + .2, Math.min(YTOP, p.y));
       qx = s.x + cx * ch + cz * sh; qz = s.z - cx * sh + cz * ch;
       nx = p.x - qx; ny = p.y - qy; nz = p.z - qz; d = Math.hypot(nx, ny, nz);
       if (d > BR) return;
-      if (d < 1e-3){ nx = sh; ny = .3; nz = ch; } else { nx /= d; ny /= d; nz /= d; }
+      if (d < 1e-3){ nx = sh; ny = 0; nz = ch; } else { nx /= d; ny /= d; nz /= d; }
+      // En contacto lateral/frontal en el suelo, mantener la normal horizontal para que se pueda arrastrar sin levantarla
+      if (p.y <= YTOP + .05){ ny = 0; const hl = Math.hypot(nx, nz) || 1; nx /= hl; nz /= hl; }
     } else {
-      // domo: medio elipsoide de semiejes W (ancho), HD (alto) y L (largo); el punto de la superficie va en la dirección del centro de la pelota
-      const ly = p.y - YB, r = Math.hypot(lx / W, ly / HD, lz / L) || 1e-3;
+      const ly = p.y - YTOP, r = Math.hypot(lx / W, ly / HD, lz / L) || 1e-3;
       const sx = lx / r, sy = ly / r, sz = lz / r;
-      qx = s.x + sx * ch + sz * sh; qy = YB + sy; qz = s.z - sx * sh + sz * ch;
+      qx = s.x + sx * ch + sz * sh; qy = YTOP + sy; qz = s.z - sx * sh + sz * ch;
       d = Math.hypot(p.x - qx, p.y - qy, p.z - qz) * (r < 1 ? -1 : 1);
       if (d > BR) return;
-      const gx = lx / (W * W), gy = ly / (HD * HD), gz = lz / (L * L);   // normal = gradiente del elipsoide
+      const gx = lx / (W * W), gy = ly / (HD * HD), gz = lz / (L * L);
       nx = gx * ch + gz * sh; ny = gy; nz = -gx * sh + gz * ch;
       const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
       dome = true;
     }
     const rvx = v.x - s.vx, rvz = v.z - s.vz, vn = rvx * nx + v.y * ny + rvz * nz;
-    if (vn >= -.2) return;
     const turbo = !!s.turbo;
+    const pen = BR - d;
+    if (vn >= -.08 && pen <= .01) return;
+    const impact = Math.max(0, -vn);
     if (dome){
-      // en el techo: rebota poco y se cae para el costado (si quedó justo arriba, para atrás del auto o para cualquier lado)
-      const j = -(1 + .25) * vn; v.x += j * nx; v.y += j * ny; v.z += j * nz;
+      const j = (1 + .22) * impact; v.x += j * nx; v.y += j * ny; v.z += j * nz;
       let hx = nx, hz = nz, hl = Math.hypot(hx, hz);
       if (hl < .35){ const sp = Math.hypot(s.vx, s.vz); if (sp > 1){ hx = -s.vx / sp; hz = -s.vz / sp; } else { const a = Math.random() * Math.PI * 2; hx = Math.cos(a); hz = Math.sin(a); } hl = 1; }
-      v.x += hx / hl * 3.2; v.z += hz / hl * 3.2;
+      v.x += hx / hl * 2.6; v.z += hz / hl * 2.6;
       p.set(qx + nx * (BR + .02), qy + ny * (BR + .02), qz + nz * (BR + .02));
+      fut.kickCd = .08;
     } else {
-      const e = turbo ? .62 : .38, j = -(1 + e) * vn;
-      v.x += j * nx; v.y += j * ny + Math.min(4.5, .6 + Math.abs(vn) * (turbo ? .17 : .1)); v.z += j * nz;   // la levanta un poquito
-      p.set(qx + nx * (BR + .02), Math.max(p.y, qy + ny * (BR + .02)), qz + nz * (BR + .02));
+      // Arrastre / dribble suave cuando el impacto es bajo; tiro potente si venís rápido o con turbo
+      const dribble = !turbo && impact < 5.5;
+      const e = dribble ? .06 : (turbo ? .52 : .28);
+      const j = (1 + e) * impact;
+      v.x += j * nx; v.z += j * nz;
+      // En arrastre acompaña la velocidad tangencial del auto suavemente para poder girar llevándola
+      if (dribble){
+        v.x += (s.vx - v.x) * .22;
+        v.z += (s.vz - v.z) * .22;
+      } else {
+        // Solo se levanta si el golpe es realmente fuerte (>9 m/s) o con turbo (>6 m/s)
+        const lift = turbo ? Math.max(0, Math.min(4.0, (impact - 6) * .14)) : Math.max(0, Math.min(2.4, (impact - 9) * .10));
+        v.y += j * ny + lift;
+      }
+      p.set(qx + nx * (BR + .015), p.y, qz + nz * (BR + .015));
+      fut.kickCd = dribble ? .015 : .08;
     }
-    fut.kickCd = .12; fut.hold = .45;   // un ratito ignoro la posición del anfitrión (todavía no le llegó el golpe)
-    G.send({ k: 'kick', p: [p.x, p.y, p.z].map(x => +x.toFixed(2)), v: [v.x, v.y, v.z].map(x => +x.toFixed(2)) });
-    api.sfx('kick');
+    fut.hold = .35;
+    if (fut.netCd <= 0 || impact >= 5.5){
+      G.send({ k: 'kick', p: [p.x, p.y, p.z].map(x => +x.toFixed(2)), v: [v.x, v.y, v.z].map(x => +x.toFixed(2)) });
+      fut.netCd = .07;
+    }
+    if (impact > 3.5 && fut.sfxCd <= 0){ api.sfx('kick'); fut.sfxCd = .16; }
   }
   function futSlot(G){
     const i = G.pl.findIndex(p => p[0] === selfId()), team = i % 2, k = Math.floor(i / 2), n = Math.ceil((G.pl.length - team) / 2);
