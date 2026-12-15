@@ -4027,6 +4027,8 @@ caceria = createCaceria({
     isAdmin: () => ADMIN.on,
     vitals: () => ({ speed: vel.length() }),
     key: c => !!keys[c],
+    releaseMouse: () => { for (const k in keys) keys[k] = false; if (document.pointerLockElement){ skipPause = true; document.exitPointerLock?.(); } },
+    lockMouse: () => { if (GS === 'play') lockMouse(); },
   },
 });
 mapLabels.push([caceria.CARTEL[0], caceria.CARTEL[1], 'Cacería']);

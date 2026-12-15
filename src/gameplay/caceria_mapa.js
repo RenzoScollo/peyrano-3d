@@ -4,10 +4,15 @@
 // · Lugares que cambian en cada partida (salen 6 a 8 de 12, en claros distintos): cabaña, casa del árbol, ruinas de una capilla,
 //   cruz gigante, cementerito, tapera, pozo, auto abandonado, tendedero con sábanas, fogón, espantapájaros y galpón de chapa
 // · Más árboles, maleza y troncos caídos que cortan caminos (así nadie se aprende el mapa)
+// · v30: 16 lugares más (28 en total; salen unos 30 por partida, algunos repetidos), cosas sueltas (hongos que brillan,
+//   calaveras de vaca, piedras, tocones, cintas, cruces, luciérnagas) y TRAMPAS: cepos, hilos con cascabeles y ramas secas
 // Todo sale de una semilla: con la misma semilla, todos los de la sala ven exactamente el mismo monte.
 import { rng } from './monte_net.js';
 
-export const CZ_LUGARES = ['Cabaña', 'Casa del árbol', 'Ruinas de la capilla', 'Cruz gigante', 'Cementerito', 'Tapera', 'Pozo', 'Auto abandonado', 'Tendedero', 'Fogón', 'Espantapájaros', 'Galpón'];
+export const CZ_LUGARES = ['Cabaña', 'Casa del árbol', 'Ruinas de la capilla', 'Cruz gigante', 'Cementerito', 'Tapera', 'Pozo', 'Auto abandonado', 'Tendedero', 'Fogón', 'Espantapájaros', 'Galpón',
+  'Gauchito Gil', 'Difunta Correa', 'Vagón', 'Molino', 'Campamento', 'Corral', 'Horno de ladrillos', 'Círculo de piedras', 'Columpio', 'Árbol de las muñecas', 'Carreta', 'Colmenas', 'Tractor', 'Puesto de caza', 'Casa rodante', 'Aserradero'];
+const REPITEN = ['Gauchito Gil', 'Fogón', 'Pozo', 'Espantapájaros', 'Auto abandonado', 'Campamento', 'Tendedero', 'Corral', 'Tapera', 'Círculo de piedras'];   // los que pueden salir más de una vez
+const CHICOS = new Set(['Gauchito Gil', 'Difunta Correa', 'Pozo', 'Fogón', 'Espantapájaros', 'Columpio', 'Colmenas', 'Cruz gigante', 'Tendedero', 'Árbol de las muñecas', 'Carreta']);
 
 // geometría unida con colores por vértice (un solo dibujo por lugar)
 let BASE = null;
@@ -44,6 +49,29 @@ export function buildCaceriaMapa(env, seed){
   const mats = [], disp = [];
   const vmat = () => { const m = lam({ vertexColors: true }); mats.push(m); return m; };
   const anims = [];
+  // palo de A a B (cilindro alineado)
+  const palo = (m, ax, ay, az, bx, by, bz, r, col) => { const dx = bx - ax, dy = by - ay, dz = bz - az, L = Math.hypot(dx, dy, dz) || 1; m.cyl((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2, r, L, col, Math.acos(Math.max(-1, Math.min(1, dy / L))), Math.atan2(dx, dz), 0); };
+  // rueda de carreta (en el plano y-z, eje en x)
+  const rueda = (m, x, cy, cz, Rr, col, rota = false) => {
+    for (let k = 0; k < 16; k++){ const a = k / 16 * Math.PI * 2; m.box(x, cy + Math.cos(a) * Rr, cz + Math.sin(a) * Rr, .1, .14, Rr * .42, col, a, 0, 0); }
+    for (let k = 0; k < 8; k++){ if (rota && k % 3 === 1) continue; const a = k / 8 * Math.PI * 2; m.box(x, cy + Math.cos(a) * Rr / 2, cz + Math.sin(a) * Rr / 2, .06, Rr, .06, col, a, 0, 0); }
+    m.cyl(x, cy, cz, .16, .22, col, 0, 0, Math.PI / 2);
+  };
+  // calavera de vaca tirada en el pasto
+  const calavera = (m, x, y, z, a = 0) => {
+    const c = Math.cos(a), s = Math.sin(a), P = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
+    let [px, pz] = P(0, 0); m.box(px, y + .12, pz, .32, .2, .3, '#e8e2d2', 0, a, 0);
+    [px, pz] = P(0, .3); m.box(px, y + .08, pz, .2, .13, .4, '#ddd6c4', .15, a, 0);
+    for (const sg of [-1, 1]){ [px, pz] = P(sg * .3, -.05); m.box(px, y + .22, pz, .34, .06, .06, '#d8ceb4', 0, a, sg * .5); [px, pz] = P(sg * .09, .155); m.box(px, y + .16, pz, .07, .06, .02, '#1a1410', 0, a, 0); }
+  };
+  // luciérnagas: puntitos que titilan y flotan
+  const luciernagas = (parent, x, y, z, r, n = 26) => {
+    const geo = new THREE.BufferGeometry(), p = new Float32Array(n * 3), base = Array.from({ length: n }, () => [R(-r, r), R(-.8, .8), R(-r, r), R(0, 9), R(.3, .9)]);
+    geo.setAttribute('position', new THREE.BufferAttribute(p, 3));
+    const mt = new THREE.PointsMaterial({ color: 0xd9f26a, size: .09, transparent: true, opacity: .9, depthWrite: false, fog: false });
+    const pts = new THREE.Points(geo, mt); pts.position.set(x, y, z); pts.frustumCulled = false; parent.add(pts); disp.push(geo, mt);
+    anims.push((dt, t) => { for (let i = 0; i < n; i++){ const [bx, by, bz, o, v] = base[i]; p[i * 3] = bx + Math.sin(t * v + o) * .7; p[i * 3 + 1] = by + Math.sin(t * v * 1.3 + o * 2) * .4; p[i * 3 + 2] = bz + Math.cos(t * v * .8 + o) * .7; } geo.attributes.position.needsUpdate = true; mt.opacity = .55 + .35 * Math.sin(t * 2.1); });
+  };
 
   // ---------- colisiones propias (se sacan todas al terminar) ----------
   const cols = [];
@@ -323,20 +351,273 @@ export function buildCaceriaMapa(env, seed){
       m.box(-.5, .45, -2.3, 1.4, .9, .8, '#b39a5a'); w.col(-.5, -2.3, .7, .4, .9);
       w.spot(-.5, .95, -2.3); w.spot(-3.2, .95, -2.2);
     },
+    // ---------- lugares nuevos (v30) ----------
+    'Gauchito Gil'(m, w){
+      const rojo = '#b3121a', rojo2 = '#8c0e14';
+      m.box(0, .2, 0, 2.2, .4, 1.8, '#8a8378');
+      m.box(0, 1.05, 0, 1.3, 1.3, 1.1, rojo); m.box(0, 1.0, .56, .8, .8, .02, '#2a0a0a');
+      for (const sg of [-1, 1]) m.box(sg * .36, 1.92, 0, .9, .08, 1.35, rojo2, 0, 0, sg * -.62);
+      m.box(0, 2.42, 0, .06, .5, .06, '#e8e0d0'); m.box(0, 2.5, 0, .3, .06, .06, '#e8e0d0');
+      m.box(0, 1.1, .54, .3, .42, .02, '#d9c27a');
+      for (const [x, z] of [[-.25, .45], [.25, .45]]) m.cyl(x, .5, z, .035, .2, '#e6dcc4');
+      w.velas([[-.25, .64, .45], [.25, .64, .45]]);
+      w.col(0, 0, 1.1, .9, 1.7);
+      const banderas = [];
+      for (let k = 0; k < 7; k++){ const a = -1.3 + k * .43 + R(-.1, .1), r = R(2.3, 3.2), x = Math.sin(a) * r, z = Math.cos(a) * r - .3, h = R(2.6, 3.8);
+        m.cyl(x, h / 2, z, .03, h, '#8a7a5a', R(-.05, .05), 0, R(-.05, .05)); banderas.push([x, h - .08, z, R(.7, 1), R(.45, .6), chance(.5) ? rojo : rojo2]); w.col(x, z, .06, .06, h); }
+      w.tela(banderas);
+      for (let k = 0; k < 6; k++) m.cyl(R(-1, 1), .15, R(1, 1.5), .045, .3, pick(['#2e5d2a', '#6b3a1a', '#a8b6b0']));
+      for (const sg of [-1, 1]) m.cyl(sg * 1.6, .17, .9, .36, .2, '#c41a1a');
+      w.spot(.6, .45, .75); w.spot(-1.6, .1, -.6);
+      w.ros(0, .42, .7);
+    },
+    'Difunta Correa'(m, w){
+      m.box(0, .15, 0, 2.6, .3, 2, '#9a958a');
+      m.box(0, .9, -.3, 1.2, 1.2, 1, '#e8e4da'); for (const sg of [-1, 1]) m.box(sg * .33, 1.66, -.3, .8, .07, 1.2, '#7a2a1e', 0, 0, sg * -.7);
+      m.box(0, .95, .21, .5, .7, .02, '#1a1410');
+      m.box(0, 2.15, -.3, .05, .5, .05, '#3a2a1c'); m.box(0, 2.25, -.3, .28, .05, .05, '#3a2a1c');
+      for (let k = 0; k < 80; k++){ const a = R(0, Math.PI * 2), r = Math.sqrt(R(0, 1)) * 1.7, x = Math.sin(a) * r, z = .6 + Math.cos(a) * r * .7; if (Math.abs(x) < .75 && z < .35) continue;
+        const y = .3 + (1.7 - r) * R(0, .3); m.cyl(x, y + .13, z, .05, .26, pick(['#8fb8c8', '#a9cbd6', '#7aa6b8', '#c9dde2']), chance(.3) ? Math.PI / 2 : 0, R(0, 3), 0); }
+      w.velas([[-.3, .45, .4], [.35, .45, .5]]);
+      w.col(0, -.3, .65, .55, 1.6); w.col(0, .6, 1.4, .9, .45);
+      w.spot(1.5, .1, -.9);
+    },
+    'Vagón'(m, w){
+      const ma = '#6b3f2a', ma2 = '#5a3424', ox = '#4a3a33', L = 9, A = 2.8, H = 2.5, y0 = .3;
+      for (let k = -6; k <= 6; k++) m.box(0, .04, k * .9, 2.4, .1, .22, '#4a4038');
+      for (const sg of [-1, 1]) m.box(sg * .72, .12, 0, .08, .1, 12, '#5d4a3e');
+      for (const zb of [-3, 3]) for (const sg of [-1, 1]) for (const dz of [-.7, .7]) m.cyl(sg * 1.2, .3, zb + dz, .38, .12, '#3a3532', 0, 0, Math.PI / 2);
+      m.box(0, y0, 0, A, .14, L, '#4a3a2c'); w.floor(0, 0, A / 2 - .1, L / 2 - .1, y0 + .07);
+      const tabla = (x, z, lx, lz) => { let i = 0; for (let y = y0 + .2; y < y0 + H; y += .3) m.box(x, y + .1, z, lx, .27, lz, i++ % 2 ? ma : ma2); };
+      tabla(-A / 2, 0, .1, L); w.col(-A / 2, 0, .08, L / 2, y0 + H);
+      tabla(A / 2, -2.85, .1, 3.3); tabla(A / 2, 2.85, .1, 3.3); w.col(A / 2, -2.85, .08, 1.65, y0 + H); w.col(A / 2, 2.85, .08, 1.65, y0 + H);
+      for (const sg of [-1, 1]){ tabla(0, sg * L / 2, A, .1); w.col(0, sg * L / 2, A / 2, .08, y0 + H); }
+      m.box(A / 2 + .12, y0 + H / 2 + .1, 2.5, .08, H, 2.4, '#7a4a30');
+      m.box(A / 2 + .14, y0 + H + .18, 0, .1, .1, 7, ox);
+      for (const [x, r] of [[-.95, .2], [0, 0], [.95, -.2]]) m.box(x, y0 + H + .32 - Math.abs(x) * .1, 0, 1.05, .08, L + .3, '#3d3a37', 0, 0, r);
+      m.box(A / 2 + .4, .12, 0, .6, .14, .9, ox);
+      m.box(-.8, y0 + .5, -3.2, .9, .8, .9, '#6a5238'); m.box(-.85, y0 + .32, 3.4, .8, .5, 1.2, '#a8915a'); m.box(-.7, y0 + .25, 1.8, .6, .35, .9, '#7a6a4a');
+      w.col(-.8, -3.2, .45, .45, y0 + .9);
+      for (let k = 0; k < 8; k++) m.ball(R(-2.4, 2.4), R(.2, .5), R(-5, 5), R(.3, .6), R(.3, .6), R(.3, .6), pick(['#2f3d22', '#3a4a28', '#2a361e']));
+      w.esc(.4, 0, 'vagon', 'el vagón');
+      w.spot(-.8, y0 + .95, -3.2); w.spot(.6, y0 + .1, 3.6);
+    },
+    'Molino'(m, w){
+      const fe = '#5d5a55', ox = '#6e4a32', TOP = 6;
+      for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) palo(m, sx * 1.05, 0, sz * 1.05, sx * .7, TOP + .4, sz * .7, .05, fe);
+      for (let y = 1.1; y < TOP; y += 1.2){ const e = 1.02 - y * .055; for (const [x, z, lx, lz] of [[0, -e, 2 * e, .05], [0, e, 2 * e, .05], [-e, 0, .05, 2 * e], [e, 0, .05, 2 * e]]) m.box(x, y, z, lx, .05, lz, fe); }
+      m.box(0, TOP - .05, 0, 1.9, .1, 1.9, '#4a3a2a'); w.floor(0, 0, .95, .95, TOP);
+      for (const [x, z, lx, lz] of [[0, .95, 1.9, .06], [.95, 0, .06, 1.9], [-.95, 0, .06, 1.9], [.45, -.95, 1, .06]]){ m.box(x, TOP + .9, z, lx, .06, lz, fe); m.box(x, TOP + .45, z, lx, .05, lz, fe); w.col(x, z, lx / 2 + .04, lz / 2 + .04, TOP + 1.1, TOP - .3); }
+      for (let y = .35; y < TOP; y += .35) m.box(-.45, y, -1.12, .55, .05, .05, fe);
+      for (const x of [-.72, -.18]) m.box(x, TOP / 2, -1.12, .05, TOP + .2, .05, fe);
+      for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) w.col(sx * 1, sz * 1, .1, .1, TOP - .4);
+      w.ladder(-.45, -1.8, -.45, -.4, TOP);
+      m.box(0, TOP + 1.2, 0, .2, 2.4, .2, fe); m.box(0, TOP + 2.25, -1.2, .07, .07, 2.4, fe); m.box(0, TOP + 2.45, -2.4, .04, .9, 1.1, '#7a7670');
+      w.pieza(0, TOP + 2.25, .25, (q, g) => {
+        for (let k = 0; k < 18; k++){ const a = k / 18 * Math.PI * 2; q.box(Math.sin(a) * 1.1, Math.cos(a) * 1.1, 0, .3, .9, .03, '#8a8680', 0, 0, -a); }
+        q.cyl(0, 0, 0, .2, .2, '#3d3a37', Math.PI / 2, 0, 0);
+        const o = R(0, 9); w.anim((dt, t) => { g.rotation.z += dt * (.7 + .5 * Math.sin(t * .23 + o)); });
+      });
+      const TX = 5.6, TR = 3.2;
+      for (let k = 0; k < 24; k++){ const a = k / 24 * Math.PI * 2; m.box(TX + Math.sin(a) * TR, .8, Math.cos(a) * TR, .85, 1.6, .07, k % 2 ? ox : '#7a5236', 0, a, 0); }
+      m.cyl(TX, 1.3, 0, TR - .06, .04, '#18262a');
+      for (let k = 0; k < 12; k++){ const a = (k + .5) / 12 * Math.PI * 2; w.colR(TX + Math.sin(a) * TR, Math.cos(a) * TR, .88, .12, a, 1.6); }
+      palo(m, .3, 1.2, .3, TX - TR, 1.5, 0, .05, fe);
+      w.spot(.3, TOP + .1, .4); w.spot(1.7, .1, 1.6);
+    },
+    'Campamento'(m, w){
+      const lona = '#6f7a4a', lona2 = '#5d6740';
+      for (const sg of [-1, 1]) m.box(sg * .55, .78, 0, .06, 1.75, 2.6, sg > 0 ? lona : lona2, 0, 0, sg * .62);
+      m.box(0, .03, 0, 1.9, .04, 2.6, '#3a3a2c');
+      for (const z of [-1.3, 1.3]) m.box(0, .72, z, .05, 1.44, .05, '#5a4a3a');
+      m.box(0, .5, -1.3, 1.3, .9, .04, lona2); m.box(.35, .45, 1.45, .7, .85, .04, lona, .5, .3, 0);
+      w.col(0, 0, 1.05, 1.35, 1.6);
+      w.esc(0, 1.9, 'carpa', 'la carpa');
+      for (let k = 0; k < 8; k++){ const a = k / 8 * Math.PI * 2; m.box(3 + Math.sin(a) * .55, .1, 1.5 + Math.cos(a) * .55, .22, .2, .2, '#5d5850', 0, a, 0); }
+      w.brasas(3, .12, 1.5);
+      m.cyl(3, .45, 1.5, .2, .28, '#2b2b2b'); for (const sg of [-1, 1]) m.box(3 + sg * .5, .45, 1.5, .04, .9, .04, '#2b2b2b'); m.box(3, .88, 1.5, 1.05, .04, .04, '#2b2b2b');
+      m.box(-1.8, .3, 1.6, .45, .6, .3, '#7a3a24', .2, .4, 0); m.box(-1.8, .63, 1.6, .4, .08, .3, '#5a2a1a', .2, .4, 0);
+      for (const [x, z, rx, ry] of [[1.6, 3, 1.2, .7], [4.2, -.2, -1.3, -.3]]){ m.box(x, .25, z, .5, .05, .5, '#2f5d7a', rx, ry, 0); m.box(x, .1, z + .2, .45, .04, .04, '#888', 0, ry, 0); }
+      m.box(-1.2, .06, -2.2, .22, .1, .08, '#d9d9d9');
+      w.spot(-1.8, .1, 2.2); w.spot(3.6, .1, .6);
+    },
+    'Corral'(m, w){
+      const pa = '#5d4a36', R0 = 5;
+      for (let k = 0; k < 18; k++){
+        const a0 = k / 18 * Math.PI * 2, a1 = (k + 1) / 18 * Math.PI * 2, x0 = Math.sin(a0) * R0, z0 = Math.cos(a0) * R0, x1 = Math.sin(a1) * R0, z1 = Math.cos(a1) * R0;
+        m.box(x0, .8, z0, .16, 1.6, .16, pa, R(-.05, .05), 0, R(-.05, .05));
+        if (k === 4) continue;   // la tranquera, abierta
+        const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, L = Math.hypot(x1 - x0, z1 - z0), rot = Math.atan2(-(z1 - z0), x1 - x0);
+        for (const y of [.45, .95, 1.4]) if (!(k === 11 && y === .95)) m.box(mx, y + R(-.04, .04), mz, L + .1, .1, .07, pa, 0, rot, R(-.03, .03));
+        w.colR(mx, mz, L / 2 + .05, .12, rot, 1.6);
+      }
+      { const a = 4 / 18 * Math.PI * 2, x = Math.sin(a) * R0, z = Math.cos(a) * R0; for (const y of [.4, .8, 1.2]) m.box(x + .9, y, z + .9, 1.9, .09, .06, '#6b5640', 0, -.75, 0); m.box(x + 1.55, .8, z + 1.5, .1, 1.4, .1, '#6b5640'); }
+      m.box(1.2, .3, -1.5, 2.6, .5, .7, '#4a4a48'); m.box(1.2, .53, -1.5, 2.4, .02, .5, '#1d2a2c'); w.col(1.2, -1.5, 1.3, .35, .55);
+      m.box(-R0 + .2, 1.5, .4, .5, .2, .7, '#5a2e1a', 0, 0, .1);
+      calavera(m, -1.5, 0, 1.4, .8);
+      w.spot(-1.5, .1, 2.1); w.spot(2.6, .58, -1.5);
+    },
+    'Horno de ladrillos'(m, w){
+      const la = '#8a4a32', la2 = '#7a3e2a', ho = '#2a1a14';
+      m.box(0, 1.4, 0, 4.6, 2.8, 3.6, la); m.box(0, 2.9, 0, 4.2, .2, 3.2, la2);
+      for (const x of [-1.2, 1.2]){ m.box(x, .7, 1.81, 1, 1.2, .04, ho); m.box(x, 1.35, 1.81, .7, .2, .04, ho); }
+      m.box(1.6, 3.8, -1, .7, 2, .7, la2); m.box(1.6, 4.85, -1, .82, .1, .82, '#3a2a22');
+      w.col(0, 0, 2.3, 1.8, 3);
+      for (const [x, z, n] of [[-3.6, 1.2, 5], [-3.4, -1.4, 4], [3.6, 2.4, 3]]){
+        for (let y = 0; y < n; y++) for (let k = 0; k < 3; k++) m.box(x + (y % 2 ? (k - 1) * .26 : 0), .07 + y * .13, z + (y % 2 ? 0 : (k - 1) * .26), y % 2 ? .24 : .78, .12, y % 2 ? .78 : .24, k % 2 ? la : la2);
+        w.col(x, z, .42, .42, .15 + n * .13);
+      }
+      w.brasas(-1.2, .32, 1.95);
+      w.spot(1.2, .1, 2.4); w.spot(-3.6, .75, 1.2);
+    },
+    'Círculo de piedras'(m, w){
+      for (let k = 0; k < 9; k++){ const a = k / 9 * Math.PI * 2 + R(-.1, .1), r = 4.2 + R(-.2, .3), h = R(1.2, 2.3), x = Math.sin(a) * r, z = Math.cos(a) * r;
+        m.box(x, h / 2 - .05, z, R(.5, .8), h, R(.35, .5), pick(['#6f6b63', '#7a766c', '#5f5b54']), R(-.08, .08), a, R(-.08, .08)); w.colR(x, z, .33, .26, a, h); }
+      m.box(0, .25, 0, 1.6, .5, 1.1, '#6a665e'); w.col(0, 0, .8, .55, .5);
+      m.box(0, .51, 0, 1.2, .02, .08, '#8a1010'); m.box(.1, .51, .2, .9, .02, .07, '#8a1010', 0, .8, 0);
+      const vl = [[-.5, .3], [.55, -.25], [0, -.4], [-.3, -.35]];
+      for (const [x, z] of vl) m.cyl(x, .58, z, .035, .14, '#e6dcc4');
+      w.velas(vl.map(([x, z]) => [x, .7, z]));
+      w.luciernagas(0, 1.3, 0, 5);
+      w.spot(.4, .52, .25); w.ros(-.4, .52, -.1);
+    },
+    'Columpio'(m, w){
+      const tr = '#5a4c3e';
+      m.cyl(0, 4, 0, .75, 8, tr, 0, 0, 0, .8); m.cyl(0, 8.5, 0, .5, 2, tr);
+      palo(m, 0, 4.8, 0, 4.8, 6.4, 0, .22, tr); palo(m, 0, 6.5, 0, -2.2, 8.4, 1, .25, tr); palo(m, 0, 7, 0, .6, 9.2, -2.4, .2, tr);
+      for (let k = 0; k < 6; k++) m.ball(R(-3, 4.5), R(8, 10.5), R(-2.5, 2.5), R(1.8, 2.8), R(1, 1.6), R(1.8, 2.8), pick(['#25301c', '#2c3a22']));
+      w.col(0, 0, .8, .8, 9);
+      w.pieza(3.4, 5.92, 0, (q, g) => {
+        for (const sz of [-.3, .3]) q.box(0, -2.3, sz, .025, 4.6, .025, '#9a8a6a');
+        q.box(0, -4.6, 0, .35, .05, .8, '#5a4636');
+        const o = R(0, 9); w.anim((dt, t) => { g.rotation.z = Math.sin(t * 1.15 + o) * (.2 + .1 * Math.sin(t * .21)); });
+      });
+      w.spot(-1.2, .1, 1.4);
+    },
+    'Árbol de las muñecas'(m, w){
+      const tr = '#4a443c';
+      m.cyl(0, 3.4, 0, .42, 6.8, tr, 0, 0, 0, .48);
+      const puntas = [];
+      for (let k = 0; k < 7; k++){ const a = k / 7 * Math.PI * 2 + R(-.3, .3), y = R(3.2, 5.6), l = R(1.8, 3.2), bx = Math.sin(a) * l, bz = Math.cos(a) * l, by = y + R(.4, 1.4);
+        palo(m, 0, y, 0, bx, by, bz, .09, tr); palo(m, bx * .6, y + (by - y) * .6, bz * .6, bx * .95 + R(-.5, .5), by + R(.6, 1.2), bz * .95 + R(-.5, .5), .05, tr);
+        puntas.push([bx * .75, y + (by - y) * .75 - .06, bz * .75]); }
+      w.col(0, 0, .5, .5, 7);
+      for (const [x, y, z] of puntas.slice(0, 6)){ const hl = R(.6, 1.5), ves = pick(['#d8c8c0', '#c9b8a8', '#b8c4cc', '#e0d4c0', '#a89888']);
+        w.pieza(x, y, z, (q, g) => {
+          q.box(0, -hl / 2, 0, .015, hl, .015, '#8a8070'); q.ball(0, -hl - .08, 0, .08, .085, .08, '#e8dccc'); q.box(0, -hl - .28, 0, .16, .26, .09, ves); q.box(0, -hl - .45, 0, .2, .1, .11, ves);
+          for (const sg of [-1, 1]){ q.box(sg * .11, -hl - .24, 0, .04, .16, .04, '#e8dccc', 0, 0, sg * .2); q.box(sg * .04, -hl - .58, 0, .04, .14, .04, '#e8dccc'); }
+          q.box(-.03, -hl - .07, .075, .025, .025, .01, '#111'); if (chance(.6)) q.box(.03, -hl - .07, .075, .025, .025, .01, '#111');
+          const o = R(0, 9), sp = R(.6, 1.1); w.anim((dt, t) => { g.rotation.z = Math.sin(t * sp + o) * .08; g.rotation.y = Math.sin(t * sp * .5 + o) * .6; });
+        });
+      }
+      w.spot(.9, .1, -1.1);
+    },
+    'Carreta'(m, w){
+      const ma = '#6b5038', ma2 = '#57412d';
+      m.box(0, 1.15, 0, 1.9, .12, 3.4, ma);
+      for (const sg of [-1, 1]) m.box(sg * .92, 1.5, 0, .08, .6, 3.4, ma2);
+      m.box(0, 1.5, -1.7, 1.9, .6, .08, ma2);
+      rueda(m, -1.1, .95, 0, .95, '#4a3828'); rueda(m, 1.1, .95, 0, .95, '#4a3828', true);
+      m.box(0, .95, 0, 2.4, .1, .1, '#3a2c20');
+      palo(m, 0, 1.1, 1.7, 0, .06, 4.6, .08, ma2); m.box(0, .1, 4.7, 1.6, .12, .12, ma2);
+      for (let k = 0; k < 7; k++) m.ball(R(-.6, .6), R(1.4, 1.8), R(-1.3, 1.3), R(.4, .6), R(.3, .45), R(.5, .8), pick(['#b59a52', '#a68a45', '#c2a85e']));
+      w.col(0, 0, 1.2, 1.75, 2);
+      w.esc(1.9, .6, 'carreta', 'el heno de la carreta');
+      w.spot(-1.9, .1, -1.2);
+    },
+    'Colmenas'(m, w){
+      for (let k = 0; k < 5; k++){ const x = (k - 2) * 1.5, z = R(-.3, .3), n = 2 + (k % 2);
+        for (const sg of [-1, 1]) for (const dz of [-.22, .22]) m.box(x + sg * .22, .25, z + dz, .06, .5, .06, '#4a3a2a');
+        for (let j = 0; j < n; j++) m.box(x, .62 + j * .26, z, .5, .24, .42, j % 2 ? '#d8cfa8' : '#cbbd8a');
+        m.box(x, .5 + n * .26 + .03, z, .58, .06, .5, '#6e6a62');
+        m.box(x, .55, z + .22, .2, .03, .02, '#1a1410');
+        w.col(x, z, .3, .25, .7 + n * .26); }
+      m.cyl(-3.3, .2, 1.2, .1, .3, '#8a8a8a'); m.box(-3.3, .4, 1.2, .1, .1, .1, '#5a5a5a');
+      w.abejas(0, 1.1, 0);
+      w.spot(-3.7, .1, .3); w.spot(3.5, .1, .9);
+    },
+    'Tractor'(m, w){
+      const ro = '#7a3a22', ro2 = '#5e2e1c', ne = '#1e1c1a';
+      for (const sg of [-1, 1]){ m.cyl(sg * .95, .85, -.6, .85, .45, ne, 0, 0, Math.PI / 2); m.cyl(sg * .96, .85, -.6, .45, .47, '#6e5a3a', 0, 0, Math.PI / 2); m.cyl(sg * .62, .42, 1.6, .42, .24, ne, 0, 0, Math.PI / 2); }
+      m.box(0, .95, .6, .75, .7, 2.2, ro); m.box(0, 1.33, .6, .7, .08, 2.1, ro2);
+      m.box(0, 1.1, -.55, 1, .9, .8, ro2);
+      m.cyl(0, 1.85, .3, .06, 1.1, '#2a2826');
+      m.box(0, 1.62, -.75, .45, .08, .4, '#3a3632'); m.box(0, 1.85, -.95, .45, .45, .06, '#3a3632');
+      palo(m, 0, 1.55, -.2, 0, 1.95, .05, .03, '#2a2826'); m.cyl(0, 1.97, .08, .2, .04, '#2a2826', -.6, 0, 0);
+      for (const sg of [-1, 1]) m.box(sg * .95, 1.74, -.6, .5, .05, 1.2, ro2);
+      for (let k = 0; k < 12; k++) m.ball(R(-1.4, 1.4), R(.2, .6), R(-1.6, 2.2), R(.3, .6), R(.3, .7), R(.3, .6), pick(['#2f3d22', '#3a4a28', '#2a361e']));
+      m.box(2.5, .3, -1.5, .15, .15, 2.2, '#4a3a33'); for (const z of [-2.2, -1.5, -.8]) m.box(2.5, .2, z, .5, .35, .08, '#5a4030', .4, 0, 0);
+      w.col(0, .3, 1.2, 1.9, 2); w.col(2.5, -1.5, .3, 1.15, .5);
+      w.spot(-1.7, .1, 1.7);
+    },
+    'Puesto de caza'(m, w){
+      const pa = '#5d4a36', TOP = 4.2;
+      for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) palo(m, x * 1.25, 0, z * 1.25, x * .98, TOP + 1.6, z * .98, .09, pa);
+      for (const y of [1.4, 2.8]) for (const [x, z, lx, lz] of [[0, -1.16, 2.3, .06], [0, 1.16, 2.3, .06], [-1.16, 0, .06, 2.3], [1.16, 0, .06, 2.3]]) m.box(x, y, z, lx, .07, lz, pa);
+      m.box(0, TOP - .06, 0, 2.2, .12, 2.2, '#4a3a2a'); w.floor(0, 0, 1.1, 1.1, TOP);
+      for (const [x, z, lx, lz] of [[0, 1.05, 2.2, .08], [1.05, 0, .08, 2.2], [-1.05, 0, .08, 2.2], [.6, -1.05, 1, .08]]){ m.box(x, TOP + .5, z, lx, 1, lz, '#6a5440'); w.col(x, z, lx / 2 + .04, lz / 2 + .04, TOP + 1.1, TOP - .3); }
+      m.box(0, TOP + 1.65, 0, 2.6, .08, 2.6, '#3e3a34', .12, 0, 0);
+      for (let y = .35; y < TOP; y += .35) m.box(-.5, y, -1.3 - (TOP - y) * .1, .6, .05, .06, pa);
+      for (const x of [-.82, -.18]) palo(m, x, 0, -1.3 - TOP * .1, x, TOP + .3, -1.25, .04, pa);
+      for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) w.col(x * 1.15, z * 1.15, .13, .13, TOP - .3);
+      w.ladder(-.5, -2.1, -.45, -.35, TOP);
+      w.spot(.5, TOP + .1, .5);
+    },
+    'Casa rodante'(m, w){
+      const bl = '#d9d2c0', fr = '#7a8a6a';
+      m.box(0, 1.4, 0, 2.2, 1.9, 5, bl); m.box(0, 2.4, 0, 2.05, .2, 4.85, '#cfc7b4');
+      m.box(1.11, 1.1, 0, .02, .22, 4.9, fr); m.box(-1.11, 1.1, 0, .02, .22, 4.9, fr);
+      m.box(1.12, 1.15, -1, .02, 1.6, .7, '#b8b0a0'); m.box(1.13, 1.2, -1.22, .02, .06, .06, '#333');
+      for (const z of [.6, 1.8]) m.box(1.12, 1.78, z, .02, .5, .8, '#1c2226');
+      m.box(-1.12, 1.78, -1.6, .02, .5, .9, '#1c2226'); m.box(-1.12, 1.78, .9, .02, .5, 1.4, '#1c2226');
+      for (const sg of [-1, 1]) m.cyl(sg * 1.15, .42, .3, .42, .25, '#1e1c1a', 0, 0, Math.PI / 2);
+      for (const z of [-1.8, 1.8]) m.box(0, .22, z, .4, .44, .4, '#8a857b');
+      m.box(0, .5, 3.15, .1, .1, 1.3, '#3a3632');
+      for (let k = 0; k < 9; k++) m.ball(R(-1.3, 1.3), R(.3, 1.6), pick([-2.55, 2.55]) + R(-.2, .2), R(.3, .55), R(.3, .7), R(.2, .4), pick(['#2f3d22', '#3a4a28', '#2a361e']));
+      w.col(0, 0, 1.15, 2.55, 2.4);
+      w.esc(1.75, -1, 'rodante', 'la casa rodante');
+      w.spot(-1.8, .1, 2.2);
+    },
+    'Aserradero'(m, w){
+      const ma = '#6a5440';
+      for (const [x, z] of [[-2.5, -1.8], [2.5, -1.8], [-2.5, 1.8], [2.5, 1.8]]){ m.box(x, 1.4, z, .16, 2.8, .16, ma); w.col(x, z, .1, .1, 2.8); }
+      m.box(0, 2.9, 0, 5.8, .06, 4.4, '#5e6266', .1, 0, 0);
+      for (let r = 0; r < 3; r++) for (let k = 0; k < 4 - r; k++) m.cyl(0, .28 + r * .48, 3.2 + k * .56 + r * .28, .28, 4, pick(['#6a5038', '#5a4430', '#76583c']), 0, 0, Math.PI / 2);
+      w.col(0, 4.05, 2.05, 1.2, 1.4);
+      for (const x of [-1, .6]) for (const t of [.4, -.4]) m.box(x, .45, 0, .08, .95, .06, ma, t, 0, 0);
+      m.cyl(-.2, .9, 0, .22, 3, '#6a5038', 0, 0, Math.PI / 2);
+      m.box(-.2, 1.25, .15, .9, .28, .02, '#9a9a9a', 0, 0, .3);
+      w.col(-.2, 0, 1.5, .35, 1.2);
+      m.cyl(1.9, .3, -1, .35, .6, '#5a4430'); palo(m, 1.9, .62, -1, 2.2, 1.25, -1.2, .03, '#7a5a3a'); m.box(1.92, .68, -1, .22, .14, .03, '#8a8a88', 0, .45, 0);
+      for (let k = 0; k < 16; k++) m.box(1.3 + R(-.7, .7), .04, -1.7 + R(-.6, .6), .06, .06, R(.3, .6), '#8a6a48', 0, R(0, 3), 0);
+      m.ball(-1.8, .1, -1, 1, .2, .8, '#b8945a');
+      w.col(1.9, -1, .35, .35, .6);
+      w.spot(-1.8, .2, -1); w.spot(2.4, .1, .5);
+    },
   };
 
   // ---------- armar 6 a 8 lugares en claros distintos ----------
-  const elegidos = CZ_LUGARES.slice().sort(() => R0() - .5).slice(0, 9 + Math.floor(R0() * 3));   // 9 a 11 de 12: el monte es enorme
+  // unos 30 por partida: 22 a 25 de los 28 distintos, más 7 a 9 repetidos de los chicos (el monte es enorme)
+  const elegidos = CZ_LUGARES.slice().sort(() => R0() - .5).slice(0, 22 + Math.floor(R0() * 4)).concat(REPITEN.slice().sort(() => R0() - .5).slice(0, 7 + Math.floor(R0() * 3)));
   const sabanasMats = [];
   for (const nombre of elegidos){
-    const p = punto(25, 22, 600, (x, z) => despejado(x, z, 6)) || punto(20, 16, 300); if (!p) continue;
+    const chico = CHICOS.has(nombre), rr = chico ? 12 : 18;
+    const p = punto(25, rr + 4, 900, (x, z) => despejado(x, z, chico ? 4 : 6)) || punto(20, rr - 2, 400); if (!p) continue;
     const [X, Z] = p, ry = R(0, Math.PI * 2), Y = relief(X, Z), c = Math.cos(ry), s = Math.sin(ry);
-    ocupados.push([X, Z, 18]); lugares.push({ x: X, z: Z, nombre });
+    ocupados.push([X, Z, rr]); lugares.push({ x: X, z: Z, nombre, ry });
     const toW = (lx, lz) => [X + lx * c + lz * s, Z - lx * s + lz * c];
     const g = new THREE.Group(); g.position.set(X, Y, Z); g.rotation.y = ry; root.add(g);
-    const m = merger(THREE);
+    const m = merger(THREE), lcols = [];   // lcols: choques en coordenadas del lugar (para no poner el farol encima de algo)
     const w = {
-      col: (lx, lz, hx, hz, maxY, minY) => { const [x, z] = toW(lx, lz); col(x, z, hx, hz, ry, maxY, minY); },
+      col: (lx, lz, hx, hz, maxY, minY) => { lcols.push([lx, lz, hx, hz]); const [x, z] = toW(lx, lz); col(x, z, hx, hz, ry, maxY, minY); },
+      colR: (lx, lz, hx, hz, rot, maxY, minY) => { const e = Math.max(hx, hz); lcols.push([lx, lz, e, e]); const [x, z] = toW(lx, lz); col(x, z, hx, hz, ry + rot, maxY, minY); },
+      anim: fn => anims.push(fn),
+      pieza: (lx, ly, lz, build) => { const pg = new THREE.Group(); pg.position.set(lx, ly, lz); g.add(pg); const q = merger(THREE); build(q, pg); if (!q.empty){ const pm = new THREE.Mesh(q.geo(), vmat()); pm.castShadow = true; pg.add(pm); disp.push(pm.geometry); } return pg; },
+      tela: list => { for (const [lx, ly, lz, wd, h, color] of list){ const geo = new THREE.PlaneGeometry(wd, h, 6, 3).translate(wd / 2, -h / 2, 0), mt = new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }); const tm = new THREE.Mesh(geo, mt); tm.position.set(lx, ly, lz); tm.rotation.y = R(0, Math.PI * 2); g.add(tm); disp.push(geo, mt); const base = geo.attributes.position.array.slice(), o = R(0, 9);
+        anims.push((dt, t) => { const q = geo.attributes.position; for (let i = 0; i < q.count; i++){ const x0 = base[i * 3], k = x0 / wd; q.setZ(i, Math.sin(t * 3.2 + x0 * 3 + o) * .14 * k); q.setY(i, base[i * 3 + 1] - k * k * .06); } q.needsUpdate = true; }); } },
+      abejas: (lx, ly, lz) => { const n = 60, geo = new THREE.BufferGeometry(), q = new Float32Array(n * 3), b = Array.from({ length: n }, () => [R(-3.4, 3.4), R(.4, 1.4), R(.3, 1.2), R(0, 9), R(1.5, 4)]); geo.setAttribute('position', new THREE.BufferAttribute(q, 3)); const mt = new THREE.PointsMaterial({ color: 0x2a220c, size: .045 }); const pts = new THREE.Points(geo, mt); pts.position.set(lx, ly, lz); pts.frustumCulled = false; g.add(pts); disp.push(geo, mt);
+        anims.push((dt, t) => { for (let i = 0; i < n; i++){ const [bx, by, br, o, v] = b[i]; q[i * 3] = bx + Math.sin(t * v + o) * br; q[i * 3 + 1] = by * .6 + Math.sin(t * v * 1.7 + o) * .3; q[i * 3 + 2] = Math.cos(t * v + o) * br; } geo.attributes.position.needsUpdate = true; }); },
+      luciernagas: (lx, ly, lz, r) => luciernagas(g, lx, ly, lz, r),
       floor: (lx, lz, hx, hz, top) => { const [x, z] = toW(lx, lz); floor(x, z, hx, hz, ry, top); },
       spot: (lx, ly, lz) => { const [x, z] = toW(lx, lz); spot(x, Y + ly, z, nombre); },
       ros: (lx, ly, lz) => { const [x, z] = toW(lx, lz); spots.push({ x, y: Y + ly, z, lugar: nombre, ros: true }); },
@@ -351,8 +632,10 @@ export function buildCaceriaMapa(env, seed){
         anims.push((dt, t, cam) => { if ((T -= dt) <= 0){ T = R(14, 30); obj = cam ? Math.atan2(cam.x - X, cam.z - Z) - ry : R(-1.5, 1.5); } giro += (obj - giro) * Math.min(1, dt * 7); cg.rotation.y = giro; }); },
     };
     LUG[nombre](m, w);
-    { // farol de kerosene colgado de una estaca torcida: de lejos es un puntito cálido entre los árboles
-      const fx = R(-1, 1) > 0 ? 3.2 : -3.2, fz = R(2.5, 3.5), fm = merger(THREE);
+    if (!chico){ // farol de kerosene colgado de una estaca torcida: de lejos es un puntito cálido entre los árboles
+      const cand = [[3.2, 3], [-3.2, 3], [3.2, -3], [-3.2, -3], [4.6, 0], [-4.6, 0], [0, 4.6], [0, -4.6], [6.2, 2], [-6.2, 2], [6.2, -2], [-6.2, -2], [0, 6.4], [0, -6.4]];
+      const libreF = ([x, z]) => lcols.every(([lx, lz, hx, hz]) => Math.abs(x + .42 - lx) > hx + 1 || Math.abs(z - lz) > hz + 1) && escondites.every(e => e.lugar !== nombre || Math.hypot(toW(x, z)[0] - e.x, toW(x, z)[1] - e.z) > 2);
+      const off = Math.floor(R0() * 4), [fx, fz] = cand.slice(off).concat(cand.slice(0, off)).find(libreF) || [3.2, 3], fm = merger(THREE);
       fm.box(fx, 1.1, fz, .1, 2.2, .1, '#4a3a2a', .1, 0, .05); fm.box(fx + .22, 2.12, fz, .5, .06, .06, '#4a3a2a');
       fm.box(fx + .42, 1.86, fz, .2, .03, .2, '#2c2a26'); fm.box(fx + .42, 1.6, fz, .2, .03, .2, '#2c2a26'); fm.cyl(fx + .42, 1.98, fz, .03, .2, '#2c2a26');
       for (const [ax, az] of [[-.09, -.09], [.09, -.09], [-.09, .09], [.09, .09]]) fm.box(fx + .42 + ax, 1.73, fz + az, .02, .26, .02, '#2c2a26');
@@ -370,7 +653,7 @@ export function buildCaceriaMapa(env, seed){
   {
     const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
     const tron = [], copa = [];
-    for (let k = 0; k < 170; k++){
+    for (let k = 0; k < 260; k++){
       const p = punto(4, 1.6, 30); if (!p) continue;
       const [x, z] = p, r = R(.28, .5), h = R(13, 21); ocupados.push([x, z, 1.6]);
       tron.push([x, z, r, h, R(-.06, .06), R(-.06, .06)]); arboles.push({ x, z, r });
@@ -382,10 +665,10 @@ export function buildCaceriaMapa(env, seed){
     const cpm = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), lam({ color: 0xffffff }), copa.length);
     copa.forEach(([x, y, z, r], i) => { M4.compose(V.set(x, y, z), Q.identity(), S.set(r, r * .55, r)); cpm.setMatrixAt(i, M4); cpm.setColorAt(i, C.setHSL(R(.22, .3), R(.2, .35), R(.1, .18))); });
     const mat = [], logs = [];
-    for (let k = 0; k < 520; k++){ const x = R(870, 1530), z = R(595, 1370); if (!dentro(x, z) || distBorde(x, z) < 2 || !lejosDeSalidas(x, z, 14) || !libreDe(x, z, 2)) continue; mat.push([x, z, R(.5, 1.5)]); }
+    for (let k = 0; k < 900; k++){ const x = R(870, 1530), z = R(595, 1370); if (!dentro(x, z) || distBorde(x, z) < 2 || !lejosDeSalidas(x, z, 14) || !libreDe(x, z, 2)) continue; mat.push([x, z, R(.5, 1.5)]); }
     const mm = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), lam({ color: 0xffffff }), mat.length);
     mat.forEach(([x, z, r], i) => { E.set(0, R(0, 6), 0); Q.setFromEuler(E); M4.compose(V.set(x, relief(x, z) + r * .35, z), Q, S.set(r * R(1, 1.6), r * R(.6, 1), r * R(1, 1.6))); mm.setMatrixAt(i, M4); mm.setColorAt(i, C.setHSL(R(.2, .3), R(.25, .45), R(.07, .15))); });
-    for (let k = 0; k < 30; k++){
+    for (let k = 0; k < 45; k++){
       const p = punto(6, 5, 40); if (!p) continue;
       const [x, z] = p, L = R(6, 11), r = R(.3, .48), a = R(0, Math.PI);
       logs.push([x, z, L, r, a]); ocupados.push([x, z, L / 2]); col(x, z, L / 2, r, a, r * 1.8);
@@ -403,6 +686,127 @@ export function buildCaceriaMapa(env, seed){
     ocupados.push([p[0], p[1], 10]); altares.push({ x: p[0], z: p[1], y: relief(p[0], p[1]) });
   }
   while (altares.length < 3){ const p = punto(20, 6, 400) || [1150, 950]; altares.push({ x: p[0], z: p[1], y: relief(p[0], p[1]) }); }
+
+  // ---------- cosas sueltas: hongos que brillan, piedras, tocones, calaveras, cruces, cintas rojas y luciérnagas ----------
+  {
+    const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
+    const mm2 = merger(THREE);
+    // hongos: casi siempre al pie de un árbol; brillan apenitas (de cerca)
+    const hongos = [];
+    for (let k = 0; k < 75; k++){
+      let x, z;
+      if (arboles.length && chance(.6)){ const a = arboles[Math.floor(R0() * arboles.length)], an = R(0, 6.28), d = a.r + R(.2, .7); x = a.x + Math.sin(an) * d; z = a.z + Math.cos(an) * d; }
+      else { const p = punto(4, .5, 20); if (!p) continue; [x, z] = p; }
+      if (!dentro(x, z)) continue;
+      const n = 3 + Math.floor(R0() * 5); for (let j = 0; j < n; j++) hongos.push([x + R(-.4, .4), z + R(-.4, .4), R(.04, .11)]);
+    }
+    const hm = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff }), hongos.length);
+    const hp = new THREE.InstancedMesh(new THREE.CylinderGeometry(.22, .3, 1, 5).translate(0, .5, 0), lam({ color: 0xd8d2c0 }), hongos.length);
+    hongos.forEach(([x, z, r], i) => { const y = relief(x, z); M4.compose(V.set(x, y + r * 1.15, z), Q.identity(), S.set(r, r * .55, r)); hm.setMatrixAt(i, M4); hm.setColorAt(i, C.setHSL(R(.42, .52), .6, R(.4, .56))); M4.compose(V.set(x, y - .02, z), Q.identity(), S.set(r, r * 1.2, r)); hp.setMatrixAt(i, M4); });
+    // piedras con musgo
+    const piedras = [];
+    for (let k = 0; k < 90; k++){ const p = punto(3, 1.2, 20); if (!p) continue; const [x, z] = p, sx = R(.3, .95), sy = R(.2, .6), sz = R(.3, .95); piedras.push([x, z, sx, sy, sz, R(0, 6)]); ocupados.push([x, z, Math.max(sx, sz)]); if (sy > .35) col(x, z, Math.min(sx, sz) * .75, Math.min(sx, sz) * .75, 0, sy); }
+    const pm2 = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), lam({ color: 0xffffff }), piedras.length);
+    piedras.forEach(([x, z, sx, sy, sz, a], i) => { E.set(0, a, 0); Q.setFromEuler(E); M4.compose(V.set(x, relief(x, z) + sy * .3, z), Q, S.set(sx, sy, sz)); pm2.setMatrixAt(i, M4); pm2.setColorAt(i, C.setHSL(R(.18, .3), R(.05, .2), R(.22, .34))); });
+    // tocones (con la cara de arriba clarita)
+    const tocones = [];
+    for (let k = 0; k < 55; k++){ const p = punto(3, 1, 20); if (!p) continue; const [x, z] = p, r = R(.25, .45), h = R(.25, .6); tocones.push([x, z, r, h]); ocupados.push([x, z, r + .3]); col(x, z, r * .9, r * .9, 0, h); }
+    const tcm = new THREE.InstancedMesh(new THREE.CylinderGeometry(.85, 1, 1, 8).translate(0, .5, 0), lam({ color: 0xffffff }), tocones.length);
+    tocones.forEach(([x, z, r, h], i) => { const y = relief(x, z) - .05; M4.compose(V.set(x, y, z), Q.identity(), S.set(r, h, r)); tcm.setMatrixAt(i, M4); tcm.setColorAt(i, C.setHSL(.08, R(.15, .3), R(.2, .3))); mm2.cyl(x, y + h + .006, z, r * .78, .012, '#9a8060'); });
+    // calaveras de vaca y crucecitas de palo (algunas con un trapo rojo)
+    for (let k = 0; k < 14; k++){ const p = punto(5, 1, 20); if (!p) continue; calavera(mm2, p[0], relief(p[0], p[1]), p[1], R(0, 6)); ocupados.push([p[0], p[1], 1]); }
+    for (let k = 0; k < 18; k++){
+      const p = punto(5, 1, 20); if (!p) continue; const [x, z] = p, y = relief(x, z), a = R(0, 6), tl = R(-.2, .2), h = R(.8, 1.4);
+      mm2.box(x, y + h / 2, z, .07, h, .07, '#4a3a2a', tl, a, 0); mm2.box(x + Math.sin(tl) * Math.sin(a) * h * .22, y + h * .72, z + Math.sin(tl) * Math.cos(a) * h * .22, h * .5, .06, .06, '#4a3a2a', tl, a, 0);
+      if (chance(.4)) mm2.box(x, y + h * .6, z, .08, .35, .02, '#8a1010', tl, a, .2);
+      ocupados.push([x, z, .8]);
+    }
+    // cintas rojas atadas a los árboles
+    const cintas = [];
+    for (let k = 0; k < 45 && arboles.length; k++){ const a = arboles[Math.floor(R0() * arboles.length)], an = R(0, 6.28); cintas.push([a.x + Math.sin(an) * (a.r + .03), a.z + Math.cos(an) * (a.r + .03), an, R(1.4, 2.1)]); }
+    const cim = new THREE.InstancedMesh(new THREE.PlaneGeometry(.12, .7).translate(0, -.35, 0), new THREE.MeshLambertMaterial({ color: 0x9a1010, side: THREE.DoubleSide }), cintas.length);
+    cintas.forEach(([x, z, an, h], i) => { E.set(R(-.2, .2), an + Math.PI / 2, R(-.3, .3)); Q.setFromEuler(E); M4.compose(V.set(x, relief(x, z) + h, z), Q, S.set(1, R(.7, 1.3), 1)); cim.setMatrixAt(i, M4); });
+    for (const o of [hm, hp, pm2, tcm, cim]){ o.castShadow = o === pm2 || o === tcm; o.receiveShadow = o !== hm; if (o.instanceColor) o.instanceColor.needsUpdate = true; root.add(o); disp.push(o.geometry, o.material); }
+    if (!mm2.empty){ const o = new THREE.Mesh(mm2.geo(), vmat()); o.castShadow = true; o.receiveShadow = true; root.add(o); disp.push(o.geometry); }
+    // luciérnagas sueltas
+    for (let k = 0; k < 12; k++){ const p = punto(8, 2, 20); if (p) luciernagas(root, p[0], relief(p[0], p[1]) + 1.2, p[1], R(3, 6)); }
+  }
+
+  // ---------- TRAMPAS (solo las pisan los humanos; el Pombero se entera) ----------
+  // · cepos: escondidos entre las hojas; si pisás uno quedás agarrado unos segundos y el Pombero sabe dónde
+  // · hilos con cascabeles a la altura del tobillo: si los cruzás caminando suenan (saltándolos, no)
+  // · ramas secas: si pasás corriendo crujen (caminando, no)
+  const trampas = { cepos: [], hilos: [], ramas: [] };
+  const sinCol = (x, z, pad = .4) => { for (const [, b] of cols){ if (x < b.x0 - pad || x > b.x1 + pad || z < b.z0 - pad || z > b.z1 + pad) continue; const dx = x - b.cx, dz = z - b.cz, lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c; if (Math.abs(lx) <= b.hx + pad && Math.abs(lz) <= b.hz + pad) return false; } return true; };
+  const lejosDeCosas = (x, z, d) => spots.every(q => Math.hypot(q.x - x, q.z - z) > d) && escondites.every(q => Math.hypot(q.x - x, q.z - z) > d + .5) && ladders.every(q => Math.hypot(q.bx - x, q.bz - z) > d + .5) && altares.every(q => Math.hypot(q.x - x, q.z - z) > 5);
+  const alrededor = (cx, cz, r0, r1, n, fn) => { for (let k = 0; k < n; k++){ const a = R(0, Math.PI * 2), r = R(r0, r1); fn(cx + Math.sin(a) * r, cz + Math.cos(a) * r, a); } };
+  const ponerCepo = (x, z) => {
+    if (trampas.cepos.length >= 26 || !dentro(x, z) || distBorde(x, z) < 4 || !lejosDeSalidas(x, z, 22) || !libre(x, z) || !lejosDeCosas(x, z, 2.5) || !sinCol(x, z)) return false;
+    if (trampas.cepos.some(c => Math.hypot(c.x - x, c.z - z) < 5)) return false;
+    trampas.cepos.push({ x, z, y: relief(x, z), ry: R(0, 6.28), cerrado: false }); ocupados.push([x, z, 1]); return true;
+  };
+  const ponerHilo = (cx, cz, ang, L) => {
+    if (trampas.hilos.length >= 44) return false;
+    const dx = Math.cos(ang) * L / 2, dz = Math.sin(ang) * L / 2, ax = cx - dx, az = cz - dz, bx = cx + dx, bz = cz + dz;
+    for (const t of [0, .25, .5, .75, 1]){ const x = ax + (bx - ax) * t, z = az + (bz - az) * t; if (!dentro(x, z) || distBorde(x, z) < 3 || !lejosDeSalidas(x, z, 22) || !lejosDeCosas(x, z, 2) || !sinCol(x, z, .25)) return false; }
+    if (!libre(ax, az) || !libre(bx, bz)) return false;
+    if (trampas.hilos.some(h => Math.hypot((h.ax + h.bx) / 2 - cx, (h.az + h.bz) / 2 - cz) < 7)) return false;
+    trampas.hilos.push({ ax, az, bx, bz, ya: relief(ax, az), yb: relief(bx, bz), L, ring: 0 }); return true;
+  };
+  for (const a of altares) alrededor(a.x, a.z, 6, 13, 3, (x, z) => ponerCepo(x, z));
+  for (const l of lugares) alrededor(l.x, l.z, 7, 15, chance(.5) ? 2 : 1, (x, z) => ponerCepo(x, z));
+  for (let k = 0; k < 300 && trampas.cepos.length < 26; k++){ const p = punto(6, 1, 10); if (p) ponerCepo(p[0], p[1]); }
+  // los hilos cruzan los caminos de llegada (de costado a los lugares y al altar)
+  for (const a of altares) alrededor(a.x, a.z, 9, 18, 4, (x, z, an) => ponerHilo(x, z, -an + R(-.3, .3), R(5, 8)));
+  for (const l of lugares) alrededor(l.x, l.z, 10, 18, 2, (x, z, an) => ponerHilo(x, z, -an + R(-.3, .3), R(5, 9)));
+  for (let k = 0; k < 500 && trampas.hilos.length < 44; k++){ const p = punto(6, 1, 10); if (p) ponerHilo(p[0], p[1], R(0, Math.PI), R(5, 9)); }
+  for (let k = 0; k < 300 && trampas.ramas.length < 32; k++){ const p = punto(5, 3, 10); if (!p) continue; const [x, z] = p; if (!lejosDeCosas(x, z, 2.5)) continue; trampas.ramas.push({ x, z, r: R(1.8, 3) }); ocupados.push([x, z, 3]); }
+  let cerrarCepo = () => {}, sonarHilo = () => {};
+  {
+    const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
+    const mt = merger(THREE);
+    // cepos: estaca, cadena y hojas encima; las dos quijadas aparte (se cierran)
+    const jaw = merger(THREE);
+    for (let k = 0; k <= 10; k++){ const a = k / 10 * Math.PI, x = Math.cos(a) * .3, z = Math.sin(a) * .3; jaw.box(x, 0, z, .1, .035, .05, '#4a4440', 0, -a - Math.PI / 2, 0); if (k % 2 === 0 && k > 0 && k < 10) jaw.box(x * .86, .04, z * .86, .025, .06, .025, '#8a8680'); }
+    const jm = new THREE.InstancedMesh(jaw.geo(), vmat(), Math.max(1, trampas.cepos.length * 2)); jm.count = trampas.cepos.length * 2;
+    const setJaw = (i, th) => { const c = trampas.cepos[i]; for (let j = 0; j < 2; j++){ E.set(-th, c.ry + Math.PI * j, 0, 'YXZ'); Q.setFromEuler(E); M4.compose(V.set(c.x, c.y + .05, c.z), Q, S.set(1, 1, 1)); jm.setMatrixAt(i * 2 + j, M4); } jm.instanceMatrix.needsUpdate = true; };
+    trampas.cepos.forEach((c, i) => {
+      setJaw(i, 0);
+      const cc = Math.cos(c.ry), sc = Math.sin(c.ry), P = (lx, lz) => [c.x + lx * cc + lz * sc, c.z - lx * sc + lz * cc];
+      mt.cyl(c.x, c.y + .03, c.z, .12, .03, '#5a5450');
+      for (let k = 1; k <= 6; k++){ const [x, z] = P(0, -.3 - k * .1); mt.box(x, c.y + .03, z, .04, .03, .08, '#4a4440', 0, c.ry + (k % 2) * .6, 0); }
+      { const [x, z] = P(0, -1); mt.box(x, c.y + .1, z, .06, .3, .06, '#3a2a1e', .2, c.ry, 0); }
+      for (let k = 0; k < 5; k++){ const a = R(0, 6.28), d = R(.05, .35); mt.box(c.x + Math.sin(a) * d, c.y + .075, c.z + Math.cos(a) * d, R(.12, .2), .008, R(.08, .12), pick(['#5a4024', '#6b4a28', '#4a3a22']), 0, R(0, 3), 0); }
+    });
+    cerrarCepo = i => { const c = trampas.cepos[i]; if (!c || c.cerrado) return; c.cerrado = true; let t = 0; anims.push(dt => { if (t >= 1) return; t = Math.min(1, t + dt * 9); setJaw(i, t * Math.PI / 2); }); };
+    // hilos: dos estaquitas y el hilo a 25 cm del piso, con cascabeles colgando
+    const bells = [];
+    trampas.hilos.forEach((h, i) => {
+      for (const [x, z, y] of [[h.ax, h.az, h.ya], [h.bx, h.bz, h.yb]]) mt.box(x, y + .2, z, .05, .45, .05, '#5a4632', R(-.1, .1), R(0, 3), R(-.1, .1));
+      palo(mt, h.ax, h.ya + .27, h.az, h.bx, h.yb + .27, h.bz, .007, '#c9c2b0');
+      const n = 3 + Math.floor(h.L / 3); h.b0 = bells.length; h.nb = n;
+      for (let k = 0; k < n; k++) bells.push([i, (k + .5 + R(-.2, .2)) / n]);
+    });
+    const bm = new THREE.InstancedMesh(new THREE.SphereGeometry(.035, 6, 4), lam({ color: 0xc9a23a }), Math.max(1, bells.length)); bm.count = bells.length;
+    const setBells = (h, t) => {
+      const dx = h.bx - h.ax, dz = h.bz - h.az, L = Math.hypot(dx, dz) || 1, px = -dz / L, pz = dx / L;
+      for (let k = 0; k < h.nb; k++){ const [, u] = bells[h.b0 + k], f = h.ring > 0 ? Math.sin(t * 22 + k * 1.7) * Math.min(1, h.ring) * .9 : 0;
+        const x = h.ax + dx * u + px * Math.sin(f) * .07, z = h.az + dz * u + pz * Math.sin(f) * .07, y = h.ya + (h.yb - h.ya) * u + .27 - Math.cos(f) * .07;
+        M4.compose(V.set(x, y, z), Q.identity(), S.set(1, 1, 1)); bm.setMatrixAt(h.b0 + k, M4); }
+      bm.instanceMatrix.needsUpdate = true;
+    };
+    for (const h of trampas.hilos) setBells(h, 0);
+    sonarHilo = i => { const h = trampas.hilos[i]; if (!h) return; const ya = h.ring > 0; h.ring = 2.4; if (!ya) anims.push((dt, t) => { if (h.ring <= 0) return; h.ring = Math.max(0, h.ring - dt); setBells(h, t); }); };
+    // ramas secas: palitos claros y hojas secas tiradas
+    const palitos = [], hojas = [];
+    for (const r of trampas.ramas){ for (let k = 0; k < 16; k++){ const a = R(0, 6.28), d = Math.sqrt(R0()) * r.r; palitos.push([r.x + Math.sin(a) * d, r.z + Math.cos(a) * d, R(.3, .9), R(0, 6.28), R(-.2, .2)]); } for (let k = 0; k < 26; k++){ const a = R(0, 6.28), d = Math.sqrt(R0()) * r.r; hojas.push([r.x + Math.sin(a) * d, r.z + Math.cos(a) * d, R(0, 6.28)]); } }
+    const pam = new THREE.InstancedMesh(new THREE.BoxGeometry(1, .03, .03), lam({ color: 0xffffff }), Math.max(1, palitos.length)); pam.count = palitos.length;
+    palitos.forEach(([x, z, l, a, tl], i) => { E.set(0, a, tl); Q.setFromEuler(E); M4.compose(V.set(x, relief(x, z) + .03, z), Q, S.set(l, 1, 1)); pam.setMatrixAt(i, M4); pam.setColorAt(i, C.setHSL(.09, R(.25, .4), R(.4, .55))); });
+    const hom = new THREE.InstancedMesh(new THREE.BoxGeometry(.13, .006, .08), lam({ color: 0xffffff }), Math.max(1, hojas.length)); hom.count = hojas.length;
+    hojas.forEach(([x, z, a], i) => { E.set(0, a, 0); Q.setFromEuler(E); M4.compose(V.set(x, relief(x, z) + .02, z), Q, S.set(1, 1, 1)); hom.setMatrixAt(i, M4); hom.setColorAt(i, C.setHSL(R(.06, .11), R(.4, .6), R(.25, .4))); });
+    for (const o of [jm, bm, pam, hom]){ o.castShadow = false; o.receiveShadow = true; if (o.instanceColor) o.instanceColor.needsUpdate = true; root.add(o); disp.push(o.geometry); if (o !== jm) disp.push(o.material); }
+    if (!mt.empty){ const o = new THREE.Mesh(mt.geo(), vmat()); o.receiveShadow = true; root.add(o); disp.push(o.geometry); }
+  }
 
   // dónde arranca cada uno: los humanos adentro de la tranquera; el Pombero bien lejos, en lo hondo
   const T0 = SAL[0], salida = [T0.x + T0.nx * 14, T0.z + T0.nz * 14];
@@ -430,5 +834,7 @@ export function buildCaceriaMapa(env, seed){
     for (const d of disp) d.dispose?.();
     for (const m of mats) m.dispose();
   }
-  return { root, SAL, abrir, spots, escondites, ladders, lugares, altares, arboles, salida, afuera, pombero, dentro, distBorde, lugarAzar, update, dispose, POLY };
+  // ¿se puede caer acá con el Remolino? (adentro, lejos del borde, no adentro de algo)
+  const puedeCaer = (x, z) => dentro(x, z) && distBorde(x, z) >= 10 && libre(x, z) && lejosDeSalidas(x, z, 25);
+  return { root, SAL, abrir, spots, escondites, ladders, lugares, altares, arboles, salida, afuera, pombero, dentro, distBorde, lugarAzar, puedeCaer, trampas, cerrarCepo, sonarHilo, update, dispose, POLY };
 }

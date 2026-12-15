@@ -311,6 +311,14 @@ export function createMonteAudio(ac, out, noiseBuf, brownBuf, fuerte = out){   /
     }),
     campana: () => { campana(196, .45, 3, 1.7); calla = Math.max(calla, 8); },
     campanita: () => campana(880, .12, 1),
+    // trampas de la Cacería: cepo que se cierra, hilo con cascabeles y ramas secas pisadas corriendo
+    cepo: o => desde(o.x, o.z, 14, () => { const v = voice(AZ(), .55, 1.6, 3), t = T();
+      hiss(v, t, 'highpass', 2200, 1, [[.002, 1], [.05, .2], [.14, 0]]); hiss(v, t, 'bandpass', 900, 3, [[.002, .9], [.2, 0]], brownBuf);
+      for (const f of [1870, 2630, 3410]) tone(v, t, 'triangle', [[0, f], [.9, f * .985]], [[.003, .35], [.9, 0]]);
+      for (let k = 0; k < 7; k++){ const f = R(2500, 5200); tone(v, t + .08 + k * R(.04, .09), 'square', [[0, f], [.04, f]], [[.002, .07], [.05, 0]]); } }),
+    cascabel: o => desde(o.x, o.z, 10, () => { const v = voice(AZ(), .2, 1.4, 3), t = T();
+      for (let k = 0; k < 16; k++){ const f = R(3100, 5400), t0 = t + k * .07 + R(0, .05) + (k > 9 ? .25 : 0); tone(v, t0, 'sine', [[0, f], [.3, f * 1.003]], [[.002, .5 - k * .02], [.3, 0]]); tone(v, t0, 'sine', [[0, f * 2.7], [.15, f * 2.7]], [[.002, .12], [.15, 0]]); } }),
+    ramas: o => desde(o.x, o.z, 6, () => { const az = AZ(); quiebre(az, .45); later(.18 + R(0, .1), () => quiebre(az, .3)); }),
     chillido: o => desde(o.x, o.z, 6, () => { const v = voice(AZ(), .45, 1.2, 2), t = T(), f = filt('bandpass', 1500, 2); f.connect(v); for (const m of [1, 1.5]) tone(f, t, 'sawtooth', [[0, 900 * m], [.12, 1700 * m], [.5, 1300 * m], [.8, 650 * m]], [[.02, .9], [.6, .7], [.8, 0]], 140, 38); later(2, () => f.disconnect()); }),
     soga: o => desde(o.x, o.z, 4, () => crujido(AZ(), .14)),
     puerta: o => desde(o.x, o.z, 5, () => { const v = voice(AZ(), .2, 1, 2), t = T(), f = filt('bandpass', 700, 5); f.connect(v); tone(f, t, 'sawtooth', [[0, 210], [.35, 330], [.7, 260]], [[.05, .8], [.6, .6], [.75, 0]], 24, 19); hiss(v, t + .72, 'lowpass', 300, 1, [[.003, .8], [.09, 0]], brownBuf); later(2, () => f.disconnect()); }),

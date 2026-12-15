@@ -13,15 +13,17 @@
 //   latidos). Q Silbido (los ve en rojo 4 s) · E Esconderse (tocón; si estuvo 4 s sale con un empujón) · R Remolino (aparece en
 //   otro lado del monte) · F Disfraz (la ropa y el nombre de un humano) · C/V Imitar ("¡ayuda!" / una ofrenda) · clic: atrapar
 //   (también saca a la fuerza al que está en un escondite). El altar es tierra santa: si se queda ahí 5 s, lo echa.
+// · v30: el Pombero tiene mapa (M) y el Remolino se elige en el mapa. Trampas en el monte (caceria_mapa.js): cepos, hilos con
+//   cascabeles y ramas secas; si un humano cae en una, el Pombero lo escucha y lo ve marcado. Pombero más fuerte (recargas más cortas).
 // Red: manda el de id más bajo de la partida (si se va, el siguiente). Los demás le piden las cosas y él avisa a todos.
 import { buildCaceriaMapa } from './caceria_mapa.js';
 import { buildPombero, createHuellas, createScreamer } from './pomberito.js';
 import { applyLook, decodeLook } from './avatar.js';
 import { rng } from './monte_net.js';
 
-export const CZ = { NOCHE: 360, HUIDA: 120, INTRO: 4.5, ESPERA: 30, PERDIDO: 120, DESATAR: 3, AYUDA: 10, ESC_MAX: 12, OFR_SEG: 30, MIN: 3 };
+export const CZ = { NOCHE: 360, HUIDA: 120, INTRO: 4.5, ESPERA: 25, PERDIDO: 120, DESATAR: 3, AYUDA: 10, ESC_MAX: 12, OFR_SEG: 30, MIN: 3 };
 const OFR = [{ k: 'tabaco', n: 'el tabaco', c: '#6b4a2a', ic: '🍂' }, { k: 'miel', n: 'la miel', c: '#e0a12a', ic: '🍯' }, { k: 'cana', n: 'la caña', c: '#c9d6d2', ic: '🍶' }, { k: 'charuto', n: 'el charuto', c: '#4a2e1a', ic: '🚬' }];
-const CD = { silbo: 65, remo: 75, disf: 90, imit: 25, burst: 30, atrapar: 10 };   // nerf: más espera entre habilidades
+const CD = { silbo: 45, remo: 55, disf: 75, imit: 20, burst: 25, atrapar: 7 };   // v30: buff (casi no se cruzaba con nadie en el monte)
 const fmt = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
@@ -67,10 +69,16 @@ export function createCaceria(env){
   .czAt b{display:block;font-size:22px;line-height:1}
   #czMsg{position:fixed;left:50%;top:30%;transform:translate(-50%,-50%);z-index:30;pointer-events:none;color:#fff;font:900 42px Georgia,serif;text-shadow:0 3px 14px #000,0 0 3px #000;text-align:center;display:none}
   #czMsg small{display:block;font:700 18px system-ui,sans-serif}
+  #czMapa{position:fixed;inset:0;z-index:43;display:none;align-items:center;justify-content:center;pointer-events:none;background:rgba(0,0,0,.3)}
+  #czMapa.pick{pointer-events:auto;cursor:crosshair;background:rgba(0,0,0,.55)}
+  #czMapa .wrap{position:relative}
+  #czMapa canvas{display:block;border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.75);border:2px solid #6b1d14}
+  #czMapa .tt{position:absolute;left:0;right:0;top:-40px;text-align:center;color:#efe6d6;font:900 22px Georgia,serif;text-shadow:0 2px 8px #000;white-space:nowrap}
+  #czMapa .ft{position:absolute;left:0;right:0;bottom:-30px;text-align:center;color:#d9cbb0;font:600 13px system-ui,sans-serif;text-shadow:0 1px 4px #000;white-space:nowrap}
   body.nohud #czHud,body.nohud #czSk{display:none !important}`;
   document.head.appendChild(css);
   const mk = (id, tag = 'div') => { const d = document.createElement(tag); d.id = id; document.body.appendChild(d); return d; };
-  const lobbyEl = mk('czLobby'), hudEl = mk('czHud'), skEl = mk('czSk'), blackEl = mk('czBlack'), vigEl = mk('czVig'), barEl = mk('czBar'), msgEl = mk('czMsg');
+  const lobbyEl = mk('czLobby'), hudEl = mk('czHud'), skEl = mk('czSk'), blackEl = mk('czBlack'), vigEl = mk('czVig'), barEl = mk('czBar'), msgEl = mk('czMsg'), mapEl = mk('czMapa');
   barEl.innerHTML = '<i></i>';
   let msgT = 0;
   const msg = (t, sub = '', d = 2.5) => { msgEl.innerHTML = esc(t) + (sub ? `<small>${esc(sub)}</small>` : ''); msgEl.style.display = 'block'; msgT = d; };
@@ -220,7 +228,7 @@ export function createCaceria(env){
     const rosC = [...map.spots.filter(s => s.ros)]; while (rosC.length < 24 && sp.length) rosC.push(tomarSpot(R0() < .3));
     M.ros = rosC.filter(s => of.every(o => Math.hypot(o.x - s.x, o.z - s.z) > 3)).slice(0, 24).filter(() => R0() < .3).slice(0, 7).map(s => ({ x: s.x, y: s.y, z: s.z }));
     M.altOrden = [0, 1, 2];
-    S = { ph: 'intro', tl: CZ.INTRO, el: 0, of, alt: Math.floor(R0() * 3), ros: 0, ex: 0, fur: 0, P: {}, ord: [], allOf: 0 };
+    S = { ph: 'intro', tl: CZ.INTRO, el: 0, of, alt: Math.floor(R0() * 3), ros: 0, ex: 0, fur: 0, P: {}, ord: [], allOf: 0, cep: [] };
     for (const [id] of e.pl) S.P[id] = { s: 'libre', c: 0, pt: 0, tr: -1, ro: 0, es: -1 };
     construirObjetos();
     // los que no juegan y quedaron adentro del cercado: afuera, al lado de la tranquera
@@ -300,16 +308,17 @@ export function createCaceria(env){
   // ---------- marcas que solo ve el Pombero: siluetas rojas, ondas, desatando ----------
   const rojoMat = new THREE.MeshBasicMaterial({ color: 0xff1a1a, transparent: true, opacity: .6, depthTest: false, depthWrite: false, fog: false });
   const silGeo = (() => { const a = new THREE.CapsuleGeometry(.28, 1.05, 3, 8).translate(0, .82, 0), b = new THREE.SphereGeometry(.2, 8, 6).translate(0, 1.72, 0); return [a, b]; })();
-  function silueta(x, y, z){ const g = new THREE.Group(); for (const geo of silGeo){ const m = new THREE.Mesh(geo, rojoMat.clone()); m.renderOrder = 999; g.add(m); } g.position.set(x, y, z); scene.add(g); M.sil.push({ g, t: 3 }); }
+  function silueta(x, y, z){ const g = new THREE.Group(); for (const geo of silGeo){ const m = new THREE.Mesh(geo, rojoMat.clone()); m.renderOrder = 999; g.add(m); } g.position.set(x, y, z); scene.add(g); M.sil.push({ g, t: 4 }); }
   const ondaGeo = new THREE.RingGeometry(.8, 1, 28).rotateX(-Math.PI / 2);
   function onda(x, y, z){ const m = new THREE.Mesh(ondaGeo, rojoMat.clone()); m.renderOrder = 999; m.position.set(x, y + .1, z); scene.add(m); M.rip.push({ m, t: 0 }); }
   function marca(x, z, t = 1.6){ const m = new THREE.Mesh(new THREE.CylinderGeometry(.35, .35, 30, 10, 1, true), rojoMat.clone()); m.renderOrder = 999; m.position.set(x, api.groundY(x, z) + 15, z); scene.add(m); M.marks.push({ m, t }); }
 
   // ---------- yo jugando ----------
-  const ME = { rol: '', cd: { silbo: 0, remo: 0, disf: 0, imit: 0, burst: 0, atrapar: 0 }, hid: 0, hidT: 0, rehide: 0, burstT: 0, disf: '', disfT: 0, remoT: 0, noHab: 0, stun: 0, esperaT: 0, holdT: 0, holdId: '', desT: 0, ayudaT: 0, salioHideT: 99, escCd: 0, stAcc: 0, ondaT: 0, tinT: 0, ramT: 0, latT: 0, escapePed: false, arriba: false, st: null, enganos: [], psT: 0, lastPos: null, visit: new Set() };
+  const ME = { rol: '', cd: { silbo: 0, remo: 0, disf: 0, imit: 0, burst: 0, atrapar: 0 }, hid: 0, hidT: 0, rehide: 0, burstT: 0, disf: '', disfT: 0, remoT: 0, noHab: 0, stun: 0, esperaT: 0, holdT: 0, holdId: '', desT: 0, ayudaT: 0, salioHideT: 99, escCd: 0, stAcc: 0, ondaT: 0, tinT: 0, ramT: 0, latT: 0, escapePed: false, arriba: false, st: null, enganos: [], psT: 0, lastPos: null, visit: new Set(), cepoT: 0, trq: {}, tp: null, cepos: {}, remoDest: null };
   function entrarComoJugador(){
     ME.rol = isPb(yo()) ? 'pb' : 'hu';
-    Object.assign(ME, { spec: "", hid: 0, hidT: 0, rehide: 0, burstT: 0, disf: '', disfT: 0, remoT: 0, noHab: 0, stun: 0, holdT: 0, holdId: '', ayudaT: 15, salioHideT: 99, escCd: 0, escapePed: false, arriba: false, enganos: [], lastPos: null, visit: new Set() });
+    Object.assign(ME, { spec: "", hid: 0, hidT: 0, rehide: 0, burstT: 0, disf: '', disfT: 0, remoT: 0, noHab: 0, stun: 0, holdT: 0, holdId: '', ayudaT: 15, salioHideT: 99, escCd: 0, escapePed: false, arriba: false, enganos: [], lastPos: null, visit: new Set(), cepoT: 0, trq: {}, tp: null, cepos: {}, remoDest: null });
+    MP.pings = []; MP.base = null;
     for (const k in ME.cd) ME.cd[k] = 0;
     ME.st = { dist: 0, idle: 0, chased: 0, near: 0, stalk: 0, eng: 0, abr: 0, hideT: 0, treeT: 0, vis: 0, rosHeld: 0, ayudas: 0, silbos: 0, remos: 0 };
     api.prepare();
@@ -331,6 +340,7 @@ export function createCaceria(env){
     canvas.style.filter = ''; monteFx.state.cz = null; api.setCamMax?.(null); api.setSpec?.(null); ME.spec = '';
     mp.unhideAll?.();
     hudEl.style.display = 'none'; skEl.style.display = 'none'; vigEl.style.opacity = 0; barEl.style.display = 'none'; black(null);
+    mapaCerrar();
     ME.rol = '';
   }
   // mantener X 2 s: abandonar la partida (los demás siguen)
@@ -358,16 +368,17 @@ export function createCaceria(env){
 
   // ---------- lo que decide el que manda ----------
   let snapT = 0;
-  function snap(){ return { k: 'st', m: M.m, ph: S.ph, tl: +S.tl.toFixed(1), el: +S.el.toFixed(1), of: S.of.map(o => [o.s, o.by, +o.x.toFixed(2), +o.y.toFixed(2), +o.z.toFixed(2)]), alt: S.alt, ros: S.ros, ex: S.ex, fur: S.fur, allOf: S.allOf, P: S.P, ord: S.ord }; }
+  function snap(){ return { k: 'st', m: M.m, ph: S.ph, tl: +S.tl.toFixed(1), el: +S.el.toFixed(1), of: S.of.map(o => [o.s, o.by, +o.x.toFixed(2), +o.y.toFixed(2), +o.z.toFixed(2)]), alt: S.alt, ros: S.ros, ex: S.ex, fur: S.fur, allOf: S.allOf, P: S.P, ord: S.ord, cep: S.cep }; }
   function aplicarSnap(e){
     const prevEx = S.ex;
     S.ph = e.ph; S.tl = +e.tl; S.el = +e.el; S.alt = e.alt | 0; S.ros = e.ros | 0; S.ex = e.ex | 0; S.fur = e.fur | 0; S.allOf = e.allOf | 0; S.ord = e.ord || [];
     if (Array.isArray(e.of)) e.of.forEach((o, i) => { if (S.of[i]) Object.assign(S.of[i], { s: o[0], by: o[1], x: o[2], y: o[3], z: o[4] }); });
     if (e.P) for (const id in e.P) S.P[id] = { ...S.P[id], ...e.P[id] };
+    if (Array.isArray(e.cep)) for (const i of e.cep) if (!S.cep.includes(i)){ S.cep.push(i); M.map.cerrarCepo(i); }
     for (let k = 0; k < 2; k++) if ((S.ex & (1 << k)) && !(prevEx & (1 << k))) M.map.abrir(k);
   }
   const H = () => (M.H ||= {});   // datos que junta el que manda para las estadísticas
-  const hst = id => (H()[id] ||= { rescates: 0, rescatado: 0, entregas: 0, caidas: 0, rosU: 0, heroe: 0, casi: 0, escT: -1, salida: -1, atrapadas: 0, emb: 0, disfC: 0, expul: 0, aturd: 0, engano: 0, primero: 0 });
+  const hst = id => (H()[id] ||= { rescates: 0, rescatado: 0, entregas: 0, caidas: 0, rosU: 0, heroe: 0, casi: 0, escT: -1, salida: -1, atrapadas: 0, emb: 0, disfC: 0, expul: 0, aturd: 0, engano: 0, primero: 0, cepos: 0, campanas: 0, ramas: 0, trampaC: 0 });
   function pedido(e, from){
     if (!S || M.fin) return;
     const P = S.P[from], pf = posDe(from);
@@ -417,13 +428,22 @@ export function createCaceria(env){
         if (!P || P.s !== 'libre' || !(S.ex & (1 << e.s)) || !pf) return; const s = M.map.SAL[e.s]; if (Math.hypot(pf.x - s.x, pf.z - s.z) > 8) return;
         hst(from).escT = S.tl; hst(from).salida = e.s; avisar({ e: 'escapo', id: from, s: e.s }); return;
       }
+      case 'trampa': {
+        if (!P || P.s !== 'libre' || !pf || (S.ph !== 'noche' && S.ph !== 'huida')) return;
+        const T = M.map.trampas; M.trT ||= {};
+        const key = e.tk + e.i, ult = M.trT[key] ?? -99, i = e.i | 0;
+        if (e.tk === 'c'){ const c = T.cepos[i]; if (!c || S.cep.includes(i) || Math.hypot(pf.x - c.x, pf.z - c.z) > 3) return; hst(from).cepos++; avisar({ e: 'trampa', tk: 'c', i, id: from, x: +c.x.toFixed(1), z: +c.z.toFixed(1) }); }
+        else if (e.tk === 'h'){ const h = T.hilos[i]; if (!h || M.t - ult < 2.5 || Math.hypot(pf.x - (h.ax + h.bx) / 2, pf.z - (h.az + h.bz) / 2) > h.L / 2 + 4) return; M.trT[key] = M.t; hst(from).campanas++; avisar({ e: 'trampa', tk: 'h', i, id: from, x: +pf.x.toFixed(1), z: +pf.z.toFixed(1) }); }
+        else if (e.tk === 'r'){ const r = T.ramas[i]; if (!r || M.t - ult < 3 || Math.hypot(pf.x - r.x, pf.z - r.z) > r.r + 4) return; M.trT[key] = M.t; hst(from).ramas++; avisar({ e: 'trampa', tk: 'r', i, id: from, x: +pf.x.toFixed(1), z: +pf.z.toFixed(1) }); }
+        return;
+      }
       case 'expul': { if (!isPb(from)) return; hst(from).expul++; avisar({ e: 'expulsa', pb: from, s: Math.floor(Math.random() * 1e9) }); return; }
       case 'eng': { if (e.pb && isPb(e.pb)) hst(e.pb).engano++; return; }
     }
   }
   function atrapar(id, by, pv, e = {}){
     const v = S.P[id], n = v.c + 1;
-    const hs = hst(by), hv = hst(id); hs.atrapadas++; if (e.emb) hs.emb++; if (e.dz) hs.disfC++;
+    const hs = hst(by), hv = hst(id); hs.atrapadas++; if (e.emb) hs.emb++; if (e.dz) hs.disfC++; if (e.cep) hs.trampaC++;
     if (S.of.some(o => o.s === 1 && o.by === id)) hv.caidas++;
     if (!S.ord.length) hv.primero = 1;
     if (M.desat && M.t - (M.desat[id] ?? -99) < 1.5) hv.heroe = 1;
@@ -535,7 +555,26 @@ export function createCaceria(env){
         }
         return;
       }
-      case 'fin0': if (M.mine) { mandarStats(); } return;
+      case 'trampa': {
+        const x = +e.x, z = +e.z, k = e.tk;
+        if (k === 'c'){ if (!S.cep.includes(e.i)) S.cep.push(e.i); M.map.cerrarCepo(e.i); snd('cepo', { x, z }); later(.12, () => snd('grito', { x, z })); }
+        else if (k === 'h'){ M.map.sonarHilo(e.i); snd('cascabel', { x, z }); }
+        else snd('ramas', { x, z });
+        if (mio){
+          if (k === 'c'){ ME.cepoT = 3.5; navigator.vibrate?.([120, 40, 220]); msg('¡Pisaste un cepo!', 'Quedaste agarrado unos segundos... y el Pombero ya sabe dónde estás', 3); }
+          else if (k === 'h') msg('¡Tocaste un hilo con cascabeles!', 'El Pombero los escuchó · los hilos se saltan (espacio)', 2.6);
+          else msg('¡Crack!', 'Pisaste ramas secas corriendo: el Pombero lo escuchó', 2);
+        }
+        if (M.mine && ME.rol === 'pb'){
+          const d = Math.hypot(x - api.pos.x, z - api.pos.z);
+          marca(x, z, k === 'c' ? 8 : k === 'h' ? 6 : 4);
+          ping(x, z, k === 'c' ? '#ff3b2a' : k === 'h' ? '#ffd24a' : '#d99a5a', k === 'c' ? 12 : k === 'h' ? 9 : 6);
+          if (k === 'c') ME.cepos[e.id] = M.t;
+          msg(k === 'c' ? '🪤 ¡Alguien cayó en un cepo!' : k === 'h' ? '🔔 Sonaron los cascabeles' : '🌿 Crujieron unas ramas', `a ${Math.round(d)} m, ${rumbo(x, z)} · M: mapa`, 2.6);
+        }
+        return;
+      }
+      case 'fin0': if (M.mine) { mapaCerrar(); mandarStats(); } return;
     }
   }
 
@@ -550,8 +589,8 @@ export function createCaceria(env){
         if (ME.rol === 'hu'){ const d = Math.hypot(api.pos.x - e.x, api.pos.z - e.z); if (d < 50) ME.enganos.push({ x: +e.x, z: +e.z, d0: d, t: 10, pb: from }); }
         return;
       }
-      case 'desata': if (ME.rol === 'pb') marca(+e.x, +e.z, 1.4); snd('soga', { x: +e.x, z: +e.z }); return;
-      case 'ayuda': snd('ayuda', { x: +e.x, z: +e.z, real: 1 }); return;
+      case 'desata': if (ME.rol === 'pb'){ marca(+e.x, +e.z, 1.4); ping(+e.x, +e.z, '#ff8a3a', 3); } snd('soga', { x: +e.x, z: +e.z }); return;
+      case 'ayuda': snd('ayuda', { x: +e.x, z: +e.z, real: 1 }); if (ME.rol === 'pb') ping(+e.x, +e.z, '#e8e0d0', 6); return;
       case 'chillido': snd('chillido', { x: +e.x, z: +e.z }); return;
     }
   }
@@ -566,6 +605,11 @@ export function createCaceria(env){
       if (c === 'KeyQ'){ lbLeave(); return true; }
     }
     if (!M || !M.mine || !ME.rol) return false;
+    if (ME.rol === 'pb' && !M.fin){
+      if (c === 'KeyM'){ if (MP.pick) remoCancelar(); else if (MP.on) mapaCerrar(); else mapaAbrir(false); return true; }
+      if (c === 'Escape' && (MP.on || MP.pick)){ if (MP.pick) remoCancelar(); else mapaCerrar(); return true; }
+      if (c === 'KeyR' && MP.pick){ remoCancelar(); return true; }
+    }
     const block = ['KeyE', 'KeyF', 'KeyR', 'KeyQ', 'KeyC', 'KeyV', 'KeyX', 'KeyZ', 'KeyB', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit0', 'KeyI'];
     if (M.fin) return block.includes(c);
     if (ME.rol === 'pb') pbKey(c); else huKey(c);
@@ -582,16 +626,15 @@ export function createCaceria(env){
   const puede = () => S && (S.ph === 'noche' || S.ph === 'huida') && ME.esperaT <= 0 && ME.stun <= 0 && ME.noHab <= 0 && ME.remoT <= 0;
   const furia = () => S && S.ph === 'huida' && S.fur;
   function pbKey(c){
+    if (MP.pick) return;   // eligiendo en el mapa del Remolino
     if (c === 'KeyE') return pbEsconder();
     if (!puede() || ME.hid) return;
     if (c === 'KeyQ' && ME.cd.silbo <= 0){
       ME.cd.silbo = furia() ? CD.silbo * .7 : CD.silbo; ME.st.silbos++;
       fx({ e: 'silbo', x: +api.pos.x.toFixed(1), z: +api.pos.z.toFixed(1), s: Math.floor(Math.random() * 1e9) });
-      for (const id of humanos()){ const P = S.P[id], q = posDe(id); if (q && (P.s === 'libre' || P.s === 'escondido')) silueta(q.x, api.groundY(q.x, q.z), q.z); }
+      for (const id of humanos()){ const P = S.P[id], q = posDe(id); if (q && (P.s === 'libre' || P.s === 'escondido')){ silueta(q.x, api.groundY(q.x, q.z), q.z); ping(q.x, q.z, '#ff2a2a', 4, true); } }
     } else if (c === 'KeyR' && ME.cd.remo <= 0){
-      ME.cd.remo = CD.remo; ME.remoT = 2; ME.st.remos++; ME.disf = '';
-      const o = pbModel(yo()); o.remo.start(api.pos.x, api.pos.y, api.pos.z); fx({ e: 'remo', x: +api.pos.x.toFixed(1), z: +api.pos.z.toFixed(1) });
-      api.setFoot(0, true); pbPs(true);
+      mapaAbrir(true);   // elegís en el mapa dónde aparecer
     } else if (c === 'KeyF' && ME.cd.disf <= 0){
       const lib = humanos().filter(id => S.P[id].s === 'libre');
       if (!lib.length){ msg('No hay a quién copiar', '', 1.2); return; }
@@ -618,24 +661,26 @@ export function createCaceria(env){
     if (!puede() || ME.hid || ME.cd.atrapar > 0) return;
     // ¿alguien escondido acá? (el ropero, el auto, las sábanas, el cajón)
     const ei = M.map.escondites.findIndex(ec => Math.hypot(api.pos.x - ec.x, api.pos.z - ec.z) < 2.3);
-    let best = null, bd = 1.9;
+    let best = null, bd = 2.2;
     for (const id of humanos()){ if (S.P[id].s !== 'libre') continue; const q = posDe(id); if (!q) continue; const d = Math.hypot(q.x - api.pos.x, q.z - api.pos.z); if (d < bd){ bd = d; best = id; } }
-    if (best){ ME.cd.atrapar = CD.atrapar; pedir({ a: 'catch', id: best, emb: ME.salioHideT < 2.5 ? 1 : 0, dz: ME.disf ? 1 : 0 }); if (ME.disf) { ME.disf = ''; api.setFootCfg(pbCfg()); } return; }
+    if (best){ ME.cd.atrapar = CD.atrapar; pedir({ a: 'catch', id: best, emb: ME.salioHideT < 2.5 ? 1 : 0, dz: ME.disf ? 1 : 0, cep: M.t - (ME.cepos[best] ?? -99) < 5 ? 1 : 0 }); if (ME.disf) { ME.disf = ''; api.setFootCfg(pbCfg()); } return; }
     if (ei >= 0){ ME.cd.atrapar = 2; pedir({ a: 'pull', i: ei }); }
   }
-  // nerf: corre apenas más que un humano (11) y se cansa rápido; furioso, un 5 % más
-  function pbCfg(){ return furia() ? { walk: 5.8, run: 12.6, drain: 34, regen: 22 } : { walk: 5.5, run: 12, drain: 34, regen: 22 }; }
+  // corre un poco más que un humano (11) y aguanta más; furioso, un 5 % más
+  function pbCfg(){ return furia() ? { walk: 6.3, run: 13.4, drain: 26, regen: 26 } : { walk: 6, run: 12.8, drain: 26, regen: 26 }; }
   function pbPs(ya){ if (!ya && (ME.psT -= 1 / 60) > 0) return; ME.psT = .2; send({ k: 'ps', m: M.m, h: ME.hid, d: ME.disf, st: ME.stun > 0 ? 1 : 0, rm: ME.remoT > 0 ? 1 : 0 }); }
 
   function pbTick(dt){
     for (const k in ME.cd) ME.cd[k] = Math.max(0, ME.cd[k] - dt);
     ME.rehide = Math.max(0, ME.rehide - dt); ME.noHab = Math.max(0, ME.noHab - dt); ME.salioHideT += dt;
-    if (ME.esperaT > 0){ ME.esperaT -= dt; api.setFoot(0, true); black(Math.ceil(ME.esperaT) + '', 'Sos el Pombero. Los humanos se están dispersando por el monte...'); if (ME.esperaT <= 0){ black(null); api.setFoot(1, false); msg('¡A cazar!', 'Q silbido · E esconderse · R remolino · F disfraz · C/V imitar · clic atrapar', 4); snd('risa', { x: api.pos.x, z: api.pos.z }); } }
+    if (ME.esperaT > 0){ ME.esperaT -= dt; api.setFoot(0, true); black(Math.ceil(ME.esperaT) + '', 'Sos el Pombero. Los humanos se están dispersando por el monte...'); if (ME.esperaT <= 0){ black(null); api.setFoot(1, false); msg('¡A cazar!', 'Q silbido · E esconderse · R remolino · F disfraz · C/V imitar · M mapa · clic atrapar', 4); snd('risa', { x: api.pos.x, z: api.pos.z }); } }
     if (ME.stun > 0){ ME.stun -= dt; api.setFoot(0, true); if (ME.stun <= 0) api.setFoot(1, false); }
+    if (MP.pick){ MP.pickT -= dt; api.setFoot(0, true); if (MP.pickT <= 0 || !puede() || ME.hid){ remoCancelar(); msg('Remolino cancelado', '', 1.2); } }
+    if (MP.on) mapaDraw();
     if (ME.hid){ ME.hidT += dt; }
     if (ME.remoT > 0){ ME.remoT -= dt; if (ME.remoT <= 0){
       const hum = humanos().filter(id => S.P[id].s !== 'escapo' && S.P[id].s !== 'fuera').map(posDe).filter(Boolean);
-      const [x, z] = M.map.lugarAzar(Math.random, hum, 30);
+      const [x, z] = ME.remoDest || M.map.lugarAzar(Math.random, hum, 30); ME.remoDest = null;
       api.place(x, z, api.facing()); api.setFoot(1, false); const o = pbModel(yo()); o.remo.start(x, api.groundY(x, z), z, 1.6); fx({ e: 'remo', x: +x.toFixed(1), z: +z.toFixed(1), llega: 1 });
     } }
     if (ME.disf){ ME.disfT -= dt;
@@ -646,7 +691,7 @@ export function createCaceria(env){
     } else if (ME.burstT > 0){ ME.burstT -= dt; api.setFootCfg({ walk: 11.5, run: 16, drain: 10, regen: 26 }); if (ME.burstT <= 0) api.setFootCfg(pbCfg()); }
     else api.setFootCfg(pbCfg());
     // oído: ondas donde corre un humano
-    if ((ME.ondaT -= dt) <= 0){ ME.ondaT = .45; for (const id of humanos()){ if (S.P[id].s !== 'libre') continue; const q = posDe(id); if (q && q.sp > 6.5 && Math.hypot(q.x - api.pos.x, q.z - api.pos.z) < 75) onda(q.x, api.groundY(q.x, q.z), q.z); } }
+    if ((ME.ondaT -= dt) <= 0){ ME.ondaT = .45; ME.ondaN = (ME.ondaN || 0) + 1; for (const id of humanos()){ if (S.P[id].s !== 'libre') continue; const q = posDe(id); if (!q) continue; const d = Math.hypot(q.x - api.pos.x, q.z - api.pos.z); if (q.sp > 6.5 && d < 110 || q.sp > 2.5 && d < 30 && ME.ondaN % 3 === 0) onda(q.x, api.groundY(q.x, q.z), q.z); } }
     // tintineo del que lleva una ofrenda (a menos de 15 m)
     if ((ME.tinT -= dt) <= 0){ ME.tinT = 1.6; for (const o of S.of) if (o.s === 1){ const q = posDe(o.by); if (q && Math.hypot(q.x - api.pos.x, q.z - api.pos.z) < 15) snd('tintin', { x: q.x, z: q.z }); } }
     // tierra santa
@@ -657,7 +702,7 @@ export function createCaceria(env){
     // barra de habilidades
     const sk = (k, l, n, cd, max, on = true) => `<div class="s ${cd > 0 || !on ? 'off' : ''}"><b>${l}</b>${n}${cd > 0 ? `<i>${Math.ceil(cd)}</i>` : ''}</div>`;
     const ok = puede();
-    skEl.innerHTML = sk('q', 'Q', 'Silbido', ME.cd.silbo, CD.silbo, ok) + sk('e', 'E', ME.hid ? 'Salir' : 'Esconderse', ME.rehide, 6, ok || ME.hid) + sk('r', 'R', 'Remolino', ME.cd.remo, CD.remo, ok) + sk('f', 'F', ME.disf ? nombre(ME.disf).slice(0, 9) : 'Disfraz', ME.disf ? ME.disfT : ME.cd.disf, CD.disf, ok) + sk('c', 'C/V', 'Imitar', ME.cd.imit, CD.imit, ok) + sk('k', '🖱', 'Atrapar', ME.cd.atrapar, CD.atrapar, ok);
+    skEl.innerHTML = sk('q', 'Q', 'Silbido', ME.cd.silbo, CD.silbo, ok) + sk('e', 'E', ME.hid ? 'Salir' : 'Esconderse', ME.rehide, 6, ok || ME.hid) + sk('r', 'R', 'Remolino', ME.cd.remo, CD.remo, ok) + sk('f', 'F', ME.disf ? nombre(ME.disf).slice(0, 9) : 'Disfraz', ME.disf ? ME.disfT : ME.cd.disf, CD.disf, ok) + sk('c', 'C/V', 'Imitar', ME.cd.imit, CD.imit, ok) + sk('k', '🖱', 'Atrapar', ME.cd.atrapar, CD.atrapar, ok) + sk('m', 'M', 'Mapa', 0, 1, true);
   }
 
   // ---------- humanos ----------
@@ -679,6 +724,95 @@ export function createCaceria(env){
     if (ME.escCd <= 0) for (let i = 0; i < M.map.escondites.length; i++){ const ec = M.map.escondites[i]; if (Math.hypot(api.pos.x - ec.x, api.pos.z - ec.z) < 2 && !Object.values(S.P).some(q => q.s === 'escondido' && q.es === i)) return [`E: esconderte en ${ec.txt}`, () => pedir({ a: 'hide', i })]; }
     return null;
   }
+  // trampas que pisa uno (lo decide el que manda): cepo (pisarlo), hilo (cruzarlo sin saltar), ramas (pasar corriendo)
+  const cruza = (ax, az, bx, bz, cx, cz, dx, dz) => { const d = (bx - ax) * (dz - cz) - (bz - az) * (dx - cx); if (Math.abs(d) < 1e-9) return false; const u = ((cx - ax) * (dz - cz) - (cz - az) * (dx - cx)) / d, v = ((cx - ax) * (bz - az) - (cz - az) * (bx - ax)) / d; return u >= 0 && u <= 1 && v >= 0 && v <= 1; };
+  function huTrampas(dt){
+    const T = M.map.trampas, x = api.pos.x, z = api.pos.z, alto = api.pos.y - api.groundY(x, z), lp = ME.tp;
+    ME.tp = { x, z };
+    for (const k in ME.trq) if ((ME.trq[k] -= dt) <= 0) delete ME.trq[k];
+    if (!lp || alto > .4 || Math.hypot(x - lp.x, z - lp.z) > 3) return;   // saltando por arriba no pasa nada
+    T.cepos.forEach((c, i) => { if (!c.cerrado && !ME.trq['c' + i] && Math.hypot(x - c.x, z - c.z) < .55){ ME.trq['c' + i] = 2; pedir({ a: 'trampa', tk: 'c', i }); } });
+    T.hilos.forEach((h, i) => { if (!ME.trq['h' + i] && cruza(lp.x, lp.z, x, z, h.ax, h.az, h.bx, h.bz)){ ME.trq['h' + i] = 3; pedir({ a: 'trampa', tk: 'h', i }); } });
+    if (api.vitals().speed > 6.5) T.ramas.forEach((r, i) => { if (!ME.trq['r' + i] && Math.hypot(x - r.x, z - r.z) < r.r){ ME.trq['r' + i] = 4; pedir({ a: 'trampa', tk: 'r', i }); } });
+  }
+  // para dónde queda algo, mirando con la cámara
+  function rumbo(x, z){
+    const f = api.camYaw() + Math.PI, dx = x - api.pos.x, dz = z - api.pos.z, l = Math.hypot(dx, dz) || 1, fw = (dx * Math.sin(f) + dz * Math.cos(f)) / l, rt = (-dx * Math.cos(f) + dz * Math.sin(f)) / l;
+    return fw > .7 ? 'adelante' : fw < -.7 ? 'atrás tuyo' : rt > 0 ? 'a tu derecha' : 'a tu izquierda';
+  }
+
+  // ---------- mapa del Pombero (M) y Remolino con destino elegido ----------
+  const MAPROT = Math.atan2(.667, .745);   // el mismo giro que el mapa del pueblo
+  const MP = { on: false, pick: false, pickT: 0, base: null, key: '', k: 1, u0: 0, v0: 0, hover: null, pings: [] };
+  { const wrap = document.createElement('div'); wrap.className = 'wrap'; MP.tt = document.createElement('div'); MP.tt.className = 'tt'; MP.cv = document.createElement('canvas'); MP.ft = document.createElement('div'); MP.ft.className = 'ft';
+    wrap.appendChild(MP.tt); wrap.appendChild(MP.cv); wrap.appendChild(MP.ft); mapEl.appendChild(wrap); MP.ctx = MP.cv.getContext('2d'); }
+  const rotM = (x, z) => [x * Math.cos(MAPROT) - z * Math.sin(MAPROT), x * Math.sin(MAPROT) + z * Math.cos(MAPROT)];
+  const toPx = (x, z) => { const [u, v] = rotM(x, z); return [(u - MP.u0) * MP.k, (v - MP.v0) * MP.k]; };
+  const fromPx = (px, py) => { const u = px / MP.k + MP.u0, v = py / MP.k + MP.v0; return [u * Math.cos(MAPROT) + v * Math.sin(MAPROT), -u * Math.sin(MAPROT) + v * Math.cos(MAPROT)]; };
+  function ping(x, z, col, dur, pers = false){ MP.pings.push({ x, z, col, dur, pers, t0: M ? M.t : 0 }); if (MP.pings.length > 60) MP.pings.shift(); }
+  function mapaPrep(){
+    const S0 = Math.floor(Math.min(innerWidth, innerHeight - 120) * .86), PP = M.map.POLY.map(([x, z]) => rotM(x, z));
+    let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9; for (const [u, v] of PP){ u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+    const pad = 30, k = Math.min((S0 - pad * 2) / (u1 - u0), (S0 - pad * 2) / (v1 - v0)), W = Math.ceil((u1 - u0) * k + pad * 2), H = Math.ceil((v1 - v0) * k + pad * 2);
+    MP.cv.width = W; MP.cv.height = H; MP.k = k; MP.u0 = u0 - pad / k; MP.v0 = v0 - pad / k;
+    const b = document.createElement('canvas'); b.width = W; b.height = H; const c = b.getContext('2d'), rr = rng(M.seed ^ 0x2c1b), RR = (a, z) => a + rr() * (z - a);
+    c.fillStyle = '#1b150f'; c.fillRect(0, 0, W, H);
+    for (let i = 0; i < 220; i++){ c.fillStyle = `rgba(${RR(70, 110) | 0},${RR(50, 80) | 0},30,${RR(0, .07).toFixed(3)})`; c.beginPath(); c.arc(RR(0, W), RR(0, H), RR(10, 70), 0, 6.283); c.fill(); }
+    c.beginPath(); PP.forEach(([u, v], i) => { const px = (u - MP.u0) * k, py = (v - MP.v0) * k; i ? c.lineTo(px, py) : c.moveTo(px, py); }); c.closePath();
+    c.save(); c.clip(); c.fillStyle = '#1e2b18'; c.fillRect(0, 0, W, H);
+    for (let i = 0; i < 2600; i++){ c.fillStyle = rr() < .5 ? 'rgba(8,16,6,.55)' : 'rgba(48,70,34,.42)'; c.beginPath(); c.arc(RR(0, W), RR(0, H), RR(1.5, 4.5), 0, 6.283); c.fill(); }
+    c.restore();
+    c.strokeStyle = '#9a2e1e'; c.lineWidth = 2.4; c.setLineDash([7, 4]); c.stroke(); c.setLineDash([]);
+    c.textAlign = 'center';
+    for (const l of M.map.lugares){ const [px, py] = toPx(l.x, l.z); c.fillStyle = '#d9c08a'; c.beginPath(); c.arc(px, py, 3.2, 0, 6.283); c.fill(); c.font = '600 10.5px system-ui,sans-serif'; c.fillStyle = 'rgba(0,0,0,.6)'; c.fillText(l.nombre, px + 1, py - 5); c.fillStyle = 'rgba(236,224,198,.9)'; c.fillText(l.nombre, px, py - 6); }
+    MP.base = b; MP.key = M.m + ':' + S0;
+  }
+  function mapaDraw(){
+    if (!M) return;
+    const S0 = Math.floor(Math.min(innerWidth, innerHeight - 120) * .86);
+    if (!MP.base || MP.key !== M.m + ':' + S0) mapaPrep();
+    const c = MP.ctx; c.drawImage(MP.base, 0, 0);
+    c.textAlign = 'center';
+    M.map.SAL.forEach((sl, k) => { const [px, py] = toPx(sl.x, sl.z), ab = !!(S.ex & (1 << k)); c.fillStyle = ab ? '#5dff7a' : '#ff5040'; c.beginPath(); c.arc(px, py, 6, 0, 6.283); c.fill(); c.strokeStyle = '#000'; c.lineWidth = 1.5; c.stroke(); c.font = '800 11px system-ui,sans-serif'; c.fillStyle = ab ? '#aaffb8' : '#ffb0a0'; c.fillText((k ? 'Puente' : 'Tranquera') + (ab ? ' (abierta)' : ''), px, py + 19); });
+    const now = M.t;
+    MP.pings = MP.pings.filter(p => now - p.t0 < p.dur);
+    for (const p of MP.pings){ const [px, py] = toPx(p.x, p.z), a = Math.max(0, 1 - (now - p.t0) / p.dur); c.globalAlpha = a; c.strokeStyle = p.col; c.lineWidth = 2; c.beginPath(); c.arc(px, py, 5 + ((now * 1.4) % 1) * 16, 0, 6.283); c.stroke(); c.fillStyle = p.col; c.beginPath(); c.arc(px, py, p.pers ? 5 : 3.5, 0, 6.283); c.fill(); c.globalAlpha = 1; }
+    const [mx, my] = toPx(api.pos.x, api.pos.z);
+    c.save(); c.translate(mx, my); c.rotate(MAPROT - api.facing() + Math.PI); c.fillStyle = '#ffcf5a'; c.strokeStyle = '#000'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(0, -10); c.lineTo(7, 7); c.lineTo(0, 3); c.lineTo(-7, 7); c.closePath(); c.fill(); c.stroke(); c.restore();
+    if (MP.pick && MP.hover){ const [hx, hy] = MP.hover, [wx, wz] = fromPx(hx, hy), ok = M.map.puedeCaer(wx, wz); c.strokeStyle = ok ? '#a8f0a0' : '#ff5a4a'; c.lineWidth = 2.2; c.beginPath(); c.arc(hx, hy, 12, 0, 6.283); c.stroke(); c.beginPath(); c.moveTo(hx - 18, hy); c.lineTo(hx - 6, hy); c.moveTo(hx + 6, hy); c.lineTo(hx + 18, hy); c.moveTo(hx, hy - 18); c.lineTo(hx, hy - 6); c.moveTo(hx, hy + 6); c.lineTo(hx, hy + 18); c.stroke(); }
+    if (MP.pick) MP.ft.textContent = `Clic en el mapa para aparecer ahí · R o Esc: cancelar · ${Math.ceil(MP.pickT)} s`;
+  }
+  function mapaAbrir(pick){
+    if (!M || ME.rol !== 'pb') return;
+    MP.on = true; MP.pick = !!pick; MP.hover = null;
+    mapEl.className = pick ? 'pick' : ''; mapEl.style.display = 'flex';
+    MP.tt.textContent = pick ? '🌀 Remolino: elegí dónde aparecer' : '🗺 El Monte';
+    MP.ft.textContent = pick ? '' : 'M: cerrar · los puntos de colores son ruidos de los humanos (trampas, gritos, silbido)';
+    if (pick){ MP.pickT = 15; api.setFoot(0, true); api.releaseMouse?.(); }
+    mapaDraw();
+  }
+  function mapaCerrar(){ if (!MP.on) return; MP.on = false; MP.pick = false; mapEl.style.display = 'none'; }
+  function remoCancelar(){ if (!MP.pick) return; mapaCerrar(); if (!ME.hid && ME.stun <= 0 && ME.remoT <= 0) api.setFoot(1, false); api.lockMouse?.(); }
+  function remoDestino(x0, z0){
+    const hum = humanos().filter(id => ['libre', 'escondido', 'perdido'].includes(S.P[id]?.s)).map(posDe).filter(Boolean);
+    const ok = (x, z) => M.map.puedeCaer(x, z) && hum.every(q => Math.hypot(q.x - x, q.z - z) > 25);
+    if (ok(x0, z0)) return [x0, z0];
+    for (let r = 3; r <= 90; r += 3) for (let k = 0; k < 16; k++){ const a = k / 16 * Math.PI * 2, x = x0 + Math.sin(a) * r, z = z0 + Math.cos(a) * r; if (ok(x, z)) return [x, z]; }
+    return null;
+  }
+  function remoElegir(x, z){
+    if (!MP.pick || !puede() || ME.cd.remo > 0) return;
+    const d = remoDestino(x, z); if (!d){ msg('Ahí no se puede', 'Elegí otro lugar adentro del monte', 1.4); return; }
+    mapaCerrar(); api.lockMouse?.();
+    ME.remoDest = d; ME.cd.remo = CD.remo; ME.remoT = 2; ME.st.remos++; ME.disf = '';
+    const o = pbModel(yo()); o.remo.start(api.pos.x, api.pos.y, api.pos.z); fx({ e: 'remo', x: +api.pos.x.toFixed(1), z: +api.pos.z.toFixed(1) });
+    api.setFoot(0, true); pbPs(true);
+  }
+  const hoverPx = e => { const r = MP.cv.getBoundingClientRect(); return [(e.clientX - r.left) * MP.cv.width / r.width, (e.clientY - r.top) * MP.cv.height / r.height]; };
+  MP.cv.addEventListener('mousemove', e => { if (MP.pick) MP.hover = hoverPx(e); });
+  MP.cv.addEventListener('click', e => { if (!MP.pick || !M) return; e.stopPropagation(); const [px, py] = hoverPx(e), [x, z] = fromPx(px, py); remoElegir(x, z); });
+  mapEl.addEventListener('mousedown', e => { if (MP.pick && e.target === mapEl){ e.stopPropagation(); } });
+
   // ---------- espectador (fantasmas y los que escaparon) ----------
   const puedeMirar = () => { const P = S?.P[yo()]; return !!(M?.mine && ME.rol === 'hu' && P && (P.s === 'fantasma' || P.s === 'escapo') && !M.fin); };
   const mirables = () => M.pl.map(p => p[0]).filter(id => id !== yo() && activo(id) && (isPb(id) || ['libre', 'escondido', 'perdido'].includes(S.P[id]?.s)));
@@ -726,6 +860,9 @@ export function createCaceria(env){
     // el que lleva ofrenda va un poco más lento
     const lleva = S.of.some(o => o.s === 1 && o.by === yo());
     if (P.s === 'libre') api.setFoot(lleva ? .85 : 1, false);
+    // trampas: el cepo te deja agarrado unos segundos
+    if (ME.cepoT > 0){ ME.cepoT -= dt; api.setFoot(0, true); if (ME.cepoT <= 0){ api.setFoot(1, false); msg('Te soltaste del cepo', '¡Corré!', 1.2); } }
+    if (P.s === 'libre' && (S.ph === 'noche' || S.ph === 'huida')) huTrampas(dt); else ME.tp = null;
     // el Pombero cerca: ramitas (a menos de 8 m) y latidos si te acecha sin que lo veas (a menos de 15 m)
     let dmin = 1e9, pbq = null; for (const id of M.pb){ const q = posDe(id); if (!q) continue; const d = Math.hypot(q.x - api.pos.x, q.z - api.pos.z); if (d < dmin){ dmin = d; pbq = q; pbq.id = id; } }
     const vivo = P.s === 'libre' || P.s === 'escondido';
@@ -768,7 +905,11 @@ export function createCaceria(env){
     ['Pomberito de Juguete', 'pb', d => d.h.atrapadas === 0 ? 1 : 0, 1],
     ['Mucho Ruido, Pocas Nueces', 'pb', d => (d.s.silbos || 0) >= 4 && d.h.atrapadas <= 1 ? d.s.silbos : 0, 1],
     ['Mareado', 'pb', d => d.s.remos || 0, 3],
+    ['Cazador Furtivo', 'pb', d => d.h.trampaC, 1],
     ['Héroe Trágico', 'hu', d => d.h.heroe, 1],
+    ['Pata de Lana... No', 'hu', d => d.h.cepos, 1],
+    ['El Campanero', 'hu', d => d.h.campanas, 2],
+    ['Elefante en un Bazar', 'hu', d => d.h.ramas, 3],
     ['Por un Pelo', 'hu', d => d.h.escT >= 0 && d.h.escT < 5 ? 1 : 0, 1],
     ['Casi, Casi', 'hu', d => d.h.casi, 1],
     ['El Exorcista', 'hu', d => d.h.rosU, 1],
@@ -787,7 +928,7 @@ export function createCaceria(env){
     ['Ni Se Enteró', 'hu', d => d.s.stalk || 0, 20],
     ['Le Gusta el Peligro', 'hu', d => d.s.near || 0, 40],
     ['El Arbusto', 'hu', d => d.s.hideT || 0, 15],
-    ['Turista', 'hu', d => d.s.vis || 0, 4],
+    ['Turista', 'hu', d => d.s.vis || 0, 6],
     ['El Maratonista', 'hu', d => d.s.dist || 0, 300],
     ['Se Durmió la Siesta', 'hu', d => d.s.idle || 0, 60],
     ['Planta de Maceta', 'hu', d => d.s.dist > 0 ? 1e5 / (d.s.dist + 1) : 0, 300],
@@ -852,7 +993,7 @@ export function createCaceria(env){
     if (soyHost()) hostTick(dt);
     dibujar(dt);
     if (!M || !M.mine || !ME.rol) return;
-    if (S.ph === 'intro') black(ME.rol === 'pb' ? 'SOS EL POMBERO' : 'SOS HUMANO', ME.rol === 'pb' ? 'Cazalos a todos antes de que escapen. Saben que estás.' : 'Juntá las ofrendas, escondete, rescatá a los tuyos y escapá cuando suene la campana.');
+    if (S.ph === 'intro') black(ME.rol === 'pb' ? 'SOS EL POMBERO' : 'SOS HUMANO', ME.rol === 'pb' ? 'Cazalos a todos antes de que escapen. Saben que estás.' : 'Juntá las ofrendas, escondete, rescatá a los tuyos y escapá cuando suene la campana. Ojo con las trampas: cepos, hilos con cascabeles (se saltan) y ramas secas (no corras encima).');
     else if (ME.rol !== 'pb' || ME.esperaT <= 0) { if (blackEl.style.display !== 'none' && !M.fin) black(null); }
     if (ME.rol === 'pb') pbTick(dt); else huTick(dt);
     if ((ME.stAcc -= dt) <= 0){ ME.stAcc = 3; mandarStats(); }
@@ -1046,6 +1187,7 @@ export function createCaceria(env){
     get role(){ return ME.rol; },
     isPomberoId: id => !!M && M.pb.includes(id),
     hidesPeer: id => { if (!M || !S) return false; if (M.pb.includes(id)) return true; const P = S.P[id]; return !!P && (P.s === 'escondido' || P.s === 'fantasma'); },
-    _debug: () => ({ M, S, ME, LB }),
+    _debug: () => ({ M, S, ME, LB, MP }),
+    _remo: (x, z) => remoElegir(x, z),   // para las pruebas: como hacer clic en el mapa
   };
 }
