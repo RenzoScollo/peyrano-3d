@@ -79,21 +79,38 @@
   </div>
   <div class="card" id="opts" style="display:none">
     <h2>OPCIONES</h2>
-    <div class="row"><span>Sensibilidad del mouse</span><span><input type="range" id="oSens" min="0.3" max="3" step="0.1"> <span class="val" id="oSensV"></span></span></div>
-    <div class="row"><span>Invertir mouse (arriba/abajo)</span><input type="checkbox" id="oInv"></div>
-    <div class="row"><span>Campo de visión</span><span><input type="range" id="oFov" min="45" max="90" step="1"> <span class="val" id="oFovV"></span></span></div>
-    <div class="row"><span>Distancia de vista</span><span><input type="range" id="oView" min="400" max="2000" step="100"> <span class="val" id="oViewV"></span></span></div>
-    <div class="row"><span>Detalle a distancia</span><select id="oLod"><option value="0.5">Bajo (más FPS)</option><option value="1">Medio</option><option value="2">Alto</option></select></div>
-    <div class="row"><span>Resolución</span><select id="oRes"><option value="0.6">Baja (más FPS)</option><option value="1">Media</option><option value="1.5">Alta</option><option value="2">Máxima</option></select></div>
-    <div class="row"><span>Sombras</span><select id="oSh"><option value="0">Apagadas (más FPS)</option><option value="1024">Bajas</option><option value="2048">Altas</option></select></div>
-    <div class="row"><span>Volumen general</span><span><input type="range" id="oVol" min="0" max="100" step="5"> <span class="val" id="oVolV"></span></span></div>
-    <div class="row"><span>Sonido de autos / vehículos</span><span><input type="range" id="oVolVeh" min="0" max="100" step="5"> <span class="val" id="oVolVehV"></span></span></div>
-    <div class="row"><span>Sonido ambiente</span><span><input type="range" id="oVolAmb" min="0" max="100" step="5"> <span class="val" id="oVolAmbV"></span></span></div>
-    <div class="row"><span>Silenciar todo</span><input type="checkbox" id="oMute"></div>
-    <div class="row"><span>Minimapa</span><input type="checkbox" id="oMini"></div>
-    <div class="row"><span>Ayuda de controles</span><input type="checkbox" id="oHelp"></div>
-    <div class="row"><span>Cartel con el nombre de la calle</span><input type="checkbox" id="oStreet"></div>
-    <div class="btns"><button class="mb sm" id="oReset">RESTAURAR</button><button class="mb sm" id="oBack">VOLVER</button></div>
+    <div class="opt-tabs" role="tablist">
+      <button type="button" class="opt-tab active" data-tab="gfx">🖥 Gráficos</button>
+      <button type="button" class="opt-tab" data-tab="snd">🔊 Sonido</button>
+      <button type="button" class="opt-tab" data-tab="play">🎮 Jugabilidad</button>
+    </div>
+    <div class="opt-body">
+      <div class="opt-pane active" data-pane="gfx">
+        <div class="row"><span>Campo de visión</span><span class="o-ctrl"><input type="range" id="oFov" min="45" max="90" step="1"><span class="val" id="oFovV"></span><button type="button" class="o-rst" data-rst="fov" title="Restaurar">↺</button></span></div>
+        <div class="row"><span>Distancia de vista</span><span class="o-ctrl"><input type="range" id="oView" min="400" max="2000" step="100"><span class="val" id="oViewV"></span><button type="button" class="o-rst" data-rst="view" title="Restaurar">↺</button></span></div>
+        <div class="row"><span>Detalle a distancia</span><span class="o-ctrl"><select id="oLod"><option value="0.5">Bajo (más FPS)</option><option value="1">Medio</option><option value="2">Alto</option></select><button type="button" class="o-rst" data-rst="lod" title="Restaurar">↺</button></span></div>
+        <div class="row"><span>Resolución</span><span class="o-ctrl"><select id="oRes"><option value="0.6">Baja (más FPS)</option><option value="1">Media</option><option value="1.5">Alta</option><option value="2">Máxima</option></select><button type="button" class="o-rst" data-rst="res" title="Restaurar">↺</button></span></div>
+        <div class="row"><span>Sombras</span><span class="o-ctrl"><select id="oSh"><option value="0">Apagadas (más FPS)</option><option value="1024">Bajas</option><option value="2048">Altas</option></select><button type="button" class="o-rst" data-rst="shadows" title="Restaurar">↺</button></span></div>
+        <div class="row"><span>Cartel con el nombre de la calle</span><span class="o-ctrl"><input type="checkbox" id="oStreet"><button type="button" class="o-rst" data-rst="street" title="Restaurar">↺</button></span></div>
+      </div>
+      <div class="opt-pane" data-pane="snd">
+        <div class="row"><span>Volumen general</span><span class="o-ctrl"><input type="range" id="oVol" min="0" max="100" step="5"><span class="val" id="oVolV"></span><button type="button" class="o-rst" data-rst="vol" title="Restaurar">↺</button></span></div>
+        <div class="row"><span>Sonido de autos / vehículos</span><span class="o-ctrl"><input type="range" id="oVolVeh" min="0" max="100" step="5"><span class="val" id="oVolVehV"></span><button type="button" class="o-rst" data-rst="volVeh" title="Restaurar">↺</button></span></div>
+        <div class="row"><span>Sonido ambiente</span><span class="o-ctrl"><input type="range" id="oVolAmb" min="0" max="100" step="5"><span class="val" id="oVolAmbV"></span><button type="button" class="o-rst" data-rst="volAmb" title="Restaurar">↺</button></span></div>
+        <div class="row"><span>Sonido de lluvia</span><span class="o-ctrl"><input type="range" id="oVolRain" min="0" max="100" step="5"><span class="val" id="oVolRainV"></span><button type="button" class="o-rst" data-rst="volRain" title="Restaurar">↺</button></span></div>
+        <div class="row"><span>Sonido de truenos</span><span class="o-ctrl"><input type="range" id="oVolThunder" min="0" max="100" step="5"><span class="val" id="oVolThunderV"></span><button type="button" class="o-rst" data-rst="volThunder" title="Restaurar">↺</button></span></div>
+        <div class="row"><span>Silenciar todo</span><span class="o-ctrl"><input type="checkbox" id="oMute"><button type="button" class="o-rst" data-rst="mute" title="Restaurar">↺</button></span></div>
+      </div>
+      <div class="opt-pane" data-pane="play">
+        <div class="row"><span>Sensibilidad del mouse</span><span class="o-ctrl"><input type="range" id="oSens" min="0.3" max="3" step="0.1"><span class="val" id="oSensV"></span><button type="button" class="o-rst" data-rst="sens" title="Restaurar">↺</button></span></div>
+        <div class="row"><span>Invertir mouse (arriba/abajo)</span><span class="o-ctrl"><input type="checkbox" id="oInv"><button type="button" class="o-rst" data-rst="invY" title="Restaurar">↺</button></span></div>
+        <div class="row"><span>Minimapa</span><span class="o-ctrl"><input type="checkbox" id="oMini"><button type="button" class="o-rst" data-rst="mini" title="Restaurar">↺</button></span></div>
+        <div class="row"><span>Ayuda de controles</span><span class="o-ctrl"><input type="checkbox" id="oHelp"><button type="button" class="o-rst" data-rst="help" title="Restaurar">↺</button></span></div>
+        <div class="row"><span>Teclas del teclado</span><span class="o-ctrl"><button type="button" class="o-pad-btn" id="oKeysBtn">⌨️ Configurar</button><button type="button" class="o-rst" data-rst="keyboard" title="Restaurar teclas del teclado">↺</button></span></div>
+        <div class="row"><span>Botones del mando</span><span class="o-ctrl"><button type="button" class="o-pad-btn" id="oGamepadBtn">🎮 Configurar</button><button type="button" class="o-rst" data-rst="gamepad" title="Restaurar botones del mando">↺</button></span></div>
+      </div>
+    </div>
+    <div class="btns"><button type="button" class="mb sm" id="oReset">RESTAURAR SECCIÓN</button><button type="button" class="mb sm" id="oBack">VOLVER</button></div>
   </div>
 </div>
 <div id="tabRoster"></div>

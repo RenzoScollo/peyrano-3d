@@ -12,16 +12,23 @@ const ACTIONS = [
   ['inv', 'Inventario (I)', 'KeyI', 'b15'], ['paint', 'Pintura (C)', 'KeyC', 'b11'],
   ['map', 'Mapa (M)', 'KeyM', 'b8'], ['pause', 'Pausa', 'Escape', 'b9'],
 ];
-const BNAME = ['A / ✕', 'B / ○', 'X / □', 'Y / △', 'LB / L1', 'RB / R1', 'LT / L2', 'RT / R2', 'Select / Share', 'Start / Options', 'Stick izq. (apretar)', 'Stick der. (apretar)', 'Cruz ↑', 'Cruz ↓', 'Cruz ←', 'Cruz →', 'Home / PS'];
-const DZ = .16, LS = 'peyrano-mando';
+const BNAME_PS = ['✕ (Cruz)', '○ (Círculo)', '□ (Cuadrado)', '△ (Triángulo)', 'L1', 'R1', 'L2', 'R2', 'Share', 'Options', 'L3 (Stick izq.)', 'R3 (Stick der.)', 'Cruz ↑', 'Cruz ↓', 'Cruz ←', 'Cruz →', 'Botón PS'];
+const BNAME_XBOX = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View / Back', 'Menu / Start', 'LS (Stick izq.)', 'RS (Stick der.)', 'D-Pad ↑', 'D-Pad ↓', 'D-Pad ←', 'D-Pad →', 'Botón Xbox'];
+const DZ = .16, LS = 'peyrano-mando', LS_TYPE = 'peyrano-mando-tipo';
 const DEF = () => Object.fromEntries(ACTIONS.map(a => [a[0], a[3]]));
 
 export function createGamepad({ look, playing, onMenuA, onConnect, optsEl }) {
   let map = DEF();
+  let padType = 'xbox';
+  try { const t = localStorage.getItem(LS_TYPE); if (t === 'ps' || t === 'xbox') padType = t; } catch (e) {}
   try { const o = JSON.parse(localStorage.getItem(LS) || 'null'); if (o) for (const a of ACTIONS) if (typeof o[a[0]] === 'string') map[a[0]] = o[a[0]]; } catch (e) {}
   const save = () => { try { localStorage.setItem(LS, JSON.stringify(map)); } catch (e) {} };
+  const saveType = () => { try { localStorage.setItem(LS_TYPE, padType); } catch (e) {} };
   // "b7" = botón 7 · "a5:-1:1" = eje 5, que en reposo vale -1 y se aprieta hacia +1 (mandos que traen los gatillos como ejes)
-  const bindName = b => !b ? 'sin asignar' : b[0] === 'b' ? (BNAME[+b.slice(1)] || 'Botón ' + b.slice(1)) : `Eje ${b.split(':')[0].slice(1)} ${+b.split(':')[2] > 0 ? '+' : '−'}`;
+  const bindName = b => {
+    const names = padType === 'ps' ? BNAME_PS : BNAME_XBOX;
+    return !b ? 'sin asignar' : b[0] === 'b' ? (names[+b.slice(1)] || 'Botón ' + b.slice(1)) : `Eje ${b.split(':')[0].slice(1)} ${+b.split(':')[2] > 0 ? '+' : '−'}`;
+  };
   function val(p, b){
     if (!b) return 0;
     if (b[0] === 'b'){ const x = p.buttons[+b.slice(1)]; return x ? (x.value || (x.pressed ? 1 : 0)) : 0; }
@@ -51,32 +58,69 @@ export function createGamepad({ look, playing, onMenuA, onConnect, optsEl }) {
   #padCfg .pr span{flex:1}#padCfg .pr b{min-width:150px;text-align:right;color:#f2c21b;font-weight:700}
   #padCfg .pr.wait b{color:#5ec8ff;animation:pcB .5s infinite alternate}@keyframes pcB{to{opacity:.35}}
   #padCfg button{background:#2a3441;color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:7px;padding:5px 10px;cursor:pointer;font-weight:700}
-  #padCfg button:hover{background:#384556}#padCfg .pb{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}`;
+  #padCfg button:hover{background:#384556}#padCfg .pb{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+  #padCfg .pad-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0 6px}
+  #padCfg .pad-opt{display:flex;flex-direction:column;align-items:center;gap:6px;padding:18px 12px;border-radius:12px;background:rgba(255,255,255,.06);border:2px solid rgba(255,255,255,.18);text-align:center;transition:transform .14s,border-color .14s,background .14s}
+  #padCfg .pad-opt:hover{transform:translateY(-2px)}
+  #padCfg .pad-opt.ps:hover,#padCfg .pad-opt.ps.sel{border-color:#3b82f6;background:rgba(59,130,246,.16)}
+  #padCfg .pad-opt.xbox:hover,#padCfg .pad-opt.xbox.sel{border-color:#22c55e;background:rgba(34,197,94,.16)}
+  #padCfg .pad-ico{font-size:28px;line-height:1}
+  #padCfg .pad-title{font-size:17px;font-weight:800;letter-spacing:.4px}
+  #padCfg .pad-sub{font-size:12px;opacity:.8;font-weight:500}
+  #padCfg .pad-tag{font-size:10px;padding:2px 8px;border-radius:99px;background:rgba(242,194,27,.2);color:#f2c21b;border:1px solid rgba(242,194,27,.5);margin-top:2px}`;
   document.head.appendChild(css);
   const box = document.createElement('div'); box.id = 'padCfg'; document.body.appendChild(box);
-  let open = false, waitFor = null, waitBase = null;
+  let open = false, view = 'pick', waitFor = null, waitBase = null;
   function draw(){
-    box.innerHTML = `<div class="pc"><h3>🎮 Botones del mando</h3>
-      <div class="ps">${padId ? 'Mando: ' + padId.replace(/[<>&]/g, '').slice(0, 60) : 'No veo ningún mando: conectalo y apretá cualquier botón.'}<br>Tocá <b>Cambiar</b> y apretá el botón (o gatillo) que quieras para esa acción. Esc cancela. Los sticks son fijos: el izquierdo camina y dobla, el derecho mueve la cámara.</div>
+    const padStatus = padId ? 'Mando: ' + padId.replace(/[<>&]/g, '').slice(0, 60) : 'No veo ningún mando: conectalo y apretá cualquier botón.';
+    if (view === 'pick') {
+      box.innerHTML = `<div class="pc"><h3>🎮 Elegí tu control</h3>
+        <div class="ps">${padStatus}<br>Seleccioná el tipo de control que vas a usar para ver y configurar sus botones.</div>
+        <div class="pad-grid">
+          <button type="button" class="pad-opt ps${padType === 'ps' ? ' sel' : ''}" data-pad="ps">
+            <span class="pad-ico">🎮</span>
+            <span class="pad-title">PlayStation</span>
+            <span class="pad-sub">✕ ○ □ △ · L1/L2 · R1/R2</span>
+            ${padType === 'ps' ? '<span class="pad-tag">Seleccionado</span>' : ''}
+          </button>
+          <button type="button" class="pad-opt xbox${padType === 'xbox' ? ' sel' : ''}" data-pad="xbox">
+            <span class="pad-ico">🕹️</span>
+            <span class="pad-title">Xbox</span>
+            <span class="pad-sub">A B X Y · LB/LT · RB/RT</span>
+            ${padType === 'xbox' ? '<span class="pad-tag">Seleccionado</span>' : ''}
+          </button>
+        </div>
+        <div class="pb"><button data-a="close">Volver</button></div></div>`;
+      return;
+    }
+    const labelType = padType === 'ps' ? 'PlayStation' : 'Xbox';
+    box.innerHTML = `<div class="pc"><h3>🎮 Botones del mando · ${labelType}</h3>
+      <div class="ps">${padStatus}<br>Tocá <b>Cambiar</b> y apretá el botón (o gatillo) que quieras para esa acción. Esc cancela. Los sticks son fijos: el izquierdo camina y dobla, el derecho mueve la cámara.</div>
       ${ACTIONS.map(a => `<div class="pr${waitFor === a[0] ? ' wait' : ''}"><span>${a[1]}</span><b>${waitFor === a[0] ? 'Apretá un botón…' : bindName(map[a[0]])}</b><button data-k="${a[0]}">Cambiar</button><button data-x="${a[0]}" title="Dejar sin botón">✕</button></div>`).join('')}
-      <div class="pb"><button data-a="reset">Restaurar</button><button data-a="close">Listo</button></div></div>`;
+      <div class="pb"><button data-a="pick">Cambiar control</button><button data-a="reset">Restaurar</button><button data-a="close">Listo</button></div></div>`;
   }
   box.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.k){ waitFor = b.dataset.k; waitBase = null; }
+    if (b.dataset.pad){ padType = b.dataset.pad; saveType(); view = 'cfg'; waitFor = null; }
+    else if (b.dataset.a === 'pick'){ view = 'pick'; waitFor = null; }
+    else if (b.dataset.k){ waitFor = b.dataset.k; waitBase = null; }
     else if (b.dataset.x){ map[b.dataset.x] = ''; save(); }
     else if (b.dataset.a === 'reset'){ map = DEF(); save(); waitFor = null; }
     else if (b.dataset.a === 'close'){ close(); return; }
     draw();
   });
   addEventListener('keydown', e => { if (open && e.code === 'Escape'){ e.stopImmediatePropagation(); e.preventDefault(); if (waitFor){ waitFor = null; draw(); } else close(); } }, true);
-  function show(){ open = true; waitFor = null; releaseAll(); draw(); box.style.display = 'flex'; }
+  function show(){ open = true; view = 'pick'; waitFor = null; releaseAll(); draw(); box.style.display = 'flex'; }
   function close(){ open = false; waitFor = null; box.style.display = 'none'; }
-  if (optsEl){   // botón en Opciones
-    const btn = document.createElement('button'); btn.className = 'mb sm'; btn.type = 'button'; btn.textContent = '🎮 BOTONES DEL MANDO';
-    btn.style.cssText = 'display:block;margin:10px auto 0;width:260px';
-    btn.onclick = show;
-    const btns = optsEl.querySelector('.btns'); optsEl.insertBefore(btn, btns || null);
+  if (optsEl){   // botón en Opciones (usa el slot dentro de Jugabilidad si existe)
+    const slotBtn = optsEl.querySelector('#oGamepadBtn');
+    if (slotBtn) slotBtn.onclick = show;
+    else {
+      const btn = document.createElement('button'); btn.className = 'mb sm'; btn.type = 'button'; btn.textContent = '🎮 BOTONES DEL MANDO';
+      btn.style.cssText = 'display:block;margin:10px auto 0;width:260px';
+      btn.onclick = show;
+      const btns = optsEl.querySelector('.btns'); optsEl.insertBefore(btn, btns || null);
+    }
   }
   // esperando un botón: el primero que se apriete (o el eje que se mueva mucho desde donde estaba) queda para esa acción
   function capture(p){
@@ -112,5 +156,7 @@ export function createGamepad({ look, playing, onMenuA, onConnect, optsEl }) {
     drive = { st: lx ? -curve(lx) : null, thr: acc > .05 || brk > .05 ? acc - brk : ly ? -ly : null };
     if (rx || ry) look(curve(rx) * dt * 820, curve(ry) * dt * 620);
   }
-  return { update, releaseAll, show, get drive(){ return drive; } };
+  function reset(){ map = DEF(); save(); waitFor = null; if (open) draw(); }
+  function isDefault(){ const d = DEF(); return Object.keys(d).every(k => map[k] === d[k]); }
+  return { update, releaseAll, show, reset, isDefault, get drive(){ return drive; } };
 }

@@ -13,14 +13,27 @@
   #menu button.mb{display:block;width:100%;margin:10px 0;padding:13px 0 13px 3px;font-size:20px;font-weight:700;letter-spacing:3px;color:#fff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.35);border-radius:10px;cursor:pointer;transition:background .15s,transform .15s,color .15s}
   #menu button.mb:hover,#menu button.mb:focus-visible{background:#f2c21b;color:#1d2a38;border-color:#f2c21b;transform:scale(1.03);outline:none}
   #menu button.sm{font-size:15px;padding:9px 0;letter-spacing:2px}
-  #opts{width:430px !important;text-align:left !important}
+  #opts{width:470px !important;text-align:left !important}
   #opts h2{text-align:center}
+  #opts .opt-tabs{display:flex;gap:6px;margin-bottom:12px}
+  #opts .opt-tab{flex:1;padding:7px 6px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.09);color:#fff;font-size:13px;font-weight:700;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
+  #opts .opt-tab:hover{background:rgba(255,255,255,.2)}
+  #opts .opt-tab.active{background:#f2c21b;color:#141b24;border-color:#f2c21b}
+  #opts .opt-body{max-height:calc(100vh - 240px);overflow-y:auto;padding-right:2px;scrollbar-width:thin;scrollbar-color:#f2c21b transparent}
+  #opts .opt-pane{display:none}
+  #opts .opt-pane.active{display:block}
   #opts .row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:9px 0;font-size:14px}
-  #opts .row input[type=range]{width:150px;accent-color:#f2c21b}
+  #opts .o-ctrl{display:flex;align-items:center;gap:7px;flex-shrink:0}
+  #opts .row input[type=range]{width:136px;accent-color:#f2c21b}
   #opts .row input[type=checkbox]{width:18px;height:18px;accent-color:#f2c21b}
   #opts .row select{background:#1d2a38;color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:6px;padding:3px 6px}
-  #opts .val{display:inline-block;min-width:46px;text-align:right;opacity:.85;font-variant-numeric:tabular-nums}
-  #opts .btns{display:flex;gap:10px}
+  #opts .val{display:inline-block;min-width:44px;text-align:right;opacity:.85;font-variant-numeric:tabular-nums}
+  #opts .o-rst{width:26px;height:26px;border-radius:6px;border:1px solid rgba(255,255,255,.24);background:rgba(255,255,255,.08);color:#fff;font-size:14px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0;transition:background .15s,color .15s,border-color .15s,opacity .15s}
+  #opts .o-rst.is-def{opacity:.28}
+  #opts .o-rst:hover{opacity:1;background:#f2c21b;color:#141b24;border-color:#f2c21b}
+  #opts .o-pad-btn{padding:4px 11px;border-radius:6px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;font-size:13px;font-weight:600;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
+  #opts .o-pad-btn:hover{background:#f2c21b;color:#141b24;border-color:#f2c21b}
+  #opts .btns{display:flex;gap:10px;margin-top:10px}
   #cineCap{position:fixed;right:32px;bottom:34px;text-align:right;color:#fff;font-size:26px;font-weight:700;text-shadow:0 2px 8px #000;z-index:49;pointer-events:none;transition:opacity .7s}
   #cineCap small{display:block;font-size:12px;font-weight:400;opacity:.85;letter-spacing:3px}
   #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:48;transition:opacity .7s}

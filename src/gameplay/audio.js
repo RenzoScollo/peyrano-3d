@@ -4,7 +4,7 @@ import { createMonteAudio } from './monte_audio.js';
 export function createAudioEngine() {
   let ctx = null, master = null, vehBus = null, ambBus = null, comp = null;
   let noiseBuf = null, brownBuf = null;
-  let ready = false, vol = .7, volVeh = .8, volAmb = .7, muted = false, paused = false;
+  let ready = false, vol = .7, volVeh = .8, volAmb = .7, volRain = 1, volThunder = 1, muted = false, paused = false;
 
   // Nodos continuos (se arman al primer gesto del usuario)
   let carOsc1, carOsc2, carOsc3, carFilt, carGain, carSubGain;
@@ -162,10 +162,10 @@ export function createAudioEngine() {
 
   // ---- Efectos puntuales (one-shots) ----
   function playThunder(close = false) {
-    if (!ready || muted || paused) return;
+    if (!ready || muted || paused || volThunder <= .001) return;
     const t = ctx.currentTime;
     const dur = close ? 3.0 : 3.8;
-    const peak = close ? .62 : .44;
+    const peak = (close ? .62 : .44) * volThunder;
     const src = ctx.createBufferSource(); src.buffer = brownBuf; src.loop = true;
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 1.6;
     lp.frequency.setValueAtTime(close ? 520 : 340, t);
@@ -184,7 +184,7 @@ export function createAudioEngine() {
     const mbp = ctx.createBiquadFilter(); mbp.type = 'bandpass'; mbp.frequency.value = close ? 380 : 260; mbp.Q.value = 1.4;
     const mg = ctx.createGain();
     mg.gain.setValueAtTime(.001, t);
-    mg.gain.linearRampToValueAtTime(close ? .18 : .11, t + (close ? .05 : .22));
+    mg.gain.linearRampToValueAtTime((close ? .18 : .11) * volThunder, t + (close ? .05 : .22));
     mg.gain.exponentialRampToValueAtTime(.001, t + (close ? 1.4 : 1.6));
     mid.connect(mbp); mbp.connect(mg); mg.connect(ambBus);
     mid.start(t); mid.stop(t + 1.65);
@@ -193,7 +193,7 @@ export function createAudioEngine() {
       const cr = ctx.createBufferSource(); cr.buffer = noiseBuf;
       const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1200; bp.Q.value = 1.2;
       const cg = ctx.createGain();
-      cg.gain.setValueAtTime(.28, t);
+      cg.gain.setValueAtTime(.28 * volThunder, t);
       cg.gain.exponentialRampToValueAtTime(.001, t + .24);
       cr.connect(bp); bp.connect(cg); cg.connect(ambBus);
       cr.start(t); cr.stop(t + .26);
@@ -219,9 +219,9 @@ export function createAudioEngine() {
   }
 
   function playHailDrop(intensity = 1, inside = false) {
-    if (!ready || muted || paused) return;
+    if (!ready || muted || paused || volRain <= .001) return;
     const t = ctx.currentTime;
-    const lv = (0.045 + Math.random() * 0.055) * Math.min(1, intensity) * (inside ? .45 : 1);
+    const lv = (0.045 + Math.random() * 0.055) * Math.min(1, intensity) * (inside ? .45 : 1) * volRain;
     const f0 = 1350 + Math.random() * 1200;
     const osc = ctx.createOscillator(); osc.type = 'triangle';
     osc.frequency.setValueAtTime(f0, t);
@@ -606,7 +606,7 @@ export function createAudioEngine() {
     windGain.gain.setTargetAtTime((inside ? .005 : (.022 + altWind + carWind)) + wWind, t, .15);
     windFilt.frequency.setTargetAtTime(220 + (altWind + carWind + wWind * 3) * 2800, t, .15);
 
-    const rTgt = w ? (w.rain * (w.storm > .3 ? .048 : .032) * (inside ? .32 : 1)) : 0;
+    const rTgt = w ? (w.rain * (w.storm > .3 ? .048 : .032) * (inside ? .32 : 1) * volRain) : 0;
     rainGain.gain.setTargetAtTime(rTgt, t, .2);
     if (w && w.rain > .02) {
       rainFilt.frequency.setTargetAtTime(w.storm > .3 ? 1020 : 820, t, .25);
@@ -646,6 +646,8 @@ export function createAudioEngine() {
       if (o.master !== undefined) vol = o.master;
       if (o.vehicles !== undefined) volVeh = o.vehicles;
       if (o.ambient !== undefined) volAmb = o.ambient;
+      if (o.rain !== undefined) volRain = Math.max(0, Math.min(1, o.rain));
+      if (o.thunder !== undefined) volThunder = Math.max(0, Math.min(1, o.thunder));
       if (o.muted !== undefined) muted = !!o.muted;
       applyMaster();
     },

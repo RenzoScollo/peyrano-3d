@@ -7,6 +7,7 @@ import { createAutosCompartidos } from './autos_compartidos.js';
 import { createMotos } from './motos.js';
 import { createF1, isF1 } from './formula1.js';
 import { createGamepad } from './gamepad.js';
+import { createKeybinds } from './keybinds.js';
 import { createLod } from '../core/lod.js';
 import { createRaces } from './races.js';
 import { createCalles } from './calles.js';
@@ -1863,7 +1864,7 @@ const keys = {};
 // estado del juego: 'menu' (pantalla de inicio con cinemática) · 'play' · 'pause' (ESC: mismo cartel con REANUDAR y fondo borroso)
 let GS = 'menu', pauseDirty = true, skipPause = false;
 // OPCIONES (se guardan en el navegador)
-const OPT_DEF = { sens: 1, invY: false, fov: 60, view: 1700, lod: 1, res: 1.5, shadows: 2048, vol: 70, volVeh: 80, volAmb: 70, mute: false, mini: true, help: true, street: true };
+const OPT_DEF = { sens: 1, invY: false, fov: 60, view: 1700, lod: 1, res: 1.5, shadows: 2048, vol: 70, volVeh: 80, volAmb: 70, volRain: 100, volThunder: 100, mute: false, mini: true, help: true, street: true };
 const OPT_MOBILE = { lod: .5, res: 0.6, shadows: 0, view: 400, sens: 1.2 };
 const OPT = Object.assign({}, OPT_DEF, (() => { try { return JSON.parse(localStorage.getItem('peyrano-opciones') || '{}'); } catch (e) { return {}; } })());
 // en el celular, por defecto todos los gráficos arrancan al mínimo (se puede cambiar en OPCIONES)
@@ -1875,7 +1876,7 @@ function applyOpts(save = true){
   sun.castShadow = OPT.shadows > 0;
   if (OPT.shadows > 0 && sun.shadow.mapSize.x !== OPT.shadows){ sun.shadow.mapSize.set(OPT.shadows, OPT.shadows); if (sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map = null; } }
   renderer.shadowMap.needsUpdate = true;
-  audio.setVolumes({ master: (OPT.vol ?? 70) / 100, vehicles: (OPT.volVeh ?? 80) / 100, ambient: (OPT.volAmb ?? 70) / 100, muted: !!OPT.mute });
+  audio.setVolumes({ master: (OPT.vol ?? 70) / 100, vehicles: (OPT.volVeh ?? 80) / 100, ambient: (OPT.volAmb ?? 70) / 100, rain: (OPT.volRain ?? 100) / 100, thunder: (OPT.volThunder ?? 100) / 100, muted: !!OPT.mute });
   document.body.classList.toggle('nomini', !OPT.mini); document.body.classList.toggle('nohelp', !OPT.help); document.body.classList.toggle('nostreet', !OPT.street);
   if (save) try { localStorage.setItem('peyrano-opciones', JSON.stringify(OPT)); } catch (e) {}
   pauseDirty = true;
@@ -3711,9 +3712,23 @@ document.getElementById('mExit').onclick = () => {
   byeEl.style.display = 'flex'; try { window.close(); } catch (e) {}
 };
 document.getElementById('byeBack').onclick = () => { byeEl.style.display = 'none'; };
-// panel de OPCIONES
+// panel de OPCIONES (Gráficos, Sonido, Jugabilidad + restaurar por opción o por sección)
+let refreshOptsUi = null, keybinds = null;
 {
   const $ = id => document.getElementById(id);
+  const TAB_KEYS = {
+    gfx: ['fov', 'view', 'lod', 'res', 'shadows', 'street'],
+    snd: ['vol', 'volVeh', 'volAmb', 'volRain', 'volThunder', 'mute'],
+    play: ['sens', 'invY', 'mini', 'help', 'keyboard', 'gamepad'],
+  };
+  const defOf = k => (isTouchDevice() && k in OPT_MOBILE) ? OPT_MOBILE[k] : OPT_DEF[k];
+  let activeTab = 'gfx';
+  const setTab = tab => {
+    if (!TAB_KEYS[tab]) return;
+    activeTab = tab;
+    for (const b of optsEl.querySelectorAll('.opt-tab')) b.classList.toggle('active', b.dataset.tab === tab);
+    for (const p of optsEl.querySelectorAll('.opt-pane')) p.classList.toggle('active', p.dataset.pane === tab);
+  };
   const fill = () => {
     $('oSens').value = OPT.sens; $('oSensV').textContent = (+OPT.sens).toFixed(1) + '×';
     $('oInv').checked = OPT.invY;
@@ -3723,17 +3738,46 @@ document.getElementById('byeBack').onclick = () => { byeEl.style.display = 'none
     $('oVol').value = OPT.vol; $('oVolV').textContent = OPT.vol + '%';
     $('oVolVeh').value = OPT.volVeh; $('oVolVehV').textContent = OPT.volVeh + '%';
     $('oVolAmb').value = OPT.volAmb; $('oVolAmbV').textContent = OPT.volAmb + '%';
+    $('oVolRain').value = OPT.volRain; $('oVolRainV').textContent = OPT.volRain + '%';
+    $('oVolThunder').value = OPT.volThunder; $('oVolThunderV').textContent = OPT.volThunder + '%';
     $('oMute').checked = !!OPT.mute;
     $('oMini').checked = OPT.mini; $('oHelp').checked = OPT.help; $('oStreet').checked = OPT.street;
+    for (const r of optsEl.querySelectorAll('.o-rst[data-rst]')) {
+      const k = r.dataset.rst;
+      const isDef = k === 'gamepad' ? (!gamepad || gamepad.isDefault())
+        : k === 'keyboard' ? (!keybinds || keybinds.isDefault())
+        : (OPT[k] === defOf(k));
+      r.classList.toggle('is-def', !!isDef);
+    }
   };
+  refreshOptsUi = fill;
   const bind = (id, key, conv, ev = 'input') => $(id).addEventListener(ev, e => { OPT[key] = conv(e.target); applyOpts(); fill(); });
   bind('oSens', 'sens', t => +t.value); bind('oFov', 'fov', t => +t.value); bind('oView', 'view', t => +t.value);
   bind('oVol', 'vol', t => +t.value); bind('oVolVeh', 'volVeh', t => +t.value); bind('oVolAmb', 'volAmb', t => +t.value);
+  bind('oVolRain', 'volRain', t => +t.value); bind('oVolThunder', 'volThunder', t => +t.value);
   bind('oInv', 'invY', t => t.checked, 'change'); bind('oRes', 'res', t => +t.value, 'change'); bind('oLod', 'lod', t => +t.value, 'change'); bind('oSh', 'shadows', t => +t.value, 'change'); bind('oMute', 'mute', t => t.checked, 'change');
   bind('oMini', 'mini', t => t.checked, 'change'); bind('oHelp', 'help', t => t.checked, 'change'); bind('oStreet', 'street', t => t.checked, 'change');
+  optsEl.addEventListener('click', e => {
+    const tb = e.target.closest('.opt-tab[data-tab]');
+    if (tb) { setTab(tb.dataset.tab); return; }
+    const rb = e.target.closest('.o-rst[data-rst]');
+    if (!rb) return;
+    const k = rb.dataset.rst;
+    if (k === 'gamepad') { gamepad?.reset(); toast('Botones del mando restaurados'); }
+    else if (k === 'keyboard') { keybinds?.reset(); toast('Teclas del teclado restauradas'); }
+    else if (k in OPT_DEF) { OPT[k] = defOf(k); applyOpts(); }
+    fill();
+  });
   $('mOpts').onclick = () => { fill(); mainCard.style.display = 'none'; optsEl.style.display = 'block'; };
   $('oBack').onclick = () => { optsEl.style.display = 'none'; mainCard.style.display = 'block'; };
-  $('oReset').onclick = () => { Object.assign(OPT, OPT_DEF, isTouchDevice() ? OPT_MOBILE : {}); applyOpts(); fill(); };
+  $('oReset').onclick = () => {
+    for (const k of TAB_KEYS[activeTab]) {
+      if (k === 'gamepad') gamepad?.reset();
+      else if (k === 'keyboard') keybinds?.reset();
+      else OPT[k] = defOf(k);
+    }
+    applyOpts(); fill();
+  };
 }
 // panel de MULTIJUGADOR (WebRTC P2P)
 {
@@ -4262,6 +4306,11 @@ const gamepad = createGamepad({
   optsEl,
   onMenuA: () => { if (GS === 'menu') document.getElementById('mPlay')?.click(); },
   onConnect: () => toast('🎮 Mando conectado: RT acelera, LT frena, stick izquierdo dobla, A salta / freno de mano, B sube y baja'),
+});
+keybinds = createKeybinds({
+  optsEl,
+  active: () => GS === 'play' && !mp.chatOpen && !creador?.isOpen,
+  onChange: () => refreshOptsUi?.(),
 });
 
 /* =========================================================
