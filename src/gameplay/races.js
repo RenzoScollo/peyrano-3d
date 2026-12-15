@@ -272,7 +272,8 @@ export function createRaces(env) {
   { const sp = decode(GPP_CODE);
     if (sp){ const r = buildCustom('gpp', GPP_CODE, { ...sp, name: 'Gran Prix Peyranense', desc: '', color: '#38bdf8' }, { by: 'Peyrano' });
       r.fixed = true; r.gp = true; r.by = '';
-      r.sub = 'Fórmula 1 callejera: 2 vueltas de unos 7 km entre paredes, por la Av. Centenario, el Acceso hasta el portal, el camino del campo y de vuelta por el pueblo. Todo asfaltado, con tribunas, cordones y gomas en las curvas: frená fuerte en las esquinas y usá el DRS en las rectas';
+      r.chevrons = []; r.preSigns = [];   // sin flechas de giro: tiene carteles de frenado como un circuito de verdad
+      r.sub = 'Fórmula 1 callejera: 2 vueltas de unos 7 km. Larga en la Av. Centenario (se usan las dos manos, con el cantero de isla), sale por el Acceso hasta el portal, vuelve por el campo con guardarraíl y trampas de arena en las curvas, y cierra por las calles del pueblo entre paredes, con escapatorias en las esquinas y la gente mirando desde la vereda. Frená con los carteles de 150, 100 y 50 m y usá el DRS en las rectas';
       try { GP.track(r); RACES.push(r); } catch (e) { console.warn('Gran Prix:', e); } } }
 
   // ---------- estilos y DOM ----------
@@ -720,6 +721,7 @@ export function createRaces(env) {
       if (r.opt.turbo === 2 && !c.def.f1) api.setTurbo(c, c.def.turbo || { vmax: c.def.vmax * 1.2, k: 1.5 });   // el F1 no tiene turbo: tiene DRS
     }
     api.setLock(true);
+    api.setBumps?.(false);   // sin lomas de burro durante la carrera
     api.setRaceGhosts?.(c);
     outEl.style.display = 'none'; warnEl.style.display = 'none'; warnT = 0;
     r.chevG.visible = true;
@@ -751,7 +753,7 @@ export function createRaces(env) {
     if (!race) return;
     if (reason === 'abandon') send({ k: 'ab', r: race.r.id, sid: race.sid });
     activeRacers.delete(selfId());
-    api.setLock(false);
+    api.setLock(false); api.setBumps?.(true);
     const c = race.car, r = race.r, test = race.test, race_keep = race.keep; r.lastCar = c; r.chevG.visible = false; if (r.gp) api.setRaceWalls?.(null);
     race = null; beam.visible = false;
     X.ghost.stop(); X.lights.remove(); bigEl.style.visibility = '';
@@ -966,6 +968,7 @@ export function createRaces(env) {
     }
     updateBoost(inCar, dt);
     updateDrs(inCar);
+    if (r.gp && inCar && race.phase === 'run') GP.surface(r, c, dt);
     if (warnTxt || holdR > 0){
       warnEl.style.display = 'block';
       warnEl.innerHTML = `${warnTxt || 'Volviendo al último punto de control…'}<i><u style="width:${Math.min(100, holdR / 3 * 100)}%"></u></i>`;

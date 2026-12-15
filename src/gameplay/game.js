@@ -547,7 +547,7 @@ function rampH(r, u, v){
 function rampY(x, z){
   let y = -1e9;   // sin rampa no limita (antes -1 hacía de piso invisible y no dejaba bajar al cauce del arroyo)
   for (const r of RAMPS){ const [u, v] = rampLocal(r, x, z); const h = rampH(r, u, v); if (h > 0) y = Math.max(y, (r.y0 || 0) + h); }
-  for (const r of SPEED_BUMPS){ const [u, v] = rampLocal(r, x, z); const h = rampH(r, u, v); if (h > 0) y = Math.max(y, (r.y0 || 0) + ROAD_Y + h); }
+  if (!bumpsOff) for (const r of SPEED_BUMPS){ const [u, v] = rampLocal(r, x, z); const h = rampH(r, u, v); if (h > 0) y = Math.max(y, (r.y0 || 0) + ROAD_Y + h); }
   return y;
 }
 for (const r of RAMPS){
@@ -568,6 +568,12 @@ for (const r of RAMPS){
   if (!r.piedra && !r.tierra) for (let k = 0; k < 10; k++) bx(g, -w + (k + .5) * r.W / 10, r.H, r.L + .05, r.W / 10, .05, .3, k % 2 ? '#f2c21b' : '#1e1e1e');   // borde de salto pintado
   const ex = Math.max(U, 2 * Bw) / 2 + 1; mapRects.push([r.x - ex, r.z - ex, r.x + ex, r.z + ex, '#8a6a48']);
 }
+// en las carreras no hay lomas de burro (se sacan la física y el dibujo, y vuelven al terminar)
+let bumpsOff = false;
+function setBumps(on){
+  const off = !on; if (off === bumpsOff) return; bumpsOff = off;
+  for (const r of SPEED_BUMPS){ if (r.body){ if (off) world.removeBody(r.body); else if (!world.bodies.includes(r.body)) world.addBody(r.body); } if (r.g) r.g.visible = on; }
+}
 for (const r of SPEED_BUMPS){
   r.y0 = ruralReliefY(r.x, r.z);
   const U = r.L + r.T + r.B, Bw = r.W / 2 + r.S, w = r.W / 2, LT = r.L + r.T;
@@ -575,13 +581,13 @@ for (const r of SPEED_BUMPS){
   const F = [[0, 1, 2, 3], [4, 7, 6, 5], [0, 4, 5, 1], [2, 6, 7, 3], [1, 5, 6, 2], [0, 3, 7, 4]];
   const body = new CANNON.Body({ mass: 0, material: matRamp });
   body.addShape(new CANNON.ConvexPolyhedron({ vertices: V.map(p => new CANNON.Vec3(...p)), faces: F }));
-  body.position.set(r.x, r.y0 + ROAD_Y, r.z); body.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), r.ry); body.kind = 'rampa'; world.addBody(body);
+  body.position.set(r.x, r.y0 + ROAD_Y, r.z); body.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), r.ry); body.kind = 'rampa'; world.addBody(body); r.body = body;
   const pos = [], cols = [];
   F.forEach((f, fi) => { if (fi === 0) return; const k = fi === 1 ? .34 : fi < 4 ? .29 : .24;
     for (const t of [[f[0], f[1], f[2]], [f[0], f[2], f[3]]]) for (const i of t){ pos.push(...V[i]); cols.push(k, k + .005, k + .015); } });
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.computeVertexNormals();
   const m = new THREE.Mesh(geo, lam({ vertexColors: true, flatShading: true, side: THREE.DoubleSide })); m.receiveShadow = true;
-  const g = group(r.x, r.z, r.ry); g.position.y = r.y0; m.position.y = ROAD_Y; g.add(m);
+  const g = group(r.x, r.z, r.ry); g.position.y = r.y0; m.position.y = ROAD_Y; g.add(m); r.g = g;
   // franjas amarillas y negras pintadas sobre toda la cresta y rampas del lomo de burro
   const stripes = 10, sw = r.W / stripes;
   const angUp = Math.atan2(r.H, r.L), lenUp = Math.hypot(r.L, r.H);
@@ -3963,7 +3969,7 @@ function setFences(on){
 races = createRaces({
   THREE, scene, mp, segs, CAR_DEFS, off, OFF, OSC, MAPROT, calles,
   api: {
-    fits: fitsAt, solid: (x, z) => insideCol(x, z), isAdmin: () => !!ADMIN.ok, toast, setFences, setRaceWalls, setHour: setRaceHour,
+    fits: fitsAt, solid: (x, z) => insideCol(x, z), isAdmin: () => !!ADMIN.ok, toast, setFences, setRaceWalls, setBumps, setHour: setRaceHour,
     cars: () => cars, dropCar: c => { if (!share.hasRiders(c.uid)) removeCar(c); },
     setDmg: m => { dmgMult = m; },
     setTurbo: (c, t) => { c.gameTurbo = t || null; if (t) c.state.nitro = 1; if (c === cur && nitroRowEl) nitroRowEl.style.display = (c.def.turbo || c.gameTurbo || c.customTurbo) ? '' : 'none'; },
