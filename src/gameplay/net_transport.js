@@ -16,9 +16,10 @@ const ICE_SERVERS = [
 const CONNECT_TIMEOUT_MS = 8000;
 const PRESENCE_MS = 3000;
 const PEER_PRUNE_MS = 12000;
-const RTC_TIMEOUT_MS = 15000;
-const RTC_RETRY_MS = 4000;
-const STATE_HZ_MS = 100;
+const RTC_TIMEOUT_MS = 12000;
+const RTC_RETRY_MS = 3500;
+const RTC_DISC_GRACE_MS = 3500;
+const STATE_HZ_MS = 50;
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -197,12 +198,19 @@ export async function joinRoom(roomCode) {
     }
   }
 
-  // ---- WebRTC P2P con Trickle ICE real ----
+  // ---- WebRTC P2P con Trickle ICE real (2 canales: 'ev' confiable ordenado + 'st' sin bloqueo HOL para posiciones) ----
   function closeRtc(peer) {
     if (peer.rtcTm) { clearTimeout(peer.rtcTm); peer.rtcTm = null; }
-    if (peer.dc) { try { peer.dc.onopen = peer.dc.onclose = peer.dc.onerror = peer.dc.onmessage = null; peer.dc.close(); } catch {} peer.dc = null; }
+    if (peer.discTm) { clearTimeout(peer.discTm); peer.discTm = null; }
+    for (const k of ['dc', 'dcSt']) {
+      if (peer[k]) {
+        try { peer[k].onopen = peer[k].onclose = peer[k].onerror = peer[k].onmessage = null; peer[k].close(); } catch {}
+        peer[k] = null;
+      }
+    }
     if (peer.pc) { try { peer.pc.onicecandidate = peer.pc.onconnectionstatechange = peer.pc.ondatachannel = null; peer.pc.close(); } catch {} peer.pc = null; }
     peer.dcOpen = false;
+    peer.dcStOpen = false;
     peer.remoteSet = false;
     peer.iceQueue.length = 0;
   }
@@ -210,32 +218,35 @@ export async function joinRoom(roomCode) {
   function handleRtcFail(peer) {
     if (closed || !peers.has(peer.id)) return;
     closeRtc(peer);
-    if (!peer.rtcRetried) {
-      peer.rtcRetried = true;
-      peer.retryTm = setTimeout(() => {
-        peer.retryTm = null;
-        if (!closed && peers.has(peer.id) && !peer.dcOpen) maybeStartWebRTC(peer);
-      }, RTC_RETRY_MS);
-    } else {
-      peer.rtcFailed = true;
-    }
+    const delay = peer.rtcRetried ? 15000 : RTC_RETRY_MS;
+    peer.rtcRetried = true;
+    if (peer.retryTm) clearTimeout(peer.retryTm);
+    peer.retryTm = setTimeout(() => {
+      peer.retryTm = null;
+      if (!closed && peers.has(peer.id) && !peer.dcOpen) maybeStartWebRTC(peer);
+    }, delay);
   }
 
-  function attachDc(peer, dc) {
-    peer.dc = dc;
+  function attachDc(peer, dc, isState = false) {
+    if (isState) peer.dcSt = dc; else peer.dc = dc;
     dc.binaryType = 'arraybuffer';
     dc.onopen = () => {
       if (closed || !peers.has(peer.id)) return;
-      peer.dcOpen = true;
-      peer.rtcFailed = false;
+      if (isState) peer.dcStOpen = true;
+      else peer.dcOpen = true;
+      peer.rtcRetried = false;
       peer.lastSeen = Date.now();
       if (peer.rtcTm) { clearTimeout(peer.rtcTm); peer.rtcTm = null; }
+      if (peer.discTm) { clearTimeout(peer.discTm); peer.discTm = null; }
     };
     dc.onclose = () => {
-      peer.dcOpen = false;
-      if (!closed && peers.has(peer.id)) handleRtcFail(peer);
+      if (isState) peer.dcStOpen = false;
+      else {
+        peer.dcOpen = false;
+        if (!closed && peers.has(peer.id)) handleRtcFail(peer);
+      }
     };
-    dc.onerror = () => { peer.dcOpen = false; };
+    dc.onerror = () => { if (isState) peer.dcStOpen = false; else peer.dcOpen = false; };
     dc.onmessage = ev => {
       if (closed) return;
       peer.lastSeen = Date.now();
@@ -258,7 +269,18 @@ export async function joinRoom(roomCode) {
     };
     pc.onconnectionstatechange = () => {
       if (peer.pc !== pc) return;
-      if (pc.connectionState === 'failed' || pc.connectionState === 'closed' || pc.connectionState === 'disconnected') {
+      const st = pc.connectionState;
+      if (st === 'connected') {
+        if (peer.discTm) { clearTimeout(peer.discTm); peer.discTm = null; }
+      } else if (st === 'disconnected') {
+        // 'disconnected' suele ser un microcorte pasajero que WebRTC recupera solo: esperar antes de tirar la conexión
+        if (!peer.discTm) {
+          peer.discTm = setTimeout(() => {
+            peer.discTm = null;
+            if (peer.pc === pc && pc.connectionState !== 'connected') handleRtcFail(peer);
+          }, RTC_DISC_GRACE_MS);
+        }
+      } else if (st === 'failed' || st === 'closed') {
         handleRtcFail(peer);
       }
     };
@@ -269,12 +291,12 @@ export async function joinRoom(roomCode) {
   }
 
   async function maybeStartWebRTC(peer) {
-    if (closed || !hasRTC || peer.rtcFailed || peer.pc || peer.dcOpen) return;
+    if (closed || !hasRTC || peer.pc || peer.dcOpen) return;
     if (!(selfId < peer.id)) return;   // solo el de ID menor inicia oferta (evita glare)
     try {
       const pc = createPc(peer);
-      const dc = pc.createDataChannel('d', { ordered: true });
-      attachDc(peer, dc);
+      attachDc(peer, pc.createDataChannel('d', { ordered: true }), false);
+      attachDc(peer, pc.createDataChannel('st', { ordered: false, maxRetransmits: 0 }), true);
       const off = await pc.createOffer();
       if (peer.pc !== pc || closed) return;
       await pc.setLocalDescription(off);
@@ -293,7 +315,7 @@ export async function joinRoom(roomCode) {
       if (peer.dcOpen) return;
       try {
         const pc = createPc(peer);
-        pc.ondatachannel = ev => { if (peer.pc === pc) attachDc(peer, ev.channel); };
+        pc.ondatachannel = ev => { if (peer.pc === pc) attachDc(peer, ev.channel, ev.channel.label === 'st'); };
         await pc.setRemoteDescription(msg.sdp);
         if (peer.pc !== pc || closed) return;
         peer.remoteSet = true;
@@ -339,9 +361,9 @@ export async function joinRoom(roomCode) {
       id,
       brokers: Array.isArray(brokers) ? brokers : [],
       lastSeen: Date.now(),
-      pc: null, dc: null, dcOpen: false,
+      pc: null, dc: null, dcOpen: false, dcSt: null, dcStOpen: false,
       remoteSet: false, iceQueue: [],
-      rtcTm: null, retryTm: null, rtcRetried: false, rtcFailed: false,
+      rtcTm: null, discTm: null, retryTm: null, rtcRetried: false,
     };
     peers.set(id, p);
     try { onJoinCb?.(id); } catch (e) { console.warn('[NET]', e); }
@@ -554,9 +576,14 @@ export async function joinRoom(roomCode) {
       let dcPayload = null;
       for (const id of targets) {
         const p = peers.get(id);
-        if (p?.dcOpen && p.dc?.readyState === 'open') {
+        const ch = (name === 'st' && p?.dcStOpen && p.dcSt?.readyState === 'open')
+          ? p.dcSt
+          : (p?.dcOpen && p.dc?.readyState === 'open' ? p.dc : null);
+        if (ch) {
+          // evitar acumular paquetes viejos de posición si el buffer se congestionó
+          if (name === 'st' && ch.bufferedAmount > 32768) continue;
           if (dcPayload === null) dcPayload = JSON.stringify({ a: name, d: data });
-          try { p.dc.send(dcPayload); } catch { relayTargets.push(id); }
+          try { ch.send(dcPayload); } catch { relayTargets.push(id); }
         } else if (p || to != null) {
           relayTargets.push(id);
         }

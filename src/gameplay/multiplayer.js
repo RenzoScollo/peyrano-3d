@@ -79,7 +79,7 @@ export function createMultiplayer(env) {
   const rawStates = new Map();          // peerId -> { d, via, hp, ts, lk, pk, seq }
   const sentToTarget = new Map();       // targetDirectId -> Map<sourceId, { seq, lk, pk }>
   const seenMsgs = new Map();           // msgId -> timestamp (antiduplicado de eventos)
-  let evSeq = 0, stSeq = 0, relayAcc = 0, meshAcc = 0, pruneAcc = 0;
+  let evSeq = 0, stSeq = 0, outStSeq = 0, relayAcc = 0, meshAcc = 0, pruneAcc = 0;
   let sendAcc = 0, chatOpen = false;
   let myLook = '';   // mi personaje (avatar.js): va en el estado cuando cambia y cada 4 s para los que recién entran
   let myChatBubble = null;
@@ -546,7 +546,7 @@ export function createMultiplayer(env) {
       q: new THREE.Quaternion(), tgtQ: new THREE.Quaternion(),
       facing: 0, tgtFacing: 0, speed: 0, steer: 0, turbo: false, rpm: 0,
       onGround: true, phase: 0, hasState: false, greeted: false, lastSeen: performance.now(),
-      vu: '', oc: '', ex: [.8, 100, 0, 1], itv: .05, stAt: 0, joinedAt: performance.now(),
+      vu: '', oc: '', ex: [.8, 100, 0, 1], itv: .05, stAt: 0, lastSq: 0, joinedAt: performance.now(),
       chatOk: limiter(6, 8000), sfxOk: limiter(10, 1000), hornOk: limiter(2, 900), emoOk: limiter(4, 3000),
     };
     p.avatar.g.visible = false;
@@ -813,6 +813,11 @@ export function createMultiplayer(env) {
 
         const p = ensurePeer(id);
         p.lastSeen = now;
+        // descartar paquetes de estado atrasados/fuera de orden (evita saltos hacia atrás al usar canal UDP sin orden o cambiar entre MQTT y WebRTC)
+        if (d.sq != null) {
+          if (d.sq <= p.lastSq && (p.lastSq - d.sq) < 100000) return;
+          p.lastSq = d.sq;
+        }
         if (p.stAt) p.itv += (Math.min(.5, (now - p.stAt) / 1000) - p.itv) * .25;   // cada cuánto me llegan sus paquetes
         p.stAt = now;
         if (Array.isArray(d.nf)) {
@@ -1186,6 +1191,7 @@ export function createMultiplayer(env) {
       if (!groups.has(g)) groups.set(g, []);
       groups.get(g).push(id);
     }
+    if (groups.size) base.sq = ++outStSeq;
     for (const [g, ids] of groups) {
       const o = { ...base };
       if (g & 1) { o.nf = [playerName, playerColor, Math.round((now - joinedAt) / 1000)]; if (myLook) o.lk = myLook; }
@@ -1230,14 +1236,18 @@ export function createMultiplayer(env) {
       if (p.body){ p.body.collisionFilterGroup = ghost ? 0 : 1; p.body.collisionFilterMask = ghost ? 0 : -1; }
       setGhostLook(p, !!ghostLook?.(p.id));
       p.prevPos.copy(p.pos);
-      if ((p.mode === 'car' || p.mode === 'heli') && p.extrapT < extMax) {
-        const step = Math.min(dt, extMax - p.extrapT);
+      const isVeh = p.mode === 'car' || p.mode === 'heli';
+      const footExt = Math.min(.18, p.itv * 1.15);
+      const curExtMax = isVeh ? extMax : footExt;
+      if ((isVeh || p.mode === 'foot') && p.extrapT < curExtMax) {
+        const step = Math.min(dt, curExtMax - p.extrapT);
         p.tgtPos.x += p.vx * step;
         p.tgtPos.y += p.vy * step;
         p.tgtPos.z += p.vz * step;
         p.extrapT += step;
       }
-      const snapped = p.justSpawned || p.pos.distanceToSquared(p.tgtPos) > 100;
+      const snapD2 = isVeh ? 625 : 196;
+      const snapped = p.justSpawned || p.pos.distanceToSquared(p.tgtPos) > snapD2;
       if (snapped) {
         p.pos.copy(p.tgtPos);
         p.prevPos.copy(p.tgtPos);
