@@ -329,7 +329,10 @@ function drawSeg(s){
       const at = (t, r) => P(cu + eu * Math.sin(t) * r, co - sg * Math.cos(t) * r);
       const N = 10, K = P(uK, sg * edge), Kcut = P(uK + eu * .12, sg * (edge - .12));
       if (K[0] >= 8.5 && K[0] <= 14.5 && K[1] >= -631 && K[1] <= -623) return;   // esquina abierta de la Shell al nivel de la calle
-      const rcol = node && node.best ? node.best.c : st.c;
+      const perpHit = node ? (horiz ? node.A : node.B).find(a => sg < 0 ? Math.abs(a.s1 - s.v) < .6 : Math.abs(a.s0 - s.v) < .6) : null;
+      const pst = perpHit ? ST[perpHit.type] : null;
+      let rcol = node && node.best ? node.best.c : st.c;
+      if (pst && st.c !== pst.c) rcol = (st.c !== rcol) ? st.c : pst.c;
       const cutTris = [];
       for (let i = 0; i < N; i++){
         const t0 = i / N * Math.PI / 2, t1 = (i + 1) / N * Math.PI / 2;
