@@ -2243,6 +2243,7 @@ function updateFoot(dt){
 }
 const promptEl = document.getElementById('prompt');
 const streetEl = document.getElementById('street'); let streetT = 0;
+let _lastPrompt = null, _lastInVeh = null, _lastCarHud = null, _lastHeliHud = null;
 const carHud = document.getElementById('carhud'), spdEl = document.getElementById('spd'), fuelEl = document.getElementById('fuel'), nitroEl = document.getElementById('nitro'), hpEl = document.getElementById('carhp');
 const heliHud = document.getElementById('helihud'), hSpdEl = document.getElementById('hspd'), hAltEl = document.getElementById('halt'), hRpmEl = document.getElementById('hrpm'), hHpEl = document.getElementById('hhp');
 function update(dt){
@@ -2312,7 +2313,7 @@ function update(dt){
   };
   const rideOcc = riding && ridePeer ? share.occupants(ridePeer) : null;
   const rideSeats = rideOcc ? { occupied: rideOcc.filter(Boolean).length, max: share.seatsOf(ridePeer.key) } : null;
-  promptEl.textContent = rag.active
+  const nextPrompt = rag.active
     ? (!rag.landed ? '' : rag.landT >= 3 ? 'Espacio para levantarte' : `Podés levantarte en ${Math.ceil(3 - rag.landT)}...`)
     : riding && ridePeer
     ? `${rideOcc[0] ? `Maneja ${rideOcc[0].name}` : riding.bike ? 'No maneja nadie · 1: pasar adelante' : 'No maneja nadie · 1: pasar al volante'} (${rideSeats.occupied}/${rideSeats.max}) · 1-${rideSeats.max}: cambiar de asiento · E para bajar`
@@ -2322,6 +2323,8 @@ function update(dt){
     ? (ruanos?.isOpen ? '' : nearTaller() ? 'E: entrar a Los Ruanos Custom (arreglar y pintar)' : car.broken ? (car.drowned ? 'Se te ahogó el motor: no arranca más' : `${cur.def.bike ? 'La moto está rota' : 'El auto está roto'}: no arranca`) + (canTow() ? ' · F: llamar a la grúa de Los Ruanos Custom' : '') : car.flip ? 'Volcaste: usá A / D para darlo vuelta' : car.hp < 20 ? '¡El motor está por romperse!' : nearPump() && Math.abs(car.speed) < 1.5 ? (car.fuel < .999 ? (keys.KeyF ? 'Cargando nafta...' : 'Mantené F para cargar nafta') : 'Tanque lleno')
        : car.fuel <= 0 ? '¡Sin nafta! Andá despacio hasta la Shell' : car.fuel < .12 ? 'Queda poca nafta: cargá en la Shell' : '')
     : footPrompt();
+  if (nextPrompt !== _lastPrompt) { _lastPrompt = nextPrompt; promptEl.textContent = nextPrompt; }
+  if (comunaLuz && !ruanos?.isOpen) { const want = isInsideComuna(); if (comunaLuz.visible !== want) comunaLuz.visible = want; }
   // Motor de sonido en tiempo real
   audio.setHorn(!!(driving && cur && !car.broken && keys.KeyH), cur ? cur.key : 'kangoo');
   const mfx = monteFx.state, enMonte = mfx.aud > .95 && ctx.inPoly(pos.x, pos.z, monteFx.RAY_POLY), ham = ctx.monteHamaca;
@@ -2354,9 +2357,12 @@ function update(dt){
   });
   const ridingCar = !!(riding && riding.mode === 'car' && ridePeer);
   const ridingHeli = !!(riding && riding.mode === 'heli' && ridePeer);
-  document.body.classList.toggle('inveh', !!(driving || flying || riding));
-  carHud.style.display = (driving || ridingCar) ? 'block' : 'none';
-  heliHud.style.display = (flying || ridingHeli) ? 'block' : 'none';
+  const inVeh = !!(driving || flying || riding);
+  if (inVeh !== _lastInVeh) { _lastInVeh = inVeh; document.body.classList.toggle('inveh', inVeh); }
+  const showCarHud = !!(driving || ridingCar);
+  if (showCarHud !== _lastCarHud) { _lastCarHud = showCarHud; carHud.style.display = showCarHud ? 'block' : 'none'; }
+  const showHeliHud = !!(flying || ridingHeli);
+  if (showHeliHud !== _lastHeliHud) { _lastHeliHud = showHeliHud; heliHud.style.display = showHeliHud ? 'block' : 'none'; }
   if ((streetT -= dt) <= 0){ streetT = .25; streetEl.textContent = '📍 ' + (isInsideChurch() ? 'Parroquia Ntra. Sra. de Luján' : streetAt(pos.x, pos.z)); }
   if (driving && cur){
     if (carNameEl){
@@ -2539,7 +2545,7 @@ function toggleComuna(){
   const x0 = IX - Wd / 2, x1 = IX + Wd / 2, z0 = IZ - Dp / 2, z1 = IZ + Dp / 2;
   const g = group(IX, IZ);
   // Luz cálida propia del interior
-  const ilight = new THREE.PointLight(0xfff6e5, 1.1, 35); ilight.position.set(IX, 4.1, IZ); scene.add(ilight); comunaLuz = ilight;
+  const ilight = new THREE.PointLight(0xfff6e5, 1.1, 35); ilight.position.set(IX, 4.1, IZ); ilight.visible = false; scene.add(ilight); comunaLuz = ilight;
 
   // Piso de granito pulido con cuadrícula de baldosas y guarda perimetral
   bx(g, 0, -.12, 0, Wd + .8, .12, Dp + .8, '#dcd6ca');
@@ -2787,7 +2793,12 @@ function drawSinSenal(q){   // q: 0 = señal completa, 1 = sin señal
   }
   mc.restore();
 }
-function drawMini(){
+let miniT = 99;
+function drawMini(dt = .05){
+  if (!OPT.mini) return;
+  miniT += dt;
+  if (miniT < .042) return;
+  miniT = 0;
   const q = 1 - monteFx.state.signal;
   if (q >= .98){ const n = performance.now(); if (senalOk || n - senalT > 70){ senalT = n; senalOk = false; mc.clearRect(0, 0, 200, 200); drawSinSenal(1); } return; }   // cortado: ni se dibuja el mapa
   senalOk = true;
@@ -4143,7 +4154,7 @@ ruanos = createRuanos({
       if (c === cur && nitroRowEl) nitroRowEl.style.display = (c.def.turbo || c.gameTurbo || c.customTurbo) ? '' : 'none';
       mp.sendStateNow?.();
     },
-    light: on => { if (!comunaLuz) return; if (on){ comunaLuz.position.set(ruanos.ADENTRO.x - 1, 4.3 + ruralReliefY(ruanos.ADENTRO.x, ruanos.ADENTRO.z), ruanos.ADENTRO.z); comunaLuz.intensity = 26; } else { comunaLuz.position.set(COMUNA_IX, 4.1, COMUNA_IZ); comunaLuz.intensity = 1.1; } },
+    light: on => { if (!comunaLuz) return; if (on){ comunaLuz.visible = true; comunaLuz.position.set(ruanos.ADENTRO.x - 1, 4.3 + ruralReliefY(ruanos.ADENTRO.x, ruanos.ADENTRO.z), ruanos.ADENTRO.z); comunaLuz.intensity = 26; } else { comunaLuz.position.set(COMUNA_IX, 4.1, COMUNA_IZ); comunaLuz.intensity = 1.1; comunaLuz.visible = isInsideComuna(); } },
     sfx: k => k === 'move' ? audio.playClick(1, .09, 1500) : k === 'pick' ? audio.playClick(2, .05, 2300) : k === 'no' ? audio.playBeep([[0, 170]], .12, .06)
       : k === 'fix' ? audio.playClick(3, .06, 900 + Math.random() * 1600) : k === 'spray' ? audio.playClick(14, .045, 4200) : audio.playSpawn(),
   },
@@ -4390,20 +4401,26 @@ keybinds = createKeybinds({
    ========================================================= */
 renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.needsUpdate = true;
-let shPrev = [], shT = 0;
+let shPrev = [], shCur = [], shT = 0;
 function shadowTick(dt){
-  const v = [sun.position.x, sun.position.y, sun.position.z];
+  if (isInsideInterior()) return;
+  shCur.length = 0;
+  const v = shCur;
+  v.push(sun.position.x, sun.position.y, sun.position.z);
   const add = o => { v.push(o.position.x, o.position.y, o.position.z, o.quaternion.x, o.quaternion.y, o.quaternion.z, o.quaternion.w); };
   if (P.g.visible){ add(P.g); v.push(phase, P.g.rotation.y); }
   for (const c of cars) add(c.model.g);
   if (heli.spawned){ add(HELI.g); v.push(HELI.mainRotor ? HELI.mainRotor.rotation.y : 0); }
   for (const pt of rag.parts) add(pt.mesh);
-  for (const rm of mp.getRemoteMarkers()) v.push(rm.x, rm.z);
-  let changed = v.length !== shPrev.length;
-  if (!changed) for (let i = 0; i < v.length; i++) if (Math.abs(v[i] - shPrev[i]) > 1e-3){ changed = true; break; }
+  if (mp.connected) for (const rm of mp.getRemoteMarkers()) v.push(rm.x, rm.z);
+  let sunMoved = v.length !== shPrev.length || Math.abs(v[0] - shPrev[0]) > 1e-2 || Math.abs(v[1] - shPrev[1]) > 1e-2 || Math.abs(v[2] - shPrev[2]) > 1e-2;
+  let changed = sunMoved;
+  if (!changed) for (let i = 3; i < v.length; i++) if (Math.abs(v[i] - shPrev[i]) > 1e-3){ changed = true; break; }
   shT += dt;
-  if (changed || shT > .25){ renderer.shadowMap.needsUpdate = true; shT = 0; }
-  shPrev = v;
+  if (sunMoved || (changed && shT >= .032) || shT > .28){
+    renderer.shadowMap.needsUpdate = true; shT = 0;
+    const tmp = shPrev; shPrev = shCur; shCur = tmp;
+  }
 }
 
 const clock = new THREE.Clock();
@@ -4491,13 +4508,14 @@ function loop(){
           },
         });
       }
-      carHeadlight.intensity = (!car || car.broken) ? 0 : ctx.dayNight.state.nightFactor * 42;
-      HELI.light.intensity = (!heli.spawned || heli.broken) ? 0 : ctx.dayNight.state.nightFactor * 75;
+      const lf = ctx.dayNight.state.lampFactor ?? ctx.dayNight.state.nightFactor;
+      carHeadlight.intensity = (!car || car.broken) ? 0 : lf * 42;
+      HELI.light.intensity = (!heli.spawned || heli.broken) ? 0 : lf * 75;
     }
     for (const a of anims) a(t, dt);
     realism?.update(dt);
     lod.cullFar(dt); shadowTick(dt); renderer.render(scene, camera);
-    drawMini();
+    drawMini(dt);
     if (bigOpen) drawBig();
   } else if (GS === 'menu'){
     llorona.hide(); pomberito.hide();
@@ -4507,8 +4525,9 @@ function loop(){
       ctx.dayNight.update(dt, camera.position.x, camera.position.z);
       cullMonteChunks(dt);
       if (ctx.weather) ctx.weather.update(dt, camera.position, camera.position, { menu: true, monteK: 0, viewDist: OPT.view, groundY });
-      carHeadlight.intensity = (!car || car.broken) ? 0 : ctx.dayNight.state.nightFactor * 42;
-      HELI.light.intensity = (!heli.spawned || heli.broken) ? 0 : ctx.dayNight.state.nightFactor * 75;
+      const lf = ctx.dayNight.state.lampFactor ?? ctx.dayNight.state.nightFactor;
+      carHeadlight.intensity = (!car || car.broken) ? 0 : lf * 42;
+      HELI.light.intensity = (!heli.spawned || heli.broken) ? 0 : lf * 75;
     }
     for (const a of anims) a(t, dt);
     realism?.update(dt);

@@ -89,6 +89,7 @@ const {
   BRUNET_ER_RIOJA_POLY,
   MZ25_OESTE_POLY,
   SF_LAV_CORD_SL_POLY,
+  LAV_SF_MONG_IND_POLY,
   CAR_OPEN
 } = POLYS;
 
@@ -170,7 +171,7 @@ function regionRect(x0, z0, x1, z1, m){
    Renderer / escena
    ========================================================= */
 const canvas = document.getElementById('game');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, logarithmicDepthBuffer: true });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, logarithmicDepthBuffer: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));   // tope 1,5 (antes 2): casi igual de nítido y bastante más liviano en pantallas grandes
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
@@ -529,6 +530,7 @@ class RoadLayer {
       [[-434.0, -43.2], [-394.3, -43.2], [-394.3, -29.8]],                   // Plazoleta del Inmigrante (sin vereda encima del pasto)
       [[8.8, -630.5], [13.8, -630.5], [13.8, -585.5], [8.8, -585.5]],        // vereda Shell sobre Av. Centenario al nivel de la calle
       [[13.5, -630.5], [67.0, -630.5], [67.0, -624.0], [13.5, -624.0]],      // vereda Shell sobre Iriondo al nivel de la calle
+      [[-203.5, -431.0], [-199.4, -431.0], [-199.4, -349.0], [-203.5, -349.0]],   // vereda verde sin baldosas sobre Santa Fe oeste (Lavalle-Monguillot)
     ]) {
       const c = this._norm(raw);
       if (c) swCutters.push({ poly: c, bb: this._bbox(c) });
@@ -1412,6 +1414,7 @@ export const ctx = {
   BRUNET_ER_RIOJA_POLY,
   MZ25_OESTE_POLY,
   SF_LAV_CORD_SL_POLY,
+  LAV_SF_MONG_IND_POLY,
   CAR_OPEN,
   rnd,
   R,

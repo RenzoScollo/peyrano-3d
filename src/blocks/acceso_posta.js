@@ -481,6 +481,7 @@ export function buildAccesoPosta(ctx) {
         const ilight = new THREE.PointLight(0xfff7ea, 1.4, 26);
         ilight.position.set(0, H - .25, 0);
         g.add(ilight);
+        (ctx.staticLights ||= []).push(ilight);
 
         // Piso de cemento gastado caminable + manchones sutiles
         bx(g, 0, 0, 0, W + .3, .06, L + .3, '#8b8479');

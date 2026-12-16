@@ -141,8 +141,40 @@ export function initWeather(ctx) {
   skyDome.frustumCulled = false;
   skyDome.renderOrder = -4;
 
+  const cloudTex = (() => {
+    const N = 256, data = new Uint8Array(N * N * 4);
+    const ph = (ix, iy, p, s) => {
+      let n = Math.imul(((ix % p) + p) % p, 374761393) + Math.imul(((iy % p) + p) % p, 668265263) + Math.imul(s, 1442695041);
+      n = Math.imul(n ^ (n >>> 13), 1274126177);
+      return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+    };
+    const vn = (x, y, p, s) => {
+      const fx = (x / N) * p, fy = (y / N) * p;
+      const ix = Math.floor(fx), iy = Math.floor(fy);
+      const tx = fx - ix, ty = fy - iy;
+      const ux = tx * tx * (3 - 2 * tx), uy = ty * ty * (3 - 2 * ty);
+      const a = ph(ix, iy, p, s), b = ph(ix + 1, iy, p, s), c = ph(ix, iy + 1, p, s), d = ph(ix + 1, iy + 1, p, s);
+      return (a + (b - a) * ux) + ((c + (d - c) * ux) - (a + (b - a) * ux)) * uy;
+    };
+    const fbm4 = (x, y, s) => 0.50 * vn(x, y, 8, s) + 0.25 * vn(x, y, 16, s + 7) + 0.125 * vn(x, y, 32, s + 13) + 0.0625 * vn(x, y, 64, s + 19);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const k = (y * N + x) * 4;
+      data[k]     = Math.round(Math.min(1, fbm4(x, y, 11)) * 255);
+      data[k + 1] = Math.round(Math.min(1, fbm4(x, y, 47)) * 255);
+      data[k + 2] = Math.round((0.65 * vn(x, y, 8, 11) + 0.35 * vn(x, y, 16, 18)) * 255);
+      data[k + 3] = Math.round((0.65 * vn(x, y, 16, 83) + 0.35 * vn(x, y, 32, 91)) * 255);
+    }
+    const tex = new THREE.DataTexture(data, N, N, THREE.RGBAFormat);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.magFilter = tex.minFilter = THREE.LinearFilter;
+    tex.generateMipmaps = false;
+    tex.needsUpdate = true;
+    return tex;
+  })();
+
   const cloudUniforms = {
     uWind: { value: windVec },
+    uCloudTex: { value: cloudTex },
     uCoverage: { value: initP.cloudCov },
     uOvercast: { value: initP.overcast },
     uCloudTop: { value: new THREE.Color(initP.cloudTop) },
@@ -162,6 +194,7 @@ export function initWeather(ctx) {
       fragmentShader: `
         #include <common>
         #include <logdepthbuf_pars_fragment>
+        uniform sampler2D uCloudTex;
         uniform vec2 uWind;
         uniform float uCoverage;
         uniform float uOvercast;
@@ -175,56 +208,30 @@ export function initWeather(ctx) {
         uniform float uStorm;
         varying vec3 vSkyDir;
 
-        float cHash(vec2 p) {
-          p = fract(p * vec2(123.34, 456.21));
-          p += dot(p, p + 45.32);
-          return fract(p.x * p.y);
-        }
-        float cNoise(vec2 p) {
-          vec2 i = floor(p);
-          vec2 f = fract(p);
-          vec2 u = f * f * (3.0 - 2.0 * f);
-          float a = cHash(i);
-          float b = cHash(i + vec2(1.0, 0.0));
-          float c = cHash(i + vec2(0.0, 1.0));
-          float d = cHash(i + vec2(1.0, 1.0));
-          return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
-        }
-        float cFbm(vec2 p) {
-          float s = 0.0;
-          float a = 0.5;
-          mat2 m = mat2(0.80, -0.60, 0.60, 0.80);
-          for (int i = 0; i < 4; i++) {
-            s += a * cNoise(p);
-            p = m * p * 2.04 + vec2(17.1, 31.7);
-            a *= 0.5;
-          }
-          return s;
-        }
-        float cFbm2(vec2 p) {
-          return 0.65 * cNoise(p) + 0.35 * cNoise(p * 2.1 + vec2(11.3, 7.7));
-        }
-
         void main() {
           vec3 dir = normalize(vSkyDir);
           float hFade = smoothstep(0.005, 0.12, dir.y);
           if (hFade <= 0.001) discard;
 
           vec2 uv = dir.xz / (max(dir.y, 0.0) + 0.15);
-          float n1 = cFbm(uv * 0.52 + uWind);
-          float n2 = cFbm(uv * 1.15 + uWind * 1.45 + vec2(n1 * 0.45, -n1 * 0.35));
+          vec2 wUv = uv * 0.065 + uWind * 0.125;
+          float n1 = texture2D(uCloudTex, wUv).r;
+          float n2 = texture2D(uCloudTex, uv * 0.144 + uWind * 0.181 + vec2(n1 * 0.056, -n1 * 0.044)).g;
           float n = n1 * 0.58 + n2 * 0.42;
           float d = clamp((n - 0.26) * 2.15, 0.0, 1.0);
-          float d2 = clamp((n2 - 0.25) * 2.15, 0.0, 1.0);
 
           float thresh = mix(0.94, 0.16, uCoverage);
           float puff = smoothstep(thresh - 0.05, thresh + 0.13, d);
-          float alpha = max(puff, uOvercast * (0.90 + 0.10 * d));
-          alpha = clamp(alpha, 0.0, 1.0);
+          float alpha = clamp(max(puff, uOvercast * (0.90 + 0.10 * d)), 0.0, 1.0);
+          if (alpha * hFade < 0.004) discard;
 
-          float nSun = cFbm2((uv + uSunDir.xz * 0.07) * 0.52 + uWind);
-          float dSun = clamp((nSun - 0.26) * 2.15, 0.0, 1.0);
-          float lit = clamp((d - dSun) * 1.65 + 0.62, 0.0, 1.0);
+          float d2 = clamp((n2 - 0.25) * 2.15, 0.0, 1.0);
+          float lit = 0.62;
+          if (uOvercast < 0.94) {
+            float nSun = texture2D(uCloudTex, wUv + uSunDir.xz * 0.0045).b;
+            float dSun = clamp((nSun - 0.26) * 2.15, 0.0, 1.0);
+            lit = clamp((d - dSun) * 1.65 + 0.62, 0.0, 1.0);
+          }
           float stormBelly = clamp(0.12 + d2 * 0.82 - uStorm * 0.10, 0.0, 1.0);
           lit = mix(lit, stormBelly, uOvercast * 0.78);
 
@@ -367,7 +374,8 @@ export function initWeather(ctx) {
   const hailVz = new Float32Array(N_HAIL);
   const hailBounced = new Uint8Array(N_HAIL);
   const hailScale = new Float32Array(N_HAIL);
-  const respawnHail = (i, px, py, pz, rndY = false) => {
+  const hailGy = new Float32Array(N_HAIL);
+  const respawnHail = (i, px, py, pz, rndY = false, groundFn = null) => {
     hailX[i] = px + (Math.random() - 0.5) * HAIL_W;
     hailZ[i] = pz + (Math.random() - 0.5) * HAIL_W;
     hailY[i] = py + (rndY ? Math.random() * HAIL_H : 16 + Math.random() * 9);
@@ -376,6 +384,7 @@ export function initWeather(ctx) {
     hailVz[i] = (Math.random() - 0.5) * 3.2;
     hailBounced[i] = 0;
     hailScale[i] = 0.8 + Math.random() * 0.55;
+    hailGy[i] = groundFn ? groundFn(hailX[i], hailZ[i]) : 0;
   };
   for (let i = 0; i < N_HAIL; i++) respawnHail(i, 0, 0, 0, true);
   let hailInit = false;
@@ -760,7 +769,7 @@ export function initWeather(ctx) {
     if (kHail > 0.15 && !opts.menu && playerPos) {
       if (!hailInit) {
         hailInit = true;
-        for (let i = 0; i < N_HAIL; i++) respawnHail(i, playerPos.x, playerPos.y, playerPos.z, true);
+        for (let i = 0; i < N_HAIL; i++) respawnHail(i, playerPos.x, playerPos.y, playerPos.z, true, opts.groundY);
       }
       const active = Math.max(1, Math.min(N_HAIL, Math.floor(N_HAIL * kHail)));
       hailMesh.visible = true;
@@ -784,20 +793,20 @@ export function initWeather(ctx) {
           }
         }
 
-        const gy = opts.groundY ? opts.groundY(hailX[i], hailZ[i]) : 0;
+        const gy = hailGy[i];
         if (hailY[i] <= gy + 0.08) {
           if (!hailBounced[i]) {
             hailBounced[i] = 1;
             hailY[i] = gy + 0.09;
             hailVy[i] = 3.2 + Math.random() * 2.5;
           } else {
-            respawnHail(i, playerPos.x, playerPos.y, playerPos.z, false);
+            respawnHail(i, playerPos.x, playerPos.y, playerPos.z, false, opts.groundY);
           }
         } else if (
           Math.abs(hailX[i] - playerPos.x) > HAIL_W * 0.65 ||
           Math.abs(hailZ[i] - playerPos.z) > HAIL_W * 0.65
         ) {
-          respawnHail(i, playerPos.x, playerPos.y, playerPos.z, false);
+          respawnHail(i, playerPos.x, playerPos.y, playerPos.z, false, opts.groundY);
         }
 
         dummy.position.set(hailX[i], hailY[i], hailZ[i]);

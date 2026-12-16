@@ -1361,7 +1361,16 @@ const RP26_F = (d, t) => { const [x, z, ux, uz] = RP26_AT(d); return [x + uz * t
     poleIn(g, [0, 0, 0], [0, h, 0], h > 10 ? .1 : .07, '#e9e9e9');
     const geo = new THREE.PlaneGeometry(sz * 1.5, sz, 12, 6).translate(sz * .75, 0, 0), base = geo.attributes.position.array.slice();
     const f = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: flagTex(FLAGS[key]), side: THREE.DoubleSide })); f.position.set(.06, h - sz / 2 - .2, 0); f.rotation.y = .6; g.add(f);
-    anims.push(t => { const a = geo.attributes.position.array; for (let i = 0; i < a.length; i += 3){ const xx = base[i]; a[i + 2] = Math.sin(xx * 2.2 - t * 5 + x) * .16 * (xx / (sz * 1.5)); } geo.attributes.position.needsUpdate = true; });
+    let flT = 99;
+    anims.push((t, dt = .016) => {
+      if (ctx.camera) {
+        const dx = ctx.camera.position.x - x, dz = ctx.camera.position.z - z;
+        if (dx * dx + dz * dz > 160 * 160) return;
+      }
+      if ((flT += dt) < .032) return;
+      flT = 0;
+      const a = geo.attributes.position.array; for (let i = 0; i < a.length; i += 3){ const xx = base[i]; a[i + 2] = Math.sin(xx * 2.2 - t * 5 + x) * .16 * (xx / (sz * 1.5)); } geo.attributes.position.needsUpdate = true;
+    });
     addCol(x - .15, z - .15, x + .15, z + .15);
   };
   flagPole(px, pz, 12, 'ar', 1.4);

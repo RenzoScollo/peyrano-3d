@@ -10,6 +10,7 @@ export function initDayNight(ctx) {
     paused: false,
     speed: 0.02,
     nightFactor: 0,
+    lampFactor: 0,
   };
 
   // Bóveda celeste (sol, luna y estrellas que acompañan al jugador)
@@ -43,15 +44,45 @@ export function initDayNight(ctx) {
   const stars = new THREE.Points(starGeo, starMat);
   skyGroup.add(stars);
 
-  // Pool de 26 luces LED blanco frío dinámicas que siguen a los faroles callejeros más cercanos de noche
-  const LAMP_N = 26;
+  // Pool unificado de 14 PointLights dinámicos (faroles callejeros, guirnaldas, reflectores y luces interiores)
+  // Ahorra compilación/evaluación de decenas de luces fijas en cada shader del mundo.
+  const LAMP_N = 14;
   const lampLights = [];
   for (let i = 0; i < LAMP_N; i++) {
-    const pl = new THREE.PointLight(0xeaf4ff, 0, 44, 1.45);
+    const pl = new THREE.PointLight(0xeaf4ff, 0, 48, 1.45);
     pl.position.set(0, 6.4, 0);
     scene.add(pl);
     lampLights.push(pl);
   }
+  const extraSpots = [];
+  function addLightSpot(x, y, z, col = 0xffffff, dist = 26, decay = 2, kind = 'fixed', baseInt = 1.0) {
+    extraSpots.push({
+      x, y, z,
+      col: (col && col.isColor) ? col.getHex() : (col | 0),
+      dist: dist || 26,
+      decay: decay ?? 2,
+      kind,
+      baseInt,
+    });
+  }
+  const _wp = new THREE.Vector3();
+  function absorbLights(arr, kind) {
+    if (!arr || !arr.length) return;
+    scene.updateMatrixWorld(true);
+    for (const pl of arr) {
+      pl.getWorldPosition(_wp);
+      addLightSpot(_wp.x, _wp.y, _wp.z, pl.color.getHex(), pl.distance || 26, pl.decay ?? 2, kind, pl.intensity);
+      pl.parent?.remove(pl);
+    }
+    arr.length = 0;
+  }
+  absorbLights(ctx.warmLights, 'warm');
+  absorbLights(ctx.stadiumFloodLights, 'flood');
+  absorbLights(ctx.canopyLights, 'canopy');
+  absorbLights(ctx.staticLights, 'fixed');
+  const bestD2 = new Float64Array(LAMP_N), bestX = new Float64Array(LAMP_N), bestY = new Float64Array(LAMP_N), bestZ = new Float64Array(LAMP_N);
+  const bestCol = new Int32Array(LAMP_N), bestDist = new Float32Array(LAMP_N), bestDecay = new Float32Array(LAMP_N), bestInt = new Float32Array(LAMP_N);
+  let lampY = null;
 
   // Paleta clave por hora del día [hora, cielo, sol, hemiSky, hemiGround, sunInt, hemiInt]
   const KEYS = [
@@ -84,7 +115,48 @@ export function initDayNight(ctx) {
     sunVis: true,
     moonVis: false,
   };
-  let lastLampUpdate = 0, lastSunHQ = NaN;
+  let lastLampUpdate = 0, lastSunHQ = NaN, lastLampFactor = NaN, prevAppliedLightFactor = NaN;
+
+  function applyLampVisuals(lf) {
+    // Encender las luminarias LED y bochas al anochecer o en tormenta oscura
+    if (balls && balls.mat && balls.mat.emissive) {
+      balls.mat.emissive.copy(lampDayEmissive).lerp(lampNightEmissive, lf);
+      balls.mat.emissiveIntensity = 0.5 + lf * 2.4;
+    }
+    if (ledHeads && ledHeads.mat && ledHeads.mat.emissive) {
+      ledHeads.mat.emissive.copy(lampDayEmissive).lerp(lampNightEmissive, lf);
+      ledHeads.mat.emissiveIntensity = 0.4 + lf * 3.1;
+    }
+    // Luces cálidas de guirnaldas (Diablito Bar): siempre cálidas, más brillantes al atardecer/noche/tormenta
+    if (ctx.warmBulbMats) {
+      for (const m of ctx.warmBulbMats) m.emissiveIntensity = 0.55 + lf * 2.4;
+    }
+    if (ctx.warmLights) {
+      for (const pl of ctx.warmLights) pl.intensity = 0.35 + lf * 3.6;
+    }
+    // Reflectores de la cancha (Club Rivadavia): se encienden al atardecer, noche o tormenta
+    if (ctx.stadiumFloodMats) {
+      for (const m of ctx.stadiumFloodMats) m.emissiveIntensity = 0.25 + lf * 4.5;
+    }
+    if (ctx.stadiumFloodLights) {
+      for (const pl of ctx.stadiumFloodLights) pl.intensity = lf * 85;
+    }
+    // Luces bajo marquesinas (estación Shell): tubos LED emisivos
+    if (ctx.canopyLightMats) {
+      for (const m of ctx.canopyLightMats) m.emissiveIntensity = 0.45 + lf * 3.2;
+    }
+  }
+
+  function syncLampFactor() {
+    const storm = ctx.weather ? (ctx.weather.getAudioState().storm || 0) : 0;
+    const stormLamp = Math.max(0, Math.min(1, (storm - 0.18) / 0.50));
+    const lf = Math.max(state.nightFactor, stormLamp);
+    if (isNaN(lastLampFactor) || Math.abs(lf - lastLampFactor) > 0.004) {
+      state.lampFactor = lf;
+      lastLampFactor = lf;
+      applyLampVisuals(lf);
+    }
+  }
 
   function applyHour(h) {
     h = ((h % 24) + 24) % 24;
@@ -162,69 +234,70 @@ export function initDayNight(ctx) {
     starMat.opacity = base.starOp;
     stars.visible = starMat.opacity > 0.02;
 
-    // Encender las luminarias LED y bochas al anochecer
-    if (balls && balls.mat && balls.mat.emissive) {
-      balls.mat.emissive.copy(lampDayEmissive).lerp(lampNightEmissive, night);
-      balls.mat.emissiveIntensity = 0.5 + night * 2.4;
-    }
-    if (ledHeads && ledHeads.mat && ledHeads.mat.emissive) {
-      ledHeads.mat.emissive.copy(lampDayEmissive).lerp(lampNightEmissive, night);
-      ledHeads.mat.emissiveIntensity = 0.4 + night * 3.1;
-    }
-    // Luces cálidas de guirnaldas (Diablito Bar): siempre cálidas, más brillantes al atardecer/noche
-    if (ctx.warmBulbMats) {
-      for (const m of ctx.warmBulbMats) m.emissiveIntensity = 0.55 + night * 2.4;
-    }
-    if (ctx.warmLights) {
-      for (const pl of ctx.warmLights) pl.intensity = 0.35 + night * 3.6;
-    }
-    // Reflectores de la cancha (Club Rivadavia): se encienden al atardecer y de noche
-    if (ctx.stadiumFloodMats) {
-      for (const m of ctx.stadiumFloodMats) m.emissiveIntensity = 0.25 + night * 4.5;
-    }
-    if (ctx.stadiumFloodLights) {
-      for (const pl of ctx.stadiumFloodLights) pl.intensity = night * 85;
-    }
-    // Luces bajo marquesinas (estación Shell): tubos LED emisivos + luz real hacia el playón
-    if (ctx.canopyLightMats) {
-      for (const m of ctx.canopyLightMats) m.emissiveIntensity = 0.45 + night * 3.2;
-    }
-    if (ctx.canopyLights) {
-      for (const pl of ctx.canopyLights) pl.intensity = night * 36;
-    }
+    syncLampFactor();
     if (ctx.weather) ctx.weather.applyAtmosphere();
   }
 
   function updateLamps(cx, cz) {
-    const nf = state.nightFactor;
-    if (nf < 0.05 || !lampSpots || !lampSpots.length) {
-      for (const pl of lampLights) pl.intensity = 0;
-      return;
+    syncLampFactor();
+    const lf = state.lampFactor;
+    prevAppliedLightFactor = lf;
+    let n = 0;
+    const addCand = (d2, x, y, z, col, dist, decay, inten) => {
+      if (n < LAMP_N) {
+        let j = n++;
+        while (j > 0 && bestD2[j - 1] > d2) {
+          bestD2[j] = bestD2[j - 1]; bestX[j] = bestX[j - 1]; bestY[j] = bestY[j - 1]; bestZ[j] = bestZ[j - 1];
+          bestCol[j] = bestCol[j - 1]; bestDist[j] = bestDist[j - 1]; bestDecay[j] = bestDecay[j - 1]; bestInt[j] = bestInt[j - 1];
+          j--;
+        }
+        bestD2[j] = d2; bestX[j] = x; bestY[j] = y; bestZ[j] = z;
+        bestCol[j] = col; bestDist[j] = dist; bestDecay[j] = decay; bestInt[j] = inten;
+      } else if (d2 < bestD2[LAMP_N - 1]) {
+        let j = LAMP_N - 1;
+        while (j > 0 && bestD2[j - 1] > d2) {
+          bestD2[j] = bestD2[j - 1]; bestX[j] = bestX[j - 1]; bestY[j] = bestY[j - 1]; bestZ[j] = bestZ[j - 1];
+          bestCol[j] = bestCol[j - 1]; bestDist[j] = bestDist[j - 1]; bestDecay[j] = bestDecay[j - 1]; bestInt[j] = bestInt[j - 1];
+          j--;
+        }
+        bestD2[j] = d2; bestX[j] = x; bestY[j] = y; bestZ[j] = z;
+        bestCol[j] = col; bestDist[j] = dist; bestDecay[j] = decay; bestInt[j] = inten;
+      }
+    };
+    for (let i = 0; i < extraSpots.length; i++) {
+      const e = extraSpots[i];
+      let inten = 0, maxR = 0;
+      if (e.kind === 'fixed') { inten = e.baseInt; maxR = e.dist + 35; }
+      else if (e.kind === 'warm') { inten = 0.35 + lf * 3.6; maxR = e.dist + 30; }
+      else if (e.kind === 'canopy') { if (lf >= 0.05) { inten = lf * 36; maxR = e.dist + 55; } }
+      else if (lf >= 0.05) { inten = lf * 85; maxR = 135; }
+      if (inten <= 0) continue;
+      const dx = e.x - cx, dz = e.z - cz, d2 = dx * dx + dz * dz;
+      if (d2 <= maxR * maxR) addCand(d2, e.x, e.y, e.z, e.col, e.dist, e.decay, inten);
     }
-    // Elegir los LAMP_N faroles más cercanos al jugador/auto
-    const best = [];
-    for (let i = 0; i < lampSpots.length; i++) {
-      const sp = lampSpots[i];
-      const dx = sp[0] - cx, dz = sp[1] - cz;
-      const d2 = dx * dx + dz * dz;
-      if (d2 > 145 * 145) continue;
-      if (best.length < LAMP_N) {
-        best.push([d2, sp[0], sp[1], sp[2] || 0]);
-        best.sort((u, v) => u[0] - v[0]);
-      } else if (d2 < best[LAMP_N - 1][0]) {
-        best[LAMP_N - 1] = [d2, sp[0], sp[1], sp[2] || 0];
-        best.sort((u, v) => u[0] - v[0]);
+    if (lf >= 0.05 && lampSpots && lampSpots.length) {
+      if (!lampY || lampY.length !== lampSpots.length) {
+        lampY = new Float32Array(lampSpots.length);
+        for (let i = 0; i < lampSpots.length; i++) lampY[i] = ruralReliefY(lampSpots[i][0], lampSpots[i][1]);
+      }
+      const baseInt = lf * 24, maxD2 = 115 * 115;
+      for (let i = 0; i < lampSpots.length; i++) {
+        const sp = lampSpots[i], dx = sp[0] - cx, dz = sp[1] - cz, d2 = dx * dx + dz * dz;
+        if (d2 > maxD2) continue;
+        const dbl = sp[2] || 0;
+        addCand(d2, sp[0], (dbl ? 7.0 : 6.3) + lampY[i], sp[1], 0xeaf4ff, 48, 1.45, dbl ? baseInt * 1.25 : baseInt);
       }
     }
-    const baseInt = nf * 24;
     for (let i = 0; i < LAMP_N; i++) {
-      if (i < best.length) {
-        const dbl = best[i][3];
-        const ly = ruralReliefY(best[i][1], best[i][2]);
-        lampLights[i].position.set(best[i][1], (dbl ? 7.0 : 6.3) + ly, best[i][2]);
-        lampLights[i].intensity = dbl ? baseInt * 1.25 : baseInt;
+      const pl = lampLights[i];
+      if (i < n) {
+        pl.position.set(bestX[i], bestY[i], bestZ[i]);
+        if (pl.color.getHex() !== bestCol[i]) pl.color.setHex(bestCol[i]);
+        pl.distance = bestDist[i];
+        pl.decay = bestDecay[i];
+        pl.intensity = bestInt[i];
       } else {
-        lampLights[i].intensity = 0;
+        pl.intensity = 0;
       }
     }
   }
@@ -244,14 +317,15 @@ export function initDayNight(ctx) {
       // de 3:33 a 5:00 el reloj va más lento (~3 min reales): es la hora de La Llorona
       applyHour(state.hour + dt * state.speed * (horaLlorona(state.hour) ? .4 : 1));
     }
+    syncLampFactor();
     skyGroup.position.set(cx, 0, cz);
     lastLampUpdate += dt;
-    if (lastLampUpdate > 0.25) {
+    if (lastLampUpdate > 0.25 || isNaN(prevAppliedLightFactor) || Math.abs(state.lampFactor - prevAppliedLightFactor) > 0.05) {
       lastLampUpdate = 0;
       updateLamps(cx, cz);
     }
   }
 
   applyHour(state.hour);
-  ctx.dayNight = { state, base, skyGroup, sunDisc, moonDisc, stars, starMat, applyHour, update, updateLamps, formatHour };
+  ctx.dayNight = { state, base, skyGroup, sunDisc, moonDisc, stars, starMat, applyHour, update, updateLamps, syncLampFactor, addLightSpot, formatHour };
 }

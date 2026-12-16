@@ -8,7 +8,7 @@
 // Hay un margen del 12 % entre ir y volver para que no parpadee justo en el límite. Con la mira telescópica cuenta el zoom.
 export function createLod({ THREE, scene, camera, renderer }) {
   const HYST = 1.12, items = [], cars = new Map(), carGeo = new Map();
-  let k = 1, acc = 99, texAcc = 99;
+  let k = 1, acc = 99, texAcc = 28;
   const stats = { total: 0, low: 0, tex: 0 };
   const tris = g => (g.index ? g.index.count : g.attributes.position.count) / 3;
   const _v = new THREE.Vector3(), _m = new THREE.Matrix4(), _i = new THREE.Matrix4();
@@ -171,17 +171,37 @@ export function createLod({ THREE, scene, camera, renderer }) {
       if (ms.some(m => !m || m.isShaderMaterial || m.fog === false)) return;
       if (o.isInstancedMesh) { if (!o.boundingSphere) o.computeBoundingSphere(); } else if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
       const s = (o.isInstancedMesh ? o : o.geometry).boundingSphere; if (!(s.radius >= 0)) return;
-      far.push({ o, c: s.center.clone(), r: s.radius, small: !o.isInstancedMesh && ms.every(m => m.isMeshLambertMaterial) ? ms : null, mask: o.layers.mask, off: false });
+      const m = o.matrixWorld.elements, c = s.center;
+      const r = s.radius * Math.max(Math.hypot(m[0], m[1], m[2]), Math.hypot(m[4], m[5], m[6]), Math.hypot(m[8], m[9], m[10]));
+      far.push({
+        o, c: c.clone(), r: s.radius, wr: r, stat: !o.matrixAutoUpdate,
+        wx: m[0] * c.x + m[4] * c.y + m[8] * c.z + m[12],
+        wy: m[1] * c.x + m[5] * c.y + m[9] * c.z + m[13],
+        wz: m[2] * c.x + m[6] * c.y + m[10] * c.z + m[14],
+        small: !o.isInstancedMesh && ms.every(mat => mat.isMeshLambertMaterial) ? ms : null,
+        mask: o.layers.mask, off: false,
+      });
     });
   }
   function cullFar(dt) {
     if ((farAcc += dt) < .1 && farP.distanceToSquared(camera.position) < 144) return;   // si saltaste a otro lugar se revisa en el momento
     farAcc = 0; farP.copy(camera.position);
-    const p = camera.position, lim = (scene.fog ? scene.fog.far : 1e9) + FOG_M, z = Math.tan(camera.fov * Math.PI / 360) / .577 / k;
+    const p = camera.position, px = p.x, py = p.y, pz = p.z;
+    const lim = (scene.fog ? scene.fog.far : 1e9) + FOG_M, z = Math.tan(camera.fov * Math.PI / 360) / .577 / k;
     let n = 0;
-    for (const e of far) {
-      const m = e.o.matrixWorld.elements, c = e.c, r = e.r * Math.max(Math.hypot(m[0], m[1], m[2]), Math.hypot(m[4], m[5], m[6]), Math.hypot(m[8], m[9], m[10]));
-      const d = Math.hypot(m[0] * c.x + m[4] * c.y + m[8] * c.z + m[12] - p.x, m[1] * c.x + m[5] * c.y + m[9] * c.z + m[13] - p.y, m[2] * c.x + m[6] * c.y + m[10] * c.z + m[14] - p.z);
+    for (let i = 0; i < far.length; i++) {
+      const e = far[i];
+      let dx, dy, dz, r;
+      if (e.stat) {
+        dx = e.wx - px; dy = e.wy - py; dz = e.wz - pz; r = e.wr;
+      } else {
+        const m = e.o.matrixWorld.elements, c = e.c;
+        r = e.r * Math.max(Math.hypot(m[0], m[1], m[2]), Math.hypot(m[4], m[5], m[6]), Math.hypot(m[8], m[9], m[10]));
+        dx = m[0] * c.x + m[4] * c.y + m[8] * c.z + m[12] - px;
+        dy = m[1] * c.x + m[5] * c.y + m[9] * c.z + m[13] - py;
+        dz = m[2] * c.x + m[6] * c.y + m[10] * c.z + m[14] - pz;
+      }
+      const d = Math.hypot(dx, dy, dz);
       const off = d - r > lim - (e.off ? 8 : 0) || (e.small && r < d * z * SMALL * (e.off ? 1.12 : 1) && e.small.every(m => m.emissive.getHex() === 0));   // los focos prendidos se ven de lejos aunque sean chiquitos
       if (off) n++;
       if (off !== e.off) { e.off = off; e.o.layers.mask = off ? 0 : e.mask; }
@@ -196,7 +216,7 @@ export function createLod({ THREE, scene, camera, renderer }) {
     return lv;
   }
   function update(dt) {
-    if ((texAcc += dt) > 6) { texAcc = 0; mipmaps(); }
+    if ((texAcc += dt) > 30) { texAcc = 0; mipmaps(); }
     if ((acc += dt) < .15) return;
     acc = 0;
     const p = camera.position, z = Math.tan(camera.fov * Math.PI / 360) / .577 / k;   // k: opción "Detalle a distancia"

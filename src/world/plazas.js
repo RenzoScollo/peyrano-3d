@@ -23,7 +23,14 @@ export function buildPlazas(ctx) {
   flag.map && (flag.map.colorSpace = THREE.SRGBColorSpace);
   flag.material.map.colorSpace = THREE.SRGBColorSpace;
   flag.position.set(MX + .08, 24.45, MZ); flag.rotation.y = .6; flag.castShadow = true; scene.add(flag);
-  anims.push(t => {
+  let flagT = 99;
+  anims.push((t, dt = .016) => {
+    if (ctx.camera) {
+      const dx = ctx.camera.position.x - MX, dz = ctx.camera.position.z - MZ;
+      if (dx * dx + dz * dz > 180 * 180) return;
+    }
+    if ((flagT += dt) < .032) return;
+    flagT = 0;
     const a = flagGeo.attributes.position.array;
     for (let i = 0; i < a.length; i += 3){ const x = base[i]; a[i+2] = Math.sin(x * 1.7 - t * 5 + base[i+1] * .4) * .25 * (x / 3.6); }
     flagGeo.attributes.position.needsUpdate = true; flagGeo.computeVertexNormals();

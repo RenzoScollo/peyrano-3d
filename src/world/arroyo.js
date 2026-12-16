@@ -550,7 +550,13 @@ diffuseColor.a = max(mix(.88, .6, aw * aw), foam);`)
     const im = new THREE.InstancedMesh(fg.geo(), lam({ vertexColors: true }), NF); im.frustumCulled = false; scene.add(im);
     for (let k = 0; k < NF; k++) floats.push({ s: r(sA, sB), off: r(-.6, .6), sc: r(.7, 1.6), ph: r(0, 6.3), sp: r(.85, 1.15) });
     const d = new THREE.Object3D(); let last = 0;
+    const detMid = RIVER[detIdx[detIdx.length >> 1]];
+    const detR2 = Math.max(280, Math.hypot(RIVER[detIdx[0]].x - detMid.x, RIVER[detIdx[0]].z - detMid.z) + 180) ** 2;
     anims.push((t, dt) => {
+      if (ctx.camera) {
+        const dx = ctx.camera.position.x - detMid.x, dz = ctx.camera.position.z - detMid.z;
+        if (dx * dx + dz * dz > detR2) return;
+      }
       dt = Math.min(dt || .016, .1); if (t - last < .03) return; const step = Math.min(.2, t - last || dt); last = t;
       floats.forEach((f, k) => {
         f.s += .5 * f.sp * step; if (f.s > sB) f.s = sA;
