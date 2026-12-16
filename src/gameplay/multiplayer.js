@@ -1,4 +1,4 @@
-// Multijugador híbrido: Servidor WebSocket dedicado (Sudamérica) con respaldo P2P WebRTC (Trystero/MQTT)
+// Multijugador híbrido: Servidor WebSocket (si se configura) o transporte directo WebRTC Trickle ICE + relay automático MQTT (compatible con GitHub Pages y localhost)
 // Salas de hasta 12 (MAX_PLAYERS): a cada uno se le manda el estado más o menos seguido según la distancia (ver hzFor).
 // Sincroniza jugadores a pie, autos y helicópteros (con múltiples pasajeros: Supra 2, resto 4),
 // colisiones reales entre vehículos (cuerpos cinemáticos con velocidad + transferencia de impulso),
@@ -7,21 +7,7 @@ import { buildHeliMesh } from './helicopter.js';
 import { MOTO_KEYS } from './motos.js';
 import { buildAvatar, applyLook, decodeLook, LOOK_DEFAULT } from './avatar.js';
 import { joinWsRoom, resolveWsUrl } from './ws_transport.js';
-
-const TRYSTERO_URLS = [
-  'https://cdn.jsdelivr.net/npm/trystero@0.22.0/mqtt/+esm',
-  'https://esm.sh/trystero@0.22.0/mqtt',
-];
-// Brokers MQTT activos verificados (hivemq primero: 0% pérdida a 20 Hz; emqx/cn como respaldo)
-const MQTT_RELAYS = [
-  'wss://broker.hivemq.com:8884/mqtt',
-  'wss://broker.emqx.io:8084/mqtt',
-  'wss://broker-cn.emqx.io:8084/mqtt',
-];
-const ICE_SERVERS = [
-  { urls: 'stun:stun.l.google.com:19302' },
-  { urls: 'stun:stun.cloudflare.com:3478' },
-];
+import { joinRoom as joinHybridRoom } from './net_transport.js';
 
 const SHIRT_COLORS = ['#2f6fb5', '#d9483b', '#2e9a55', '#e6a817', '#8b5cf6', '#ec4899', '#14b8a6', '#f76b1c', '#65c438', '#7f1d2d', '#8a94a0', '#1d2a44'];
 export const MAX_PLAYERS = 12;
@@ -76,7 +62,6 @@ export function createMultiplayer(env) {
     isFirstPerson,
   } = env;
 
-  let trysteroMod = null;
   let room = null, sendState = null, sendEvt = null, selfId = '';
   let roomCode = '', connected = false, connecting = false;
   let playerName = localStorage.getItem('peyrano-mp-name') || ('Vecino_' + Math.floor(100 + Math.random() * 900));
@@ -780,18 +765,7 @@ export function createMultiplayer(env) {
     onStatusChange?.({ connected: false, connecting: false, roomCode: '', count: 1, full: true, next, error: `La sala "${code}" está llena (${MAX_PLAYERS} jugadores). Probá con "${next}".` });
   }
 
-  // ---- Conexión / Desconexión WebRTC (Trystero MQTT) ----
-  async function loadTrystero() {
-    if (trysteroMod) return trysteroMod;
-    for (const url of TRYSTERO_URLS) {
-      try {
-        trysteroMod = await import(url);
-        if (trysteroMod && trysteroMod.joinRoom) return trysteroMod;
-      } catch (e) { console.warn('[MP] Falló CDN:', url, e); }
-    }
-    throw new Error('No se pudo cargar el módulo WebRTC (revisá tu conexión a internet)');
-  }
-
+  // ---- Conexión / Desconexión híbrida (WS dedicado o WebRTC + Relay MQTT) ----
   async function join(code, name, color) {
     const cleanCode = String(code || 'peyrano').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 24) || 'peyrano';
     playerName = String(name || playerName).trim().slice(0, 18) || 'Vecino';
@@ -825,22 +799,14 @@ export function createMultiplayer(env) {
             });
             return { ok: false, full: true, next, error: wsErr.message };
           }
-          console.warn('[MP] Servidor WS no disponible, usando respaldo P2P:', wsErr?.message || wsErr);
+          console.warn('[MP] Servidor WS no disponible, usando transporte híbrido:', wsErr?.message || wsErr);
           room = null;
         }
       }
       if (!room) {
-        const mod = await loadTrystero();
-        selfId = mod.selfId;
-        room = mod.joinRoom({
-          appId: 'peyrano-3d-v2',   // v2: autos compartidos y paquetes por distancia (no se mezcla con páginas viejas abiertas)
-          relayUrls: MQTT_RELAYS,
-          relayRedundancy: MQTT_RELAYS.length,
-          rtcConfig: { iceServers: ICE_SERVERS, iceCandidatePoolSize: 2 },
-        }, cleanCode);
-      } else {
-        selfId = room.selfId;
+        room = await joinHybridRoom(cleanCode);
       }
+      selfId = room.selfId;
 
       const [stSend, onState] = room.makeAction('st');
       const [evSend, onEvt] = room.makeAction('ev');
@@ -903,6 +869,14 @@ export function createMultiplayer(env) {
         p.tgtPos.set(d.x || 0, d.y || 0, d.z || 0);
         if (d.q) p.tgtQ.set(d.q[0], d.q[1], d.q[2], d.q[3]);
         if (d.v) { p.vx = d.v[0] || 0; p.vy = d.v[1] || 0; p.vz = d.v[2] || 0; } else p.vx = p.vy = p.vz = 0;
+        // Compensación suave de latencia (lead one-way) cuando el jugador está en movimiento
+        const rtt = room?.getPing?.(id) ?? -1;
+        if (rtt > 40 && (p.vx * p.vx + p.vz * p.vz) > 0.25) {
+          const lead = Math.min(0.14, rtt / 2000) * (p.mode === 'foot' ? 0.6 : 0.85);
+          p.tgtPos.x += p.vx * lead;
+          p.tgtPos.z += p.vz * lead;
+          if (p.mode === 'heli') p.tgtPos.y += p.vy * lead;
+        }
         p.extrapT = 0;
         p.tgtFacing = d.f || 0;
         p.speed = d.s || 0;
@@ -1458,7 +1432,7 @@ export function createMultiplayer(env) {
     get playerColor() { return playerColor; },
     get chatOpen() { return chatOpen; },
     get peerCount() { return peers.size; },
-    getPeers: () => [...peers.values()].map(p => ({ id: p.id, name: p.name, color: p.color, mode: p.mode || 'foot', relayed: !directPeers.has(p.id), server: !!room?.isServer, ping: room?.getPing?.() ?? -1, oc: p.oc })),
+    getPeers: () => [...peers.values()].map(p => ({ id: p.id, name: p.name, color: p.color, mode: p.mode || 'foot', relayed: !room?.isServer && !room?.isP2P?.(p.id), server: !!room?.isServer, ping: room?.getPing?.(p.id) ?? -1, oc: p.oc })),
     get peerIds() { return [...peers.keys()]; },
     MAX_PLAYERS,
     remoteVehicles, vehicleAt, dropParked,

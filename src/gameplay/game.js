@@ -3886,7 +3886,7 @@ function renderRosterHtml(withCopy = false){
   const myMode = flying ? 'heli' : driving || riding ? 'car' : rag.active ? 'rag' : 'foot';
   const rows = [{ name: `${mp.playerName} (vos)`, color: mp.playerColor, mode: myMode }, ...peers];
   return `<div class="ro-head"><span>🟢 ${escHtml(mp.roomCode)}</span><small style="white-space:nowrap">${total} de ${mp.MAX_PLAYERS}</small>${withCopy ? '<button type="button" class="ro-copy" id="roReconn" style="white-space:nowrap;flex:none" title="Refrescar conexiones de la sala">🔄</button><button type="button" class="ro-copy" id="roCopy" style="white-space:nowrap;flex:none">🔗 Link</button>' : ''}</div>
-    <div class="ro-list">${rows.map(p => `<div class="ro-row"><span class="ro-dot" style="background:${p.color};color:${p.color}"></span><span class="ro-name">${escHtml(p.name)}</span><span class="ro-tag">${p.oc ? '🎮 Jugando' : modeLabel(p.mode)}${p.relayed ? ' · 🔗' : ''}</span></div>`).join('')}</div>`;
+    <div class="ro-list">${rows.map(p => `<div class="ro-row"><span class="ro-dot" style="background:${p.color};color:${p.color}"></span><span class="ro-name">${escHtml(p.name)}</span><span class="ro-tag">${p.oc ? '🎮 Jugando' : modeLabel(p.mode)}${p.relayed ? ' · 🔗' : ''}${typeof p.ping === 'number' && p.ping >= 0 ? ` · ${p.ping}ms` : ''}</span></div>`).join('')}</div>`;
 }
 let tabRosterOpen = false;
 function refreshRosters(){

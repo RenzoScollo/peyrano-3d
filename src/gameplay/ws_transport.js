@@ -7,6 +7,7 @@ export const DEFAULT_WS_URL = '';
 function normalizeWsUrl(raw) {
   const s = String(raw || '').trim().replace(/\/+$/, '');
   if (!s || s === 'off' || s === 'none') return '';
+  if (s === 'local') return 'ws://localhost:8766';
   if (/^https?:\/\//i.test(s)) return s.replace(/^http/i, 'ws');
   return /^wss?:\/\//i.test(s) ? s : '';
 }
@@ -25,11 +26,6 @@ export function resolveWsUrl() {
     }
   } catch {}
   if (DEFAULT_WS_URL) return normalizeWsUrl(DEFAULT_WS_URL);
-  try {
-    if (typeof location !== 'undefined' && (location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-      return 'ws://localhost:8766';
-    }
-  } catch {}
   return '';
 }
 
