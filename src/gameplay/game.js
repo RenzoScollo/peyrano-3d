@@ -2501,21 +2501,100 @@ function update(dt){
     : footPrompt();
   if (nextPrompt !== _lastPrompt) { _lastPrompt = nextPrompt; promptEl.textContent = nextPrompt; }
   if (comunaLuz && !ruanos?.isOpen) { const want = isInsideComuna(); if (comunaLuz.visible !== want) comunaLuz.visible = want; }
-  // Motor de sonido en tiempo real
+  // Motor de sonido en tiempo real + partículas y sonidos cuando viajás de acompañante
+  const ridingCar = !!(riding && riding.mode === 'car' && ridePeer);
+  const ridingHeli = !!(riding && riding.mode === 'heli' && ridePeer);
+  let rDef = null, rBroken = false, rHasDriver = false, rSpd = 0, rSkid = 0;
+  if (ridingCar){
+    rDef = CAR_DEFS[ridePeer.key] || CAR_DEFS.kangoo;
+    rBroken = !!((ridePeer.fl & 1) || (ridePeer.hp ?? 100) <= 0);
+    const rDrowned = !!(ridePeer.fl & 2);
+    rHasDriver = !!ridePeer.driver && !rBroken && (ridePeer.fuel ?? 1) > 0;
+    const rVx = ridePeer.vx || 0, rVz = ridePeer.vz || 0, rSp = Math.hypot(rVx, rVz);
+    rSpd = Math.abs(ridePeer.speed || 0) > .2 ? ridePeer.speed : rSp;
+    const prevSpd = riding.prevSpd ?? Math.abs(rSpd);
+    const accel = (Math.abs(rSpd) - prevSpd) / Math.max(dt, .016);
+    riding.prevSpd = Math.abs(rSpd);
+    const wantThr = rHasDriver && (ridePeer.turbo || accel > .55 || (Math.abs(rSpd) > 3.5 && accel > -1.5)) ? 1 : 0;
+    riding.thr = (riding.thr || 0) + (wantThr - (riding.thr || 0)) * (1 - Math.exp(-8 * dt));
+    const rx = ridePeer.pos.x, rz = ridePeer.pos.z, gy = groundY(rx, rz);
+    const pl = poolAt(rx, rz), rv = pl ? { water: pl.waterY } : riverAt(rx, rz);
+    const rWet = !!(rv && rv.water - ridePeer.pos.y > -.65);
+    const rOnGnd = Math.abs(ridePeer.pos.y - gy) < (rDef.chY || .7) + 1.1;
+    const sinH = Math.sin(ridePeer.h), cosH = Math.cos(ridePeer.h);
+    const latSpd = Math.abs(rVx * cosH - rVz * sinH);
+    rSkid = (!rWet && rOnGnd && rHasDriver && rSp > 4.2 && (latSpd > 2.4 || accel < -9.5))
+      ? Math.min(1, (Math.max(0, latSpd - 2.0) * .18 + (accel < -9.5 ? .45 : 0)) * Math.min(1, rSp / 6)) : 0;
+
+    // Si es un vehículo simulado por otro jugador, emitir sus partículas locales (polvo, ripio, marcas, humo)
+    if (!ridePeer.car){
+      const rearWheels = rDef.bike
+        ? [[rx + sinH * rDef.wzr, rz + cosH * rDef.wzr]]
+        : [
+            [rx - cosH * rDef.wx + sinH * rDef.wzr, rz + sinH * rDef.wx + cosH * rDef.wzr],
+            [rx + cosH * rDef.wx + sinH * rDef.wzr, rz - sinH * rDef.wx + cosH * rDef.wzr],
+          ];
+      if (rSkid > .15){
+        const ang = Math.atan2(rVx, rVz);
+        for (const [wx, wz] of rearWheels) addSkid(wx, groundY(wx, wz), wz, ang, rSp * dt + .15);
+      }
+      if (!rWet && rOnGnd && rSp > 3.5){
+        const rSurf = roadSurfaceAt(rx, rz);
+        if (rSurf === 'dirt' || rSurf === 'gravel'){
+          const bx = -rVx / rSp, bz = -rVz / rSp, boost = 1 + rSkid * 1.4;
+          if (rSurf === 'dirt'){
+            riding.dustAcc = (riding.dustAcc || 0) + dt * Math.min(28, rSp * 1.05 * boost);
+            while (riding.dustAcc >= 1){
+              riding.dustAcc -= 1;
+              const [wx, wz] = rearWheels[(Math.random() * rearWheels.length) | 0];
+              emitDust(wx, groundY(wx, wz), wz, bx, bz, rSp, false);
+            }
+          } else {
+            riding.pebAcc = (riding.pebAcc || 0) + dt * Math.min(44, rSp * 1.75 * boost);
+            while (riding.pebAcc >= 1){
+              riding.pebAcc -= 1;
+              const [wx, wz] = rearWheels[(Math.random() * rearWheels.length) | 0];
+              emitPebble(wx, groundY(wx, wz), wz, bx, bz, rSp);
+            }
+            if (rSp > 9.5){
+              riding.dustAcc = (riding.dustAcc || 0) + dt * Math.min(12, (rSp - 8) * .45 * boost);
+              while (riding.dustAcc >= 1){
+                riding.dustAcc -= 1;
+                const [wx, wz] = rearWheels[(Math.random() * rearWheels.length) | 0];
+                emitDust(wx, groundY(wx, wz), wz, bx, bz, rSp, true);
+              }
+            }
+          }
+        }
+      }
+      const rHp = ridePeer.hp ?? 100;
+      if (rHp < 45 && !rDrowned){
+        const rate = rHp <= 0 ? 14 : rHp < 20 ? 10 : 4.5;
+        riding.smkAcc = (riding.smkAcc || 0) + dt * rate;
+        const bk = rDef.bike, f = bk ? .1 : 1.55, f2 = bk ? .2 : 1.8, w = bk ? .2 : .6;
+        while (riding.smkAcc > 1){
+          riding.smkAcc -= 1;
+          emitSmoke(rx + sinH * f + (Math.random() - .5) * w, ridePeer.pos.y + (bk ? .6 : 1.05), rz + cosH * f + (Math.random() - .5) * w, rHp < 20);
+        }
+        if (rHp < 20 && Math.random() < dt * 2) emitSparks(rx + sinH * f2, ridePeer.pos.y + (bk ? .45 : .8), rz + cosH * f2, sinH, cosH, 1);
+      }
+    }
+  }
   audio.setHorn(!!(driving && cur && !car.broken && keys.KeyH), cur ? cur.key : 'kangoo');
   const mfx = monteFx.state, enMonte = mfx.aud > .95 && ctx.inPoly(pos.x, pos.z, monteFx.RAY_POLY), ham = ctx.monteHamaca;
   const surf = enMonte ? (senderoY(pos.x, pos.z) > 0 ? 'gravel' : 'leaves') : pointOnRoad && pointOnRoad(pos.x, pos.z) ? 'asphalt' : (inTownBox(pos.x, pos.z, 15) && !inRailZone(pos.x, pos.z) ? 'gravel' : 'grass');
   audio.update(dt, {
-    driving, flying,
-    car: cur ? cur.state : null,
-    carKey: cur ? cur.key : 'kangoo',
-    carVmax: cur ? cur.def.vmax : 36,
-    throttle: cur ? (cur.thr || 0) : 0,
-    skid: cur ? (cur.skidLvl || 0) : 0,
+    driving: driving || (ridingCar && rHasDriver),
+    flying: flying || ridingHeli,
+    car: driving ? (cur ? cur.state : null) : (ridingCar ? { speed: rSpd, turbo: !!ridePeer.turbo, broken: rBroken } : null),
+    carKey: driving ? (cur ? cur.key : 'kangoo') : (ridingCar ? (ridePeer.key || 'kangoo') : 'kangoo'),
+    carVmax: driving ? (cur ? cur.def.vmax : 36) : (ridingCar ? (rDef.vmax || 36) : 36),
+    throttle: driving ? (cur ? (cur.thr || 0) : 0) : (ridingCar ? (riding.thr || 0) : 0),
+    skid: driving ? (cur ? (cur.skidLvl || 0) : 0) : (ridingCar ? rSkid : 0),
     refueling: cur ? !!cur.refueling : false,
-    heli: heli.spawned ? heli : null,
-    heliColl: heli.inColl,
-    heliDist: heli.spawned ? Math.hypot(pos.x - heli.x, pos.z - heli.z) : 999,
+    heli: ridingHeli ? { rpm: ridePeer.rpm || 0 } : (heli.spawned ? heli : null),
+    heliColl: ridingHeli ? ((ridePeer.vy || 0) > 1.2 ? 1 : 0) : heli.inColl,
+    heliDist: ridingHeli ? 0 : (heli.spawned ? Math.hypot(pos.x - heli.x, pos.z - heli.z) : 999),
     onGround: (riding || rag.active) ? false : onGround,
     adminFly: !!(ADMIN.on && ADMIN.fly),
     footSpeed: (riding || rag.active) ? 0 : vel.length(),
@@ -2531,8 +2610,6 @@ function update(dt){
       hamaca: ham ? { d: Math.hypot(ham[0] - pos.x, ham[1] - pos.z), az: Math.atan2(ham[0] - pos.x, ham[1] - pos.z) } : null,
     },
   });
-  const ridingCar = !!(riding && riding.mode === 'car' && ridePeer);
-  const ridingHeli = !!(riding && riding.mode === 'heli' && ridePeer);
   const inVeh = !!(driving || flying || riding);
   if (inVeh !== _lastInVeh) { _lastInVeh = inVeh; document.body.classList.toggle('inveh', inVeh); }
   const showCarHud = !!(driving || ridingCar);
