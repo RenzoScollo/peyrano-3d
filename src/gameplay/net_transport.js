@@ -196,9 +196,12 @@ export async function joinRoom(roomCode) {
     return [...chosen];
   }
 
-  function relayIntervalMs(bi) {
-    if (bi === 0) return peers.size <= 4 ? 50 : peers.size <= 8 ? 66 : 100;   // HiveMQ: 20/15/10 Hz
-    return 100;   // EMQX: 10 Hz para evitar pérdida por rate-limit
+  function relayIntervalMs(bi, isVeh = false) {
+    if (bi === 0) {
+      if (isVeh) return peers.size <= 4 ? 33 : peers.size <= 8 ? 50 : 80;   // HiveMQ vehículos: 30/20/12.5 Hz
+      return peers.size <= 4 ? 50 : peers.size <= 8 ? 66 : 100;             // HiveMQ a pie: 20/15/10 Hz
+    }
+    return isVeh ? 75 : 100;   // EMQX: 13/10 Hz para evitar pérdida por rate-limit
   }
 
   // Señalización redundante por todos los brokers compartidos (evita que un drop QoS-0 trabe WebRTC)
@@ -721,9 +724,10 @@ export async function joinRoom(roomCode) {
 
       if (name === 'st') {
         let minMs = 100;
+        const isVeh = data?.m === 'car' || data?.m === 'heli';
         for (const id of relayTargets) {
           const bi = bestSharedBroker(peers.get(id));
-          minMs = Math.min(minMs, relayIntervalMs(bi));
+          minMs = Math.min(minMs, relayIntervalMs(bi, isVeh));
         }
         for (const id of relayTargets) queueStateRelay(id, data, minMs);
         return;

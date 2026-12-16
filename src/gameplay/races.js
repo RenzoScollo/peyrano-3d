@@ -326,6 +326,17 @@ export function createRaces(env) {
   #raceDrs{position:fixed;left:50%;top:150px;transform:translateX(-50%);display:none;z-index:20;pointer-events:none;background:rgba(12,18,26,.8);color:#9aa4ad;border:2px solid #5b636b;border-radius:8px;padding:3px 14px;text-align:center;font-weight:900;letter-spacing:1.5px;font-size:15px}
   #raceDrs small{display:block;font-size:10.5px;letter-spacing:.4px;font-weight:700;opacity:.85}
   #raceDrs.ok{color:#39e26a;border-color:#39e26a}#raceDrs.open{color:#0c1a10;background:#39e26a;border-color:#b6ffca;font-size:20px}
+  #raceSpec{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);display:none;z-index:35;background:rgba(12,18,26,.9);color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.5);align-items:center;gap:10px;font-family:system-ui,Segoe UI,sans-serif;pointer-events:auto;backdrop-filter:blur(6px)}
+  #raceSpec .rs-info{display:flex;align-items:center;gap:8px;min-width:160px}
+  #raceSpec .rs-dot{width:10px;height:10px;border-radius:50%;flex:none;box-shadow:0 0 0 2px rgba(255,255,255,.3)}
+  #raceSpec .rs-txt{display:flex;flex-direction:column;line-height:1.2}
+  #raceSpec .rs-txt small{font-size:10px;letter-spacing:.9px;color:#7ec8ff;font-weight:800;text-transform:uppercase}
+  #raceSpec .rs-txt b{font-size:14px;white-space:nowrap;max-width:190px;overflow:hidden;text-overflow:ellipsis}
+  #raceSpec .rs-txt span{font-size:11px;opacity:.75}
+  #raceSpec button{border:0;border-radius:8px;padding:7px 11px;font-weight:800;font-size:12px;cursor:pointer;color:#fff;background:rgba(255,255,255,.14);transition:background .15s}
+  #raceSpec button:hover{background:rgba(255,255,255,.25)}
+  #raceSpec button.rs-exit{background:#d9483b;padding:7px 14px}
+  #raceSpec button.rs-exit:hover{background:#ef584a}
   body.nohud #raceHud,body.nohud #raceLobby,body.nohud #raceDraft,body.nohud #raceDrs{display:none !important}
   body.racing #hud{display:none !important}`;
   document.head.appendChild(css);
@@ -333,7 +344,7 @@ export function createRaces(env) {
   const lobbyEl = el('raceLobby', `<canvas width="500" height="500"></canvas><div class="rl-col"></div>`);
   const lobCv = lobbyEl.querySelector('canvas'), lobCol = lobbyEl.querySelector('.rl-col');
   const hudEl = el('raceHud', `<div><small>TIEMPO</small><b id="rhT">0:00.00</b></div><div><small>VUELTA</small><b id="rhL">1/2</b></div><div><small>CONTROL</small><b id="rhC">0/0</b></div><div><small>POSICIÓN</small><b id="rhP">1/1</b></div>`);
-  const bigEl = el('raceBig'), warnEl = el('raceWarn'), resEl = el('raceRes'), draftEl = el('raceDraft'), outEl = el('raceOut'), drsEl = el('raceDrs');
+  const bigEl = el('raceBig'), warnEl = el('raceWarn'), resEl = el('raceRes'), draftEl = el('raceDraft'), outEl = el('raceOut'), drsEl = el('raceDrs'), specEl = el('raceSpec');
   let draftKey = '', drsKey = '';
   const $ = id => document.getElementById(id);
 
@@ -673,7 +684,7 @@ export function createRaces(env) {
   }
   const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   function refreshLobby(){
-    if (!inCircle){ lobbyEl.style.display = 'none'; return; }
+    if (!inCircle || spec){ lobbyEl.style.display = 'none'; return; }
     const html = lobbyHtml(inCircle);
     if (html !== lobbyKey){ lobCol.innerHTML = html; lobbyKey = html; }
     lobbyEl.style.display = 'flex';
@@ -718,6 +729,7 @@ export function createRaces(env) {
     race = { r, sid, ids: uIds, racers, car: c, phase: useLoad ? 'load' : 'count', goAt: isFinite(goAt) ? goAt : Date.now() + r.count * 1000, run: 0, t0: 0, cp: 0, last: -1, ms: null, respawnGhostT: 0, ghostSet: new Set(uIds),
       loaded: new Set(), loadDone: false, loadFrames: 0, loadT0: performance.now(), loadPingT: 0, cdSent: false,
       outT: 0, draft: 0, draftT: 0, catchUp: false, keep };
+    stopSpectate();
     homeGo = null; lastRes = null; repDone = false; pendRep = null; podName = null; X.podium.remove();
     X.ghost.start(r.id, c, uIds.length === 1);
     X.lights.place(r.start[0], r.start[1], r.h0);
@@ -818,8 +830,96 @@ export function createRaces(env) {
     api.backToStart(c, keep, x, z, h, foot);
     resEl.style.display = 'none'; resT = 0;
     lobbyDirty = true;
+    // si todavía quedan jugadores corriendo la misma carrera, pasar automáticamente a modo espectador
+    if (lr && activeSpecTargets(lr).length) startSpectate(lr, r);
   }
   let testSid = '', testMs = null;
+
+  // ---------- modo espectador (cuando terminás la carrera y otros siguen corriendo) ----------
+  let spec = null;   // { lr, r, id, camP, camL, endT, lastHtml }
+  const specCamP = new THREE.Vector3(), specCamL = new THREE.Vector3(), specTmpP = new THREE.Vector3(), specTmpL = new THREE.Vector3();
+  const activeSpecTargets = lr => {
+    if (!lr) return [];
+    return [...lr.racers.values()]
+      .filter(q => q.id !== selfId() && !q.done && !q.out && mp.getPeer(q.id))
+      .sort((a, b) => (b.cp || 0) - (a.cp || 0));
+  };
+  function renderSpecHud(){
+    if (!spec){ specEl.style.display = 'none'; return; }
+    const list = activeSpecTargets(spec.lr);
+    const cur = list.find(q => q.id === spec.id) || list[0];
+    if (!cur){ specEl.style.display = 'none'; return; }
+    spec.id = cur.id;
+    const tot = spec.r?.cps?.length || 0;
+    const sub = tot ? `Control ${Math.min(tot, (cur.cp || 0))}/${tot}` : 'Corriendo…';
+    const nav = list.length > 1 ? `<button data-s="prev" title="Jugador anterior (←)">◀</button><button data-s="next" title="Siguiente jugador (→)">▶</button>` : '';
+    const html = `<div class="rs-info"><i class="rs-dot" style="background:${cur.color || '#5ec8ff'}"></i><div class="rs-txt"><small>👁 Espectando${list.length > 1 ? ` (${list.indexOf(cur) + 1}/${list.length})` : ''}</small><b>${esc(cur.name)}</b><span>${sub}</span></div></div>${nav}<button class="rs-exit" data-s="exit">Dejar de espectear</button>`;
+    if (html !== spec.lastHtml){ specEl.innerHTML = html; spec.lastHtml = html; }
+    specEl.style.display = 'flex';
+  }
+  function cycleSpectate(dir){
+    if (!spec) return;
+    const list = activeSpecTargets(spec.lr);
+    if (list.length < 2) return;
+    const i = Math.max(0, list.findIndex(q => q.id === spec.id));
+    spec.id = list[(i + dir + list.length) % list.length].id;
+    spec.camInit = false;
+    renderSpecHud();
+  }
+  function startSpectate(lr, r){
+    const list = activeSpecTargets(lr);
+    if (!list.length) return;
+    spec = { lr, r, id: list[0].id, camInit: false, endT: 0, lastHtml: '' };
+    api.setLock(true);
+    api.releaseMouse();
+    lobbyEl.style.display = 'none';
+    renderSpecHud();
+    api.setCam(() => {
+      if (!spec) return null;
+      const p = mp.getPeer(spec.id);
+      if (!p) return { p: specCamP, l: specCamL };
+      const fx = Math.sin(p.facing || 0), fz = Math.cos(p.facing || 0);
+      const tx = p.pos.x - fx * 9.5, ty = p.pos.y + 4.0, tz = p.pos.z - fz * 9.5;
+      const lx = p.pos.x + fx * 3.5, ly = p.pos.y + 1.35, lz = p.pos.z + fz * 3.5;
+      if (!spec.camInit){ specCamP.set(tx, ty, tz); specCamL.set(lx, ly, lz); spec.camInit = true; }
+      else { specCamP.lerp(specTmpP.set(tx, ty, tz), .16); specCamL.lerp(specTmpL.set(lx, ly, lz), .22); }
+      return { p: specCamP, l: specCamL };
+    });
+  }
+  function stopSpectate(){
+    if (!spec) return;
+    spec = null;
+    specEl.style.display = 'none';
+    api.setCam(null);
+    api.setLock(false);
+    lobbyDirty = true;
+    refreshLobby();
+  }
+  specEl.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || !spec) return;
+    if (b.dataset.s === 'exit') stopSpectate();
+    else if (b.dataset.s === 'prev') cycleSpectate(-1);
+    else if (b.dataset.s === 'next') cycleSpectate(1);
+  });
+  addEventListener('keydown', e => {
+    if (!spec || race || !api.canAct()) return;
+    if (e.code === 'ArrowLeft' && !e.repeat){ e.preventDefault(); cycleSpectate(-1); }
+    else if (e.code === 'ArrowRight' && !e.repeat){ e.preventDefault(); cycleSpectate(1); }
+    else if (e.code === 'KeyQ' && !e.repeat){ e.preventDefault(); stopSpectate(); }
+  });
+  function updateSpectate(dt){
+    if (!spec) return;
+    if (race || !online() || X.replay.playing){ if (!X.replay.playing) stopSpectate(); return; }
+    const list = activeSpecTargets(spec.lr);
+    if (!list.length){
+      if (!spec.endT){ spec.endT = 1.6; spec.lr.draw(); resEl.style.display = 'block'; resT = Math.max(resT, 6); }
+      if ((spec.endT -= dt) <= 0) stopSpectate();
+      return;
+    }
+    spec.endT = 0;
+    if (!list.some(q => q.id === spec.id)){ spec.id = list[0].id; spec.camInit = false; }
+    renderSpecHud();
+  }
 
   function respawn(){
     const r = race.r, k = race.last, c = race.car;
@@ -846,7 +946,7 @@ export function createRaces(env) {
       r.circleG.visible = on && !race && !r.hidden;
       if (r.circleG.visible){ const p = .5 + .5 * Math.sin(anim * 3); r.ringM.opacity = .55 + p * .4; r.colM.opacity = .25 + p * .25; }
     }
-    if (!on){ if (race) endRace('abandon'); if (inCircle){ inCircle = null; lobbyStage = 'idle'; leaveT = 0; refreshLobby(); } return; }
+    if (!on){ stopSpectate(); if (race) endRace('abandon'); if (inCircle){ inCircle = null; lobbyStage = 'idle'; leaveT = 0; refreshLobby(); } return; }
 
     // ---- círculo ----
     if (!race){
@@ -884,7 +984,7 @@ export function createRaces(env) {
     if (resT > 0 && (resT -= dt) <= 0) resEl.style.display = 'none';
     if (homeGo && !race && !homeGo.hold && (homeGo.t -= dt) <= 0) goHome();
     X.podium.update(dt);
-    if (!race){ X.replay.step(dt); X.replay.update(dt); checkRep(dt); }
+    if (!race){ X.replay.step(dt); X.replay.update(dt); checkRep(dt); updateSpectate(dt); }
     if (podName && (podName.t -= dt) <= 0){ podName.t = .5; X.podium.names(podName.list()); }
     if (!race) return;
 
@@ -1168,7 +1268,7 @@ export function createRaces(env) {
     };
     // seguimos escuchando llegadas de los demás un rato
     lastRes = { rid: r.id, draw };
-    lateRace = { sid, racers, until: performance.now() + 60000, draw };
+    lateRace = { sid, racers, until: performance.now() + 180000, draw };
     draw(); resEl.style.display = 'block'; resT = 9;
   }
   let lateRace = null;
@@ -1231,7 +1331,8 @@ export function createRaces(env) {
     // mejores tiempos de cada carrera (para el cartel de la plaza)
     board: () => RACES.filter(r => !r.hidden).map(r => { const m = new Map(roomTimes[r.id] || []); if (BEST[r.id]) { const o = m.get(mp.playerName); if (o == null || BEST[r.id] < o) m.set(mp.playerName || 'Vos', BEST[r.id]); } return { name: r.name, color: r.color, top: [...m].sort((a, b) => a[1] - b[1]).slice(0, 3).map(([n, t]) => [n, fmt(t)]) }; }),
     ghostLook: id => !!race && isNonRacerGhost(id),   // medio transparentes solo quienes NO corren esta carrera (los rivales siempre se ven nítidos)
-    get racing(){ return !!race; }, get race(){ return race; }, get inCircle(){ return inCircle; },
+    get racing(){ return !!race; }, get race(){ return race; }, get inCircle(){ return inCircle; }, get spectating(){ return !!spec; },
+    stopSpectate,
     abandon: () => endRace('abandon'),
     set forceOnline(v){ forceOnline = !!v; }, get forceOnline(){ return forceOnline; },
     _dbg: { RACES, lobbies, roomTimes, BEST, startRace, respawn, get lobbyStage(){ return lobbyStage; }, get race(){ return race; }, get inCircle(){ return inCircle; }, X, onNetAll: (e, id) => onNetAll(e, id) },

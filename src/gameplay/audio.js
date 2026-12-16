@@ -23,8 +23,8 @@ export function createAudioEngine() {
     r12:    { f0: 44, f1: 165, wave1: 'sawtooth', wave2: 'square',   h2: .5, h3: 1.5, g3: .18, lp0: 320, lp1: 1050, gears: 4, turbo: 0, horn: [365, 440] },
     supra:  { f0: 66, f1: 295, wave1: 'sawtooth', wave2: 'sawtooth', h2: 1.5, h3: 2.0, g3: .24, lp0: 520, lp1: 2450, gears: 6, turbo: 1, horn: [440, 554] },
     ranger: { f0: 36, f1: 122, wave1: 'sawtooth', wave2: 'triangle', h2: .5, h3: 1.0, g3: .22, lp0: 260, lp1: 880,  gears: 5, turbo: .55, horn: [262, 330] },
-    // Fórmula 1: V6 turbo híbrido, gira altísimo, 8 marchas; el DRS no hace ruido de turbo
-    f1:     { f0: 95, f1: 560, wave1: 'sawtooth', wave2: 'square', h2: 2.0, h3: 3.0, g3: .2, lp0: 900, lp1: 4200, gears: 8, turbo: .3, noNitro: 1, horn: [520, 660] },
+    // Fórmula 1: V6 turbo híbrido, 8 marchas, tono deportivo sin frecuencias estridentes
+    f1:     { f0: 76, f1: 350, wave1: 'sawtooth', wave2: 'triangle', h2: 1.5, h3: 2.0, g3: .12, lp0: 600, lp1: 2050, gears: 8, turbo: .25, noNitro: 1, horn: [520, 660] },
     wave:    { f0: 62, f1: 230, wave1: 'square',   wave2: 'triangle', h2: .5, h3: 2.0, g3: .12, lp0: 420, lp1: 1350, gears: 4, turbo: 0, horn: [590, 640] },
     r6:      { f0: 105, f1: 520, wave1: 'sawtooth', wave2: 'sawtooth', h2: 1.5, h3: 2.0, g3: .2, lp0: 700, lp1: 3300, gears: 6, turbo: 0, horn: [500, 610] },
     tornado: { f0: 52, f1: 215, wave1: 'square',   wave2: 'sawtooth', h2: .5, h3: 1.5, g3: .2, lp0: 480, lp1: 1650, gears: 5, turbo: 0, horn: [540, 600] },

@@ -13,9 +13,15 @@ const SHIRT_COLORS = ['#2f6fb5', '#d9483b', '#2e9a55', '#e6a817', '#8b5cf6', '#e
 export const MAX_PLAYERS = 12;
 // Cuántas veces por segundo se le manda mi estado a otro jugador. Con 12 en la sala, mandar 30 por segundo a todos
 // satura la subida de una conexión hogareña: los de al lado reciben seguido y los que están lejos, de vez en cuando.
-// n = los demás jugadores · d = distancia en metros · still = estoy quieto · near = vamos en el mismo auto o jugamos juntos
-export function hzFor(n, d, still, near) {
+// n = los demás jugadores · d = distancia en metros · still = estoy quieto · near = vamos en el mismo auto o jugamos juntos · veh = en vehículo
+export function hzFor(n, d, still, near, veh = false) {
   if (still) return 3;
+  if (veh) {
+    if (near || d < 120) return n <= 4 ? 50 : 30;
+    if (d < 300) return n <= 4 ? 30 : 20;
+    if (d < 650) return n <= 4 ? 20 : 12;
+    return 8;
+  }
   if (near || d < 60) return n <= 4 ? 30 : 20;
   if (d < 180) return n <= 4 ? 20 : 12;
   if (d < 500) return n <= 4 ? 12 : 6;
@@ -1213,7 +1219,8 @@ export function createMultiplayer(env) {
       let inf = infoAt.get(id); if (!inf) infoAt.set(id, inf = { t: -1e9, pk: null, pkT: -1e9, lk: '' });
       const d = p?.hasState ? Math.hypot(p.pos.x - s.x, p.pos.z - s.z) : 0;
       const near = !!(my && p?.vu === my) || !!(tag && p?.oc === tag);
-      if (!to && !force && now - (sentAt.get(id) || 0) < 1000 / hzFor(n, d, still && sig === inf.pk, near) - 4) continue;
+      const veh = s.mode === 'car' || s.mode === 'heli';
+      if (!to && !force && now - (sentAt.get(id) || 0) < 1000 / hzFor(n, d, still && sig === inf.pk, near, veh) - 4) continue;
       sentAt.set(id, now);
       const wInfo = !!to || now - inf.t > 4000 || inf.lk !== myLook;
       const wPk = pk && (!!to || (sig !== inf.pk && (d < 180 || now - inf.pkT > 250)) || now - inf.pkT > 2500);
@@ -1238,9 +1245,9 @@ export function createMultiplayer(env) {
     const now = performance.now();
     lastUpd = now;
 
-    // 1) Enviar estado local (a cada uno según su ritmo) + puenteo a 15 Hz (8 con mucha gente) + topología cada 1.2 s + limpieza de desconexiones silenciosas
+    // 1) Enviar estado local (a cada uno según su ritmo, hasta 50 Hz en vehículos) + puenteo a 15 Hz (8 con mucha gente) + topología + limpieza
     sendAcc += dt;
-    if (sendAcc >= 1 / 30 && sendState && directPeers.size > 0) { sendAcc = 0; sendStateNow(undefined, false); }
+    if (sendAcc >= 1 / 60 && sendState && directPeers.size > 0) { sendAcc = 0; sendStateNow(undefined, false); }
     relayAcc += dt;
     if (relayAcc >= 1 / (peers.size > 5 ? 8 : RELAY_HZ)) { relayAcc = 0; flushRelays(now); }
     meshAcc += dt;
@@ -1257,8 +1264,9 @@ export function createMultiplayer(env) {
     for (const p of peers.values()) {
       updateParked(p, dt);
       if (!p.hasState) continue;
+      const isVeh = p.mode === 'car' || p.mode === 'heli';
       // los que están lejos mandan menos seguido: se suaviza y se predice más para que no vayan a los saltos
-      const kPos = 1 - Math.exp(-Math.max(10, Math.min(24, 3.2 / p.itv)) * dt), kRot = 1 - Math.exp(-Math.max(10, Math.min(20, 2.8 / p.itv)) * dt);
+      const kPos = 1 - Math.exp(-Math.max(10, Math.min(isVeh ? 32 : 24, 3.4 / p.itv)) * dt), kRot = 1 - Math.exp(-Math.max(10, Math.min(isVeh ? 26 : 20, 3.0 / p.itv)) * dt);
       const extMax = Math.max(.14, Math.min(.4, p.itv * 1.5));
       const tagD = Math.hypot(p.pos.x - loc.x, p.pos.z - loc.z);
       p.tag.sp.visible = !p.hidden && tagD < 130;   // escondidas: sin nombres arriba de la cabeza; de lejos tampoco (están en el mapa)
@@ -1268,7 +1276,6 @@ export function createMultiplayer(env) {
       if (p.body){ p.body.collisionFilterGroup = ghost ? 0 : 1; p.body.collisionFilterMask = ghost ? 0 : -1; }
       setGhostLook(p, !!ghostLook?.(p.id));
       p.prevPos.copy(p.pos);
-      const isVeh = p.mode === 'car' || p.mode === 'heli';
       const footExt = Math.min(.18, p.itv * 1.15);
       const curExtMax = isVeh ? extMax : footExt;
       if ((isVeh || p.mode === 'foot') && p.extrapT < curExtMax) {
