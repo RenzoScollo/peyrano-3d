@@ -809,17 +809,279 @@ export function buildNorteIriondoShell(ctx) {
     for (const [x, z, s] of [[16.4, -546, 1.1], [19.2, -545.4, 1], [22.6, -546.4, 1.2], [14.3, -549.6, .9], [25.5, -545.2, .9], [17.5, -548.1, .8]]) agave(x, z, s);
     bx(g, 13.9, 0, -545.5, .5, .55, 3, '#8f7d62');   // cantero de troncos
   }
-  // bloque gris y cerco de madera (tablas verticales) sobre Bolívar
-  bx(g, 29.3, 0, -543.3, 3.2, 3.1, .25, '#8f8f8a'); addCol(27.7, -543.45, 30.9, -543.15);
-  { bx(g, 38.9, 0, -543.3, 16, 2.2, .1, '#a8875e');
-    for (let x = 31.05; x < 46.9; x += .26) bx(g, x, 0, -543.37, .03, 2.25, .03, '#8c6e48');
-    bx(g, 38.9, 2.0, -543.42, 16, .08, .06, '#7d6040');
-    addCol(30.9, -543.45, 46.9, -543.15); }
-  // medianeras y fondo
+  // ---- Resto de la manzana de la Shell: Bolívar (x = 27.7..89.5) y Entre Ríos (z = -587..-543) + interior ----
+  plazaRects.push([13.5, -587, 89.5, -543]);
+  flat.rect(47, -587, 89.5, -543, .07, '#759c4c');                        // pasto interior mitad este
+  flat.rect(13.5, -543.0, 89.5, -539.5, .2065, '#6f9a47');                // vereda de pasto sobre Bolívar
+  flat.rect(89.5, -587.0, 93.2, -543.0, .073, '#729448');                 // vereda de pasto sobre Entre Ríos
+
+  // 6) Bolívar x = 27.7..35.0 (sv_sb9): tapial premoldeado gris + portón oxidado ocre + tapial ladrillo envejecido + piezas traseras
+  {
+    const zf = -543.2;
+    bx(g, 29.0, 0, zf, 2.6, 2.15, .20, '#7c7b75');                        // premoldeado gris oeste
+    bx(g, 32.1, 0, zf, 3.6, 2.05, .08, '#b58e44');                        // portón de tablas/chapa ocre oxidado
+    for (let x = 30.45; x <= 33.75; x += .28) bx(g, x, 0, zf + .05, .03, 2.02, .03, '#8b6a32');
+    bx(g, 34.5, 0, zf, 1.2, 2.15, .22, '#968779');                        // tapial de ladrillo envejecido
+    for (const px of [27.7, 30.3, 33.9]) bx(g, px, 0, zf, .22, 2.25, .26, '#75746e');
+    // Cierre lateral oeste conectando el tapial con la casa blanca de la esquina (x = 27.7, z = -548.8..-543.2) y división este (x = 35.1)
+    bx(g, 27.7, 0, -546.0, .20, 2.15, 5.7, '#7c7b75');
+    for (const pz of [-548.6, -545.9]) bx(g, 27.7, 0, pz, .26, 2.25, .22, '#75746e');
+    bx(g, 35.1, 0, -546.0, .20, 2.15, 5.7, '#b9b2a4');
+    addCol(27.6, -548.8, 27.8, zf + .2); addCol(35.0, -548.8, 35.2, zf + .2);
+    addCol(27.7, zf - .2, 35.1, zf + .2);
+    // Construcciones traseras visibles detrás del tapial (sv_sb9 + satélite)
+    bx(g, 34.5, 0, -552.5, 11.2, 3.3, 7.6, '#d9d6ce');                    // pieza blanca/gris trasera
+    bx(g, 34.5, 3.3, -552.5, 11.4, .22, 7.8, '#8d8c86');
+    bx(g, 34.5, 1.5, -548.66, 1.5, 1.0, .06, '#343b42');
+    bx(g, 34.5, 3.52, -551.8, .75, .95, .75, '#b8b4ac');                  // chimenea/ventilación
+    bx(g, 43.2, 0, -562.0, 9.6, 4.1, 10.5, '#999da0');                    // galpón gris interior (sv_sb9 + satélite)
+    bx(g, 43.2, 4.1, -562.0, 9.8, .18, 10.7, '#7e848a');
+    addCol(28.9, -556.3, 40.1, -548.7); addCol(38.4, -567.3, 48.0, -556.7);
+    mapRects.push([28.9, -556.3, 40.1, -548.7, '#d9d6ce'], [38.4, -567.3, 48.0, -556.7, '#999da0']);
+    // 2 árboles frondosos verdes en la vereda de pasto
+    arbol(29.8, -541.2, .95, ['#3d6e2c', '#4c7e34'], 11);
+    arbol(33.4, -541.2, .92, ['#356426', '#467630'], 12);
+  }
+
+  // 7) Bolívar x = 35.1..46.8 (sv_sb8): tapial blanco-crema de ladrillo visto con zócalo oscuro + portón corredizo chapa gris + entrada cemento + 3 árboles verdes
+  {
+    const zf = -543.2;
+    for (const [xa, xb] of [[35.1, 38.2], [42.6, 46.8]]) {
+      const cx = (xa + xb) / 2, w = xb - xa;
+      bx(g, cx, 0, zf, w, .32, .22, '#626865');                           // zócalo oscuro
+      bx(g, cx, .32, zf, w, 1.92, .20, '#e3dfd0');                        // ladrillo pintado crema/blanco
+      for (let y = .52; y < 2.2; y += .26) bx(g, cx, y, zf + .11, w, .02, .02, '#cfc9b8');
+      bx(g, cx, 2.24, zf, w + .04, .08, .26, '#d4cfc0');
+      addCol(xa, zf - .2, xb, zf + .2);
+    }
+    for (const px of [35.1, 38.2, 42.6, 46.8]) bx(g, px, 0, zf, .24, 2.34, .28, '#dcd8ca');
+    // Portón corredizo ancho de chapa gris claro
+    bx(g, 40.4, .04, zf - .02, 4.32, 2.18, .08, '#c2c5c8');
+    for (let x = 38.45; x <= 42.35; x += .30) bx(g, x, .06, zf + .03, .03, 2.14, .03, '#a6aaae');
+    addCol(38.2, zf - .15, 42.6, zf + .15);
+    // Entrada vehicular de hormigón cruzando la vereda de pasto
+    flat.rect(38.1, -543.2, 42.7, -539.5, .2076, '#9c9a92');
+    // Galpón/techo gris detrás del tapial blanco (asoma en sv_sb8)
+    bx(g, 41.0, 0, -548.5, 11.2, 2.75, 4.4, '#d8d5cc');
+    bx(g, 41.0, 2.75, -548.5, 11.4, .18, 4.6, '#969da3');
+    addCol(35.4, -550.7, 46.6, -546.3);
+    mapRects.push([35.4, -550.7, 46.6, -546.3, '#c8c6be']);
+    // 3 árboles frondosos verdes + arbusto en vereda (sv_sb8)
+    arbol(36.8, -541.2, 1.05, ['#386b28', '#467a32'], 13);
+    arbol(43.2, -541.2, 1.02, ['#2f6123', '#3e722d'], 14);
+    arbol(45.9, -541.2, 1.08, ['#3a6e2b', '#4a7f35'], 15);
+    crowns.add(44.5, .65, -541.0, .85, .55, .85, .4, '#2d5c22');
+  }
+
+  // 8) Bolívar x = 46.8..56.5 (sv_sb7): terreno baldío verde, alambrado caído con chapas en V, arbolito joven y árboles altos al fondo
+  {
+    const zf = -543.2;
+    for (let x = 47.4; x <= 55.8; x += 2.1) poles.add(x, 0, zf, .07, 1.15, .07, 0, '#786854');
+    // Dos chapas acanaladas apoyadas en V en el frente del baldío (sv_sb7)
+    bx(g, 50.8, .05, zf - .1, 2.4, .48, .04, '#9da4aa', 0, -.12);
+    bx(g, 53.3, .05, zf - .1, 2.2, .45, .04, '#949ba1', 0, .10);
+    // Medianera lateral oeste del baldío (lado este del lote del tapial blanco)
+    bx(g, 46.9, 0, -562.5, .2, 1.95, 38.6, '#b9b2a4');
+    addCol(46.8, -582, 47.0, -543);
+    // Arbolito verde joven en la vereda (sv_sb7) + cortina de árboles frondosos verdes al fondo del baldío
+    arbol(50.2, -541.3, .62, ['#457a31', '#54883c'], 16);
+    arbol(51.5, -566.0, 1.25, ['#2e5f24', '#3b6f2d'], 17);
+    arbol(56.5, -568.5, 1.32, ['#346628', '#447833'], 18);
+    arbol(62.5, -567.5, 1.28, ['#2c5b22', '#3a6e2b'], 19);
+    crowns.add(55.4, .95, -544.5, 1.2, .95, 1.2, 1.2, '#3c6e2c');
+  }
+
+  // 9) Bolívar x = 56.5..68.8 (sv_sb5 y sv_sb6): casita blanca/crema con zócalo de piedra en V, 2 rombos de piedra flanqueando la puerta,
+  //    cuerpo izquierdo adelantado con celosía blanca, caminito de cemento y 3 árboles verdes grandes
+  {
+    const hx = 63.6, hz = -551.8;
+    // Cuerpo principal crema/blanco (x = 59.8..67.8, z = -556.0..-547.2)
+    bx(g, hx, 0, hz, 8.2, 3.15, 8.8, '#efeadd');
+    bx(g, hx, 3.15, hz, 8.4, .22, 9.0, '#ddd6c5');
+    // Zócalo de piedra laja marrón bajo el frente sur (z = -547.37) + corte en V alrededor de la ventana izquierda
+    bx(g, 61.9, 0, -547.37, 4.2, .62, .06, '#8b755d');                   // base piedra bajo ventana
+    // Dos triángulos laterales de piedra subiendo en diagonal hacia los costados de la ventana (sv_sb5, sv_sb6)
+    const triPiedra = (x0, flip) => {
+      const sh = new THREE.Shape();
+      sh.moveTo(0, 0); sh.lineTo(flip * 1.15, 0); sh.lineTo(0, 1.15); sh.closePath();
+      const gm = new THREE.ExtrudeGeometry(sh, { depth: .06, bevelEnabled: false });
+      const m = new THREE.Mesh(gm, lam({ color: '#8b755d' }));
+      m.position.set(x0, .62, -547.40); g.add(m);
+    };
+    triPiedra(59.82, 1);
+    triPiedra(63.98, -1);
+    // Ventana ancha izquierda con reja oscura
+    bx(g, 61.9, 1.05, -547.36, 2.05, 1.22, .06, '#2d3740');
+    bx(g, 61.9, 1.05, -547.33, 2.12, .05, .04, '#e6e2d8');
+    bx(g, 61.9, 2.24, -547.33, 2.12, .05, .04, '#e6e2d8');
+    for (let rx = 60.95; rx <= 62.85; rx += .24) bx(g, rx, 1.08, -547.32, .025, 1.18, .025, '#2b2e32');
+    for (const ry of [1.45, 1.85]) bx(g, 61.9, ry, -547.32, 2.04, .025, .025, '#2b2e32');
+    // Entrada derecha con puerta oscura y DOS ROMBOS GRANDES DE PIEDRA LAJA a los lados (sv_sb5, sv_sb6)
+    bx(g, 66.0, 0, -547.36, 1.15, 2.15, .07, '#221d1a');
+    bx(g, 66.0, 2.15, -547.34, 1.28, .08, .08, '#e8e4d8');
+    for (const rx of [64.75, 67.22]) {
+      const dm = new THREE.Mesh(new THREE.BoxGeometry(.78, .78, .06), lam({ color: '#8b755d' }));
+      dm.position.set(rx, 1.32, -547.36); dm.rotation.z = Math.PI / 4; dm.scale.set(.78, 1.25, 1);
+      g.add(dm);
+    }
+    // Macetas blancas al frente (sv_sb5)
+    for (const [mx, mz] of [[61.6, -546.8], [64.8, -546.7], [66.8, -546.7]]) {
+      bx(g, mx, 0, mz, .38, .38, .38, '#f0eee8');
+      crowns.add(mx, .48, mz, .28, .22, .28, 0, '#467a32');
+    }
+    // Cuerpo izquierdo adelantado blanco con zócalo de piedra bajo y ventanita con celosía blanca (sv_sb6, sv_sb7)
+    bx(g, 58.1, 0, -550.0, 3.4, 2.95, 7.6, '#f2eee2');
+    bx(g, 58.1, 2.95, -550.0, 3.55, .18, 7.8, '#e0dac9');
+    bx(g, 58.1, 0, -546.17, 3.44, .36, .05, '#8b755d');
+    bx(g, 58.1, 1.25, -546.16, 1.05, .95, .06, '#e5e2d8');
+    for (let y = 1.33; y < 2.16; y += .13) bx(g, 58.1, y, -546.13, .98, .025, .03, '#c9c4b8');
+    addCol(56.4, -556.2, 67.8, -546.1);
+    mapRects.push([56.4, -556.2, 67.8, -546.1, '#efeadd']);
+    // Vereda/patio delantero de cemento y caminito diagonal al cordón (sv_sb5, sv_sb6)
+    flat.rect(56.5, -547.2, 68.0, -545.6, .08, '#c6c1b6');
+    flat.rect(62.0, -545.6, 66.8, -543.0, .08, '#c6c1b6');
+    flat.rect(61.5, -543.0, 63.3, -539.5, .2076, '#c6c1b6');
+    // 3 árboles verdes frondosos frente a la casa sobre Bolívar (sv_sb5, sv_sb6)
+    arbol(56.8, -541.3, 1.02, ['#3b6f2a', '#4b8035'], 20);
+    arbol(60.5, -541.3, 1.05, ['#336624', '#437730'], 21);
+    arbol(66.5, -541.3, 1.22, ['#2e6122', '#3f732d'], 22);
+  }
+
+  // 10) Bolívar x = 68.8..76.8 (sv_sb4, sv_sb5): terreno abierto con rastra de discos agrícola amarilla-oxidada
+  {
+    flat.rect(68.2, -543.0, 76.8, -539.5, .2068, '#8a7a5c');               // entrada de tierra pisada/pasto
+    const rg = group(72.6, -548.5, .12);
+    // Bastidor metálico amarillo-ocre de la rastra de discos
+    bx(rg, 0, .52, 0, 5.4, .14, .16, '#c2922c');
+    bx(rg, 0, .52, -1.6, 5.0, .14, .16, '#b58425');
+    for (const sx of [-2.2, 0, 2.2]) bx(rg, sx, .52, -.8, .14, .14, 1.8, '#8f6224');
+    for (let x = -2.3; x <= 2.3; x += .55) {
+      cylIn(rg, x, .30, .15, .26, .05, '#6e4e38');
+      cylIn(rg, x, .30, -1.5, .26, .05, '#6e4e38');
+    }
+    bx(rg, .2, .68, -2.4, 1.6, .65, .95, '#d6a228');                      // cajón/tolva amarilla atrás
+    addCol(69.5, -551.2, 75.8, -547.8);
+  }
+
+  // 11) Galpón esquina Entre Ríos × Bolívar (sv_sb3, sv_sb4, sv_sb5):
+  //     x = 76.8..89.5, z = -558.5..-543.5 — doble portón blanco sobre Bolívar, ladrillo visto oscuro + chapa oxidada sobre Entre Ríos
+  {
+    const z0 = -558.5, z1 = -543.5, zc = (z0 + z1) / 2, lenZ = z1 - z0;
+    // Cuerpo principal (x = 81.8..89.5, techo a dos aguas asimétrico de chapa oxidada)
+    const xA = 81.8, xB = 89.5, wM = xB - xA, cxM = (xA + xB) / 2, H = 3.55, rise = 1.55;
+    bx(g, cxM, 0, zc, wM, H, lenZ, '#785240');                            // paredes de ladrillo visto oscuro
+    // Pilastras de ladrillo a lo largo de Entre Ríos (x = 89.5, sv_sb3) + ventanita con reja cerca de la esquina
+    for (const pz of [-558.2, -553.4, -548.5, -543.7]) bx(g, xB + .04, 0, pz, .18, H, .28, '#664536');
+    bx(g, xB + .03, 1.45, -545.2, .06, 1.15, 1.15, '#2b2d30');            // ventanita cuadrada esquina
+    for (let vz = -545.65; vz <= -544.75; vz += .28) bx(g, xB + .07, 1.48, vz, .03, 1.10, .03, '#4c433c');
+    // Techo de chapa acanalada oxidada a dos aguas sobre el cuerpo principal
+    const ang1 = Math.atan2(rise, wM * .62), L1 = Math.hypot(rise, wM * .62);
+    const ang2 = Math.atan2(rise, wM * .38), L2 = Math.hypot(rise, wM * .38);
+    bx(g, xA + wM * .31, H + rise / 2 - .04, zc, L1 + .3, .12, lenZ + .3, '#9a5432', 0, ang1);
+    bx(g, xB - wM * .19, H + rise / 2 - .04, zc, L2 + .3, .12, lenZ + .3, '#a45b36', 0, -ang2);
+    // Tímpano triangular frontal de chapa blanca/gris mirando a Bolívar (z = -543.5, sv_sb4)
+    {
+      const sh = new THREE.Shape();
+      sh.moveTo(xA, H); sh.lineTo(xB, H); sh.lineTo(xA + wM * .62, H + rise); sh.closePath();
+      const gm = new THREE.ExtrudeGeometry(sh, { depth: .14, bevelEnabled: false });
+      const m = new THREE.Mesh(gm, lam({ color: '#cfd3d6' }));
+      m.position.set(0, 0, z1 - .07); g.add(m);
+      const m2 = m.clone(); m2.position.set(0, 0, z0 - .07); g.add(m2);
+    }
+    // Gran portón corredizo doble de chapa blanca sobre Bolívar (x = 81.9..87.2) + esquina ladrillo visto (x = 87.2..89.5)
+    bx(g, 84.55, .02, z1 + .04, 5.2, 3.45, .08, '#dde0e2');
+    for (let x = 82.1; x <= 87.0; x += .32) bx(g, x, .04, z1 + .09, .03, 3.40, .03, '#bfc4c8');
+    bx(g, 84.55, .04, z1 + .10, .05, 3.40, .04, '#8b9094');               // unión central dos hojas
+    bx(g, 88.2, 1.35, z1 + .05, .36, .52, .08, '#e6e4de');                // cajita medidor sobre ladrillo
+    // Extensión baja pegada a la izquierda (x = 76.8..81.8, sv_sb4 y sv_sb5) con segundo portón blanco doble
+    bx(g, 79.3, 0, zc, 5.0, 3.25, lenZ, '#8a6856');
+    bx(g, 79.3, 3.28, zc, 5.2, .12, lenZ + .2, '#9a5432', 0, .06);
+    bx(g, 79.3, .02, z1 + .04, 4.7, 3.18, .08, '#dadde0');
+    for (let x = 77.1; x <= 81.5; x += .32) bx(g, x, .04, z1 + .09, .03, 3.12, .03, '#bdc2c6');
+    bx(g, 79.3, .04, z1 + .10, .05, 3.12, .04, '#8b9094');
+    // Poste de madera esquina Bolívar × Entre Ríos (sv_sb3, sv_sb4)
+    poles.add(89.8, 0, -542.6, .16, 7.8, .16, 0, '#6e5e4b');
+    addCol(76.8, z0, 89.6, z1 + .1);
+    mapRects.push([76.8, z0, 89.5, z1, '#9a5432']);
+  }
+
+  // 12) Galpón grande de bloques grises con techo parabólico blanco y portón corredizo blanco sobre Entre Ríos (sv_sb1, sv_sb2)
+  //     x = 72.5..89.5, z = -573.5..-558.5
+  {
+    const x0 = 72.5, x1 = 89.5, z0 = -573.5, z1 = -558.5, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    const wX = x1 - x0, lenZ = z1 - z0, H = 4.35, rise = 1.35;
+    bx(g, cx, 0, cz, wX, H, lenZ, '#a5a7a4');                             // cuerpo de bloques de hormigón
+    // Costado norte revocado blanco hacia el baldío (z = -573.5, sv_sb1)
+    bx(g, cx, 0, z0 - .03, wX, H, .06, '#e6e7e4');
+    // Textura sutil de hiladas de bloques en la mitad sur de la fachada Entre Ríos (z = -566.5..-558.5, sv_sb2)
+    for (let y = .45; y < H; y += .45) bx(g, x1 + .02, y, -562.5, .02, .025, 8.0, '#8d908c');
+    bx(g, x1 + .03, 2.25, -562.5, .04, .18, 8.0, '#888a86');              // viga horizontal marcada
+    // Ventanita cuadrada oscura en la pared de bloques (sv_sb2)
+    bx(g, x1 + .04, 1.35, -562.8, .06, 1.10, 1.35, '#2b2d30');
+    bx(g, x1 + .08, 1.88, -562.8, .03, .03, 1.30, '#5a5c5e');
+    bx(g, x1 + .08, 1.38, -562.8, .03, 1.04, .03, '#5a5c5e');
+    // Gran portón corredizo blanco acanalado en la mitad norte (z = -573.3..-566.4, sv_sb1 y sv_sb2)
+    bx(g, x1 + .05, .02, -569.85, .09, 4.18, 6.85, '#e6e8ea');
+    for (let z = -573.1; z <= -566.6; z += .32) bx(g, x1 + .10, .04, z, .03, 4.12, .03, '#cbcfd2');
+    bx(g, x1 + .11, .04, -569.85, .04, 4.12, .06, '#969b9f');
+    // Techo parabólico curvo de chapa blanca/galvanizada (10 paños) + tímpano curvo al frente
+    const Rz = lenZ / 2;
+    for (let k = 0; k < 10; k++) {
+      const t0 = k / 10 * Math.PI, t1 = (k + 1) / 10 * Math.PI;
+      const y0 = H + rise * Math.sin(t0), y1 = H + rise * Math.sin(t1);
+      const za = cz + Rz * Math.cos(t0), zb = cz + Rz * Math.cos(t1);
+      const L = Math.hypot(zb - za, y1 - y0), ang = Math.atan2(y1 - y0, zb - za);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(wX + .4, .10, L + .08), lam({ color: '#dde1e4' }));
+      m.position.set(cx, (y0 + y1) / 2, (za + zb) / 2); m.rotation.x = -ang;
+      m.castShadow = m.receiveShadow = true; g.add(m);
+    }
+    // Tímpano curvo de chapa blanca en Entre Ríos (x = 89.5) y atrás (x = 72.5)
+    {
+      const sh = new THREE.Shape();
+      sh.moveTo(-Rz, 0);
+      for (let k = 0; k <= 12; k++) {
+        const a = Math.PI - (k / 12) * Math.PI;
+        sh.lineTo(Rz * Math.cos(a), rise * Math.sin(a));
+      }
+      sh.closePath();
+      const gm = new THREE.ExtrudeGeometry(sh, { depth: .14, bevelEnabled: false });
+      gm.rotateY(Math.PI / 2);
+      const mf = new THREE.Mesh(gm, lam({ color: '#d8dcdf' }));
+      mf.position.set(x1 - .07, H, cz); g.add(mf);
+      const mb = mf.clone(); mb.position.set(x0 - .07, H, cz); g.add(mb);
+    }
+    // Acceso de tierra pisada sobre la vereda de Entre Ríos frente al portón
+    flat.rect(89.5, -573.5, 93.2, -565.5, .076, '#9e8769');
+    // Postes de madera a ambos extremos del galpón (sv_sb2)
+    poles.add(89.9, 0, -558.5, .15, 6.8, .15, 0, '#72624e');
+    poles.add(89.9, 0, -574.3, .15, 7.0, .15, 0, '#72624e');
+    addCol(x0, z0, x1 + .15, z1);
+    mapRects.push([x0, z0, x1, z1, '#d8dcdf']);
+  }
+
+  // 13) Baldío con arboleda verde entre el galpón gris y el tapial blanco de la Shell (Entre Ríos z = -587.0..-573.5, sv_sb1)
+  {
+    // Tapial premoldeado cerrando la espalda del patio de camiones hacia el baldío (extiende hasta x = 67)
+    bx(g, 72.0, 0, -587.0, 10.2, 2.25, .20, '#bcb9b0');
+    for (let x = 67.2; x <= 77.0; x += 2.4) bx(g, x, 0, -587.0, .18, 2.30, .24, '#a6a39a');
+    addCol(67.0, -587.2, 77.2, -586.8);
+    // Pilar de ladrillo de luz junto al galpón + caño azul grande tirado en la vereda (sv_sb1)
+    bx(g, 88.2, 0, -575.5, .42, 1.55, .42, '#9e6b54');
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(.17, .17, 4.4, 12), lam({ color: '#2b58b8' }));
+    pipe.rotation.x = Math.PI / 2; pipe.position.set(91.0, .18, -576.8);
+    pipe.castShadow = true; g.add(pipe);
+    // Arboleda frondosa verde y arbustos en el baldío (sv_sb1)
+    arbol(83.5, -578.5, 1.18, ['#326326', '#417530'], 23);
+    arbol(79.0, -581.5, 1.25, ['#2b5a22', '#396b2b'], 24);
+    arbol(73.5, -579.0, 1.15, ['#3d702c', '#4c8036'], 25);
+    crowns.add(85.5, .75, -581.0, 1.5, .75, 1.4, .5, '#467432');
+    crowns.add(82.0, .65, -584.2, 1.3, .65, 1.3, 1.1, '#3b682a');
+  }
+
+  // Medianeras y árboles de los patios internos (ubicados en espacios libres)
   for (const z of [-572.9, -558.3]) bx(g, 35.5, 0, z, 23, 1.9, .2, '#b9b2a4');
-  bx(g, 46.9, 0, -562.5, .2, 1.9, 39, '#b9b2a4');
-  addCol(24, -573, 47, -572.8); addCol(27.7, -558.4, 47, -558.2); addCol(46.8, -582, 47, -543);
-  arbol(35, -576, 1.1, ['#4b7a30', '#557f35'], 1); arbol(39.5, -565, 1.0, ['#3f6b2a', '#5e8a3a'], 2); arbol(34.5, -550, 1.15, ['#466f2e', '#4b7a30'], 3); arbol(42.5, -553, .9, ['#3f6b2a', '#4b7a30'], 4);
+  addCol(24, -573, 47, -572.8); addCol(27.7, -558.4, 47, -558.2);
+  arbol(35, -576, 1.1, ['#4b7a30', '#557f35'], 1); arbol(32.5, -564, 1.0, ['#3f6b2a', '#5e8a3a'], 2); arbol(42.5, -553.5, .95, ['#3f6b2a', '#4b7a30'], 4);
   // esquina: cartel de calles, poste de luz y poste de cemento
   { const sg = group(12.6, -542.2); poleIn(sg, [0, 0, 0], [0, 2.9, 0], .04, '#1f3a8a');
     signIn(sg, 'Av. Centenario', 0, 2.75, .03, 1.2, .24, '#1f3a8a', '#ffffff', Math.PI / 2); signIn(sg, 'Bolívar', 0, 2.45, 0, 1.0, .24, '#1f3a8a', '#ffffff');
