@@ -325,7 +325,14 @@ export function buildNorteIriondoShell(ctx) {
   for (let z = -598.5; z > -625; z -= 6) flat.rect(13.5, z, 27.8, z + .08, .079, '#9a958b');
   flat.rect(13.6, -629.7, 67, -629.45, .08, '#d9b23a');   // línea amarilla al borde de Iriondo
 
-  // ---- marquesinas: la grande sobre la avenida y la chica sobre Iriondo ----
+  // ---- marquesinas: la grande sobre la avenida y la chica sobre Iriondo (con tubos LED emisivos + iluminación real de noche) ----
+  const canopyLedMat = lam({ color: 0xfffef5, emissive: 0xfff7e2, emissiveIntensity: .45 });
+  (ctx.canopyLightMats || (ctx.canopyLightMats = [])).push(canopyLedMat);
+  const canopyLights = ctx.canopyLights || (ctx.canopyLights = []);
+  const addCanopyLight = (x, y, z) => {
+    const pl = new THREE.PointLight(0xfff6e5, 0, 32, 1.45);
+    pl.position.set(x, y, z); scene.add(pl); canopyLights.push(pl);
+  };
   const marquesina = (x0, z0, x1, z1, h, logos) => {
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0;
     bx(g, cx, h, cz, w, .12, d, '#f4f4f2');
@@ -333,11 +340,15 @@ export function buildNorteIriondoShell(ctx) {
     bx(g, cx, h + .38, cz, w + .32, .62, d + .32, '#f3b21c');
     bx(g, cx, h + 1.0, cz, w + .32, .1, d + .32, '#f7f6f2');
     for (const [x, z, ry] of logos) logoAt(g, x, h + .69, z, 1.05, ry);
-    for (let x = x0 + 2; x < x1 - 1; x += 3.2) for (let z = z0 + 1.8; z < z1 - 1; z += 3.2) bx(g, x, h - .05, z, 1.3, .05, .35, '#fffbe8');
+    for (let x = x0 + 2; x < x1 - 1; x += 3.2) for (let z = z0 + 1.8; z < z1 - 1; z += 3.2){
+      const lm = new THREE.Mesh(new THREE.BoxGeometry(1.3, .06, .36), canopyLedMat);
+      lm.position.set(x, h - .03, z); g.add(lm);
+    }
     mapRects.push([x0, z0, x1, z1, '#f2c21b']);
   };
   marquesina(12.2, -613.4, 27.8, -604, 5.3, [[20, -613.58, Math.PI], [12.02, -608.7, -Math.PI / 2], [20, -603.82, 0]]);
   marquesina(27.8, -627, 35.4, -619.4, 4.9, [[31.6, -627.18, Math.PI], [35.58, -623.2, Math.PI / 2], [27.62, -623.2, -Math.PI / 2]]);
+  addCanopyLight(17, 4.95, -608.7); addCanopyLight(23, 4.95, -608.7); addCanopyLight(31.6, 4.55, -623.2);
   // islas con surtidores (las columnas de la marquesina salen de las puntas de cada isla)
   // isla a lo largo del +x local; vert = a lo largo de z (paralela a la avenida), así los autos entran por un lado y salen por el otro
   const isla = (x, z, len, h, vert) => {
@@ -354,26 +365,58 @@ export function buildNorteIriondoShell(ctx) {
     if (vert) PUMPS.push([x - 2.6, z], [x + 2.6, z]); else PUMPS.push([x, z - 2.6], [x, z + 2.6]);
   };
   isla(17, -608.7, 7.2, 5.3, true); isla(23, -608.7, 7.2, 5.3, true); isla(31.6, -623.2, 6, 4.9);
-  // "Aire y Agua" junto a la marquesina grande
-  bx(g, 14.2, 0, -601.5, .7, 1.25, .5, '#f2c21b'); signIn(g, 'Aire y Agua', 14.2, 1.0, -601.24, .66, .3, '#f2c21b', '#d7261e');
-  addCol(13.8, -601.8, 14.6, -601.2);
+  // ---- Esquina norte (x = 14.8, z = -623.2, sv_sh1 y sv_sh2): isleta blanca con cartelito "Entrada <-", arbusto y columna de luz roja/anaranjada ----
+  bx(g, 14.8, 0, -623.2, 2.5, .20, 1.35, '#6a7076');
+  bx(g, 14.8, .20, -623.2, 2.4, .18, 1.25, '#f2f2ee');
+  bx(g, 15.35, .38, -623.2, .75, 1.15, .12, '#f7f7f4');
+  for (const s of [-1, 1]) signIn(g, 'Entrada ←', 15.35, .95, -623.2 + s * .07, .70, 1.05, '#ffffff', '#d7261e', s > 0 ? 0 : Math.PI);
+  crowns.add(14.15, .72, -623.2, .55, .42, .50, 0, '#4a7035');
+  // columna de alumbrado roja/anaranjada saliendo de la isleta (sv_sh1 y sv_sh2)
+  poleIn(g, [14.3, .35, -623.2], [14.3, 8.2, -623.2], .075, '#c95434');
+  poleIn(g, [14.3, 8.2, -623.2], [12.5, 9.2, -623.2], .055, '#c95434');
+  bx(g, 12.3, 9.15, -623.2, .58, .12, .24, '#d8dce0');
+  addCol(13.5, -623.9, 16.1, -622.5);
 
-  // ---- cartel alto con el logo en la esquina y cartel de precios ("Tarjetas Habilitadas") sobre la avenida ----
-  bx(g, 15, 0, -623, 1.4, .35, 1.4, '#f1f1ee');
-  bx(g, 15, 0, -623, .45, 8.2, .45, '#e9e9e6');
-  bx(g, 15, 6.4, -623, 3.3, 3.4, .5, '#f7f7f5');
-  for (const s of [-1, 1]) logoAt(g, 15, 8.1, -623 + s * .26, 2.9, s > 0 ? 0 : Math.PI);
-  addCol(14.6, -623.4, 15.4, -622.6);
-  bx(g, 15.6, 0, -617, 2.7, .4, 1.3, '#e6e5e0');   // cantero con flores al pie
-  crowns.add(15.1, .55, -617, .5, .25, .4, 0, '#6f9a3c'); crowns.add(16.2, .55, -617, .4, .22, .4, 0, '#d9a62a');
-  bx(g, 15.6, .4, -617, 2.1, 2.9, .34, '#f4f4f2');
+  // ---- Isleta principal frente a los surtidores sobre la avenida (x = 12.8, z = -611.6..-604.6, sv_sh2 y sv_sh3):
+  //    cartel alto Shell + cantero con flores + canilla/manguera/toma de aire atrás + cartel "Aire y Agua" + cartel de precios ("Tarjetas Habilitadas") ----
+  bx(g, 12.8, 0, -608.1, 1.55, .18, 7.2, '#7d8287');
+  bx(g, 12.8, .18, -608.1, 1.42, .16, 7.05, '#f2f2ee');
+  // 1) Toma de aire, canilla y manguera en el extremo norte de la isleta (detrás del cartel alto / cantero, sv_sh3)
+  { const tz = -611.25;
+    bx(g, 12.8, .34, tz, .95, .28, .95, '#e8e8e4');
+    poleIn(g, [12.8, .62, tz], [12.8, 1.85, tz], .04, '#aeb4ba');              // columna toma de aire
+    bx(g, 12.8, 1.48, tz + .08, .22, .26, .14, '#d7261e');                     // cajita/manómetro de aire
+    poleIn(g, [12.55, .62, tz - .22], [12.55, 1.05, tz - .22], .025, '#8c949c'); // caño canilla
+    poleIn(g, [12.55, 1.05, tz - .22], [12.38, 1.05, tz - .22], .02, '#c8cdd2'); // pico de canilla
+    // manguera enrollada negra colgada
+    const mng = new THREE.Mesh(new THREE.TorusGeometry(.16, .025, 6, 16), lam({ color: '#1d2024' }));
+    mng.position.set(12.8, 1.08, tz - .08); mng.rotation.y = Math.PI / 2; g.add(mng);
+  }
+  // 2) Cartel alto Shell frente a los surtidores (z = -610.35, sv_sh2 y sv_sh3)
+  bx(g, 12.8, .34, -610.35, .42, 7.8, .42, '#dcdcd8');
+  bx(g, 12.8, 6.2, -610.35, 3.1, 3.2, .48, '#f7f7f5');
+  for (const s of [-1, 1]) logoAt(g, 12.8, 7.8, -610.35 + s * .25, 2.75, s > 0 ? 0 : Math.PI);
+  // 3) Cantero con flores entre el poste alto y "Aire y Agua" (z = -609.1, sv_sh3)
+  bx(g, 12.8, .34, -609.1, 1.25, .36, 1.75, '#f0f0ec');
+  crowns.add(12.75, .82, -609.45, .42, .24, .38, 0, '#4f8236');
+  crowns.add(12.85, .85, -608.85, .36, .22, .36, 0, '#e07a24');
+  crowns.add(12.65, .80, -608.60, .30, .20, .30, 0, '#e6b828');
+  // 4) Cartel "Aire y Agua" (z = -607.65, sv_sh3)
+  bx(g, 12.8, .34, -607.65, .14, 1.65, .92, '#f2c21b');
+  for (const s of [-1, 1]) signIn(g, 'Aire y Agua', 12.8 + s * .08, 1.25, -607.65, .86, .95, '#f2c21b', '#d7261e', s * Math.PI / 2);
+  // 5) Cartel de precios ("Tarjetas Habilitadas") al lado de "Aire y Agua" (z = -605.75, sv_sh3)
+  bx(g, 12.8, .34, -605.75, .34, 2.85, 2.05, '#f4f4f2');
   const precios = [['Súper', '$.2345'], ['V-Power', '$.2555'], ['Diesel', '$.2497'], ['V-Power D', '$.2689']];
   for (const s of [-1, 1]){
-    const zz = -617 + s * .18, ry = s > 0 ? 0 : Math.PI;
-    precios.forEach(([n, p], k) => { signIn(g, n, 15.6 - s * .62, 2.85 - k * .52, zz, .8, .4, '#ffffff', '#444444', ry); signIn(g, p, 15.6 + s * .33, 2.85 - k * .52, zz, 1.2, .44, '#ffffff', '#c8201c', ry); });
-    signIn(g, 'Tarjetas Habilitadas', 15.6, .8, zz, 1.9, .3, '#ffffff', '#c8201c', ry);
+    const xx = 12.8 + s * .18, ry = s * Math.PI / 2;
+    precios.forEach(([n, p], k) => {
+      signIn(g, n, xx, 2.75 - k * .50, -605.75 + s * .58, .78, .38, '#ffffff', '#444444', ry);
+      signIn(g, p, xx, 2.75 - k * .50, -605.75 - s * .34, 1.18, .42, '#ffffff', '#c8201c', ry);
+    });
+    signIn(g, 'Tarjetas Habilitadas', xx, .75, -605.75, 1.85, .28, '#ffffff', '#c8201c', ry);
   }
-  addCol(14.2, -617.6, 17, -616.4);
+  poleIn(g, [12.8, .34, -604.5], [12.8, 1.05, -604.5], .045, '#b8bec4');
+  addCol(12.0, -611.8, 13.6, -604.4);
 
   // ---- tiendita / café (Shop): vidriera hacia la marquesina grande (oeste) y hacia la chica (norte) ----
   const X0 = 27.8, X1 = 36.3, Z0 = -618.6, Z1 = -605.3;
@@ -460,8 +503,8 @@ export function buildNorteIriondoShell(ctx) {
     mapRects.push([T0, U0, T1, U1, '#5aa9e6']);
   }
 
-  // ---- garajes / talleres al fondo: tira larga con portones, paneles solares sobre la parte de la avenida ----
-  { const tramos = [[14.9, 34.6, -593, -585.5, 3.6], [34.6, 47.3, -590, -585.5, 3.2], [47.3, 77.1, -592.6, -585, 4.2]];
+  // ---- garajes / talleres al fondo: primer galpón ACORTADO (x = 20.5..34.6, sv_sh4) con UNA sola puerta y canteros/macetas al costado oeste mirando a la avenida ----
+  { const tramos = [[20.5, 34.6, -593, -585.5, 3.6], [34.6, 47.3, -590, -585.5, 3.2], [47.3, 77.1, -592.6, -585, 4.2]];
     for (const [a0, a1, z0, z1, h] of tramos){
       bx(g, (a0 + a1) / 2, 0, (z0 + z1) / 2, a1 - a0, h, z1 - z0, '#f2f2ee');
       bx(g, (a0 + a1) / 2, h, (z0 + z1) / 2, a1 - a0 + .2, .2, z1 - z0 + .2, '#e2e2dc');
@@ -469,17 +512,26 @@ export function buildNorteIriondoShell(ctx) {
       addCol(a0, z0, a1, z1);
       mapRects.push([a0, z0, a1, z1, '#e8e8e8']);
     }
-    for (const x of [18.5, 23.5]) bx(g, x, 0, -593.05, 3.6, 2.8, .06, '#7e868d');   // portones
-    for (const x of [27.6, 31.6]) bx(g, x, 1.1, -593.05, 1.4, 1.1, .05, '#33414c');
-    bx(g, 29.6, 0, -593.05, 1.0, 2.2, .05, '#5c6670');
-    bx(g, 14.85, 1.1, -589.25, .05, 1.1, 1.6, '#33414c');
-    for (let x = 16.4; x < 34; x += 2.05) bx(g, x, 3.95, -589.4, 1.9, .06, 3.2, '#1f2c4a', -.32);   // paneles solares
+    // una sola puerta/portón blanco en el galpón acortado (sv_sh4) + ventanas chicas
+    bx(g, 25.4, 0, -593.05, 3.4, 2.9, .06, '#e9e9e5');
+    bx(g, 25.4, 0, -593.08, .06, 2.9, .04, '#8a9096');
+    for (const x of [22.2, 28.6]) bx(g, x, 1.15, -593.05, 1.2, 1.05, .05, '#33414c');
+    // cara oeste del galpón acortado (x = 20.5, sv_sh4): dos ventiluces altos + cartelito + canteros escalonados con macetas al costado de todo
+    for (const z of [-590.5, -587.4]) bx(g, 20.46, 2.55, z, .05, .42, 1.35, '#3a454f');
+    bx(g, 20.45, 1.25, -591.8, .05, .65, .75, '#e8b824');
+    bx(g, 19.75, 0, -589.25, 1.35, .36, 7.2, '#e2e1dc');
+    bx(g, 19.75, 0, -589.25, 1.40, .16, 7.25, '#7a8086');
+    for (const [z, s] of [[-591.6, .85], [-589.6, .95], [-587.2, 1.15]]){
+      trunks.add(19.75, .36, z, .16, .42 * s, .16, 0, '#6a5a3a');
+      crowns.add(19.75, .78 + .48 * s, z, .24, .58 * s, .24, 0, '#4f7f38');
+      crowns.add(19.75, .72 + .36 * s, z, .50 * s, .22, .22, .6, '#628e42');
+    }
+    addCol(19.05, -592.9, 20.5, -585.6);
+    for (let x = 21.8; x < 34; x += 2.05) bx(g, x, 3.95, -589.4, 1.9, .06, 3.2, '#1f2c4a', -.32);   // paneles solares
     for (const x of [38, 42.5]) bx(g, x, 0, -590.05, 3.2, 2.6, .06, '#8e959b');
     for (let x = 50.5; x < 76; x += 4.6) bx(g, x, 0, -592.65, 3.6, 3.1, .06, (Math.round(x) % 2) ? '#7e868d' : '#8e959b');
-    bx(g, 21, 0, -594.4, 4.5, .35, 1.0, '#d8d6d0');   // cantero con yuca
-    for (const [x, s] of [[19.6, 1], [21.1, .8], [22.5, 1.1]]){ trunks.add(x, .35, -594.4, .18, .4 * s, .18, 0, '#6a5a3a'); crowns.add(x, .75 + .55 * s, -594.4, .22, .65 * s, .22, 0, '#5d8a3e'); crowns.add(x, .7 + .4 * s, -594.4, .55 * s, .2, .2, .6, '#6b9445'); }
-    addCol(18.75, -594.9, 23.25, -593.9);
-    bx(g, 13.6, 0, -588.5, .25, 2.0, 5, '#efefea'); addCol(13.4, -591, 13.8, -586);   // tapialito contra la avenida
+    // playón libre delante del galpón acortado hasta la avenida (donde estacionan autos, sv_sh4)
+    flat.rect(13.5, -593.0, 20.5, -585.5, .075, '#bdb8ae');
   }
 
   // ---- antena reticulada entre el taller y los garajes ----

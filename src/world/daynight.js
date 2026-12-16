@@ -185,6 +185,13 @@ export function initDayNight(ctx) {
     if (ctx.stadiumFloodLights) {
       for (const pl of ctx.stadiumFloodLights) pl.intensity = night * 85;
     }
+    // Luces bajo marquesinas (estación Shell): tubos LED emisivos + luz real hacia el playón
+    if (ctx.canopyLightMats) {
+      for (const m of ctx.canopyLightMats) m.emissiveIntensity = 0.45 + night * 3.2;
+    }
+    if (ctx.canopyLights) {
+      for (const pl of ctx.canopyLights) pl.intensity = night * 36;
+    }
     if (ctx.weather) ctx.weather.applyAtmosphere();
   }
 
