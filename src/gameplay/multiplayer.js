@@ -11,9 +11,10 @@ const TRYSTERO_URLS = [
   'https://cdn.jsdelivr.net/npm/trystero@0.22.0/mqtt/+esm',
   'https://esm.sh/trystero@0.22.0/mqtt',
 ];
-// Brokers MQTT activos verificados (test.mosquitto.org y broker.hivemq.com por defecto de Trystero dan timeout / no entregan pub/sub)
+// Brokers MQTT activos verificados (test.mosquitto.org da timeout)
 const MQTT_RELAYS = [
   'wss://broker.emqx.io:8084/mqtt',
+  'wss://broker.hivemq.com:8884/mqtt',
   'wss://broker-cn.emqx.io:8084/mqtt',
 ];
 const ICE_SERVERS = [
