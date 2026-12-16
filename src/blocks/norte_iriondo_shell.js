@@ -829,15 +829,13 @@ export function buildNorteIriondoShell(ctx) {
     bx(g, 35.1, 0, -546.0, .20, 2.15, 5.7, '#b9b2a4');
     addCol(27.6, -548.8, 27.8, zf + .2); addCol(35.0, -548.8, 35.2, zf + .2);
     addCol(27.7, zf - .2, 35.1, zf + .2);
-    // Construcciones traseras visibles detrás del tapial (sv_sb9 + satélite)
-    bx(g, 34.5, 0, -552.5, 11.2, 3.3, 7.6, '#d9d6ce');                    // pieza blanca/gris trasera
-    bx(g, 34.5, 3.3, -552.5, 11.4, .22, 7.8, '#8d8c86');
-    bx(g, 34.5, 1.5, -548.66, 1.5, 1.0, .06, '#343b42');
-    bx(g, 34.5, 3.52, -551.8, .75, .95, .75, '#b8b4ac');                  // chimenea/ventilación
-    bx(g, 43.2, 0, -562.0, 9.6, 4.1, 10.5, '#999da0');                    // galpón gris interior (sv_sb9 + satélite)
-    bx(g, 43.2, 4.1, -562.0, 9.8, .18, 10.7, '#7e848a');
-    addCol(28.9, -556.3, 40.1, -548.7); addCol(38.4, -567.3, 48.0, -556.7);
-    mapRects.push([28.9, -556.3, 40.1, -548.7, '#d9d6ce'], [38.4, -567.3, 48.0, -556.7, '#999da0']);
+    // Tinglado/cochera de chapa gris-celeste detrás de la casa blanca de la esquina (sat_shell_z19)
+    bx(g, 31.35, 0, -552.7, 6.8, 2.85, 6.4, '#d9d6ce');
+    bx(g, 31.35, 2.88, -552.7, 7.1, .16, 6.7, '#8c9ea8', .05);
+    bx(g, 31.4, 1.35, -549.47, 1.5, 1.0, .06, '#343b42');
+    bx(g, 32.8, 3.05, -551.8, .62, .85, .62, '#b8b4ac');
+    addCol(27.95, -555.9, 34.75, -549.5);
+    mapRects.push([27.95, -555.9, 34.75, -549.5, '#8c9ea8']);
     // 2 árboles frondosos verdes en la vereda de pasto
     arbol(29.8, -541.2, .95, ['#3d6e2c', '#4c7e34'], 11);
     arbol(33.4, -541.2, .92, ['#356426', '#467630'], 12);
@@ -859,13 +857,17 @@ export function buildNorteIriondoShell(ctx) {
     bx(g, 40.4, .04, zf - .02, 4.32, 2.18, .08, '#c2c5c8');
     for (let x = 38.45; x <= 42.35; x += .30) bx(g, x, .06, zf + .03, .03, 2.14, .03, '#a6aaae');
     addCol(38.2, zf - .15, 42.6, zf + .15);
-    // Entrada vehicular de hormigón cruzando la vereda de pasto
+    // Entrada vehicular de hormigón cruzando la vereda de pasto + huella hacia el fondo del patio
     flat.rect(38.1, -543.2, 42.7, -539.5, .2076, '#9c9a92');
-    // Galpón/techo gris detrás del tapial blanco (asoma en sv_sb8)
-    bx(g, 41.0, 0, -548.5, 11.2, 2.75, 4.4, '#d8d5cc');
-    bx(g, 41.0, 2.75, -548.5, 11.4, .18, 4.6, '#969da3');
-    addCol(35.4, -550.7, 46.6, -546.3);
-    mapRects.push([35.4, -550.7, 46.6, -546.3, '#c8c6be']);
+    flat.rect(38.4, -562.0, 42.6, -543.4, .074, '#b0a999');
+    // Tinglado largo blanco pegado a la medianera este (x = 44.3..46.7, z = -569.5..-544.0) con pieza más ancha al centro (sat_shell_z19)
+    bx(g, 45.5, 2.55, -556.8, 2.4, .14, 25.4, '#e4e7e8', 0, -.06);
+    for (let z = -569.0; z <= -544.5; z += 4.0) poles.add(44.45, 0, z, .10, 2.55, .10, 0, '#7c8288');
+    bx(g, 44.7, 0, -556.2, 4.0, 2.75, 5.4, '#eceae2');                    // casilla/depósito blanco al centro del tinglado
+    bx(g, 44.7, 2.75, -556.2, 4.2, .16, 5.6, '#d6dade');
+    bx(g, 42.67, 0, -556.2, .06, 2.05, 1.0, '#6a5b4a');
+    addCol(44.3, -569.5, 46.7, -544.0); addCol(42.7, -558.9, 46.7, -553.5);
+    mapRects.push([44.3, -569.5, 46.7, -544.0, '#e4e7e8'], [42.7, -558.9, 46.7, -553.5, '#eceae2']);
     // 3 árboles frondosos verdes + arbusto en vereda (sv_sb8)
     arbol(36.8, -541.2, 1.05, ['#386b28', '#467a32'], 13);
     arbol(43.2, -541.2, 1.02, ['#2f6123', '#3e722d'], 14);
@@ -1078,10 +1080,79 @@ export function buildNorteIriondoShell(ctx) {
     crowns.add(82.0, .65, -584.2, 1.3, .65, 1.3, 1.1, '#3b682a');
   }
 
-  // Medianeras y árboles de los patios internos (ubicados en espacios libres)
-  for (const z of [-572.9, -558.3]) bx(g, 35.5, 0, z, 23, 1.9, .2, '#b9b2a4');
-  addCol(24, -573, 47, -572.8); addCol(27.7, -558.4, 47, -558.2);
-  arbol(35, -576, 1.1, ['#4b7a30', '#557f35'], 1); arbol(32.5, -564, 1.0, ['#3f6b2a', '#5e8a3a'], 2); arbol(42.5, -553.5, .95, ['#3f6b2a', '#4b7a30'], 4);
+  // 14) INTERIOR COMPLETO DE LA MANZANA DE LA SHELL (satélite zoom 19: patios, galpón gris-celeste, pulmón arbolado, fondo casita y corralón)
+  {
+    // A) Gran patio verde interior cerrado detrás de la casa de cerámica ocre (x = 24.2..35.0, z = -572.9..-558.3)
+    flat.rect(24.3, -572.8, 35.0, -558.4, .074, '#4c7e36');               // césped prolijo verde oscuro
+    bx(g, 35.1, 0, -565.6, .20, 2.0, 14.6, '#b9b2a4');                    // medianera este del patio
+    addCol(35.0, -572.9, 35.2, -558.3);
+    bx(g, 29.6, 2.55, -559.4, 9.6, .14, 2.0, '#6a5542');                  // galería/pérgola oscura en el borde sur
+    for (const px of [25.2, 28.2, 31.2, 34.0]) poles.add(px, 0, -560.3, .10, 2.55, .10, 0, '#5a4636');
+    crowns.add(26.2, .75, -570.8, 1.1, .75, 1.0, .4, '#366828');
+    crowns.add(33.2, .70, -568.5, .95, .70, .95, 1.2, '#417330');
+
+    // B) Patio interno de baldosas claras + anexo en L detrás de la casa vieja gris (x = 22.0..34.8, z = -584.5..-573.0)
+    flat.rect(27.6, -584.5, 34.8, -573.0, .074, '#c4bfb4');
+    bx(g, 30.8, 0, -579.2, 6.2, 2.85, 3.6, '#eae7de');                    // ala norte del anexo en L
+    bx(g, 30.8, 2.85, -579.2, 6.4, .16, 3.8, '#d4d0c5');
+    bx(g, 32.8, 0, -575.3, 3.2, 2.65, 4.4, '#e5e2d9');                    // ala este cerrando el patiecito cuadrado
+    bx(g, 32.8, 2.65, -575.3, 3.4, .14, 4.6, '#cfcbc0');
+    addCol(27.7, -581.0, 34.4, -573.1);
+    mapRects.push([27.7, -581.0, 34.4, -573.1, '#e5e2d9']);
+
+    // C) Galpón grande de chapa gris-celeste adosado al sur de los talleres de la Shell (x = 35.0..48.5, z = -585.0..-575.5, sat_shell_z19)
+    bx(g, 41.75, 0, -580.25, 13.5, 3.85, 9.5, '#9ea3a7');
+    bx(g, 41.75, 3.92, -580.25, 13.9, .18, 9.9, '#8897a1', .05);          // techo chapa gris-celeste a un agua
+    bx(g, 34.97, 0, -580.2, .08, 3.1, 3.8, '#666e75');                    // portón lateral mirando al oeste
+    addCol(35.0, -585.0, 48.5, -575.5);
+    mapRects.push([35.0, -585.0, 48.5, -575.5, '#8897a1']);
+
+    // D) Medianeras internas dividiendo patios y pulmón arbolado
+    bx(g, 29.6, 0, -572.9, 11.0, 1.9, .2, '#b9b2a4');
+    bx(g, 31.4, 0, -558.3, 7.6, 1.9, .2, '#b9b2a4');
+    bx(g, 41.0, 0, -571.5, 11.8, 1.95, .2, '#b9b2a4');                    // fondo del lote del tapial blanco
+    bx(g, 51.7, 0, -566.5, 9.6, 1.85, .2, '#a8a296');                     // fondo del baldío
+    bx(g, 56.5, 0, -561.2, .2, 1.85, 10.6, '#b9b2a4');                    // medianera oeste patio casita
+    bx(g, 62.5, 0, -566.5, 12.0, 1.85, .2, '#b9b2a4');                    // fondo patio casita
+    bx(g, 68.5, 0, -561.0, .2, 1.85, 11.2, '#b9b2a4');                    // división casita | corralón rastra
+    addCol(24.0, -573.0, 35.1, -572.8); addCol(27.6, -558.4, 35.2, -558.2);
+    addCol(35.1, -571.6, 46.9, -571.4); addCol(46.9, -566.6, 68.5, -566.4);
+    addCol(56.4, -566.5, 56.6, -556.0); addCol(68.4, -566.6, 68.6, -555.4);
+
+    // E) Fondo de la casita blanca con rombos (x = 56.5..68.5, z = -566.5..-556.0): galería trasera, lavadero blanco y patio
+    flat.rect(57.2, -562.5, 67.8, -556.0, .076, '#c8c3b8');               // patio de cemento atrás de la casita
+    bx(g, 62.6, 2.68, -558.2, 7.2, .14, 4.2, '#9aa0a6', -.05);            // galería trasera techada
+    for (const px of [59.3, 62.6, 65.9]) poles.add(px, 0, -560.1, .09, 2.65, .09, 0, '#e2dfd6');
+    bx(g, 67.0, 0, -562.2, 2.8, 2.55, 3.8, '#ece8dc');                    // lavadero/cuartito trasero blanco
+    bx(g, 67.0, 2.55, -562.2, 3.0, .14, 4.0, '#c6c9cc');
+    bx(g, 65.57, 0, -562.2, .05, 1.95, .85, '#6a533e');
+    addCol(65.6, -564.1, 68.4, -560.3);
+    mapRects.push([65.6, -564.1, 68.4, -560.3, '#ece8dc'], [59.0, -560.3, 66.2, -556.1, '#9aa0a6']);
+    // 2 árboles frutales y arbustos en el fondo de la casita
+    arbol(59.4, -563.8, .78, ['#417530', '#4f853b'], 26);
+    arbol(63.4, -564.2, .72, ['#376b27', '#467c32'], 27);
+
+    // F) Corralón / patio de trabajo detrás de la rastra de discos (x = 68.5..76.8, z = -573.5..-558.5)
+    flat.rect(68.6, -573.2, 76.6, -552.0, .073, '#8d8368');               // suelo de tierra/pasto pisado
+    bx(g, 70.7, 0, -561.5, 3.4, 2.65, 5.6, '#969ba0');                    // cobertizo chico de chapa atrás del galpón parabólico
+    bx(g, 70.7, 2.68, -561.5, 3.6, .14, 5.9, '#80878d', 0, .06);
+    addCol(69.0, -564.3, 72.4, -558.7);
+    mapRects.push([69.0, -564.3, 72.4, -558.7, '#969ba0']);
+    // Postes/chapas apilados y tambores en el corralón
+    bx(g, 74.5, 0, -561.5, 1.4, .55, 3.2, '#7d6850');
+    for (const tz of [-565.5, -566.4]) cylIn(g, 70.2, .45, tz, .30, .90, tz < -566 ? '#2d5c9a' : '#8f402e');
+
+    // G) Gran pulmón/bosquecito verde central entre la espalda de la Shell y los patios (x = 47.5..72.5, z = -585.0..-567.0, sat_shell_z19)
+    const pulmonTrees = [
+      [51.0, -581.5, 1.38], [56.0, -580.0, 1.45], [61.5, -581.0, 1.35], [67.0, -580.5, 1.32],
+      [49.8, -574.5, 1.28], [54.8, -573.5, 1.42], [60.2, -574.0, 1.38], [65.8, -573.5, 1.30], [70.2, -572.5, 1.22],
+      [55.0, -554.0, 1.18], [39.5, -566.5, 1.05], [38.2, -552.5, .95]
+    ];
+    pulmonTrees.forEach(([tx, tz, sc], k) => arbol(tx, tz, sc, ['#2a5a22', '#356929', '#3f7631', '#2e6024'], 30 + k));
+    for (const [bx2, bz2, sc] of [[52.5, -577.5, 1.4], [58.5, -577.0, 1.5], [64.0, -577.5, 1.3], [68.8, -576.0, 1.2], [49.2, -570.5, 1.2]]) {
+      crowns.add(bx2, .85 * sc, bz2, 1.3 * sc, .85 * sc, 1.3 * sc, sc * 2, '#346628');
+    }
+  }
   // esquina: cartel de calles, poste de luz y poste de cemento
   { const sg = group(12.6, -542.2); poleIn(sg, [0, 0, 0], [0, 2.9, 0], .04, '#1f3a8a');
     signIn(sg, 'Av. Centenario', 0, 2.75, .03, 1.2, .24, '#1f3a8a', '#ffffff', Math.PI / 2); signIn(sg, 'Bolívar', 0, 2.45, 0, 1.0, .24, '#1f3a8a', '#ffffff');

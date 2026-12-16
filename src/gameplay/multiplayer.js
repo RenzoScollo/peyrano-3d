@@ -11,6 +11,11 @@ const TRYSTERO_URLS = [
   'https://cdn.jsdelivr.net/npm/trystero@0.22.0/mqtt/+esm',
   'https://esm.sh/trystero@0.22.0/mqtt',
 ];
+// Brokers MQTT activos verificados (test.mosquitto.org y broker.hivemq.com por defecto de Trystero dan timeout / no entregan pub/sub)
+const MQTT_RELAYS = [
+  'wss://broker.emqx.io:8084/mqtt',
+  'wss://broker-cn.emqx.io:8084/mqtt',
+];
 const ICE_SERVERS = [
   { urls: 'stun:stun.l.google.com:19302' },
   { urls: 'stun:stun1.l.google.com:19302' },
@@ -808,7 +813,8 @@ export function createMultiplayer(env) {
       roomCode = cleanCode;
       room = mod.joinRoom({
         appId: 'peyrano-3d-v2',   // v2: autos compartidos y paquetes por distancia (no se mezcla con páginas viejas abiertas)
-        relayRedundancy: 3,
+        relayUrls: MQTT_RELAYS,
+        relayRedundancy: MQTT_RELAYS.length,
         rtcConfig: { iceServers: ICE_SERVERS, iceCandidatePoolSize: 4 },
       }, cleanCode);
 
