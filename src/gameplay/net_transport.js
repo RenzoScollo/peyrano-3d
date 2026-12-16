@@ -1,11 +1,12 @@
 // Transporte de sala híbrido sin servidor propio (compatible con GitHub Pages):
-// 1) Descubrimiento y señalización WebRTC por múltiples brokers MQTT over WSS en paralelo (sin crypto.subtle).
-// 2) WebRTC P2P con Trickle ICE real (sin esperar timeout de ICE gathering ni límite de 4.8s).
-// 3) Relay automático por MQTT 3.1.1 WebSocket si un par tiene CGNAT / NAT simétrico / WebRTC bloqueado.
+// 1) Descubrimiento y señalización WebRTC por múltiples brokers MQTT over WSS (prioriza broker.hivemq.com: 0% pérdida a 20 Hz).
+// 2) WebRTC P2P con Trickle ICE real (candidatos agrupados cada 50 ms y enviados por todos los brokers compartidos).
+// 3) Doble DataChannel: 'st' sin orden/sin retransmisión (UDP-like para movimiento fluido, descarta congestión >32 KB) y 'd' ordenado.
+// 4) Relay adaptativo MQTT con disparo leading-edge (hasta 20 Hz en HiveMQ) si el NAT/firewall bloquea WebRTC.
 
 const BROKERS = [
-  'wss://broker.emqx.io:8084/mqtt',
   'wss://broker.hivemq.com:8884/mqtt',
+  'wss://broker.emqx.io:8084/mqtt',
   'wss://broker-cn.emqx.io:8084/mqtt',
 ];
 const ICE_SERVERS = [
@@ -19,7 +20,8 @@ const PEER_PRUNE_MS = 12000;
 const RTC_TIMEOUT_MS = 12000;
 const RTC_RETRY_MS = 3500;
 const RTC_DISC_GRACE_MS = 3500;
-const STATE_HZ_MS = 50;
+const ICE_BATCH_MS = 50;
+const PING_MS = 5000;
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -123,12 +125,12 @@ export async function joinRoom(roomCode) {
   let onJoinCb = null, onLeaveCb = null;
   const actions = new Map();       // name -> cb(data, fromId)
   const peers = new Map();         // peerId -> state
-  const seenMsgs = new Map();      // 'from:seq' -> timestamp
+  const seenMsgs = new Map();      // key -> timestamp
   let msgSeq = 0;
 
-  // Cola de estados pendientes para pares que hoy salen por relay MQTT (coalesce a 10 Hz preservando nf/lk/pk)
+  // Cola de estados pendientes para pares en relay MQTT (leading-edge adaptativo)
   const pendingSt = new Map();     // targetId -> { d, nf, lk, pk }
-  let stDirty = false;
+  let lastFlushAt = 0, flushTm = null;
 
   const markSeen = k => {
     if (!k) return true;
@@ -145,6 +147,7 @@ export async function joinRoom(roomCode) {
   }));
 
   const readyIndices = () => sockets.filter(s => s.ready).map(s => s.idx);
+  const isPeerP2P = p => !!(p && (p.dcOpen || p.dcStOpen));
 
   function pubOn(idx, topic, str) {
     const s = sockets[idx];
@@ -156,6 +159,16 @@ export async function joinRoom(roomCode) {
     let sent = false;
     for (const s of sockets) if (pubOn(s.idx, topic, str)) sent = true;
     return sent;
+  }
+
+  function sharedReadyBrokers(peer) {
+    const r = readyIndices();
+    if (!r.length) return [];
+    if (peer?.brokers?.length) {
+      const both = r.filter(i => peer.brokers.includes(i));
+      if (both.length) return both;
+    }
+    return r;
   }
 
   function bestSharedBroker(peer) {
@@ -182,9 +195,15 @@ export async function joinRoom(roomCode) {
     return [...chosen];
   }
 
-  function sendSig(peer, obj) {
-    const bi = bestSharedBroker(peer);
-    if (bi >= 0) pubOn(bi, T_UNI + peer.id, JSON.stringify(obj));
+  function relayIntervalMs(bi) {
+    if (bi === 0) return peers.size <= 4 ? 50 : peers.size <= 8 ? 66 : 100;   // HiveMQ: 20/15/10 Hz
+    return 100;   // EMQX: 10 Hz para evitar pérdida por rate-limit
+  }
+
+  // Señalización redundante por todos los brokers compartidos (evita que un drop QoS-0 trabe WebRTC)
+  function sendSigAll(peer, obj) {
+    const str = JSON.stringify({ ...obj, q: ++msgSeq });
+    for (const bi of sharedReadyBrokers(peer)) pubOn(bi, T_UNI + peer.id, str);
   }
 
   function sendPresence(toId = '') {
@@ -198,82 +217,131 @@ export async function joinRoom(roomCode) {
     }
   }
 
-  // ---- WebRTC P2P con Trickle ICE real (2 canales: 'ev' confiable ordenado + 'st' sin bloqueo HOL para posiciones) ----
-  function closeRtc(peer) {
+  // ---- Ping / RTT real ----
+  function recordRtt(peer, ts) {
+    if (typeof ts !== 'number') return;
+    const sample = Math.max(0, Math.min(9999, Date.now() - ts));
+    peer.rtt = peer.rtt < 0 ? Math.round(sample) : Math.round(peer.rtt * 0.65 + sample * 0.35);
+  }
+
+  function pingPeer(peer) {
+    if (closed || !peer) return;
+    const ts = Date.now();
+    if (peer.dcOpen && peer.dc?.readyState === 'open') {
+      try { peer.dc.send(JSON.stringify({ t: 'png', ts })); return; } catch {}
+    }
+    const bi = bestSharedBroker(peer);
+    if (bi >= 0) pubOn(bi, T_UNI + peer.id, JSON.stringify({ t: 'png', f: selfId, ts }));
+  }
+
+  // ---- WebRTC P2P con Trickle ICE por lotes y doble DataChannel ----
+  function flushOutIce(peer) {
+    if (peer.outIceTm) { clearTimeout(peer.outIceTm); peer.outIceTm = null; }
+    if (!peer.outIce.length || closed || !peers.has(peer.id)) { peer.outIce.length = 0; return; }
+    const cs = peer.outIce.splice(0, peer.outIce.length);
+    sendSigAll(peer, { t: 'ice', f: selfId, cs });
+  }
+
+  function queueOutIce(peer, cand) {
+    peer.outIce.push(cand);
+    if (peer.outIce.length >= 8) { flushOutIce(peer); return; }
+    if (!peer.outIceTm) {
+      peer.outIceTm = setTimeout(() => flushOutIce(peer), ICE_BATCH_MS);
+    }
+  }
+
+  function closeRtc(peer, keepIceQueue = false) {
     if (peer.rtcTm) { clearTimeout(peer.rtcTm); peer.rtcTm = null; }
     if (peer.discTm) { clearTimeout(peer.discTm); peer.discTm = null; }
-    for (const k of ['dc', 'dcSt']) {
-      if (peer[k]) {
-        try { peer[k].onopen = peer[k].onclose = peer[k].onerror = peer[k].onmessage = null; peer[k].close(); } catch {}
-        peer[k] = null;
-      }
+    if (peer.outIceTm) { clearTimeout(peer.outIceTm); peer.outIceTm = null; }
+    peer.outIce.length = 0;
+    for (const key of ['dc', 'dcSt']) {
+      const dc = peer[key];
+      if (dc) { try { dc.onopen = dc.onclose = dc.onerror = dc.onmessage = null; dc.close(); } catch {} peer[key] = null; }
     }
     if (peer.pc) { try { peer.pc.onicecandidate = peer.pc.onconnectionstatechange = peer.pc.ondatachannel = null; peer.pc.close(); } catch {} peer.pc = null; }
     peer.dcOpen = false;
     peer.dcStOpen = false;
     peer.remoteSet = false;
-    peer.iceQueue.length = 0;
+    if (!keepIceQueue) peer.iceQueue.length = 0;
   }
 
   function handleRtcFail(peer) {
     if (closed || !peers.has(peer.id)) return;
     closeRtc(peer);
-    const delay = peer.rtcRetried ? 15000 : RTC_RETRY_MS;
+    const delay = peer.rtcRetried ? 12000 : RTC_RETRY_MS;
     peer.rtcRetried = true;
     if (peer.retryTm) clearTimeout(peer.retryTm);
     peer.retryTm = setTimeout(() => {
       peer.retryTm = null;
-      if (!closed && peers.has(peer.id) && !peer.dcOpen) maybeStartWebRTC(peer);
+      if (!closed && peers.has(peer.id) && !isPeerP2P(peer)) maybeStartWebRTC(peer);
     }, delay);
   }
 
-  function attachDc(peer, dc, isState = false) {
-    if (isState) peer.dcSt = dc; else peer.dc = dc;
+  function attachDc(peer, dc, kind) {
+    const isSt = kind === 'st';
+    if (isSt) peer.dcSt = dc;
+    else peer.dc = dc;
     dc.binaryType = 'arraybuffer';
+
     dc.onopen = () => {
       if (closed || !peers.has(peer.id)) return;
-      if (isState) peer.dcStOpen = true;
+      if (isSt) peer.dcStOpen = true;
       else peer.dcOpen = true;
       peer.rtcRetried = false;
       peer.lastSeen = Date.now();
       if (peer.rtcTm) { clearTimeout(peer.rtcTm); peer.rtcTm = null; }
       if (peer.discTm) { clearTimeout(peer.discTm); peer.discTm = null; }
+      if (!isSt) pingPeer(peer);
     };
     dc.onclose = () => {
-      if (isState) peer.dcStOpen = false;
-      else {
-        peer.dcOpen = false;
-        if (!closed && peers.has(peer.id)) handleRtcFail(peer);
+      if (isSt) peer.dcStOpen = false;
+      else peer.dcOpen = false;
+      if (!closed && peers.has(peer.id) && !isPeerP2P(peer) && peer.pc?.connectionState !== 'connected') {
+        handleRtcFail(peer);
       }
     };
-    dc.onerror = () => { if (isState) peer.dcStOpen = false; else peer.dcOpen = false; };
+    dc.onerror = () => {
+      if (isSt) peer.dcStOpen = false;
+      else peer.dcOpen = false;
+    };
     dc.onmessage = ev => {
       if (closed) return;
       peer.lastSeen = Date.now();
       try {
         const text = typeof ev.data === 'string' ? ev.data : dec.decode(ev.data);
         const msg = JSON.parse(text);
-        if (msg && typeof msg.a === 'string') actions.get(msg.a)?.(msg.d, peer.id);
+        if (!msg) return;
+        if (msg.t === 'png') {
+          try { if (peer.dcOpen && peer.dc?.readyState === 'open') peer.dc.send(JSON.stringify({ t: 'pog', ts: msg.ts })); } catch {}
+          return;
+        }
+        if (msg.t === 'pog') { recordRtt(peer, msg.ts); return; }
+        if (typeof msg.a === 'string') actions.get(msg.a)?.(msg.d, peer.id);
       } catch {}
     };
   }
 
-  function createPc(peer) {
-    closeRtc(peer);
+  function createPc(peer, keepIceQueue = false) {
+    closeRtc(peer, keepIceQueue);
     const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS, iceCandidatePoolSize: 2 });
     peer.pc = pc;
     pc.onicecandidate = ev => {
-      if (closed || !ev.candidate || peer.pc !== pc) return;
-      const c = ev.candidate.toJSON ? ev.candidate.toJSON() : ev.candidate;
-      sendSig(peer, { t: 'ice', f: selfId, c });
+      if (closed || peer.pc !== pc) return;
+      if (ev.candidate) {
+        const c = ev.candidate.toJSON ? ev.candidate.toJSON() : ev.candidate;
+        queueOutIce(peer, c);
+      } else {
+        flushOutIce(peer);
+      }
     };
     pc.onconnectionstatechange = () => {
       if (peer.pc !== pc) return;
       const st = pc.connectionState;
       if (st === 'connected') {
         if (peer.discTm) { clearTimeout(peer.discTm); peer.discTm = null; }
+        if (peer.rtcTm) { clearTimeout(peer.rtcTm); peer.rtcTm = null; }
       } else if (st === 'disconnected') {
-        // 'disconnected' suele ser un microcorte pasajero que WebRTC recupera solo: esperar antes de tirar la conexión
         if (!peer.discTm) {
           peer.discTm = setTimeout(() => {
             peer.discTm = null;
@@ -285,22 +353,22 @@ export async function joinRoom(roomCode) {
       }
     };
     peer.rtcTm = setTimeout(() => {
-      if (peer.pc === pc && !peer.dcOpen) handleRtcFail(peer);
+      if (peer.pc === pc && !isPeerP2P(peer)) handleRtcFail(peer);
     }, RTC_TIMEOUT_MS);
     return pc;
   }
 
   async function maybeStartWebRTC(peer) {
-    if (closed || !hasRTC || peer.pc || peer.dcOpen) return;
+    if (closed || !hasRTC || peer.pc || isPeerP2P(peer)) return;
     if (!(selfId < peer.id)) return;   // solo el de ID menor inicia oferta (evita glare)
     try {
-      const pc = createPc(peer);
-      attachDc(peer, pc.createDataChannel('d', { ordered: true }), false);
-      attachDc(peer, pc.createDataChannel('st', { ordered: false, maxRetransmits: 0 }), true);
+      const pc = createPc(peer, true);
+      attachDc(peer, pc.createDataChannel('d', { ordered: true }), 'd');
+      attachDc(peer, pc.createDataChannel('st', { ordered: false, maxRetransmits: 0 }), 'st');
       const off = await pc.createOffer();
       if (peer.pc !== pc || closed) return;
       await pc.setLocalDescription(off);
-      sendSig(peer, { t: 'off', f: selfId, sdp: { type: pc.localDescription.type, sdp: pc.localDescription.sdp } });
+      sendSigAll(peer, { t: 'off', f: selfId, sdp: { type: pc.localDescription.type, sdp: pc.localDescription.sdp } });
     } catch {
       handleRtcFail(peer);
     }
@@ -311,11 +379,22 @@ export async function joinRoom(roomCode) {
     if (typeof id !== 'string' || !id || id === selfId || !hasRTC) return;
     const peer = ensurePeer(id);
     peer.lastSeen = Date.now();
+    if (msg.t === 'ice') {
+      const list = Array.isArray(msg.cs) ? msg.cs : (msg.c ? [msg.c] : []);
+      for (const c of list) {
+        if (!c) continue;
+        if (peer.pc && peer.remoteSet) peer.pc.addIceCandidate(c).catch(() => {});
+        else if (peer.iceQueue.length < 64) peer.iceQueue.push(c);
+      }
+      return;
+    }
     if (msg.t === 'off' && msg.sdp) {
-      if (peer.dcOpen) return;
+      if (isPeerP2P(peer)) return;
       try {
-        const pc = createPc(peer);
-        pc.ondatachannel = ev => { if (peer.pc === pc) attachDc(peer, ev.channel, ev.channel.label === 'st'); };
+        const pc = createPc(peer, true);
+        pc.ondatachannel = ev => {
+          if (peer.pc === pc) attachDc(peer, ev.channel, ev.channel.label === 'st' ? 'st' : 'd');
+        };
         await pc.setRemoteDescription(msg.sdp);
         if (peer.pc !== pc || closed) return;
         peer.remoteSet = true;
@@ -325,7 +404,7 @@ export async function joinRoom(roomCode) {
         const ans = await pc.createAnswer();
         if (peer.pc !== pc || closed) return;
         await pc.setLocalDescription(ans);
-        sendSig(peer, { t: 'ans', f: selfId, sdp: { type: pc.localDescription.type, sdp: pc.localDescription.sdp } });
+        sendSigAll(peer, { t: 'ans', f: selfId, sdp: { type: pc.localDescription.type, sdp: pc.localDescription.sdp } });
       } catch {
         handleRtcFail(peer);
       }
@@ -333,7 +412,7 @@ export async function joinRoom(roomCode) {
       try {
         if (peer.pc.signalingState === 'have-local-offer') {
           await peer.pc.setRemoteDescription(msg.sdp);
-          if (peer.pc !== pcGuard(peer) || closed) return;
+          if (!peer.pc || closed) return;
           peer.remoteSet = true;
           while (peer.iceQueue.length) {
             await peer.pc.addIceCandidate(peer.iceQueue.shift()).catch(() => {});
@@ -342,12 +421,8 @@ export async function joinRoom(roomCode) {
       } catch {
         handleRtcFail(peer);
       }
-    } else if (msg.t === 'ice' && msg.c && peer.pc) {
-      if (peer.remoteSet) peer.pc.addIceCandidate(msg.c).catch(() => {});
-      else if (peer.iceQueue.length < 48) peer.iceQueue.push(msg.c);
     }
   }
-  const pcGuard = p => p.pc;
 
   // ---- Gestión de pares en la sala ----
   function ensurePeer(id, brokers) {
@@ -361,12 +436,14 @@ export async function joinRoom(roomCode) {
       id,
       brokers: Array.isArray(brokers) ? brokers : [],
       lastSeen: Date.now(),
-      pc: null, dc: null, dcOpen: false, dcSt: null, dcStOpen: false,
-      remoteSet: false, iceQueue: [],
+      rtt: -1,
+      pc: null, dc: null, dcSt: null, dcOpen: false, dcStOpen: false,
+      remoteSet: false, iceQueue: [], outIce: [], outIceTm: null,
       rtcTm: null, discTm: null, retryTm: null, rtcRetried: false,
     };
     peers.set(id, p);
     try { onJoinCb?.(id); } catch (e) { console.warn('[NET]', e); }
+    setTimeout(() => { if (!closed && peers.has(id)) pingPeer(p); }, 500);
     return p;
   }
 
@@ -391,7 +468,7 @@ export async function joinRoom(roomCode) {
       if (m.t === 'p') {
         const isNew = !peers.has(m.id);
         const p = ensurePeer(m.id, m.b);
-        if (isNew) sendPresence(m.id);   // responde directo para que el recién llegado nos vea al instante
+        if (isNew) sendPresence(m.id);
         maybeStartWebRTC(p);
       } else if (m.t === 'l') {
         dropPeer(m.id);
@@ -405,7 +482,19 @@ export async function joinRoom(roomCode) {
         maybeStartWebRTC(p);
         return;
       }
+      if (m.t === 'png' && m.f && m.f !== selfId) {
+        const p = ensurePeer(m.f);
+        const bi = bestSharedBroker(p);
+        if (bi >= 0) pubOn(bi, T_UNI + m.f, JSON.stringify({ t: 'pog', f: selfId, ts: m.ts }));
+        return;
+      }
+      if (m.t === 'pog' && m.f && m.f !== selfId) {
+        const p = peers.get(m.f);
+        if (p) recordRtt(p, m.ts);
+        return;
+      }
       if (m.t === 'off' || m.t === 'ans' || m.t === 'ice') {
+        if (m.q != null && !markSeen(m.f + ':s:' + m.q)) return;
         onSignal(m);
         return;
       }
@@ -472,6 +561,7 @@ export async function joinRoom(roomCode) {
           const tlen = (body[0] << 8) | body[1];
           const qos = (hdr >> 1) & 3;
           const pOff = 2 + tlen + (qos ? 2 : 0);
+          if (pOff > body.length) return;
           const topic = dec.decode(body.subarray(2, 2 + tlen));
           const payload = dec.decode(body.subarray(pOff));
           onMqttPublish(topic, payload);
@@ -510,30 +600,16 @@ export async function joinRoom(roomCode) {
     throw new Error('No se pudo conectar a los servidores de sala (revisá tu conexión)');
   }
 
-  // ---- Envío agrupado a 10 Hz de estado ('st') por relay MQTT ----
-  function queueStateRelay(targetId, d) {
-    const prev = pendingSt.get(targetId);
-    if (!prev) {
-      pendingSt.set(targetId, { ...d });
-    } else {
-      const merged = { ...d };
-      if (!merged.nf && prev.nf) merged.nf = prev.nf;
-      if (!merged.lk && prev.lk) merged.lk = prev.lk;
-      if (!merged.pk && prev.pk) merged.pk = prev.pk;
-      pendingSt.set(targetId, merged);
-    }
-    stDirty = true;
-  }
-
+  // ---- Envío adaptativo leading-edge de estado ('st') por relay MQTT ----
   function flushStates() {
-    if (closed || !stDirty || !pendingSt.size) return;
-    stDirty = false;
+    if (closed || !pendingSt.size) return;
+    lastFlushAt = Date.now();
     const relayPeers = [];
-    for (const p of peers.values()) if (!p.dcOpen) relayPeers.push(p);
+    for (const p of peers.values()) if (!isPeerP2P(p)) relayPeers.push(p);
     const groups = new Map();
     for (const [tid, d] of pendingSt) {
       const p = peers.get(tid);
-      if (!p || p.dcOpen) continue;
+      if (!p || isPeerP2P(p)) continue;
       const bi = bestSharedBroker(p);
       if (bi < 0) continue;
       const raw = JSON.stringify(d);
@@ -556,17 +632,56 @@ export async function joinRoom(roomCode) {
     }
   }
 
-  const stateIv = setInterval(flushStates, STATE_HZ_MS);
+  function queueStateRelay(targetId, d, minMs) {
+    const prev = pendingSt.get(targetId);
+    if (!prev) {
+      pendingSt.set(targetId, { ...d });
+    } else {
+      const merged = { ...d };
+      if (!merged.nf && prev.nf) merged.nf = prev.nf;
+      if (!merged.lk && prev.lk) merged.lk = prev.lk;
+      if (!merged.pk && prev.pk) merged.pk = prev.pk;
+      pendingSt.set(targetId, merged);
+    }
+    const elapsed = Date.now() - lastFlushAt;
+    if (elapsed >= minMs) {
+      if (flushTm) { clearTimeout(flushTm); flushTm = null; }
+      flushStates();
+    } else if (!flushTm) {
+      flushTm = setTimeout(() => { flushTm = null; flushStates(); }, minMs - elapsed);
+    }
+  }
+
   const presIv = setInterval(() => { if (!closed) sendPresence(); }, PRESENCE_MS);
+  const pingIv = setInterval(() => { if (!closed) for (const p of peers.values()) pingPeer(p); }, PING_MS);
   const pruneIv = setInterval(() => {
     if (closed) return;
     const now = Date.now();
     for (const [id, p] of [...peers]) {
-      if (!p.dcOpen && now - p.lastSeen > PEER_PRUNE_MS) dropPeer(id);
+      if (!isPeerP2P(p) && now - p.lastSeen > PEER_PRUNE_MS) dropPeer(id);
     }
   }, 2000);
 
   // ---- API compatible con Trystero + estado real ----
+  function sendDc(p, name, payload) {
+    if (name === 'st') {
+      if (p.dcStOpen && p.dcSt?.readyState === 'open') {
+        if (p.dcSt.bufferedAmount > 32768) return true;   // evitar acumular posiciones viejas
+        p.dcSt.send(payload);
+        return true;
+      }
+      if (p.dcOpen && p.dc?.readyState === 'open') {
+        if (p.dc.bufferedAmount > 32768) return true;
+        p.dc.send(payload);
+        return true;
+      }
+    } else {
+      if (p.dcOpen && p.dc?.readyState === 'open') { p.dc.send(payload); return true; }
+      if (p.dcStOpen && p.dcSt?.readyState === 'open') { p.dcSt.send(payload); return true; }
+    }
+    return false;
+  }
+
   function makeAction(name) {
     const send = (data, to) => {
       if (closed) return;
@@ -576,14 +691,9 @@ export async function joinRoom(roomCode) {
       let dcPayload = null;
       for (const id of targets) {
         const p = peers.get(id);
-        const ch = (name === 'st' && p?.dcStOpen && p.dcSt?.readyState === 'open')
-          ? p.dcSt
-          : (p?.dcOpen && p.dc?.readyState === 'open' ? p.dc : null);
-        if (ch) {
-          // evitar acumular paquetes viejos de posición si el buffer se congestionó
-          if (name === 'st' && ch.bufferedAmount > 32768) continue;
+        if (p && isPeerP2P(p)) {
           if (dcPayload === null) dcPayload = JSON.stringify({ a: name, d: data });
-          try { ch.send(dcPayload); } catch { relayTargets.push(id); }
+          try { if (!sendDc(p, name, dcPayload)) relayTargets.push(id); } catch { relayTargets.push(id); }
         } else if (p || to != null) {
           relayTargets.push(id);
         }
@@ -591,7 +701,12 @@ export async function joinRoom(roomCode) {
       if (!relayTargets.length) return;
 
       if (name === 'st') {
-        for (const id of relayTargets) queueStateRelay(id, data);
+        let minMs = 100;
+        for (const id of relayTargets) {
+          const bi = bestSharedBroker(peers.get(id));
+          minMs = Math.min(minMs, relayIntervalMs(bi));
+        }
+        for (const id of relayTargets) queueStateRelay(id, data, minMs);
         return;
       }
 
@@ -602,7 +717,7 @@ export async function joinRoom(roomCode) {
         if (bi >= 0) pubOn(bi, T_UNI + id, JSON.stringify({ a: name, f: selfId, q, d: data }));
       } else {
         const relayPeers = relayTargets.map(id => peers.get(id)).filter(Boolean);
-        const coversAll = to == null && relayTargets.length >= [...peers.values()].filter(p => !p.dcOpen).length;
+        const coversAll = to == null && relayTargets.length >= [...peers.values()].filter(p => !isPeerP2P(p)).length;
         const pktStr = JSON.stringify(coversAll ? { a: name, f: selfId, q, d: data } : { a: name, f: selfId, q, to: relayTargets, d: data });
         const brokers = coverBrokersFor(relayPeers);
         for (const bi of brokers) pubOn(bi, T_BCAST, pktStr);
@@ -616,8 +731,9 @@ export async function joinRoom(roomCode) {
   function leave() {
     if (closed) return;
     closed = true;
-    clearInterval(stateIv);
+    if (flushTm) { clearTimeout(flushTm); flushTm = null; }
     clearInterval(presIv);
+    clearInterval(pingIv);
     clearInterval(pruneIv);
     pubAllReady(T_PRES, WILL_PAYLOAD);
     for (const id of [...peers.keys()]) {
@@ -648,7 +764,8 @@ export async function joinRoom(roomCode) {
     },
     onPeerLeave: cb => { onLeaveCb = cb; },
     leave,
-    isP2P: id => !!peers.get(id)?.dcOpen,
+    isP2P: id => isPeerP2P(peers.get(id)),
+    getPing: id => peers.get(id)?.rtt ?? -1,
     readyBrokers: () => readyIndices().length,
   };
 }

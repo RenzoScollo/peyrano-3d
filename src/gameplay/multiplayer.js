@@ -90,7 +90,7 @@ export function createMultiplayer(env) {
     const r = parseInt(clean.slice(1, 3), 16), g = parseInt(clean.slice(3, 5), 16), b = parseInt(clean.slice(5, 7), 16);
     return { hex: clean, r, g, b, light: (r * .299 + g * .587 + b * .114) / 255 > .68 };
   };
-  const RELAY_HZ = 15, MESH_SEC = 1.2;
+  const RELAY_HZ = 15, MESH_SEC = 4.0;
   const sentAt = new Map();             // peerId -> última vez que le mandé mi estado (cada uno tiene su ritmo)
   const infoAt = new Map();             // peerId -> { t, pk, pkT }: última vez que le mandé nombre/personaje y autos
   const chatLimit = limiter(5, 8000);
@@ -1226,7 +1226,7 @@ export function createMultiplayer(env) {
       updateParked(p, dt);
       if (!p.hasState) continue;
       // los que están lejos mandan menos seguido: se suaviza y se predice más para que no vayan a los saltos
-      const kPos = 1 - Math.exp(-Math.max(6, Math.min(18, 2.2 / p.itv)) * dt), kRot = 1 - Math.exp(-Math.max(6, Math.min(14, 2 / p.itv)) * dt);
+      const kPos = 1 - Math.exp(-Math.max(10, Math.min(24, 3.2 / p.itv)) * dt), kRot = 1 - Math.exp(-Math.max(10, Math.min(20, 2.8 / p.itv)) * dt);
       const extMax = Math.max(.14, Math.min(.4, p.itv * 1.5));
       const tagD = Math.hypot(p.pos.x - loc.x, p.pos.z - loc.z);
       p.tag.sp.visible = !p.hidden && tagD < 130;   // escondidas: sin nombres arriba de la cabeza; de lejos tampoco (están en el mapa)
@@ -1400,7 +1400,7 @@ export function createMultiplayer(env) {
     get playerColor() { return playerColor; },
     get chatOpen() { return chatOpen; },
     get peerCount() { return peers.size; },
-    getPeers: () => [...peers.values()].map(p => ({ id: p.id, name: p.name, color: p.color, mode: p.mode || 'foot', relayed: !directPeers.has(p.id), p2p: !!room?.isP2P?.(p.id), oc: p.oc })),
+    getPeers: () => [...peers.values()].map(p => ({ id: p.id, name: p.name, color: p.color, mode: p.mode || 'foot', relayed: !directPeers.has(p.id), p2p: !!room?.isP2P?.(p.id), ping: room?.getPing?.(p.id) ?? -1, oc: p.oc })),
     get peerIds() { return [...peers.keys()]; },
     MAX_PLAYERS,
     remoteVehicles, vehicleAt, dropParked,
