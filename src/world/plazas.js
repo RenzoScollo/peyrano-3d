@@ -1,7 +1,7 @@
 // Mástil central, las 4 plazas (ejercicios, Festival, juegos, pérgola) y letras PEYRANO
 export function buildPlazas(ctx) {
   const {
-    GRAVEL, MX, MZ, OSM, R, SCHOOL_GATE_Z, THREE, addBench, addBush, addCol, anims, box, boxIn, bx, canvas, colLocal, cylIn, faceTo, fillPlants, flat, group, keepRect, keepSeg, lam, lampSpots, mapRects, mesh, plazaBase, poleIn, scene, signIn, trims
+    GRAVEL, MX, MZ, OSM, R, SCHOOL_GATE_Z, ST, THREE, addBench, addBush, addCol, anims, box, boxIn, bx, canvas, colLocal, cylIn, faceTo, fillPlants, flat, group, inner, keepRect, keepSeg, lam, lampSpots, mapRects, mapRoads, mesh, plazaBase, plazaRects, poleIn, roadLayer, scene, signIn, trims, walls
   } = ctx;
 
 {
@@ -258,6 +258,82 @@ export function buildPlazas(ctx) {
   poleIn(g, [.95, 6.9, -.78], [.95, 7.35, .50], .038, '#b84c3c');
 
   addCol(12.6, MZ - 2.3, 17.5, MZ + 2.3);
+}
+
+// ---- Cuatro plazas de Bv. Independencia × Bv. Lavalle (i = 2, j = 3; centro -292.5, -340):
+// · Las 2 de abajo ((1,3) SO y (2,3) SE) tienen calle perimetral en L de ripio (empalma al ras sin pisar Bv. Lavalle) y cordón sin vereda.
+// · La superior izquierda ((1,2) NO) sin calle interna, subdividida con alambrado.
+// · La superior derecha ((2,2) NE) se arma completa en src/blocks/lavalle_sf_mong_ind.js.
+{
+  const IX = -292.5, IZ = -340, PSZ = 50, RW = 7.5, hw = RW / 2;
+  const fg = group(0, 0);
+  const alamSub = (ax, az, bx2, bz) => {
+    const L = Math.hypot(bx2 - ax, bz - az), n = Math.max(1, Math.round(L / 3.2)), H = 1.65;
+    for (let i = 0; i <= n; i++){
+      const px = ax + (bx2 - ax) * i / n, pz = az + (bz - az) * i / n;
+      walls.add(px, 0, pz, .10, H, .10, 0, '#9a968e');
+    }
+    for (const y of [.40, .82, 1.24, 1.58]) poleIn(fg, [ax, y, az], [bx2, y, bz], .014, '#8d949a');
+    addCol(Math.min(ax, bx2) - .08, Math.min(az, bz) - .08, Math.max(ax, bx2) + .08, Math.max(az, bz) + .08);
+  };
+  const curbLine = (ax, az, bx2, bz) => {
+    const L = Math.hypot(bx2 - ax, bz - az), n = Math.max(1, Math.ceil(L / 9)), step = L / n, horiz = Math.abs(bx2 - ax) > Math.abs(bz - az);
+    for (let k = 0; k < n; k++){
+      const t = (k + .5) / n, x = ax + (bx2 - ax) * t, z = az + (bz - az) * t;
+      trims.add(x, -.04, z, horiz ? step + .02 : .14, .285, horiz ? .14 : step + .02, 0, '#a9aaa8');
+    }
+  };
+  const gravelPatches = (x0, z0, x1, z1) => {
+    let seed = Math.abs(Math.round(x0 * 13 + z0 * 31)) || 1;
+    const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    const horiz = (x1 - x0) > (z1 - z0);
+    if (horiz){
+      for (let u = x0 + 1; u < x1 - 2; u += 4 + rnd() * 5){
+        const w = 1.4 + rnd() * 2.2, l = 2 + rnd() * 3.5, z = z0 + .8 + rnd() * (z1 - z0 - 1.6 - w);
+        flat.rect(u, Math.max(z0 + .3, z), Math.min(x1 - .3, u + l), Math.min(z1 - .3, z + w), .027, rnd() < .5 ? '#66696e' : '#8b8f94');
+      }
+    } else {
+      for (let u = z0 + 1; u < z1 - 2; u += 4 + rnd() * 5){
+        const w = 1.4 + rnd() * 2.2, l = 2 + rnd() * 3.5, x = x0 + .8 + rnd() * (x1 - x0 - 1.6 - w);
+        flat.rect(Math.max(x0 + .3, x), u, Math.min(x1 - .3, x + w), Math.min(z1 - .3, u + l), .027, rnd() < .5 ? '#66696e' : '#8b8f94');
+      }
+    }
+  };
+  for (const [i, j] of [[1, 2], [2, 2], [1, 3], [2, 3]]){
+    const [bx0, bz0, bx1, bz1] = inner(i, j);
+    const nx = Math.abs(bx0 - IX) < Math.abs(bx1 - IX), nz = Math.abs(bz0 - IZ) < Math.abs(bz1 - IZ);
+    const rx0 = nx ? bx0 : bx1 - PSZ, rx1 = nx ? bx0 + PSZ : bx1;
+    const rz0 = nz ? bz0 : bz1 - PSZ, rz1 = nz ? bz0 + PSZ : bz1;
+    plazaRects.push([rx0, rz0, rx1, rz1]);
+    if (j === 3){
+      // Plazas inferiores (SO y SE): calle perimetral en L de ripio (empalma al ras sin pisar Bv. Lavalle ni Bv. Independencia) + cordones sin vereda
+      const ex = nx ? rx1 - hw : rx0 + hw, ez = rz1 - hw;
+      const zLavEdge = -331.5, xIndEdge = nx ? -284.0 : -301.0;
+      const vx0 = ex - hw, vx1 = ex + hw, vz0 = zLavEdge, vz1 = ez + hw;
+      const hx0 = Math.min(xIndEdge, ex - hw), hx1 = Math.max(xIndEdge, ex + hw), hz0 = ez - hw, hz1 = ez + hw;
+      roadLayer.addRect(vx0, vz0, vx1, vz1, 32, ST.gravel.c);
+      roadLayer.addRect(hx0, hz0, hx1, hz1, 32, ST.gravel.c);
+      gravelPatches(vx0, vz0, vx1, vz1);
+      gravelPatches(hx0, hz0, hx1, hz1);
+      mapRoads.push({ pts: [[ex, zLavEdge], [ex, ez], [xIndEdge, ez]], w: RW, col: ST.gravel.map, y: .12 });
+      const x0 = nx ? -284.0 : rx0 + RW, x1 = nx ? rx1 - RW : -301.0, z0 = -331.5, z1 = rz1 - RW;
+      flat.rect(x0, z0, x1, z1, .025, '#5f9140');
+      const cxEdge = nx ? x1 : x0;
+      curbLine(cxEdge, z0, cxEdge, z1);
+      curbLine(x0, z1, x1, z1);
+      curbLine(nx ? x0 : x1, z0, nx ? x0 : x1, z1);
+      if (nx) curbLine(x0, z0, x1, z0);
+      mapRects.push([x0, z0, x1, z1, '#3f9a3a']);
+    } else if (!nx){
+      // Plaza superior izquierda (NO): pasto al ras (sin hueco con el piso), subdividida con alambrado
+      const gx0 = rx0, gx1 = -301.0, gz1 = -348.5;
+      flat.rect(gx0, rz0, gx1, gz1, .025, '#5f9140');
+      mapRects.push([gx0, rz0, gx1, gz1, '#3f9a3a']);
+      const fx = rx0;
+      alamSub(fx, rz0, fx, gz1);
+      alamSub(gx0, rz0, gx1, rz0);
+    }
+  }
 }
 
 // Acceso a Peyrano (traza real curva de OSM hasta el empalme con la Ruta 18)

@@ -20,13 +20,15 @@ export function createPenales(env) {
   const { THREE, scene, lam, mp, api } = env;
 
   // ---------- canchas ----------
-  const mkField = (name, gx, gz, fx, fz) => {
+  const mkField = (name, gx, gz, fx, fz, hw = ARCO_MEDIO, gh = ARCO_ALTO) => {
     const l = Math.hypot(fx, fz); fx /= l; fz /= l;
-    return { name, gx, gz, fx, fz, rx: -fz, rz: fx, busy: '', y0: 0 };
+    return { name, gx, gz, fx, fz, rx: -fz, rz: fx, hw, gh, busy: '', y0: 0 };
   };
+  const fZoneS = (f, c) => c * (f.hw * .655), fZoneY = (f, r) => r ? f.gh * .76 : f.gh * .20;
   const FIELDS = [
     mkField('Cancha del Club Rivadavia', 110.5, 108.5, 1, 0),
     mkField('Cancha del Polideportivo', -258, 460, -1, 0),
+    mkField('Canchita de Bv. Independencia', -257.0, -393.25, 0, 1, 2.3, 2.15),
   ];
   const W = (f, s, y, d) => [f.gx + f.fx * d + f.rx * s, y + f.y0, f.gz + f.fz * d + f.rz * s];
   const CIRC_D = 17, CIRC_R = 3.2;
@@ -331,14 +333,15 @@ export function createPenales(env) {
     M.kickSent = true;
     const { z, p } = M.pk.sh, kz = M.pk.kp, c = zc(z), r = zr(z), R = () => Math.random() - .5;
     let w, ts, ty;
+    const f = M.f;
     if (p > PASADO){
       // le pegó muy fuerte: arriba del travesaño o, si era abajo a un costado, afuera del palo
       w = 'afuera';
-      if (r || !c){ ts = zoneS(c) + R() * .8; ty = ARCO_ALTO + .55 + Math.random() * (p - PASADO) * 6; }
-      else { ts = c * (ARCO_MEDIO + .5 + Math.random() * .9); ty = .3 + Math.random() * .7; }
+      if (r || !c){ ts = fZoneS(f, c) + R() * .6; ty = f.gh + .55 + Math.random() * (p - PASADO) * 6; }
+      else { ts = c * (f.hw + .5 + Math.random() * .9); ty = .3 + Math.random() * .7; }
     } else {
       w = kz === z ? 'atajo' : 'gol';
-      ts = zoneS(c) + R() * .6; ty = zoneY(r) + R() * .35;
+      ts = fZoneS(f, c) + R() * (f.hw * .15); ty = fZoneY(f, r) + R() * (f.gh * .14);
     }
     emit({ k: 'kick', m: M.m, n: M.n, z, p: +p.toFixed(3), kz, w, tg: [+ts.toFixed(2), +ty.toFixed(2)] });
   }
@@ -388,8 +391,8 @@ export function createPenales(env) {
 
   // ---------- el arquero se tira a su zona ----------
   function diveAt(dv){
-    const t = Math.max(0, dv.t), c = dv.c, r = dv.r;
-    const ds = (c * 2.15 - dv.s0) * (1 - Math.exp(-t * 6));
+    const t = Math.max(0, dv.t), c = dv.c, r = dv.r, sc = M ? M.f.hw / ARCO_MEDIO : 1;
+    const ds = (c * 2.15 * sc - dv.s0) * (1 - Math.exp(-t * 6));
     const v0 = r ? (c ? 4.2 : 5.2) : (c ? 1.7 : 0), h = Math.max(0, v0 * t - .5 * G * t * t);
     const lean = c * Math.min(1, t / .2) * (r ? 1.0 : 1.35);
     return { s: dv.s0 + ds, h, lean };
@@ -417,15 +420,16 @@ export function createPenales(env) {
         api.sfx('save');
       }
       // cruza la línea
+      const hw = M.f.hw, gh = M.f.gh;
       if (d0 > 0 && ball.d <= 0 && !ball.crossed){
         ball.crossed = true;
-        ball.inNet = Math.abs(ball.s) < ARCO_MEDIO - R_PELOTA && ball.y < ARCO_ALTO - R_PELOTA;
+        ball.inNet = Math.abs(ball.s) < hw - R_PELOTA && ball.y < gh - R_PELOTA;
       }
       // red
       if (ball.inNet){
         if (ball.d < -1.7){ ball.d = -1.7; ball.vd = -ball.vd * .1; ball.vs *= .4; ball.vy *= .5; }
-        if (Math.abs(ball.s) > ARCO_MEDIO - R_PELOTA){ ball.s = Math.sign(ball.s) * (ARCO_MEDIO - R_PELOTA); ball.vs *= -.2; }
-        if (ball.y > ARCO_ALTO - R_PELOTA){ ball.y = ARCO_ALTO - R_PELOTA; ball.vy = -Math.abs(ball.vy) * .2; }
+        if (Math.abs(ball.s) > hw - R_PELOTA){ ball.s = Math.sign(ball.s) * (hw - R_PELOTA); ball.vs *= -.2; }
+        if (ball.y > gh - R_PELOTA){ ball.y = gh - R_PELOTA; ball.vy = -Math.abs(ball.vy) * .2; }
       }
     }
     ball.t += dt;
@@ -447,7 +451,8 @@ export function createPenales(env) {
     emit({ k: 'pick', m: M.m, n: M.n, r: 'sh', z: (shot.c + 1) + 3 * shot.r, p: +Math.min(1.1, shot.p).toFixed(3) });
   }
   function showAim(f, cur, col, op){
-    const [ax, ay, az] = W(f, zoneS(cur.c), zoneY(cur.r) + (cur.r ? .05 : .1), .08);
+    const [ax, ay, az] = W(f, fZoneS(f, cur.c), fZoneY(f, cur.r) + (cur.r ? .05 : .1), .08);
+    aimM.scale.set(f.hw / ARCO_MEDIO, f.gh / ARCO_ALTO, 1);
     aimM.position.set(ax, ay, az); aimM.rotation.set(0, Math.atan2(f.fx, f.fz), 0);
     aimMat.color.setHex(col); aimMat.opacity = op; aimM.visible = true;
   }

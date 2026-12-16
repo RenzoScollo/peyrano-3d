@@ -348,6 +348,8 @@ function drawSeg(s){
       else roadLayer.addSidewalk(lo, a0, hi, a1, col, clipRail);
     };
     for (const sg of [-1, 1]){
+      // Manzana NE (2,2) Bv. Independencia/Lavalle/Santa Fe/Monguillot: sin vereda de cemento (cordón y pasto armado en indep_lavalle_sf_mong.js)
+      if (!horiz && s.v === 117 && sg === -1 && u0 >= -445 && u1 <= -335) continue;
       // En cruces en T, el lado cerrado (sin calle perpendicular) mantiene la vereda y el cordón continuos
       const open0 = hasPerpOnSide(n0, sg), open1 = hasPerpOnSide(n1, sg);
       const pw0 = (!ext0 && open0) ? perpSwAny(n0, sg) : 0, pw1 = (!ext1 && open1) ? perpSwAny(n1, sg) : 0;
@@ -356,14 +358,16 @@ function drawSeg(s){
       const swExt = horiz ? 12 : 6;
       const sw0 = ext0 ? (u0 - swExt) : (u0 + (open0 ? (trim0 || crossH(Math.round(s.s0))) : 0));
       const sw1 = ext1 ? (u1 + swExt) : (u1 - (open1 ? (trim1 || crossH(Math.round(s.s1))) : 0));
-      // En Av. Centenario y Bv. Lavalle, dejar abiertas las bocacalles perimetrales de las plazas al ancho exacto del asfalto
+      // En Av. Centenario, Bv. Lavalle y Bv. Independencia, dejar abiertas las bocacalles perimetrales de las plazas al ancho exacto
       const swGaps = s.type === 'main'
         ? [[-400.4, -393.1], [-286.9, -279.6]].filter(([g0, g1]) => g1 > sw0 && g0 < sw1)
         : (horiz && s.v === 117)
-          ? [[-63.5, -56.0], [56.0, 63.5]].filter(([g0, g1]) => g1 > sw0 && g0 < sw1)
-          : (horiz && s.v === 234 && sg === 1)
-            ? [[-446.6, -433.3]].filter(([g0, g1]) => g1 > sw0 && g0 < sw1)
-            : [];
+          ? [...[[-63.5, -56.0], [56.0, 63.5]], ...(sg === 1 ? [[-355.0, -347.5], [-237.5, -230.0]] : [])].filter(([g0, g1]) => g1 > sw0 && g0 < sw1)
+          : (!horiz && s.v === 78)
+            ? [[-285.0, -277.5]].filter(([g0, g1]) => g1 > sw0 && g0 < sw1)
+            : (horiz && s.v === 234 && sg === 1)
+              ? [[-446.6, -433.3]].filter(([g0, g1]) => g1 > sw0 && g0 < sw1)
+              : [];
       const pSw0 = open0 ? perpSw(n0, sg) : 0, pSw1 = open1 ? perpSw(n1, sg) : 0;
       const q0 = sw0 + pSw0, q1 = sw1 - pSw1;
       let c0 = sw0 + (pSw0 ? .12 : 0), c1 = sw1 - (pSw1 ? .12 : 0);
@@ -413,15 +417,41 @@ function drawSeg(s){
   }
   if (t1 - t0 < 6) return;
   if (st.dash) for (let u = t0; u < t1 - 3; u += 8) strip(0, .25, u, u + 3, ROAD_Y + .018, '#e9e4d0');
+  // Helper para canteros centrales con puntas ovaladas/redondeadas (y sin cordón en bulevares de tierra dAve)
+  const drawRoundedMedian = (mw, a0, a1, y, fillCol, curbCol, curbW, curbH, hasCurb) => {
+    const L = a1 - a0; if (L < 2) return;
+    const hw = mw / 2, Rcap = Math.min(hw, L / 2 - .05);
+    const fillR = Math.max(.2, hw - (hasCurb ? curbW * .85 : 0));
+    const fillCap = Math.max(.2, Rcap - (hasCurb ? curbW * .85 : 0));
+    if (a1 - Rcap > a0 + Rcap + .05) strip(0, fillR * 2, a0 + Rcap, a1 - Rcap, y, fillCol);
+    const N = 10;
+    for (const [uc, dir] of [[a0 + Rcap, -1], [a1 - Rcap, 1]]){
+      const C = P(uc, 0);
+      for (let i = 0; i < N; i++){
+        const t0 = -Math.PI / 2 + (i / N) * Math.PI, t1 = -Math.PI / 2 + ((i + 1) / N) * Math.PI;
+        const p0 = P(uc + dir * Math.cos(t0) * fillCap, Math.sin(t0) * fillR);
+        const p1 = P(uc + dir * Math.cos(t1) * fillCap, Math.sin(t1) * fillR);
+        flat.tri(C, p0, p1, y, fillCol);
+        if (hasCurb){
+          const cr = hw - curbW / 2, cc = Rcap - curbW / 2;
+          const [x0, z0] = P(uc + dir * Math.cos(t0) * cc, Math.sin(t0) * cr);
+          const [x1, z1] = P(uc + dir * Math.cos(t1) * cc, Math.sin(t1) * cr);
+          const dx = x1 - x0, dz = z1 - z0;
+          trims.add((x0 + x1) / 2, -.04, (z0 + z1) / 2, Math.hypot(dx, dz) + .04, curbH + .04, curbW, Math.atan2(-dz, dx), curbCol);
+        }
+      }
+    }
+    if (hasCurb){
+      if (a1 - Rcap > a0 + Rcap + .05) for (const sg of [-1, 1]) curb(sg * (hw - curbW / 2), curbW, curbH, a0 + Rcap, a1 - Rcap, curbCol);
+      carBlock(-hw, hw, a0, a1);
+    }
+  };
   if (st.blvd){
-    // cantero central con cordón amarillo (en Bv. Lavalle deja hueco libre para las calles perimetrales de las plazas en x ≈ ±59.75)
-    const mw = st.blvd, paved = s.type === 'pAve', ccol = paved ? '#d8b13a' : '#cfc8b8';
+    // cantero central ovalado en las puntas (con cordón en pavimento/ripio, SIN cordón en calles de tierra dAve)
+    const mw = st.blvd, paved = s.type === 'pAve', isDirt = s.type === 'dAve', ccol = paved ? '#d8b13a' : '#cfc8b8';
     const drawBlvdSpan = (a0, a1) => {
       if (a1 - a0 < 3) return;
-      strip(0, Math.max(.4, mw - .50), a0 + .20, a1 - .20, .22, paved ? '#5a7a3a' : '#617f3f');
-      for (const sg of [-1, 1]) curb(sg * (mw/2 - .125), .25, .265, a0, a1, ccol);
-      for (const u of [a0 + .1, a1 - .1]) curbEnd(u, -mw/2, mw/2, .265, ccol);
-      carBlock(-mw/2, mw/2, a0, a1);
+      drawRoundedMedian(mw, a0, a1, isDirt ? .04 : .22, paved ? '#5a7a3a' : '#617f3f', ccol, .25, .265, !isDirt);
       for (let u = a0 + 3; u < a1 - 2; u += paved ? 3.2 : 14){
         const [x, z] = P(u, R(-.4, .4)), r = rnd();
         if (!paved) addTree(x, z, R(1.1, 1.5), false, null, '#b9ad94');
@@ -430,7 +460,11 @@ function drawSeg(s){
         else if (r < .82) addTree(x, z, R(.7, .9), false, null, '#b9ad94');
       }
     };
-    const blvdGaps = (horiz && s.v === 117) ? [[-64.5, -55.0], [55.0, 64.5]].filter(([g0, g1]) => g1 > t0 && g0 < t1) : [];
+    const blvdGaps = (horiz && s.v === 117)
+      ? [[-355.5, -347.0], [-238.0, -229.5], [-64.5, -55.0], [55.0, 64.5]].filter(([g0, g1]) => g1 > t0 && g0 < t1)
+      : (!horiz && s.v === 78)
+        ? [[-285.5, -277.0]].filter(([g0, g1]) => g1 > t0 && g0 < t1)
+        : [];
     let bCur = t0;
     for (const [g0, g1] of blvdGaps){
       if (g0 > bCur + 3) drawBlvdSpan(bCur, g0);
@@ -440,14 +474,11 @@ function drawSeg(s){
   }
   if (st.median){
     if (s.s1 <= 117.5){
-      // del mástil hacia afuera: cantero angosto con bolas de luz repartidas de forma pareja
+      // del mástil hacia afuera: cantero angosto redondeado con bolas de luz repartidas de forma pareja
       // y con hueco de cruce vehicular en la calle de la Comuna / Sagarduy (z = -396.75) para seguir recto
       const drawBallSpan = (a0, a1) => {
         if (a1 - a0 < 2) return;
-        strip(0, 1.36, a0 + .18, a1 - .18, .225, '#d6d1c6');
-        for (const sg of [-1, 1]) curb(sg * .74, .12, .265, a0, a1, '#cfc9bd');
-        for (const u of [a0 + .1, a1 - .1]) curbEnd(u, -.8, .8, .265, '#cfc9bd');
-        carBlock(-.8, .8, a0, a1);
+        drawRoundedMedian(1.6, a0, a1, .225, '#d6d1c6', '#cfc9bd', .12, .265, true);
         const nb = Math.max(1, Math.round((a1 - a0 - 2) / 5.6));
         for (let k = 0; k <= nb; k++){
           const u = a0 + 1 + (a1 - a0 - 2) * (k / nb);
@@ -464,17 +495,14 @@ function drawSeg(s){
         drawBallSpan(t0, t1);
       }
     } else {
-      // del mástil hacia la vía (todos canteros de pasto sin maceteros):
+      // del mástil hacia la vía (todos canteros de pasto ovalados sin maceteros):
       // · frente a la plaza/iglesia (Lavalle a San Luis, z ≈ -340..-242.5): ceibos en flor + 1 única palmera alta frente a la iglesia del lado hacia la terminal
       // · frente a Diablito Bar (Jujuy a Dr. Brunet, z ≈ -145..-47.5): más palmeras bajas que altas, repartidas + arbolitos tipo arbusto
       // · resto de los canteros de este lado de la vía: 4 a 6 árboles altos (palmeras altas y pinos altos de tronco largo) + arbolitos tipo arbusto
       const drawMedianSpan = (a0, a1) => {
         const L = a1 - a0;
         if (L < 6) return;
-        strip(0, 2.76, a0 + .18, a1 - .18, .22, '#5d7f3c');
-        for (const sg of [-1, 1]) curb(sg * 1.44, .12, .265, a0, a1, '#cfc9bd');
-        for (const u of [a0 + .1, a1 - .1]) curbEnd(u, -1.5, 1.5, .265, '#cfc9bd');
-        carBlock(-1.5, 1.5, a0, a1);
+        drawRoundedMedian(3.0, a0, a1, .22, '#5d7f3c', '#cfc9bd', .12, .265, true);
         const isPlazaMed = a1 <= -240;
         if (isPlazaMed){
           const isChurchSide = a0 > -282;   // tramo sur frente a la Iglesia (orientado hacia la terminal)
