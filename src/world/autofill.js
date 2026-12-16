@@ -579,15 +579,16 @@ const USE_REAL_BUILDINGS = REAL_BUILDINGS.length > 0;
       const gg = group(-520.5, -122.1, Math.PI / 2), W2 = 6.8, L = 22, HS = 4.2, HR = 3.6;   // local x = ancho (hacia el norte), z = largo (hacia la avenida)
       const top = x => HS + HR * Math.sqrt(Math.max(0, 1 - (x / W2) ** 2));
       const arc = off => { const p = []; for (let k = 0; k <= 28; k++){ const x = -W2 + k * 2 * W2 / 28; p.push(new THREE.Vector2(x, top(x) + off)); } return p; };
-      bx(gg, 0, 0, 0, 2 * W2, HS, L, '#8f969c');
+      // cuerpo central remetido 0.22 m de los testeros para eliminar Z-fighting en frente, fondo y laterales
+      bx(gg, 0, 0, 0, 2 * W2 - .08, HS - .04, L - .44, '#8f969c');
       { const sh = new THREE.Shape(); sh.moveTo(-W2, 0); for (const p of arc(0)) sh.lineTo(p.x, p.y); sh.lineTo(W2, 0); sh.closePath();
-        const geo = new THREE.ExtrudeGeometry(sh, { depth: .2, bevelEnabled: false });
-        for (const z of [L / 2 - .2, -L / 2]){ const m = new THREE.Mesh(geo, lam({ color: '#9aa1a7' })); m.position.z = z; m.castShadow = m.receiveShadow = true; gg.add(m); } }
-      { const t = arc(.15), b = arc(0).reverse(), sh = new THREE.Shape(); sh.moveTo(t[0].x, t[0].y); for (const p of t) sh.lineTo(p.x, p.y); for (const p of b) sh.lineTo(p.x, p.y); sh.closePath();
+        const geo = new THREE.ExtrudeGeometry(sh, { depth: .22, bevelEnabled: false });
+        for (const z of [L / 2 - .22, -L / 2]){ const m = new THREE.Mesh(geo, lam({ color: '#9aa1a7' })); m.position.z = z; m.castShadow = m.receiveShadow = true; gg.add(m); } }
+      { const t = arc(.18), b = arc(.04).reverse(), sh = new THREE.Shape(); sh.moveTo(t[0].x, t[0].y); for (const p of t) sh.lineTo(p.x, p.y); for (const p of b) sh.lineTo(p.x, p.y); sh.closePath();
         const m = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: L + .4, bevelEnabled: false }), lam({ color: '#7f878d', side: THREE.DoubleSide })); m.position.z = -L / 2 - .2; m.castShadow = true; gg.add(m); }
-      for (let x = -W2 + .6; x < W2; x += .55) bx(gg, x, 0, L / 2 + .01, .04, Math.min(top(x), HS + 2) - .1, .02, '#808890');   // chapa acanalada del frente
-      for (const s of [-1, 1]) bx(gg, s * 1.6, 0, L / 2 + .03, 3.1, 4.6, .06, '#a3aab0');          // portones corredizos
-      bx(gg, 0, 0, L / 2 + .05, .08, 4.6, .03, '#6f767c');
+      for (let x = -W2 + .6; x < W2; x += .55) bx(gg, x, 0, L / 2 + .03, .04, Math.min(top(x), HS + 2.2) - .1, .025, '#808890');   // chapa acanalada del frente
+      for (const s of [-1, 1]) bx(gg, s * 1.6, 0, L / 2 + .07, 3.1, 4.6, .06, '#a3aab0');          // portones corredizos
+      bx(gg, 0, 0, L / 2 + .11, .08, 4.6, .03, '#6f767c');
       colLocal(gg, -W2, -L / 2, W2, L / 2, '#8f969c');
     }
 
