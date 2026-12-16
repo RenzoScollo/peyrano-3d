@@ -1,7 +1,7 @@
 // Mástil central, las 4 plazas (ejercicios, Festival, juegos, pérgola) y letras PEYRANO
 export function buildPlazas(ctx) {
   const {
-    GRAVEL, MX, MZ, OSM, R, SCHOOL_GATE_Z, ST, THREE, addBench, addBush, addCol, anims, box, boxIn, bx, canvas, colLocal, cylIn, faceTo, fillPlants, flat, group, inner, keepRect, keepSeg, lam, lampSpots, mapRects, mapRoads, mesh, plazaBase, plazaRects, poleIn, roadLayer, scene, signIn, trims, walls
+    GRAVEL, MX, MZ, OSM, R, SCHOOL_GATE_Z, ST, THREE, addBench, addBush, addCol, addTree, anims, box, boxIn, bx, canvas, colLocal, cylIn, faceTo, fillPlants, flat, group, inner, keepRect, keepSeg, lam, lampSpots, mapRects, mapRoads, mesh, plazaBase, plazaRects, poleIn, roadLayer, scene, signIn, trims, walls
   } = ctx;
 
 {
@@ -10,8 +10,8 @@ export function buildPlazas(ctx) {
   mesh(new THREE.CylinderGeometry(.95, 1.45, 3.2, 4).translate(0, 1.6, 0), '#f6f4ef', MX, .60, MZ, Math.PI/4);
   for (const [dx, dz, ry] of [[0, 1.2, 0], [0, -1.2, Math.PI], [1.2, 0, Math.PI/2], [-1.2, 0, -Math.PI/2]])
     box(MX + dx, 1.45, MZ + dz, 1.1, .8, .12, '#6b6f74', ry);
-  mesh(new THREE.CylinderGeometry(.07, .13, 22, 10).translate(0, 11, 0), '#e8e8e8', MX, 3.80, MZ);
-  mesh(new THREE.SphereGeometry(.22, 10, 8), '#d4af37', MX, 25.95, MZ);
+  mesh(new THREE.CylinderGeometry(.07, .13, 11, 10).translate(0, 5.5, 0), '#e8e8e8', MX, 3.80, MZ);
+  mesh(new THREE.SphereGeometry(.22, 10, 8), '#d4af37', MX, 14.95, MZ);
   // bandera
   const cv = document.createElement('canvas'); cv.width = 180; cv.height = 120;
   const c = cv.getContext('2d');
@@ -22,7 +22,7 @@ export function buildPlazas(ctx) {
   const flag = new THREE.Mesh(flagGeo, new THREE.MeshLambertMaterial({ map: new THREE.CanvasTexture(cv), side: THREE.DoubleSide }));
   flag.map && (flag.map.colorSpace = THREE.SRGBColorSpace);
   flag.material.map.colorSpace = THREE.SRGBColorSpace;
-  flag.position.set(MX + .08, 24.45, MZ); flag.rotation.y = .6; flag.castShadow = true; scene.add(flag);
+  flag.position.set(MX + .08, 13.45, MZ); flag.rotation.y = .6; flag.castShadow = true; scene.add(flag);
   let flagT = 99;
   anims.push((t, dt = .016) => {
     if (ctx.camera) {
@@ -242,7 +242,7 @@ export function buildPlazas(ctx) {
     m.castShadow = m.receiveShadow = true; g.add(m);
   });
 
-  // 2 yucas/palmeritas en punta verde oscuro detrás del monumento + poste rojo fino de alumbrado
+  // 2 yucas/palmeritas en punta verde oscuro detrás del monumento
   for (const [yx, yz, yh] of [[1.25, -.45, 1.35], [1.45, .48, 1.15]]) {
     poleIn(g, [yx, .30, yz], [yx, .30 + yh, yz], .09, '#5e4c3a');
     for (let k = 0; k < 10; k++) {
@@ -253,9 +253,6 @@ export function buildPlazas(ctx) {
       g.add(fr);
     }
   }
-  poleIn(g, [.95, .30, -.78], [.95, 7.2, -.78], .055, '#b84c3c');
-  poleIn(g, [.95, 6.9, -.78], [.95, 7.35, -2.05], .038, '#b84c3c');
-  poleIn(g, [.95, 6.9, -.78], [.95, 7.35, .50], .038, '#b84c3c');
 
   addCol(12.6, MZ - 2.3, 17.5, MZ + 2.3);
 }
@@ -324,6 +321,20 @@ export function buildPlazas(ctx) {
       curbLine(nx ? x0 : x1, z0, nx ? x0 : x1, z1);
       if (nx) curbLine(x0, z0, x1, z0);
       mapRects.push([x0, z0, x1, z1, '#3f9a3a']);
+      // Árboles perimetrales frondosos verdes (según satélite y Street View)
+      const GCOLS = ['#2e6b28', '#3a7a30', '#34702c', '#428236', '#285e23'];
+      const pTree = (tx, tz, sc, k) => addTree(tx, tz, sc, false, [GCOLS[k % GCOLS.length]], '#5b4a3a', .02);
+      if (!nx){
+        // Plaza SO (1,3): fila densa sobre Bv. Independencia + 3 arbolitos chicos aislados
+        [-326.0, -320.0, -314.0, -308.0, -302.0, -296.0, -290.5].forEach((tz, k) => pTree(x1 - 2.2, tz, 1.15 + (k % 3) * .10, k));
+        [[-336.5, -324.0, .55], [-334.5, -310.0, .52], [-322.0, -324.5, .58]].forEach(([tx, tz, sc], k) => pTree(tx, tz, sc, k + 2));
+      } else {
+        // Plaza SE (2,3): corona perimetral verde en los 4 bordes, centro abierto
+        [-274.5, -267.5, -260.5, -253.5, -245.5].forEach((tx, k) => pTree(tx, z0 + 2.3, 1.18 + (k % 3) * .10, k));
+        [-324.0, -317.0, -310.0, -292.0].forEach((tz, k) => pTree(x0 + 2.5, tz, 1.22 + (k % 2) * .14, k + 1));
+        [-279.0, -272.0, -265.0, -258.0, -251.0, -244.0, -239.5].forEach((tx, k) => pTree(tx, z1 - 2.3, 1.20 + (k % 3) * .10, k + 2));
+        [-295.0, -302.0, -309.0, -316.0, -323.0].forEach((tz, k) => pTree(x1 - 2.3, tz, 1.18 + (k % 3) * .10, k + 3));
+      }
     } else if (!nx){
       // Plaza superior izquierda (NO): pasto al ras (sin hueco con el piso), subdividida con alambrado
       const gx0 = rx0, gx1 = -301.0, gz1 = -348.5;

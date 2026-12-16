@@ -1176,7 +1176,7 @@ const RP26_F = (d, t) => { const [x, z, ux, uz] = RP26_AT(d); return [x + uz * t
   // árboles del parque del Hogar y plátanos de la vereda de San Juan; mástil rojo y canasto de basura
   for (const [x, z, s] of [[420, -600, 1.2], [431, -596, 1.1], [438, -606, 1.3], [430, -574, 1.0], [440, -571, 1.2], [416, -572, .9], [441, -592, 1.0]]) addTree(x, z, s, false, ['#3f6a2a', '#4b7a30', '#557f35']);
   for (const z of [-618, -608, -597, -587, -580, -568]) addTree(395.8, z, .85, false, ['#7d8f4c', '#8a9a55', '#6b8f3d']);
-  poles.add(396.2, 0, -602.5, .18, 7.5, .18, 0, '#d23a2a'); addCol(396, -602.7, 396.4, -602.3);
+  ctx.addStreetLamp(396.2, -602.5, Math.PI, 7.5, '#d23a2a');
   { const cx = 396.3, cz = -583.5;
     for (const [dx, dz] of [[-.35, -.35], [.35, -.35], [-.35, .35], [.35, .35]]) poles.add(cx + dx, 0, cz + dz, .05, 1.2, .05, 0, '#3a3c3f');
     for (let y = .3; y < 1.2; y += .2){ bx(g, cx, y, cz - .35, .7, .03, .03, '#3a3c3f'); bx(g, cx, y, cz + .35, .7, .03, .03, '#3a3c3f'); bx(g, cx - .35, y, cz, .03, .03, .7, '#3a3c3f'); bx(g, cx + .35, y, cz, .03, .03, .7, '#3a3c3f'); }

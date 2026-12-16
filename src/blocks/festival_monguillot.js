@@ -84,7 +84,7 @@ export function buildFestivalMonguillot(ctx) {
       bx(t, 0, .7, .5, .6, .65, 2.0, OR); bx(t, 0, .55, -.6, .8, .6, .9, OR); bx(t, 0, 1.3, -.7, .5, .1, .45, '#2a2a2a'); bx(t, 0, 1.15, -1.0, .45, .4, .08, '#2a2a2a');
       poleIn(t, [0, 1.35, .9], [0, 2.1, .9], .05, '#2a2a2a'); bx(t, -.32, 1.0, .9, .02, .14, .9, '#efe4c8'); bx(t, 0, 1.35, -.2, .12, .12, .12, '#3a9a4a');
       addCol(64.2, -390.2, 65.8, -387.4); }
-    { const p = group(64.0, -386.9); poleIn(p, [0, 0, 0], [0, 7.5, 0], .13, '#c0392b'); }
+    ctx.addStreetLamp(64.0, -386.9, Math.PI, 7.5, '#c0392b');
     addTree(64.6, -384.6, 1.2, false, VERDE);
   }
   // E4) reja sobre murito de ladrillo con pilares y portoncito, casa de tejas retirada atrás; portón doble de madera con alerito (z -383.5..-374)
@@ -224,7 +224,7 @@ export function buildFestivalMonguillot(ctx) {
     { const cx0 = 90.4, cz0 = -359.4;
       for (const [ox, oz] of [[-.28, -.4], [.28, -.4], [.28, .4], [-.28, .4]]) poleIn(g, [cx0 + ox, 0, cz0 + oz], [cx0 + ox, .95, cz0 + oz], .02, '#6e4e36');
       bx(g, cx0, .48, cz0, .58, .48, .82, '#8b684a'); }
-    poleIn(g, [91.0, 0, -355.0], [91.0, 7.8, -355.0], .10, '#c85028');
+    ctx.addStreetLamp(91.0, -355.0, 0, 7.8, '#c85028');
     poleIn(g, [91.0, 2.8, -355.0], [91.0, 5.2, -355.0], .105, WH);
     addCol(75.5, -363.5, 87.8, -350.5); mapRects.push([75.5, -363.5, 87.8, -350.5, REV]);
   }
@@ -392,7 +392,7 @@ export function buildFestivalMonguillot(ctx) {
     addCol(89.25, -427.8, 89.55, -422.5);
     premoldeadoZ(89.4, -429.3, -427.8, '#7e7468', '#686056');
     // Poste naranja/blanco frente al portón + cartel azul de calles Entre Ríos / Monguillot en la esquina
-    poleIn(g, [91.0, 0, -423.2], [91.0, 7.8, -423.2], .10, '#c85028');
+    ctx.addStreetLamp(91.0, -423.2, 0, 7.8, '#c85028');
     poleIn(g, [91.0, 2.8, -423.2], [91.0, 5.2, -423.2], .105, WH);
     poleIn(g, [91.0, 0, -430.5], [91.0, 2.65, -430.5], .045, '#2b4078');
     bx(g, 91.0, 2.30, -430.5, .75, .20, .06, '#233b7a');
@@ -629,7 +629,7 @@ export function buildFestivalMonguillot(ctx) {
       const gg = group(-89.5, ZL + 11.5, -Math.PI / 2); bx(gg, 0, 0, .03, 2.6, 2.3, .05, '#d9a070'); bx(gg, 0, .02, .07, 2.4, 2.2, .04, '#b5683a'); bx(gg, 0, .02, .1, .03, 2.2, .01, '#7a4420');
       flat.rect(-92.88, ZL + 10.1, -89.5, ZL + 12.9, .2058, '#c9c5ba'); }
     bx(group(-81.3, ZL + 1.2), 0, 0, 0, .3, 2.2, 2.4, '#e6e3dc');                                                                  // murito blanco al lado
-    poleIn(group(-81.7, ZL - 3.0), [0, 0, 0], [0, 7.5, 0], .1, '#c0392b'); poleIn(group(-87.8, ZL - 3.1), [0, 0, 0], [0, 8, 0], .14, '#c9c4b8');
+    ctx.addStreetLamp(-81.7, ZL - 3.0, -Math.PI / 2, 7.5, '#c0392b'); poleIn(group(-87.8, ZL - 3.1), [0, 0, 0], [0, 8, 0], .14, '#c9c4b8');
     addTree(-85.2, ZL - 2.7, 1.15, false, PELADO);
     { const m = group(-83.2, ZL - 1.4); for (const [x, z] of [[-.3, -.25], [.3, -.25], [-.3, .25], [.3, .25]]) poleIn(m, [x, 0, z], [x, .75, z], .02, '#4a4a4a'); bx(m, 0, .75, 0, .75, .45, .55, '#6a6e66'); }
   }
@@ -676,7 +676,7 @@ export function buildFestivalMonguillot(ctx) {
     bx(g, 5.0, 2.2, .2, .7, .45, .3, '#efefec');
     flat.rect(XL - 1.9, -411, XL, -398, .206, '#c4bfb4');
     addTree(XL - 2.8, -410, 1.15, false, ['#3f6b2a', '#4b7a30', '#557f35']); addTree(XL - 2.8, -403.2, .5, false, ['#3f6b2a', '#4b7a30', '#557f35']);
-    poleIn(group(XL - 2.6, -398.6), [0, 0, 0], [0, 8, 0], .12, '#c0392b');
+    ctx.addStreetLamp(XL - 2.6, -398.6, Math.PI, 7.5, '#c0392b');
   }
   plazaRects.push([-89.6, -419.5, -77.5, -398]);   // sin árboles ni casas al azar
 }

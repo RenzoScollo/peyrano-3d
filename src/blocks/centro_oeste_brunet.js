@@ -393,7 +393,7 @@ export function buildCentroOesteBrunet(ctx) {
     colLocal(g, 1.8, -.2, 3.75, .2, null);
     vereda(-39.9, -32.4, '#b88a76'); flat.rect(-36, -139.2, -34.6, ZF, .207, '#e2dccd'); pastoN(-39.9, -32.4, '#9a9264');
     addTree(cx + 1.8, -139.9, 1.0, false, ['#3f6b2a', '#4b7a30']); addTree(cx - 2.8, -139.9, 1.0, false, ['#3f6b2a', '#4b7a30']);
-    poles.add(cx - 2.2, 0, -139.6, .13, 6.5, .13, 0, '#d9622b'); addCol(cx - 2.35, -139.75, cx - 2.05, -139.45);
+    ctx.addStreetLamp(cx - 2.2, -139.6, -Math.PI / 2, 6.5, '#d9622b');
   }
   // E) casa crema con faja roja arriba y zócalo rojo, ventanas, puerta blanca con abanico, banco de madera y macetas
   { const { g, w, cx } = casa(-32.4, -26.4);   // w = 6 · local -3..3
@@ -1052,7 +1052,7 @@ export function buildCentroOesteBrunet(ctx) {
     persianaX(XF + .04, 15.08, 1.05, 1.55, 1.78);
     persianaX(XF + .04, 17.35, .08, 2.32, 2.75);
     persianaX(XF + .04, 19.50, 1.05, 1.48, 1.78);
-    poles.add(-12.9, 0, 14.35, .14, 7.6, .14, 0, '#b84b44'); addCol(-13.05, 14.2, -12.75, 14.5);
+    ctx.addStreetLamp(-12.9, 14.35, 0, 7.6, '#b84b44');
     addCol(-24.9, 12.6, XF, 20.4);
     mapRects.push([-24.9, 12.6, XF, 20.4, BORD]);
   }
@@ -1354,7 +1354,7 @@ export function buildCentroOesteBrunet(ctx) {
     bx(g, 4.1, 0, .04, 1.0, 2.35, .06, '#c9b8a0'); bx(g, 4.1, 0, .08, .85, 2.25, .04, '#7a2a2a'); arco(g, 4.1, 2.9, 1.3, 1.8, '#b0705a', '#c48a72');   // puerta roja y nicho de arco
     for (let y = .6; y < 2.4; y += .15) bx(g, 4.1, y, .02, 1.6, .02, .03, '#7a3a2a');                                         // ladrillo más oscuro abajo
     for (let y = 0; y < 4.2; y += .35) bx(g, .1 + R(-.1, .1), y, .14, .35, .4, .15, '#3f6a2a');   // enredadera
-    veredaC(-77, -66); addTree(XL - 2.9, -74.2, 1.15, false, PELADO); poleIn(group(XL - 2.7, -70.3), [0, 0, 0], [0, 8, 0], .12, '#c0703a');
+    veredaC(-77, -66); addTree(XL - 2.9, -74.2, 1.15, false, PELADO); ctx.addStreetLamp(XL - 2.7, -70.3, Math.PI, 7.2, '#c0703a');
     addBush(XL - 1.2, -76.2, .6, 0); addBush(XL - 2.6, -72.5, .45, 0);
   }
   // C2) revoque verdecito (z -82..-77) con portón de chapa acanalada de dos hojas
@@ -3135,9 +3135,8 @@ export function buildCentroOesteBrunet(ctx) {
     [-67.2, 77.2, 1.12, 14], [-72.6, 75.8, 1.16, 15]
   ]) addTreeNW(tx2, tz2, sc, aCols, k);
   // Columna de alumbrado color óxido en la curva de Bv. Ferrocarril (libre entre árboles!) (es3.jpg!)
-  { const [lx, lz] = pt3(2.2, 5.2);
-    poles.add(lx, 0, lz, .13, 7.2, .13, 0, '#b85a3a');
-    lampSpots.push([lx, lz]); addCol(lx - .14, lz - .14, lx + .14, lz + .14); }
+  { const [lx, lz] = pt3(2.2, 5.2), [lx2, lz2] = pt3(2.2, 6.2);
+    ctx.addStreetLamp(lx, lz, Math.atan2(lz2 - lz, lx2 - lx), 7.2, '#b85a3a'); }
 }
 
 // =========================================================================

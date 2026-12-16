@@ -698,7 +698,7 @@ export function buildCordobaLavalleSfMong(ctx) {
   // Arbolitos con tutores, postes, poste naranja/blanco y cartel Bv. Lavalle / Córdoba
   addUtilityPole(-108.2, -352.0, 7.6, '#766452', 0.1, Math.PI / 2);
   poles.add(-110.5, 0, -350.8, 0.12, 7.5, 0.12, 0, '#9a968e');
-  poles.add(-104.0, 0, -361.0, 0.08, 6.2, 0.08, 0, '#d86c2c');
+  ctx.addStreetLamp(-104.0, -361.0, 0, 6.2, '#d86c2c');
   addBareTree(-106.5, -353.5, 1.2, false, ['#3f6b2a', '#4b7a30']);
   for (const [ax, az] of [[-113.2, -351.8], [-119.5, -352.2]]) {
     trunks.add(ax, 0, az, 0.08, 2.0, 0.08, 0, '#5a4938');
@@ -1153,8 +1153,7 @@ export function buildCordobaLavalleSfMong(ctx) {
   addBush(-157.2, -428.5, 0.9, 0);
   addBareTree(-158.0, -429.6, 1.05, false, ['#3f6b2a', '#4b7a30']);
   addUtilityPole(-155.2, -430.2, 7.6, '#6e5a47', 0.1, 0);
-  poles.add(-156.8, 0, -431.4, 0.08, 6.2, 0.08, 0.04, '#d8652b');
-  trims.add(-156.8, 6.1, -432.2, 0.08, 0.08, 1.6, 0, '#d8652b');
+  ctx.addStreetLamp(-156.8, -431.4, -Math.PI / 2, 6.2, '#d8652b');
 
   // M3c — Patio separado de M3 por alambrado, con entrada ANCHA de tierra y 3 CARRITOS decorativos adentro (x ∈ [-168.5, -159.5])
   addWireFence([[-159.5, -429.2], [-159.5, -408.0]], 1.2, 2.6);

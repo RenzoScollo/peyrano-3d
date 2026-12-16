@@ -235,7 +235,7 @@ export function buildPlazaSEAgua(ctx) {
   // Arbolitos de vereda y poste metálico rojizo sobre Plaza SE (Fotos sv_2, sv_3, sv_4)
   addTree(70.5, -327.2, .6, false, ['#3f6b2a', '#4b7a30']);
   addTree(88.8, -306.5, .7, false, ['#3f6b2a', '#4b7a30']);
-  poleIn(g, [64.4, 0, -310.5], [64.4, 7.2, -310.5], .08, '#b85a42');
+  ctx.addStreetLamp(64.4, -310.5, Math.PI, 7.2, '#b85a42');
 
   // =========================================================================
   // 2) LOTE BALDÍO LINDANTE AL SUR (x = 63.5..89.6, z = -302.5..-276.5 — Foto sv_1 y satélite)
@@ -388,7 +388,7 @@ export function buildPlazaSEAgua(ctx) {
   }
   bx(g, 37.5, 2.0, ZF - .07, .14, .28, .08, '#222');
   addTree(39.0, -278.4, .62, false, ['#3f6b2a', '#4b7a30']);
-  poleIn(g, [35.3, 0, -278.5], [35.3, 7.2, -278.5], .07, '#b55842');
+  ctx.addStreetLamp(35.3, -278.5, -Math.PI / 2, 7.2, '#b55842');
 
   // c) Galería cubierta retraída de hormigón visto (x = 30.8..35.0, w = 4.2 m)
   bx(g, 32.9, 0, -269.2, 4.2, 3.95, 10.6, HORM);
@@ -596,7 +596,7 @@ export function buildPlazaSEAgua(ctx) {
       signIn(s2, 'Av. Centenario', -.04, 2.55, 0, 1.15, .26, '#1f3a8a', '#ffffff', -Math.PI / 2);
       signIn(s2, 'San Luis', 0, 2.25, .04, .9, .26, '#1f3a8a', '#ffffff', 0);
     }
-    poleIn(g, [21.5, 0, ZS + 2.2], [21.5, 7.0, ZS + 2.2], .09, '#c46232');
+    ctx.addStreetLamp(21.5, ZS + 2.2, Math.PI / 2, 7.0, '#c46232');
     addTree(11.4, -258.2, 1.2, false, ['#3f6b2a', '#4b7a30']);
     addTree(26.5, ZS + 2.4, 1.15, false, ['#3f6b2a', '#4b7a30']);
     addCol(13.5, -259.5, 28.2, ZS);
@@ -710,7 +710,7 @@ export function buildPlazaSEAgua(ctx) {
     for (let pz = -261.6; pz <= -251.0; pz += 3.4) bx(g, XE, 0, pz, .38, 1.05, .38, LADR);
     for (let rx = 76.4; rx <= 89.0; rx += .24) bx(g, rx, .62, ZS, .03, .45, .03, '#3c4246');
     for (let rz = -261.4; rz <= -250.8; rz += .24) bx(g, XE, .62, rz, .03, .45, .03, '#3c4246');
-    poleIn(g, [78.6, 0, ZS + 2.2], [78.6, 7.2, ZS + 2.2], .09, '#c46232');
+    ctx.addStreetLamp(78.6, ZS + 2.2, Math.PI / 2, 7.2, '#c46232');
     addTree(82.4, ZS + 2.2, 1.2, false, ['#3f6b2a', '#4b7a30']);
     addTree(88.8, ZS + 2.2, 1.1, false, ['#3f6b2a', '#4b7a30']);
     addTree(XE + 2.2, -256.5, 1.1, false, ['#3f6b2a', '#4b7a30']);

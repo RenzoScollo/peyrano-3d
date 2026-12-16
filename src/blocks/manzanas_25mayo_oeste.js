@@ -330,7 +330,7 @@ export function buildManzanas25MayoOeste(ctx) {
     CL(F, Math.min(xa, xb), za, Math.max(xa, xb), zb);
   }
   // árbol pelado de invierno (el que más se ve en las fotos de junio): copa rala marrón/ocre
-  const BARE = ['#8a7258', '#93785a', '#7d6a55', '#9b8466', '#6f6352'];
+  const BARE = ['#3f6b2a', '#4b7a30', '#557f35', '#38602a', '#5e8a3a'];
   const LEAFY = ['#3f6b2a', '#4b7a30', '#557f35', '#38602a'];
 
   // ======================================================================
@@ -505,7 +505,7 @@ export function buildManzanas25MayoOeste(ctx) {
     for (let k = 0; k < 4; k++) {
       const a = k * PI / 2 + rr(-.4, .4), d = .45 * s;
       trunks.add(X + Math.cos(a) * d * .5, 2.3 * s, Z + Math.sin(a) * d * .5, .2 * s, .8 * s, .2 * s, 0, '#857c6e');
-      crowns.add(X + Math.cos(a) * d, 3.1 * s, Z + Math.sin(a) * d, .55 * s, .4 * s, .55 * s, rr(0, 6), pk(['#6f6253', '#7a6b5a', '#665a4c']));
+      crowns.add(X + Math.cos(a) * d, 3.1 * s, Z + Math.sin(a) * d, .55 * s, .4 * s, .55 * s, rr(0, 6), pk(['#3f6b2a', '#4b7a30', '#557f35']));
     }
     for (let k = 0; k < 9; k++) { const a = rr(0, 2 * PI), d = rr(.3, .9) * s; trims.add(X + Math.cos(a) * d, 3.0 * s, Z + Math.sin(a) * d, .03, rr(1.0, 2.2) * s, .03, 0, '#7a6d5e', rr(-.35, .35), rr(-.35, .35)); }
     addCol(X - .2, Z - .2, X + .2, Z + .2, 3);
@@ -1142,7 +1142,7 @@ export function buildManzanas25MayoOeste(ctx) {
     RC(FS, 50.5, 0, 51.5, -5, L3, CEM);
     for (const x of [48.4, 53.6]) TREE(FS, x, -2.4, .75, ['#4d7d33', '#5a8a3a']);
     for (const x of [48.6, 53.6]) ballTree(FS, x, 2.2, .8);
-    { const [X, Z] = FS.W(43.4, 2.6); poles.add(X, 0, Z, .14, 7.5, .14, 0, '#c96e5c'); }
+    { const [X, Z] = FS.W(43.4, 2.6), [X2, Z2] = FS.W(43.4, 3.6); ctx.addStreetLamp(X, Z, Math.atan2(Z2 - Z, X2 - X), 7.5, '#c96e5c'); }
     // cerco alto de ligustro y, detrás, casa blanca con fondo oscuro y anexo gris
     hedge(FS, 59, 74, -.1, -1.1, 2.3, '#335f27');
     house(FS, { x0: 60, w: 7, sb: 3, d: 10, h: 2.8, wall: '#efeeea', roof: 'flat', rc: '#dcdbd6', parapet: .2 });
@@ -1208,7 +1208,7 @@ export function buildManzanas25MayoOeste(ctx) {
     for (const x of [3, 9, 14.6, 21]) pruned(FE, x, 2.0, 1.0);
     for (const x of [40, 52, 62, 70, 76]) TREE(FE, x, 1.6, rr(1.0, 1.25), BARE, '#5e5144');
     pole(FE, 25.4, 3.0); pole(FE, 56.6, 3.0);
-    { const [X, Z] = FE.W(20.6, 2.9); poles.add(X, 0, Z, .14, 7.5, .14, 0, '#c96e5c'); }
+    { const [X, Z] = FE.W(20.6, 2.9), [X2, Z2] = FE.W(20.6, 3.9); ctx.addStreetLamp(X, Z, Math.atan2(Z2 - Z, X2 - X), 7.5, '#c96e5c'); }
 
     // ---- interior de la manzana: casa grande con pileta larga, pérgola, piletas del lado de Buenos Aires, cercos
     house(FS, { x0: 34.4, w: 8.6, sb: 16.6, d: 10.2, h: 2.9, wall: '#efeeea', roof: 'z', rc: '#e4e4e0', deg: 10 });

@@ -868,12 +868,15 @@ for (const [x, z, s] of ruralTreeSpots){
   //    superficie única (drapePoly) que los campos y el pueblo, así ninguna capa atraviesa a otra.
   {
     const P = [], Nn = [], I = [];
-    for (const [x0, z0, x1, z1] of mapFields.pasto || []) drapePoly([[x0, z0], [x0, z1], [x1, z1], [x1, z0]], (poly, plano) => {
-      if (plano) return;
+    const emitPasto = poly => {
       const b0 = P.length / 3;
       for (const [x, z] of poly){ P.push(x, -.12 + ruralReliefY(x, z), z); Nn.push(...reliefNormal(x, z)); }
       for (let k = 1; k < poly.length - 1; k++) I.push(b0, b0 + k, b0 + k + 1);
-    });
+    };
+    for (const [x0, z0, x1, z1] of mapFields.pasto || []){
+      const rect = [[x0, z0], [x0, z1], [x1, z1], [x1, z0]];
+      if (!drapePoly(rect, emitPasto)) emitPasto(rect);
+    }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3)); geo.setIndex(I);
     const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0x6f8c48 }));
@@ -1188,6 +1191,9 @@ for (const [x, z, s] of ruralTreeSpots){
 {
   let nDbl = 0, nSng = 0;
   const addLedCol = (x, z, dbl, ang) => {
+    if (ctx.lampBases.some(([bx, bz]) => Math.hypot(x - bx, z - bz) <= 5.0)) return;
+    if (lampSpots.some(([sx, sz]) => Math.hypot(x - sx, z - sz) <= 5.0)) return;
+    ctx.lampBases.push([x, z]);
     const dx = Math.cos(ang), dz = Math.sin(ang), ry = -ang, by = ruralReliefY(x, z);
     const dyAt = (px, pz) => by - ruralReliefY(px, pz);
     if (dbl) {
@@ -1215,12 +1221,17 @@ for (const [x, z, s] of ruralTreeSpots){
       nSng++;
     }
   };
+  // Postes de luz dobles en el cantero central de Bv. Lavalle (frente al cartel VENDO y en el cantero entre el corte de la plaza SO y Bv. Independencia)
+  addLedCol(-441.75, -340.0, 1, Math.PI / 2);
+  addLedCol(-325.75, -340.0, 1, Math.PI / 2);
   for (const [rx, rz, dbl, ang] of MAP_LAMPS) {
     let x = rx, z = rz;
     const dx = Math.cos(ang), dz = Math.sin(ang);
     const [a0, b0] = AB(x, z);
     if (inRailZone(x, z) || Math.abs(railDist(a0, b0)) * S < 5.5) continue;
     if (dbl) {
+      // En Av. Centenario del mástil hacia afuera (z < -340) el cantero tiene bolas de luz, sin columnas dobles en el medio
+      if (Math.abs(x) < 3 && z < -340) continue;
       // No poner columnas dobles sobre el cruce de Bv. Ferrocarril ni fuera de los extremos del cantero
       if (onDiagRoad(x, z, 8.5)) continue;
       // Evitar pisar palmeras / troncos / canteros de ladrillo desplazando a lo largo del eje del cantero

@@ -128,7 +128,10 @@ export function createScreamer(){
     pant.appendChild(cara); document.body.appendChild(pant);
     const im = new Image(); im.src = IMG; preparar.im = im;
   };
-  const screamer = () => { preparar(); gritoT = DUR; pant.style.opacity = '1'; pant.style.display = 'block'; animarGrito(1e-3); };
+  const screamer = () => {
+    if (window.__screamersOff){ gritoT = 0; if (pant) pant.style.display = 'none'; return; }
+    preparar(); gritoT = DUR; pant.style.opacity = '1'; pant.style.display = 'block'; animarGrito(1e-3);
+  };
   const animarGrito = dt => {   // se te viene encima temblando; al final se apaga y ya estás en otro lado
     if (gritoT <= 0) return;
     gritoT -= dt;
@@ -170,9 +173,9 @@ export function createPomberito({ THREE, scene, net, enMonte, hondo, libre, grou
   function aplicarTrampa(o){
     S.on = false; S.fase = 0; S.corre = 0;
     const yo = o.v === net.myId();
-    onSonido('pb', { e: 'trampa', x: +o.px || 0, z: +o.pz || 0, s: o.s | 0, yo });
+    if (!yo || !window.__screamersOff) onSonido('pb', { e: 'trampa', x: +o.px || 0, z: +o.pz || 0, s: o.s | 0, yo });
     if (!yo) return;
-    screamer();
+    if (!window.__screamersOff) screamer();
     setTimeout(() => onPerder(o.x != null ? +o.x : null, o.z != null ? +o.z : null, +o.r || 0), 900);   // te mueve mientras tenés la cara encima
   }
   // ---- cerebro: solo en la compu del director ----

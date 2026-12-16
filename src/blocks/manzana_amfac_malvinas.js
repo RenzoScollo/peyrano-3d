@@ -393,7 +393,7 @@ export function buildManzanaAmfacMalvinas(ctx) {
     { const { g, w, cx } = casaJ(53, 57.5);
       chapa(g, 0, w, 2.3, '#2f7a55', '#256446'); colLocal(g, -w / 2, -.1, w / 2, .1, null);
       body(g, -w / 2, w / 2, 6, 13, 3.0, '#d9d6cf');
-      { const x = cx - w / 2 - .2, z = -149.9; poles.add(x, 0, z, .13, 6.5, .13, 0, '#d9622b'); trims.add(x, 0, z, .5, .2, .5, 0, '#b9b4a8');
+      { const x = cx - w / 2 - .2, z = -149.9; ctx.addStreetLamp(x, z, Math.PI / 2, 6.5, '#d9622b'); trims.add(x, 0, z, .5, .2, .5, 0, '#b9b4a8');
         const cg = group(x, z); cylIn(cg, 0, 1.35, .3, .22, .45, '#2f6fb5'); cylIn(cg, 0, 1.62, .3, .18, .12, '#f2f2f2'); addCol(x - .15, z - .15, x + .15, z + .15); }
     }
     // 3) casita blanca con puerta verde sobre la línea y casa retirada con frente de piedra laja y ventanas enrejadas

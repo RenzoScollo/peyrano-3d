@@ -3365,7 +3365,7 @@ diffuseColor.rgb = mix(vec3(.14, .64, .88), vec3(.52, .88, .98), caus * .55);`);
     for (const pz of [69.7, 71.4]) bx(g, 16.6, 2.32, pz, 5.0, .06, .06, '#4c3e32');
     for (let ix = 0; ix < 5; ix++) for (let iz = 0; iz < 3; iz++) {
       const k = ix * 3 + iz;
-      crowns.add(14.35 + ix * 1.15, 2.58 + (k % 2) * .16, 69.45 + iz * 1.12, .92, .56, .88, k * 1.3, ['#6e523a', '#4a5a32', '#5d4935', '#3e5628'][k % 4]);
+      crowns.add(14.35 + ix * 1.15, 2.58 + (k % 2) * .16, 69.45 + iz * 1.12, .92, .56, .88, k * 1.3, ['#3f6b2a', '#4b7a30', '#557f35', '#3e5628'][k % 4]);
     }
     // tapial frontal de ladrillo + pared medianera de ladrillo yendo hacia adentro (x = 14.2 .. 22.0, z = 72.3)
     bx(g, 14.0, 0, 71.9, .40, 2.35, 1.2, BRK);

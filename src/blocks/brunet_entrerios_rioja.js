@@ -828,7 +828,7 @@ export function buildBrunetEntreRiosRioja(ctx) {
   }
   addBareTree(90.6, -25.0, 1.05);
   addUtilityPole(90.0, -38.8, 7.6, '#6e5a47', 0.1, 0);
-  poles.add(91.6, 0, -31.2, 0.085, 6.8, 0.085, 0, '#c85832');
+  ctx.addStreetLamp(91.6, -31.2, 0, 6.8, '#c85832');
   {
     const sg = group(90.5, -40.8);
     poleIn(sg, [0, 0, 0], [0, 2.75, 0], 0.045, '#2b3038');
@@ -1157,7 +1157,7 @@ export function buildBrunetEntreRiosRioja(ctx) {
   }
   addBareTree(91.7, 32.0, 1.12, true);
   addBareTree(91.7, 36.5, 1.12, true);
-  poles.add(91.6, 0, 39.2, 0.085, 6.2, 0.085, 0, '#d04632');
+  ctx.addStreetLamp(91.6, 39.2, 0, 6.2, '#d04632');
 
   // Cerco crema bajo + listones horizontales de madera marrón doblando en ochava (Entre Ríos -> La Rioja)
   {
@@ -1355,7 +1355,7 @@ export function buildBrunetEntreRiosRioja(ctx) {
     }
     colLocal(c, -3.5, -9.0, 3.5, 0.2, '#efede7');
   }
-  poles.add(61.8, 0, 44.5, 0.08, 6.2, 0.08, 0, '#d04632');
+  ctx.addStreetLamp(61.8, 44.5, Math.PI / 2, 6.2, '#d04632');
   addBareTree(57.0, 44.5, 1.08, true);
 
   // LR5 — Casa blanca techo mansarda chapa oxidada con PORCHE REMETIDO REAL a la izquierda (x = 44.2..52.2 + pasillo 52.2..54.4, sv_lr4)

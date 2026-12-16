@@ -138,7 +138,7 @@ export function buildNorteIriondoShell(ctx) {
   flat.rect(-52, ZI, -27, -590.2, .07, '#6e9a45');
   trunks.add(-40, 0, -612, .5, 9, .5, 0, '#6b5240');
   for (let k = 0; k < 5; k++) crowns.add(-40, 5.5 + k * 1.1, -612, 2.6 - k * .45, .45, 2.6 - k * .45, k, '#2f5a2e');
-  for (const [x, z, s, c] of [[-46, -600, 1.3, '#4b7a30'], [-34, -598, 1.1, '#9c7a45'], [-47.5, -617, 1.2, '#3f6b2a']]){ trunks.add(x, 0, z, .45 * s, 2.4 * s, .45 * s, 0, '#5b4330'); crowns.add(x, 2.4 * s + 2.4 * s * .7, z, 2.4 * s, 2.2 * s, 2.4 * s, 1, c); addCol(x - .3, z - .3, x + .3, z + .3); }
+  for (const [x, z, s, c] of [[-46, -600, 1.3, '#4b7a30'], [-34, -598, 1.1, '#4b7a30'], [-47.5, -617, 1.2, '#3f6b2a']]){ trunks.add(x, 0, z, .45 * s, 2.4 * s, .45 * s, 0, '#5b4330'); crowns.add(x, 2.4 * s + 2.4 * s * .7, z, 2.4 * s, 2.2 * s, 2.4 * s, 1, c); addCol(x - .3, z - .3, x + .3, z + .3); }
 }
 
 // Av. Centenario lado oeste, de la casa de ladrillo de Iriondo hacia el sur hasta la esquina de Bolívar (fotos de Street View del usuario, en orden):
@@ -1557,8 +1557,8 @@ export function buildNorteIriondoShell(ctx) {
   }
   arbol(-23.0, -529.4, .95, treeCols, 15);   // árbol sobre Bolívar frente a la casa rosada (foto 10)
   // postes de luz/servicios de las fotos
-  poles.add(-11.3, 0, -444.8, .14, 7.6, .14, 0, '#c85b42'); addCol(-11.45, -444.95, -11.15, -444.65);   // farol rojizo esquina Monguillot
-  poles.add(-11.3, 0, -527.6, .14, 7.6, .14, 0, '#c85b42'); addCol(-11.45, -527.75, -11.15, -527.45);   // farol rojizo esquina Bolívar
+  ctx.addStreetLamp(-11.3, -444.8, 0, 7.6, '#c85b42');   // farol rojizo esquina Monguillot
+  ctx.addStreetLamp(-11.3, -527.6, 0, 7.6, '#c85b42');   // farol rojizo esquina Bolívar
   for (const [px, pz] of [[-13.1, -447.8], [-12.6, -468.8], [-14.0, -506.0], [-16.6, -528.7]]) {
     poles.add(px, 0, pz, .22, 8.2, .22, 0, '#786855');
     addCol(px - .15, pz - .15, px + .15, pz + .15);
@@ -1951,9 +1951,8 @@ export function buildNorteIriondoShell(ctx) {
   arbol(15.2, -529.4, .95, treeCols, 16);
   arbol(25.2, -529.4, 1.0, treeCols, 17);
   // postes rojizos de luz y postes de servicios (fotos 1, 3, 7, 8, 10)
-  for (const [lx, lz] of [[11.3, -474.5], [11.3, -513.4], [17.4, -529.4]]) {
-    poles.add(lx, 0, lz, .14, 7.6, .14, 0, '#c85b42');
-    addCol(lx - .15, lz - .15, lx + .15, lz + .15);
+  for (const [lx, lz, lang] of [[11.3, -474.5, Math.PI], [11.3, -513.4, Math.PI], [17.4, -529.4, -Math.PI / 2]]) {
+    ctx.addStreetLamp(lx, lz, lang, 7.6, '#c85b42');
   }
   for (const [px, pz] of [[12.6, -472.6], [13.8, -484.8], [13.8, -509.4], [11.5, -525.8]]) {
     poles.add(px, 0, pz, .22, 8.2, .22, 0, '#786855');

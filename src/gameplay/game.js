@@ -64,8 +64,8 @@ const llorona = createLlorona({
   onFar: (x, z) => audio.monteEvent('gritoLejos', { x, z }),
   bloqueado: () => !!caceria?.active,
   onScream: (kx, kz) => {
-    audio.monteEvent('grito'); navigator.vibrate?.([300, 60, 500]);
-    camShake = 1.2; inv?.flashDamage(1.5); hurtPlayer(50, kx, kz);
+    if (OPT.screamers){ audio.monteEvent('grito'); navigator.vibrate?.([300, 60, 500]); }
+    camShake = OPT.screamers ? 1.2 : .35; inv?.flashDamage(1.5); hurtPlayer(50, kx, kz);
   },
 });
 // El Pomberito (duende del Monte, de noche): silba al revés, deja huellas al revés y te hace perder en el Monte
@@ -890,6 +890,7 @@ const sparks = new THREE.Points(spkGeo, new THREE.PointsMaterial({ size: .3, map
 sparks.frustumCulled = false; sparks.visible = false; scene.add(sparks);
 const spk = []; let spkI = 0;
 function emitSparks(x, y, z, nx, nz, power){
+  if (!OPT.particles) return;
   const n = Math.min(70, Math.round(14 + power * 3.5));
   for (let k = 0; k < n; k++){
     const a = Math.atan2(nz, nx) + (Math.random() - .5) * 3.4, sp = 3 + Math.random() * (4 + power * .5);
@@ -903,8 +904,95 @@ smoke.frustumCulled = false; scene.add(smoke);
 const smk = []; let smkI = 0, smkT = 0; const smkD = new THREE.Object3D(), smkC = new THREE.Color();
 { smkD.scale.set(0, 0, 0); smkD.updateMatrix(); for (let i = 0; i < SMK_N; i++){ smoke.setMatrixAt(i, smkD.matrix); smoke.setColorAt(i, smkC.set(0x888888)); } }
 function emitSmoke(x, y, z, dark){
+  if (!OPT.particles) return;
   smk[smkI] = { x, y, z, vx: (Math.random() - .5) * .5, vy: 1 + Math.random() * .8, vz: (Math.random() - .5) * .5, life: 0, max: 1.3 + Math.random() * 1.1, s: .16 + Math.random() * .12, c: dark ? .015 + Math.random() * .025 : .3 + Math.random() * .15 };
   smkI = (smkI + 1) % SMK_N;
+}
+// ---- Partículas de polvo (calles de tierra) y piedritas (calles de ripio) levantadas por vehículos ----
+const DUST_N = 110, PEB_N = 120;
+const dustMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: .44, depthWrite: false, flatShading: true }), DUST_N);
+dustMesh.frustumCulled = false; dustMesh.visible = false; scene.add(dustMesh);
+const pebMesh = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), PEB_N);
+pebMesh.frustumCulled = false; pebMesh.visible = false; scene.add(pebMesh);
+const dustP = [], pebP = []; let dustI = 0, pebI = 0;
+const fxD = new THREE.Object3D(), fxC = new THREE.Color();
+{
+  fxD.scale.set(0, 0, 0); fxD.updateMatrix();
+  for (let i = 0; i < DUST_N; i++){ dustMesh.setMatrixAt(i, fxD.matrix); dustMesh.setColorAt(i, fxC.set(0xb89c74)); }
+  for (let i = 0; i < PEB_N; i++){ pebMesh.setMatrixAt(i, fxD.matrix); pebMesh.setColorAt(i, fxC.set(0x7c8086)); }
+}
+const DUST_COLS_DIRT = [0xb89c74, 0xa88b63, 0xc7ae86, 0x9e815a];
+const DUST_COLS_GRAV = [0x9ea2a6, 0x8e9298, 0xb0b3b6];
+const PEB_COLS = [0x666a70, 0x848990, 0x9ba0a6, 0x54585e, 0x7b7872];
+function emitDust(x, y, z, bx, bz, spd, isGravel){
+  if (!OPT.particles) return;
+  const k = Math.min(1.5, spd / 16);
+  const cols = isGravel ? DUST_COLS_GRAV : DUST_COLS_DIRT;
+  dustP[dustI] = {
+    x, y: y + .14, z,
+    vx: bx * (.9 + Math.random() * 1.3) + (Math.random() - .5) * 1.1,
+    vy: (.55 + Math.random() * .95) * (.6 + k * .5),
+    vz: bz * (.9 + Math.random() * 1.3) + (Math.random() - .5) * 1.1,
+    life: 0, max: (isGravel ? .55 : .85) + Math.random() * .45,
+    s0: (isGravel ? .15 : .22) + Math.random() * .14,
+    s1: (isGravel ? .65 : 1.15) * (.75 + k * .45),
+    col: cols[(Math.random() * cols.length) | 0]
+  };
+  dustI = (dustI + 1) % DUST_N;
+}
+function emitPebble(x, y, z, bx, bz, spd){
+  if (!OPT.particles) return;
+  const k = Math.min(1.6, spd / 14);
+  const spread = .75 + Math.random() * 1.1;
+  pebP[pebI] = {
+    x, y: y + .08, z,
+    vx: bx * (2.4 + Math.random() * 3.6) * (.6 + k * .55) + (Math.random() - .5) * spread * 2.2,
+    vy: (1.7 + Math.random() * 2.5) * (.65 + k * .5),
+    vz: bz * (2.4 + Math.random() * 3.6) * (.6 + k * .55) + (Math.random() - .5) * spread * 2.2,
+    rx: Math.random() * 6, ry: Math.random() * 6,
+    vrx: (Math.random() - .5) * 18, vry: (Math.random() - .5) * 18,
+    life: 0, max: .55 + Math.random() * .42,
+    s: .038 + Math.random() * .038,
+    col: PEB_COLS[(Math.random() * PEB_COLS.length) | 0],
+    gy: y
+  };
+  pebI = (pebI + 1) % PEB_N;
+}
+const BV_FC_GRAV = ctx.BV_FC_NE ? ctx.BV_FC_NE.slice(6) : null;
+function roadSurfaceAt(x, z){
+  const [a, b] = AB(x, z);
+  const stMap = ctx.ST;
+  let best = '', prio = -1;
+  for (let i = 0; i < segs.length; i++){
+    const s = segs[i], st = stMap[s.type]; if (!st) continue;
+    const hw = st.w * .5 + .6;
+    const u = s.axis === 'B' ? a : b, v = s.axis === 'B' ? b : a;
+    if (u < s.s0 - 3 || u > s.s1 + 3 || Math.abs(v - s.v) * S > hw) continue;
+    const isDirt = s.type === 'dirt' || s.type === 'dAve';
+    const isGrav = s.type === 'gravel' || s.type === 'gAve';
+    // Respeta superposiciones reales (Bv. Lavalle tierra, Bv. Gálvez tierra, Iriondo/25 de Mayo ripio)
+    const p = (s.axis === 'B' && s.v === 429) ? 80 : isDirt ? 30 : isGrav ? 45 : 40;
+    if (p > prio){ prio = p; best = isDirt ? 'dirt' : isGrav ? 'gravel' : 'paved'; }
+  }
+  if (best === 'dirt' || best === 'gravel') return best;
+  const dPoly = ctx.distToPolyline;
+  if (dPoly){
+    if ((ctx.RP20S_PTS && dPoly(x, z, ctx.RP20S_PTS) < 5.5) ||
+        (ctx.RP26S_PTS && dPoly(x, z, ctx.RP26S_PTS) < 5.5) ||
+        (ctx.RP10S_E && dPoly(x, z, ctx.RP10S_E) < 5.5) ||
+        (ctx.CHACABUCO_PTS && dPoly(x, z, ctx.CHACABUCO_PTS) < 5.5) ||
+        (ctx.CHACABUCO_EXT && dPoly(x, z, ctx.CHACABUCO_EXT) < 6.0) ||
+        (ctx.IRIONDO_TIERRA && dPoly(x, z, ctx.IRIONDO_TIERRA) < 5.0) ||
+        (ctx.NUEVE_JULIO_N && dPoly(x, z, ctx.NUEVE_JULIO_N) < 5.5)) return 'dirt';
+    if ((BV_FC_GRAV && dPoly(x, z, BV_FC_GRAV) < 5.5) ||
+        (ctx.CINCO_ESQ && dPoly(x, z, ctx.CINCO_ESQ) < 5.5)) return 'gravel';
+  }
+  // Calles perimetrales en L de ripio de las plazas Independencia × Lavalle y playón de ripio de Iriondo/Shell
+  if ((x >= -355 && x <= -230 && z >= -285 && z <= -277) ||
+      (((x >= -355 && x <= -347.5) || (x >= -237.5 && x <= -230)) && z >= -331.5 && z <= -277) ||
+      (x >= 9 && x <= 67 && z >= -630 && z <= -624.5) ||
+      (x >= 51 && x <= 67 && z >= -624.5 && z <= -587)) return 'gravel';
+  return best;
 }
 let camShake = 0;
 function updateFx(dt){
@@ -950,6 +1038,43 @@ function updateFx(dt){
     smoke.setColorAt(i, smkC.setScalar(p.c + t * (p.c < .1 ? .06 : .15)));
   }
   smoke.instanceMatrix.needsUpdate = true; if (smoke.instanceColor) smoke.instanceColor.needsUpdate = true;
+  // Polvo de tierra y piedritas de ripio levantadas por las ruedas
+  let anyDust = false;
+  for (let i = 0; i < DUST_N; i++){
+    const p = dustP[i];
+    if (!p || p.life >= p.max){ fxD.scale.set(0, 0, 0); fxD.updateMatrix(); dustMesh.setMatrixAt(i, fxD.matrix); continue; }
+    p.life += dt;
+    const damp = Math.exp(-1.9 * dt);
+    p.vx *= damp; p.vz *= damp; p.vy *= Math.exp(-1.1 * dt);
+    p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+    const t = p.life / p.max;
+    const s = (p.s0 + (p.s1 - p.s0) * Math.sqrt(t)) * (t > .68 ? Math.max(0, 1 - (t - .68) / .32) : 1);
+    if (s <= .01){ fxD.scale.set(0, 0, 0); fxD.updateMatrix(); dustMesh.setMatrixAt(i, fxD.matrix); continue; }
+    anyDust = true;
+    fxD.position.set(p.x, p.y, p.z); fxD.rotation.set(t * 2.2, t * 3.1, 0); fxD.scale.set(s, s * .78, s); fxD.updateMatrix();
+    dustMesh.setMatrixAt(i, fxD.matrix);
+    dustMesh.setColorAt(i, fxC.setHex(p.col));
+  }
+  dustMesh.visible = anyDust;
+  if (anyDust){ dustMesh.instanceMatrix.needsUpdate = true; if (dustMesh.instanceColor) dustMesh.instanceColor.needsUpdate = true; }
+  let anyPeb = false;
+  for (let i = 0; i < PEB_N; i++){
+    const p = pebP[i];
+    if (!p || p.life >= p.max){ fxD.scale.set(0, 0, 0); fxD.updateMatrix(); pebMesh.setMatrixAt(i, fxD.matrix); continue; }
+    p.life += dt;
+    p.vy -= 14.5 * dt;
+    p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+    p.rx += p.vrx * dt; p.ry += p.vry * dt;
+    if (p.y < p.gy + .03){ p.y = p.gy + .03; p.vy = -p.vy * .32; p.vx *= .58; p.vz *= .58; p.vrx *= .5; p.vry *= .5; }
+    const t = p.life / p.max, s = p.s * (t > .75 ? Math.max(0, 1 - (t - .75) / .25) : 1);
+    if (s <= .005){ fxD.scale.set(0, 0, 0); fxD.updateMatrix(); pebMesh.setMatrixAt(i, fxD.matrix); continue; }
+    anyPeb = true;
+    fxD.position.set(p.x, p.y, p.z); fxD.rotation.set(p.rx, p.ry, 0); fxD.scale.set(s, s * .82, s * 1.15); fxD.updateMatrix();
+    pebMesh.setMatrixAt(i, fxD.matrix);
+    pebMesh.setColorAt(i, fxC.setHex(p.col));
+  }
+  pebMesh.visible = anyPeb;
+  if (anyPeb){ pebMesh.instanceMatrix.needsUpdate = true; if (pebMesh.instanceColor) pebMesh.instanceColor.needsUpdate = true; }
   // actualizar explosiones activas (pool reutilizable: cero recompilación de shaders y cero allocs en caliente)
   let bestLight = 0, lx = 0, ly = -500, lz = 0, anyDebris = false;
   for (let i = 0; i < EXP_POOL; i++){
@@ -1435,6 +1560,50 @@ function afterStep(c, dt, me){
     }
     if (driving){ facing = s.h; pos.set(s.x, s.y, s.z); }
   }
+  // Tierra levantada en calles de tierra y piedritas saltando en calles de ripio
+  if (!c.wet && vh.wheelInfos[2].isInContact){
+    const sp = Math.hypot(s.vx, s.vz);
+    if (sp > 3.5){
+      const rSurf = roadSurfaceAt(s.x, s.z);
+      if (rSurf === 'dirt' || rSurf === 'gravel'){
+        const bx = -s.vx / sp, bz = -s.vz / sp;
+        const boost = 1 + (c.skidLvl || 0) * 1.4;
+        const wIdx = d.bike ? [2] : [2, 3];
+        if (rSurf === 'dirt'){
+          c.dustAcc = (c.dustAcc || 0) + dt * Math.min(28, sp * 1.05 * boost);
+          while (c.dustAcc >= 1){
+            c.dustAcc -= 1;
+            const wi = wIdx[(Math.random() * wIdx.length) | 0];
+            const hp = vh.wheelInfos[wi].raycastResult.hitPointWorld;
+            const wx = d.bike ? hp.x - Math.cos(s.h) * d.wx : hp.x;
+            const wz = d.bike ? hp.z + Math.sin(s.h) * d.wx : hp.z;
+            emitDust(wx, hp.y, wz, bx, bz, sp, false);
+          }
+        } else {
+          c.pebAcc = (c.pebAcc || 0) + dt * Math.min(44, sp * 1.75 * boost);
+          while (c.pebAcc >= 1){
+            c.pebAcc -= 1;
+            const wi = wIdx[(Math.random() * wIdx.length) | 0];
+            const hp = vh.wheelInfos[wi].raycastResult.hitPointWorld;
+            const wx = d.bike ? hp.x - Math.cos(s.h) * d.wx : hp.x;
+            const wz = d.bike ? hp.z + Math.sin(s.h) * d.wx : hp.z;
+            emitPebble(wx, hp.y, wz, bx, bz, sp);
+          }
+          if (sp > 9.5){
+            c.dustAcc = (c.dustAcc || 0) + dt * Math.min(12, (sp - 8) * .45 * boost);
+            while (c.dustAcc >= 1){
+              c.dustAcc -= 1;
+              const wi = wIdx[(Math.random() * wIdx.length) | 0];
+              const hp = vh.wheelInfos[wi].raycastResult.hitPointWorld;
+              const wx = d.bike ? hp.x - Math.cos(s.h) * d.wx : hp.x;
+              const wz = d.bike ? hp.z + Math.sin(s.h) * d.wx : hp.z;
+              emitDust(wx, hp.y, wz, bx, bz, sp, true);
+            }
+          }
+        }
+      }
+    }
+  }
 }
 function updateCar(dt){
   for (const c of cars){ controlCar(c, dt, c === cur && driving); riverCar(c, dt); }
@@ -1889,7 +2058,7 @@ const keys = {};
 // estado del juego: 'menu' (pantalla de inicio con cinemática) · 'play' · 'pause' (ESC: mismo cartel con REANUDAR y fondo borroso)
 let GS = 'menu', pauseDirty = true, skipPause = false, chatEscUntil = 0;
 // OPCIONES (se guardan en el navegador)
-const OPT_DEF = { sens: 1, invY: false, fov: 60, view: 1700, lod: 1, res: 1.5, shadows: 2048, vol: 70, volVeh: 80, volAmb: 70, volRain: 100, volThunder: 100, mute: false, mini: true, help: true, street: true, chatCol: '#5a6270', chatMute: false, chatNoBubbles: false };
+const OPT_DEF = { sens: 1, invY: false, fov: 60, view: 1700, lod: 1, res: 1.5, shadows: 2048, particles: true, screamers: true, vol: 70, volVeh: 80, volAmb: 70, volRain: 100, volThunder: 100, mute: false, mini: true, help: true, street: true, chatCol: '#5a6270', chatMute: false, chatNoBubbles: false };
 const OPT_MOBILE = { lod: .5, res: 0.6, shadows: 0, view: 400, sens: 1.2 };
 const OPT = Object.assign({}, OPT_DEF, (() => { try { return JSON.parse(localStorage.getItem('peyrano-opciones') || '{}'); } catch (e) { return {}; } })());
 // en el celular, por defecto todos los gráficos arrancan al mínimo (se puede cambiar en OPCIONES)
@@ -1904,6 +2073,13 @@ function applyOpts(save = true){
   audio.setVolumes({ master: (OPT.vol ?? 70) / 100, vehicles: (OPT.volVeh ?? 80) / 100, ambient: (OPT.volAmb ?? 70) / 100, rain: (OPT.volRain ?? 100) / 100, thunder: (OPT.volThunder ?? 100) / 100, muted: !!OPT.mute });
   mp?.setChatPrefs?.({ bubbleColor: OPT.chatCol || OPT_DEF.chatCol, muted: !!OPT.chatMute, noBubbles: !!OPT.chatNoBubbles });
   document.body.classList.toggle('nomini', !OPT.mini); document.body.classList.toggle('nohelp', !OPT.help); document.body.classList.toggle('nostreet', !OPT.street);
+  window.__screamersOff = !OPT.screamers;
+  if (!OPT.particles){
+    spk.length = 0; smk.length = 0; dustP.length = 0; pebP.length = 0;
+    sparks.visible = false; smoke.visible = false; dustMesh.visible = false; pebMesh.visible = false;
+  } else {
+    smoke.visible = true;
+  }
   if (save) try { localStorage.setItem('peyrano-opciones', JSON.stringify(OPT)); } catch (e) {}
   pauseDirty = true;
 }
@@ -2038,7 +2214,7 @@ addEventListener('mousemove', e => {
 });
 addEventListener('wheel', e => {
   if (GS !== 'play' || vehMenuOpen || paintOpen || uiOpen() || inv?.modalOpen || mp.chatOpen) return;
-  const maxD = (flying || (riding && riding.mode === 'heli')) ? 26 : 15;
+  const maxD = (flying || (riding && riding.mode === 'heli')) ? 18 : (driving || (riding && riding.mode === 'car')) ? 9.5 : 6.8;
   if (e.deltaY < 0 && dist <= 2.2) dist = .8;               // zoom bien cerca -> entra limpio en primera persona
   else if (e.deltaY > 0 && dist < 1.35) dist = 2.4;         // alejar desde primera persona -> vuelve a tercera persona
   else dist = Math.min(maxD, Math.max(.8, dist * (e.deltaY > 0 ? 1.1 : .9)));
@@ -2429,6 +2605,8 @@ function update(dt){
     const armed = !driving && !flying && !riding && !rag.active && !!inv?.armed, ads = armed ? inv.aiming : 0;
     camSide += ((armed ? .55 + ads * .1 : 0) - camSide) * (1 - Math.exp(-10 * dt));
     tgt.y += armed ? .05 : 0;
+    const modeMax = (flying || ridingHeli) ? 18 : (driving || ridingCar) ? 9.5 : 6.8;
+    if (dist > modeMax) dist = modeMax;
     let cd = isInsideInterior() ? Math.min(dist, isInsideChurch() ? 5.5 : 5.2) : dist;
     if (camMax != null) cd = Math.min(cd, spec ? 8 : camMax);   // la cámara no se mete adentro de las paredes ni atraviesa el techo de la Comuna
     if (armed) cd = Math.min(cd, 3.6) + (1.6 - Math.min(cd, 3.6)) * ads;
@@ -3806,6 +3984,7 @@ let refreshOptsUi = null, keybinds = null;
     $('oVolThunder').value = OPT.volThunder; $('oVolThunderV').textContent = OPT.volThunder + '%';
     $('oMute').checked = !!OPT.mute;
     $('oMini').checked = OPT.mini; $('oHelp').checked = OPT.help; $('oStreet').checked = OPT.street;
+    $('oPart').checked = OPT.particles !== false; $('oScreamers').checked = OPT.screamers !== false;
     const cc = /^#[0-9a-f]{6}$/i.test(OPT.chatCol || '') ? OPT.chatCol.toLowerCase() : OPT_DEF.chatCol;
     const cr = parseInt(cc.slice(1, 3), 16), cg = parseInt(cc.slice(3, 5), 16), cb = parseInt(cc.slice(5, 7), 16);
     const cLight = (cr * .299 + cg * .587 + cb * .114) / 255 > .68;
@@ -3832,6 +4011,7 @@ let refreshOptsUi = null, keybinds = null;
   bind('oVolRain', 'volRain', t => +t.value); bind('oVolThunder', 'volThunder', t => +t.value);
   bind('oInv', 'invY', t => t.checked, 'change'); bind('oRes', 'res', t => +t.value, 'change'); bind('oLod', 'lod', t => +t.value, 'change'); bind('oSh', 'shadows', t => +t.value, 'change'); bind('oMute', 'mute', t => t.checked, 'change');
   bind('oMini', 'mini', t => t.checked, 'change'); bind('oHelp', 'help', t => t.checked, 'change'); bind('oStreet', 'street', t => t.checked, 'change');
+  bind('oPart', 'particles', t => t.checked, 'change'); bind('oScreamers', 'screamers', t => t.checked, 'change');
   bind('oChatCol', 'chatCol', t => String(t.value || OPT_DEF.chatCol).toLowerCase(), 'input');
   bind('oChatCol', 'chatCol', t => String(t.value || OPT_DEF.chatCol).toLowerCase(), 'change');
   bind('oChatMute', 'chatMute', t => t.checked, 'change');

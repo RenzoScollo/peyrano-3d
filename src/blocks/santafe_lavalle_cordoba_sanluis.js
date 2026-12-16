@@ -666,7 +666,7 @@ export function buildSantaFeLavalleCordobaSanLuis(ctx) {
     bx(c, 3.4, 0, 0.05, 0.55, 2.3, 0.06, '#5c2d1f');        // puertita angosta al norte
     colLocal(c, -3.75, -10.0, 3.75, 0, '#ddd6c8');
   }
-  poles.add(-103.5, 0, -283.8, 0.11, 7.2, 0.11, 0, '#d05434');
+  ctx.addStreetLamp(-103.5, -283.8, 0, 7.2, '#d05434');
 
   // C6 — Casa blanca retirada de 2 niveles con zócalo de piedra oscura y reja negra sobre murete (z = -282.5..-272.5)
   {
@@ -893,8 +893,8 @@ export function buildSantaFeLavalleCordobaSanLuis(ctx) {
 
   // Arbolado verde, faroles y postes en San Luis
   for (const tx of [-112.5, -131.5, -141.5, -154.5, -162.5, -171.5, -182.0]) addStreetTree(tx, -248.4, 1.08);
-  poles.add(-111.0, 0, -248.4, 0.10, 6.8, 0.10, 0, '#d04a32');
-  poles.add(-182.5, 0, -248.4, 0.10, 6.8, 0.10, 0, '#d04a32');
+  ctx.addStreetLamp(-111.0, -248.4, Math.PI / 2, 6.8, '#d04a32');
+  ctx.addStreetLamp(-182.5, -248.4, Math.PI / 2, 6.8, '#d04a32');
   addUtilityPole(-143.5, -248.4, 7.6, '#6e5a47', 0, false);
   addUtilityPole(-164.5, -248.4, 7.6, '#6e5a47', 0, false);
   addTrashBin(-125.0, -248.4, true);
@@ -1025,7 +1025,7 @@ export function buildSantaFeLavalleCordobaSanLuis(ctx) {
 
   // Arbolado verde y postes de vereda Santa Fe (despejando Ferretería y ventana S3)
   for (const tz of [-256.5, -262.0, -273.5, -277.8, -291.8, -301.0, -310.0, -322.0]) addStreetTree(-188.6, tz, 1.08);
-  poles.add(-188.6, 0, -276.8, 0.10, 6.8, 0.10, 0, '#d04a32');
+  ctx.addStreetLamp(-188.6, -276.8, Math.PI, 6.8, '#d04a32');
   addUtilityPole(-188.6, -269.5, 7.6, '#6e5a47', Math.PI / 2, false);
   addUtilityPole(-188.6, -287.5, 7.6, '#6e5a47', Math.PI / 2, false);
   addUtilityPole(-188.6, -327.0, 7.6, '#8a867e', Math.PI / 2, false);

@@ -581,7 +581,7 @@ export function createCaceria(env){
         S.of.forEach(o => { if (o.s === 1 && o.by === e.id){ o.s = 2; o.by = ''; o.x = +e.px; o.z = +e.pz; o.y = api.groundY(o.x, o.z); } });
         if (e.saco) snd('puerta', { x: +e.px, z: +e.pz });
         if (mio){
-          screamer.show(); audio.monteEvent('pb', { e: 'trampa', x: api.pos.x, z: api.pos.z, s: 7, yo: true }); navigator.vibrate?.([300, 60, 500]);
+          if (!window.__screamersOff){ screamer.show(); audio.monteEvent('pb', { e: 'trampa', x: api.pos.x, z: api.pos.z, s: 7, yo: true }); navigator.vibrate?.([300, 60, 500]); }
           later(.9, () => {
             if (!M || !S) return;
             api.setHideMe(false);

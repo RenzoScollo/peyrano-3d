@@ -452,12 +452,14 @@ function drawSeg(s){
     const drawBlvdSpan = (a0, a1) => {
       if (a1 - a0 < 3) return;
       drawRoundedMedian(mw, a0, a1, isDirt ? .04 : .22, paved ? '#5a7a3a' : '#617f3f', ccol, .25, .265, !isDirt);
-      for (let u = a0 + 3; u < a1 - 2; u += paved ? 3.2 : 14){
-        const [x, z] = P(u, R(-.4, .4)), r = rnd();
-        if (!paved) addTree(x, z, R(1.1, 1.5), false, null, '#b9ad94');
-        else if (r < .6) addBush(x, z, R(.5, .8), .24);
-        else if (r < .72) addPalm(x, z, R(.4, .55), .24);
-        else if (r < .82) addTree(x, z, R(.7, .9), false, null, '#b9ad94');
+      if (!(horiz && s.v === 117 && isDirt)) {
+        for (let u = a0 + 3; u < a1 - 2; u += paved ? 3.2 : 14){
+          const [x, z] = P(u, R(-.4, .4)), r = rnd();
+          if (!paved) addTree(x, z, R(1.1, 1.5), false, null, '#b9ad94');
+          else if (r < .6) addBush(x, z, R(.5, .8), .24);
+          else if (r < .72) addPalm(x, z, R(.4, .55), .24);
+          else if (r < .82) addTree(x, z, R(.7, .9), false, null, '#b9ad94');
+        }
       }
     };
     const blvdGaps = (horiz && s.v === 117)

@@ -669,6 +669,21 @@ const poles  = new Inst(new THREE.CylinderGeometry(.5,.5,1,6).translate(0,.5,0),
 const sleepers = new Inst(boxGeo, lam());
 const balls  = new Inst(new THREE.SphereGeometry(1, 16, 10), lam({ emissive: 0x2c343e }));
 const ledHeads = new Inst(boxGeo, lam({ emissive: 0x2a333e }));
+const lampBases = [];
+function addStreetLamp(x, z, ang, h = 7.0, col = '#d6542a') {
+  if (lampBases.some(([bx, bz]) => Math.hypot(x - bx, z - bz) <= 5.0)) return;
+  if (this?.lampSpots?.some(([sx, sz]) => Math.hypot(x - sx, z - sz) <= 5.0)) return;
+  lampBases.push([x, z]);
+  const dx = Math.cos(ang), dz = Math.sin(ang), ry = -ang;
+  poles.add(x, 0, z, .15, h, .15, 0, col);
+  const ax = x + dx * .94, az = z + dz * .94;
+  trims.add(ax, h - .02, az, 1.76, .11, .13, ry, col);
+  const lx = x + dx * 1.68, lz = z + dz * 1.68;
+  trims.add(lx, h - .05, lz, .74, .10, .30, ry, '#363c44');
+  ledHeads.add(lx, h - .11, lz, .62, .06, .22, ry, '#f0f8ff');
+  this?.lampSpots?.push([lx, lz, 0, dx, dz]);
+  addCol(x - .15, z - .15, x + .15, z + .15);
+}
 const palmTrunks = new Inst(new THREE.CylinderGeometry(.42, .55, 1, 9).translate(0, .5, 0), lam());
 const palmCrowns = new Inst((() => {
   const parts = [];
@@ -1481,6 +1496,8 @@ export const ctx = {
   sleepers,
   balls,
   ledHeads,
+  lampBases,
+  addStreetLamp,
   MAP_LAMPS,
   palmTrunks,
   palmCrowns,
