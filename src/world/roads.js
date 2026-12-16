@@ -268,8 +268,10 @@ function drawSeg(s){
         const span = g1 - g0, n = Math.max(1, Math.ceil(span / 9)), step = span / n;
         for (let k = 0; k < n; k++){
           const u0 = g0 + k * step, u1 = u0 + step;
-          // borde vertical de cierre bajo la vereda + rampa suave hacia la calle (tapa el pasto)
           const [x, z] = P((u0 + u1) / 2, off + rampSg * .08);
+          // Shell (Av. Centenario e Iriondo): el playón está al ras de la calle, sin rampa ni escalón
+          if (x >= 8.5 && x <= 67.2 && z >= -630.5 && z <= -585.5) continue;
+          // borde vertical de cierre bajo la vereda + rampa suave hacia la calle (tapa el pasto)
           trims.add(x, -.04, z, horiz ? step + .02 : .32, .25, horiz ? .32 : step + .02, 0, '#b5b2aa');
           const [xr, zr] = P((u0 + u1) / 2, off - rampSg * .14);
           trims.add(xr, -.02, zr, horiz ? step + .02 : .24, .12, horiz ? .24 : step + .02, 0, '#a8a59e');
@@ -326,6 +328,7 @@ function drawSeg(s){
       const edge = st.w / 2, cu = uK - eu * Rr, co = sg * (edge + Rr);
       const at = (t, r) => P(cu + eu * Math.sin(t) * r, co - sg * Math.cos(t) * r);
       const N = 10, K = P(uK, sg * edge), Kcut = P(uK + eu * .12, sg * (edge - .12));
+      if (K[0] >= 8.5 && K[0] <= 14.5 && K[1] >= -631 && K[1] <= -623) return;   // esquina abierta de la Shell al nivel de la calle
       const rcol = node && node.best ? node.best.c : st.c;
       const cutTris = [];
       for (let i = 0; i < N; i++){

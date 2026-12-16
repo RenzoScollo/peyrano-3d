@@ -88,7 +88,7 @@ const BRUNET_ER_RIOJA_POLY = [[32.0, -40.5], [90.5, -40.5], [90.5, 43.0], [44.0,
 const SF_LAV_CORD_SL_POLY = [[-188.0, -330.5], [-104.5, -330.5], [-104.5, -249.5], [-188.0, -249.5]];   // manzana completa Santa Fe / Bv. Lavalle / Córdoba / San Luis (armada a mano)
 
 // rebajes de cordón: zonas [x0, z0, x1, z1] donde la vereda no frena al auto (entrada a la Shell)
-const CAR_OPEN = [[8.8, -624.5, 13.7, -586],
+const CAR_OPEN = [[8.8, -630.0, 13.7, -586],
   [-461, -153.5, -456.6, -149], [-398.5, -214.2, -394, -210.8], [-398.5, -203.9, -394, -200.6], [-413.6, -235.5, -408.6, -231],   // entradas de la manzana 25 de Mayo / Jujuy / Buenos Aires / San Luis
   [-415, -141, -411.6, -136.5], [-447.4, -141, -443.6, -136.5], [-466.3, -141, -462.9, -136.5], [-474.6, -141, -470.8, -136.5], [-435.6, -56, -433, -51.8],   // garajes de Jujuy y Dr. Brunet (manzana 25 de Mayo)
   [-398.5, -68.7, -394, -65.5], [-398.5, -74.7, -394, -71.3], [-398.5, -80.6, -394, -77.6], [-398.5, -95.4, -394, -92.2], [-398.5, -106.2, -394, -103.2],   // garajes de Buenos Aires entre Dr. Brunet y Jujuy

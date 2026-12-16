@@ -527,6 +527,8 @@ class RoadLayer {
     for (const raw of [
       [[-483.2, -43.2], [-444.0, -43.2], [-469.6, 21.5], [-483.2, 14.3]],   // triángulo verde frente al Semillero
       [[-434.0, -43.2], [-394.3, -43.2], [-394.3, -29.8]],                   // Plazoleta del Inmigrante (sin vereda encima del pasto)
+      [[8.8, -630.5], [13.8, -630.5], [13.8, -585.5], [8.8, -585.5]],        // vereda Shell sobre Av. Centenario al nivel de la calle
+      [[13.5, -630.5], [67.0, -630.5], [67.0, -624.0], [13.5, -624.0]],      // vereda Shell sobre Iriondo al nivel de la calle
     ]) {
       const c = this._norm(raw);
       if (c) swCutters.push({ poly: c, bb: this._bbox(c) });

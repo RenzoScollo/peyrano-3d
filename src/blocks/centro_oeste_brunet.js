@@ -36,15 +36,44 @@ export function buildCentroOesteBrunet(ctx) {
   bx(g, -.75, 1.4, .05, .25, .3, .04, '#c9a46a');                                            // plaquita de bronce
   bx(g, 2.3, 3.1, .2, .85, .5, .32, '#f4f4f2');                                              // aire acondicionado
   bx(g, W / 2 + .2, 2.5, -4.5, .32, .5, .85, '#f4f4f2');
-  // banderas de Santa Fe (izquierda de la puerta) y de Peyrano (derecha), en mástiles cortos inclinados desde la pared
-  const flagTex = draw => { const c = document.createElement('canvas'); c.width = 96; c.height = 64; draw(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
-  const santaFe = flagTex(x => { x.fillStyle = '#d22630'; x.fillRect(0, 0, 96, 22); x.fillStyle = '#ffffff'; x.fillRect(0, 21, 96, 22); x.fillStyle = '#5ba4e0'; x.fillRect(0, 42, 96, 22); x.fillStyle = '#ffffff'; x.beginPath(); x.moveTo(0, 0); x.lineTo(26, 32); x.lineTo(0, 64); x.closePath(); x.fill(); });
-  const peyrano = flagTex(x => { x.fillStyle = '#2f8a3c'; x.fillRect(0, 0, 96, 64); x.fillStyle = '#f2c21b'; x.beginPath(); x.moveTo(96, 0); x.lineTo(96, 64); x.lineTo(0, 64); x.closePath(); x.fill(); x.strokeStyle = '#ffffff'; x.lineWidth = 10; x.beginPath(); x.moveTo(0, 64); x.lineTo(96, 0); x.stroke(); });
-  const argentina = flagTex(x => { x.fillStyle = '#74acdf'; x.fillRect(0, 0, 96, 64); x.fillStyle = '#ffffff'; x.fillRect(0, 21, 96, 22); x.fillStyle = '#f6b40e'; x.beginPath(); x.arc(48, 32, 7, 0, 7); x.fill(); });
-  const flag = (parent, tex, x, y, z, w, h, ry = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide })); m.position.set(x, y, z); m.rotation.y = ry; parent.add(m); return m; };
+  // banderas reales de Santa Fe (izquierda de la puerta) y de Peyrano (derecha), en mástiles cortos inclinados desde la pared
+  const flagTex = draw => { const c = document.createElement('canvas'); c.width = 192; c.height = 120; draw(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const santaFe = flagTex(k => {
+    k.fillStyle = '#d52b1e'; k.fillRect(0, 0, 64, 120);
+    k.fillStyle = '#ffffff'; k.fillRect(64, 0, 64, 120);
+    k.fillStyle = '#5ba8e5'; k.fillRect(128, 0, 64, 120);
+    k.fillStyle = '#e8b923'; k.beginPath(); k.ellipse(96, 60, 17, 23, 0, 0, Math.PI * 2); k.fill();
+    k.fillStyle = '#5ba8e5'; k.beginPath(); k.ellipse(96, 54, 10, 10, 0, 0, Math.PI * 2); k.fill();
+    k.fillStyle = '#d52b1e'; k.beginPath(); k.ellipse(96, 67, 10, 8, 0, 0, Math.PI * 2); k.fill();
+  });
+  const peyrano = flagTex(k => {
+    k.fillStyle = '#f5c400'; k.fillRect(0, 0, 192, 40);
+    k.fillStyle = '#1ca61c'; k.fillRect(0, 40, 192, 40);
+    k.fillStyle = '#14690a'; k.fillRect(0, 80, 192, 40);
+    k.fillStyle = '#ffffff'; k.beginPath(); k.arc(96, 60, 46, 0, Math.PI * 2); k.fill();
+    k.strokeStyle = '#0d6efd'; k.lineWidth = 4; k.stroke();
+    k.fillStyle = '#1ca61c'; k.beginPath(); k.arc(96, 60, 34, 0, Math.PI * 2); k.fill();
+    k.strokeStyle = '#0d6efd'; k.lineWidth = 2.5; k.stroke();
+    k.fillStyle = '#ffffff'; k.beginPath(); k.arc(96, 60, 32, Math.PI * 1.15, Math.PI * 1.85); k.lineTo(96, 60); k.closePath(); k.fill();
+    k.fillStyle = '#111111';
+    k.fillRect(94, 24, 4, 58); k.fillRect(100, 36, 12, 42);
+    k.fillRect(105, 29, 2, 7); k.fillRect(102, 31, 8, 2);
+    k.beginPath(); k.arc(84, 52, 11, Math.PI, Math.PI * 1.9); k.fill();
+    k.beginPath(); k.arc(96, 78, 16, Math.PI, 0); k.fill();
+    k.fillStyle = '#f5c400'; k.beginPath(); k.arc(96, 28, 5, 0, Math.PI * 2); k.fill();
+  });
+  const argentina = flagTex(k => { k.fillStyle = '#74acdf'; k.fillRect(0, 0, 192, 120); k.fillStyle = '#ffffff'; k.fillRect(0, 40, 192, 40); k.fillStyle = '#f6b40e'; k.beginPath(); k.arc(96, 60, 12, 0, Math.PI * 2); k.fill(); });
+  const flag = (parent, tex, x, y, z, w, h, ry = 0) => {
+    const fg = new THREE.Group(); fg.position.set(x, y, z); fg.rotation.y = ry;
+    const mat = new THREE.MeshLambertMaterial({ map: tex });
+    const f1 = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); f1.position.z = .005;
+    const f2 = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); f2.position.z = -.005; f2.rotation.y = Math.PI;
+    fg.add(f1, f2); parent.add(fg); return fg;
+  };
   for (const [x, tex] of [[-3.55, santaFe], [-.4, peyrano]]){
     poleIn(g, [x, 1.25, .08], [x, 3.0, 1.0], .025, '#4a4a4a'); bx(g, x, 1.15, .05, .12, .2, .1, '#4a4a4a');
-    const f = flag(g, tex, x, 2.45, .78, .9, .6, Math.PI / 2); f.rotation.z = -.5;           // cuelga del mástil inclinado
+    // colgada derechita hacia abajo desde la punta del mástil inclinado (y = 2.55, z = 0.72), legible de ambos lados
+    flag(g, tex, x, 2.52, .72, .88, .58, Math.PI / 2);
   }
   // mástil con la bandera argentina en la esquina de la vereda, sobre base escalonada
   { const fx = XC - W / 2 + .9, fz = ZF + 1.6, mg = group(fx, fz);

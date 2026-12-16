@@ -316,14 +316,13 @@ export function buildNorteIriondoShell(ctx) {
   const ruedaCam = new THREE.CylinderGeometry(.52, .52, .34, 14).rotateX(Math.PI / 2);   // eje a lo largo de z
   const rueda = (p, geo, x, y, z) => { const m = new THREE.Mesh(geo, ruedaMat); m.position.set(x, y, z); m.castShadow = true; p.add(m); };
 
-  // ---- playón de cemento (sin cordón sobre la avenida ni sobre Iriondo), juntas y manchas ----
-  flat.rect(13.5, -624.5, 67, -592.6, .075, '#bdb8ae');
-  flat.rect(51, -605.3, 67, -587, .075, '#bdb8ae');
-  flat.rect(13.5, -629.5, 67, -624.5, .072, '#b2ada3');
-  for (const [x0, z0, x1, z1] of [[14, -603, 27, -594], [38, -604, 47, -594], [14, -628.5, 26, -625], [52, -626, 64, -620], [55, -600, 66, -592]]) flat.rect(x0, z0, x1, z1, .078, '#a8a296');
-  for (let x = 41.5; x < 67; x += 6) flat.rect(x, -624.5, x + .08, -618.6, .079, '#9a958b');
-  for (let z = -598.5; z > -625; z -= 6) flat.rect(13.5, z, 27.8, z + .08, .079, '#9a958b');
-  flat.rect(13.6, -629.7, 67, -629.45, .08, '#d9b23a');   // línea amarilla al borde de Iriondo
+  // ---- playón de cemento al nivel de la calle + todo el borde de Iriondo (x = 9..67) y sector este (x = 51..67) del MISMO ripio #76797d que la calle Iriondo hasta el pasto verde ----
+  flat.rect(9.0, -624.5, 51.0, -592.6, .022, '#bdb8ae');     // playón de hormigón frente a surtidores, shop y baños
+  flat.rect(9.0, -629.7, 67.0, -624.5, .021, '#76797d');     // ripio idéntico a Iriondo desde la avenida hasta el pasto verde (x = 67)
+  flat.rect(51.0, -624.5, 67.0, -587.0, .021, '#76797d');    // playa de ripio entre Gomería y el patio de camiones
+  for (const [x0, z0, x1, z1] of [[14, -603, 27, -594], [38, -604, 47, -594]]) flat.rect(x0, z0, x1, z1, .026, '#a8a296');
+  for (let x = 41.5; x < 51; x += 6) flat.rect(x, -624.5, x + .08, -618.6, .028, '#9a958b');
+  for (let z = -598.5; z > -625; z -= 6) flat.rect(9.2, z, 27.8, z + .08, .028, '#9a958b');
 
   // ---- marquesinas: la grande sobre la avenida y la chica sobre Iriondo (con tubos LED emisivos + iluminación real de noche) ----
   const canopyLedMat = lam({ color: 0xfffef5, emissive: 0xfff7e2, emissiveIntensity: .45 });
@@ -365,58 +364,59 @@ export function buildNorteIriondoShell(ctx) {
     if (vert) PUMPS.push([x - 2.6, z], [x + 2.6, z]); else PUMPS.push([x, z - 2.6], [x, z + 2.6]);
   };
   isla(17, -608.7, 7.2, 5.3, true); isla(23, -608.7, 7.2, 5.3, true); isla(31.6, -623.2, 6, 4.9);
-  // ---- Esquina norte (x = 14.8, z = -623.2, sv_sh1 y sv_sh2): isleta blanca con cartelito "Entrada <-", arbusto y columna de luz roja/anaranjada ----
-  bx(g, 14.8, 0, -623.2, 2.5, .20, 1.35, '#6a7076');
-  bx(g, 14.8, .20, -623.2, 2.4, .18, 1.25, '#f2f2ee');
-  bx(g, 15.35, .38, -623.2, .75, 1.15, .12, '#f7f7f4');
-  for (const s of [-1, 1]) signIn(g, 'Entrada ←', 15.35, .95, -623.2 + s * .07, .70, 1.05, '#ffffff', '#d7261e', s > 0 ? 0 : Math.PI);
-  crowns.add(14.15, .72, -623.2, .55, .42, .50, 0, '#4a7035');
+  // ---- Esquina norte (x = 10.6, z = -623.2, sv_sh1 y sv_sh2): isleta blanca contra el borde de la vereda con cartelito "Entrada <-", arbusto y columna de luz roja/anaranjada ----
+  bx(g, 10.6, 0, -623.2, 2.5, .20, 1.35, '#6a7076');
+  bx(g, 10.6, .20, -623.2, 2.4, .18, 1.25, '#f2f2ee');
+  bx(g, 11.15, .38, -623.2, .75, 1.15, .12, '#f7f7f4');
+  for (const s of [-1, 1]) signIn(g, 'Entrada ←', 11.15, .95, -623.2 + s * .07, .70, 1.05, '#ffffff', '#d7261e', s > 0 ? 0 : Math.PI);
+  crowns.add(9.95, .72, -623.2, .55, .42, .50, 0, '#4a7035');
   // columna de alumbrado roja/anaranjada saliendo de la isleta (sv_sh1 y sv_sh2)
-  poleIn(g, [14.3, .35, -623.2], [14.3, 8.2, -623.2], .075, '#c95434');
-  poleIn(g, [14.3, 8.2, -623.2], [12.5, 9.2, -623.2], .055, '#c95434');
-  bx(g, 12.3, 9.15, -623.2, .58, .12, .24, '#d8dce0');
-  addCol(13.5, -623.9, 16.1, -622.5);
+  poleIn(g, [10.1, .35, -623.2], [10.1, 8.2, -623.2], .075, '#c95434');
+  poleIn(g, [10.1, 8.2, -623.2], [8.3, 9.2, -623.2], .055, '#c95434');
+  bx(g, 8.1, 9.15, -623.2, .58, .12, .24, '#d8dce0');
+  addCol(9.3, -623.9, 11.9, -622.5);
 
-  // ---- Isleta principal frente a los surtidores sobre la avenida (x = 12.8, z = -611.6..-604.6, sv_sh2 y sv_sh3):
+  // ---- Isleta principal CONTRA EL FINAL DE LA VEREDA sobre la avenida (x = 9.8, z = -611.6..-604.6, sin clipear con el techo en x = 12.2):
   //    cartel alto Shell + cantero con flores + canilla/manguera/toma de aire atrás + cartel "Aire y Agua" + cartel de precios ("Tarjetas Habilitadas") ----
-  bx(g, 12.8, 0, -608.1, 1.55, .18, 7.2, '#7d8287');
-  bx(g, 12.8, .18, -608.1, 1.42, .16, 7.05, '#f2f2ee');
-  // 1) Toma de aire, canilla y manguera en el extremo norte de la isleta (detrás del cartel alto / cantero, sv_sh3)
-  { const tz = -611.25;
-    bx(g, 12.8, .34, tz, .95, .28, .95, '#e8e8e4');
-    poleIn(g, [12.8, .62, tz], [12.8, 1.85, tz], .04, '#aeb4ba');              // columna toma de aire
-    bx(g, 12.8, 1.48, tz + .08, .22, .26, .14, '#d7261e');                     // cajita/manómetro de aire
-    poleIn(g, [12.55, .62, tz - .22], [12.55, 1.05, tz - .22], .025, '#8c949c'); // caño canilla
-    poleIn(g, [12.55, 1.05, tz - .22], [12.38, 1.05, tz - .22], .02, '#c8cdd2'); // pico de canilla
-    // manguera enrollada negra colgada
-    const mng = new THREE.Mesh(new THREE.TorusGeometry(.16, .025, 6, 16), lam({ color: '#1d2024' }));
-    mng.position.set(12.8, 1.08, tz - .08); mng.rotation.y = Math.PI / 2; g.add(mng);
+  { const IX = 9.8;
+    bx(g, IX, 0, -608.1, 1.55, .18, 7.2, '#7d8287');
+    bx(g, IX, .18, -608.1, 1.42, .16, 7.05, '#f2f2ee');
+    // 1) Toma de aire, canilla y manguera en el extremo norte de la isleta (detrás del cartel alto / cantero, sv_sh3)
+    { const tz = -611.25;
+      bx(g, IX, .34, tz, .95, .28, .95, '#e8e8e4');
+      poleIn(g, [IX, .62, tz], [IX, 1.85, tz], .04, '#aeb4ba');              // columna toma de aire
+      bx(g, IX, 1.48, tz + .08, .22, .26, .14, '#d7261e');                   // cajita/manómetro de aire
+      poleIn(g, [IX - .25, .62, tz - .22], [IX - .25, 1.05, tz - .22], .025, '#8c949c'); // caño canilla
+      poleIn(g, [IX - .25, 1.05, tz - .22], [IX - .42, 1.05, tz - .22], .02, '#c8cdd2'); // pico de canilla
+      const mng = new THREE.Mesh(new THREE.TorusGeometry(.16, .025, 6, 16), lam({ color: '#1d2024' }));
+      mng.position.set(IX, 1.08, tz - .08); mng.rotation.y = Math.PI / 2; g.add(mng);
+    }
+    // 2) Cartel alto Shell frente a los surtidores (z = -610.35, sv_sh2 y sv_sh3)
+    bx(g, IX, .34, -610.35, .42, 7.8, .42, '#dcdcd8');
+    bx(g, IX, 6.2, -610.35, 3.1, 3.2, .48, '#f7f7f5');
+    for (const s of [-1, 1]) logoAt(g, IX, 7.8, -610.35 + s * .25, 2.75, s > 0 ? 0 : Math.PI);
+    // 3) Cantero con flores entre el poste alto y "Aire y Agua" (z = -609.1, sv_sh3)
+    bx(g, IX, .34, -609.1, 1.25, .36, 1.75, '#f0f0ec');
+    crowns.add(IX - .05, .82, -609.45, .42, .24, .38, 0, '#4f8236');
+    crowns.add(IX + .05, .85, -608.85, .36, .22, .36, 0, '#e07a24');
+    crowns.add(IX - .15, .80, -608.60, .30, .20, .30, 0, '#e6b828');
+    // 4) Cartel "Aire y Agua" (z = -607.65, sv_sh3)
+    bx(g, IX, .34, -607.65, .14, 1.65, .92, '#f2c21b');
+    for (const s of [-1, 1]) signIn(g, 'Aire y Agua', IX + s * .08, 1.25, -607.65, .86, .95, '#f2c21b', '#d7261e', s * Math.PI / 2);
+    // 5) Cartel de precios ("Tarjetas Habilitadas") al lado de "Aire y Agua" (z = -605.75, sv_sh3)
+    bx(g, IX, .34, -605.75, .34, 2.85, 2.05, '#f4f4f2');
+    const precios = [['Súper', '$.2345'], ['V-Power', '$.2555'], ['Diesel', '$.2497'], ['V-Power D', '$.2689']];
+    for (const s of [-1, 1]){
+      const xx = IX + s * .18, ry = s * Math.PI / 2;
+      precios.forEach(([n, p], k) => {
+        signIn(g, n, xx, 2.75 - k * .50, -605.75 + s * .58, .78, .38, '#ffffff', '#444444', ry);
+        signIn(g, p, xx, 2.75 - k * .50, -605.75 - s * .34, 1.18, .42, '#ffffff', '#c8201c', ry);
+      });
+      signIn(g, 'Tarjetas Habilitadas', xx, .75, -605.75, 1.85, .28, '#ffffff', '#c8201c', ry);
+    }
+    poleIn(g, [IX, .34, -604.5], [IX, 1.05, -604.5], .045, '#b8bec4');
+    addCol(IX - .8, -611.8, IX + .8, -604.4);
   }
-  // 2) Cartel alto Shell frente a los surtidores (z = -610.35, sv_sh2 y sv_sh3)
-  bx(g, 12.8, .34, -610.35, .42, 7.8, .42, '#dcdcd8');
-  bx(g, 12.8, 6.2, -610.35, 3.1, 3.2, .48, '#f7f7f5');
-  for (const s of [-1, 1]) logoAt(g, 12.8, 7.8, -610.35 + s * .25, 2.75, s > 0 ? 0 : Math.PI);
-  // 3) Cantero con flores entre el poste alto y "Aire y Agua" (z = -609.1, sv_sh3)
-  bx(g, 12.8, .34, -609.1, 1.25, .36, 1.75, '#f0f0ec');
-  crowns.add(12.75, .82, -609.45, .42, .24, .38, 0, '#4f8236');
-  crowns.add(12.85, .85, -608.85, .36, .22, .36, 0, '#e07a24');
-  crowns.add(12.65, .80, -608.60, .30, .20, .30, 0, '#e6b828');
-  // 4) Cartel "Aire y Agua" (z = -607.65, sv_sh3)
-  bx(g, 12.8, .34, -607.65, .14, 1.65, .92, '#f2c21b');
-  for (const s of [-1, 1]) signIn(g, 'Aire y Agua', 12.8 + s * .08, 1.25, -607.65, .86, .95, '#f2c21b', '#d7261e', s * Math.PI / 2);
-  // 5) Cartel de precios ("Tarjetas Habilitadas") al lado de "Aire y Agua" (z = -605.75, sv_sh3)
-  bx(g, 12.8, .34, -605.75, .34, 2.85, 2.05, '#f4f4f2');
-  const precios = [['Súper', '$.2345'], ['V-Power', '$.2555'], ['Diesel', '$.2497'], ['V-Power D', '$.2689']];
-  for (const s of [-1, 1]){
-    const xx = 12.8 + s * .18, ry = s * Math.PI / 2;
-    precios.forEach(([n, p], k) => {
-      signIn(g, n, xx, 2.75 - k * .50, -605.75 + s * .58, .78, .38, '#ffffff', '#444444', ry);
-      signIn(g, p, xx, 2.75 - k * .50, -605.75 - s * .34, 1.18, .42, '#ffffff', '#c8201c', ry);
-    });
-    signIn(g, 'Tarjetas Habilitadas', xx, .75, -605.75, 1.85, .28, '#ffffff', '#c8201c', ry);
-  }
-  poleIn(g, [12.8, .34, -604.5], [12.8, 1.05, -604.5], .045, '#b8bec4');
-  addCol(12.0, -611.8, 13.6, -604.4);
 
   // ---- tiendita / café (Shop): vidriera hacia la marquesina grande (oeste) y hacia la chica (norte) ----
   const X0 = 27.8, X1 = 36.3, Z0 = -618.6, Z1 = -605.3;
@@ -433,21 +433,36 @@ export function buildNorteIriondoShell(ctx) {
   addCol(X0, Z0, X1, Z1);
   bx(g, 35.6, 0, -619.1, 1.4, .45, .45, '#8a6a4a');   // banquito del café contra la vidriera
 
-  // ---- oficinas y baños (puertas mirando a Iriondo) ----
+  // ---- sector baños y ventanas mirando a Iriondo (sv_sh5 y sv_sh6): sin cartel "Oficina", con dos techitos inclinados de chapa ----
   { const A0 = 36.3, A1 = 51, h = 3.4;
-    bx(g, (A0 + A1) / 2, 0, (Z0 + Z1) / 2, A1 - A0, h, Z1 - Z0, '#f1f0ec');
-    bx(g, (A0 + A1) / 2, h, (Z0 + Z1) / 2, A1 - A0 + .2, .2, Z1 - Z0 + .2, '#e2e1dc');
-    bx(g, (A0 + A1) / 2, 2.75, Z0 - .05, A1 - A0, .14, .05, '#d84a3a'); bx(g, (A0 + A1) / 2, 2.95, Z0 - .05, A1 - A0, .08, .05, '#f3b21c');
-    const puertas = [[38.2, 'Oficina'], [41.6, ''], [44.2, 'Damas'], [46.6, 'Caballeros'], [49.4, '']];
-    for (const [x, t] of puertas){
-      bx(g, x, 0, Z0 - .05, 1.0, 2.15, .06, t ? '#6b7a86' : '#2f3a44');
-      if (t) signIn(g, t, x, 2.35, Z0 - .1, 1.1, .22, '#1f3a8a', '#ffffff', Math.PI);
+    bx(g, (A0 + A1) / 2, 0, (Z0 + Z1) / 2, A1 - A0, h, Z1 - Z0, '#f3f3ef');
+    bx(g, (A0 + A1) / 2, h, (Z0 + Z1) / 2, A1 - A0 + .2, .18, Z1 - Z0 + .2, '#e2e1dc');
+    bx(g, (A0 + A1) / 2, 0, Z0 - .02, A1 - A0, .18, .04, '#5a6168');   // zócalo gris oscuro
+    // Techito izquierdo sobre las 2 ventanas (x = 37.0..41.8, sv_sh5)
+    { const t1 = new THREE.Mesh(new THREE.BoxGeometry(4.9, .08, 1.05), lam({ color: '#8d9296' }));
+      t1.position.set(39.4, 2.48, Z0 - .50); t1.rotation.x = .14; t1.castShadow = true; g.add(t1);
+      bx(g, 39.4, 2.38, Z0 - .96, 4.9, .09, .05, '#c8ccc8');
     }
-    for (const x of [39.9, 47.9]){ bx(g, x, 1.1, Z0 - .05, 1.2, 1.0, .05, '#33414c'); bx(g, x, 2.35, Z0 - .4, 1.6, .07, .75, '#7b7f84'); }   // ventanas con alerito
+    bx(g, 38.2, 1.15, Z0 - .04, 1.8, 1.08, .05, '#2b3842');   // ventana grande oscura
+    bx(g, 38.2, 1.15, Z0 - .06, .05, 1.08, .03, '#cfd4d8');
+    bx(g, 40.7, 1.15, Z0 - .04, .95, 1.08, .05, '#2b3842');   // ventana chica con reja
+    for (let u = -.35; u <= .35; u += .18) bx(g, 40.7 + u, 1.15, Z0 - .07, .025, 1.08, .025, '#d5d8dc');
+    // Techito derecho sobre las 3 puertas de los baños (x = 43.2..50.2, sv_sh5 y sv_sh6)
+    { const t2 = new THREE.Mesh(new THREE.BoxGeometry(7.1, .08, 1.12), lam({ color: '#8d9296' }));
+      t2.position.set(46.7, 2.48, Z0 - .54); t2.rotation.x = .14; t2.castShadow = true; g.add(t2);
+      bx(g, 46.7, 2.38, Z0 - 1.04, 7.1, .09, .05, '#c8ccc8');
+    }
+    for (const [x, ico] of [[44.5, 'Damas'], [46.8, 'Caballeros'], [49.1, '']]){
+      bx(g, x, 0, Z0 - .04, 1.05, 2.22, .06, '#58616a');
+      bx(g, x, 1.25, Z0 - .07, .76, .78, .03, '#313d46');
+      if (ico) signIn(g, ico, x, 1.65, Z0 - .09, .52, .22, '#f2c21b', '#d7261e', Math.PI);
+    }
     for (const x of [43, 48.2]) bx(g, x, 1.3, Z1 + .05, 1.1, .9, .05, '#33414c');
     for (const z of [-615.5, -610, -607.5]) bx(g, A1 + .05, 1.2, z, .05, .9, 1.1, '#33414c');
     bx(g, A1 + .3, .6, -612.6, .5, .7, .7, '#c9cbcd');   // equipo de aire
-    for (const x of [42.5, 47.5]){ bx(g, x, 0, Z0 - .9, .5, .45, .5, '#e7c51e'); crowns.add(x, .78, Z0 - .9, .35, .38, .35, 0, '#4f7a3a'); }
+    // macetas amarillas con plantas frente a los baños + tambor rojo a la derecha (sv_sh5 y sv_sh6)
+    for (const x of [45.6, 48.0]){ bx(g, x, 0, Z0 - .55, .52, .46, .52, '#e7c51e'); crowns.add(x, .82, Z0 - .55, .36, .42, .36, 0, '#4f7a3a'); }
+    cylIn(g, 50.4, .46, Z0 - .55, .28, .92, '#c82a22');
     addCol(A0, Z0, A1, Z1);
     mapRects.push([X0, Z0, X1, Z1, '#d7261e'], [A0, Z0, A1, Z1, '#e8e8e8']);
   }
@@ -503,8 +518,8 @@ export function buildNorteIriondoShell(ctx) {
     mapRects.push([T0, U0, T1, U1, '#5aa9e6']);
   }
 
-  // ---- garajes / talleres al fondo: primer galpón ACORTADO (x = 20.5..34.6, sv_sh4) con UNA sola puerta y canteros/macetas al costado oeste mirando a la avenida ----
-  { const tramos = [[20.5, 34.6, -593, -585.5, 3.6], [34.6, 47.3, -590, -585.5, 3.2], [47.3, 77.1, -592.6, -585, 4.2]];
+  // ---- garajes / talleres al fondo: primer galpón (x = 17.6..34.6, sv_sh4) con UNA sola puerta detallada y canteros/macetas al costado oeste ----
+  { const tramos = [[17.6, 34.6, -593, -585.5, 3.6], [34.6, 47.3, -590, -585.5, 3.2], [47.3, 77.1, -592.6, -585, 4.2]];
     for (const [a0, a1, z0, z1, h] of tramos){
       bx(g, (a0 + a1) / 2, 0, (z0 + z1) / 2, a1 - a0, h, z1 - z0, '#f2f2ee');
       bx(g, (a0 + a1) / 2, h, (z0 + z1) / 2, a1 - a0 + .2, .2, z1 - z0 + .2, '#e2e2dc');
@@ -512,26 +527,33 @@ export function buildNorteIriondoShell(ctx) {
       addCol(a0, z0, a1, z1);
       mapRects.push([a0, z0, a1, z1, '#e8e8e8']);
     }
-    // una sola puerta/portón blanco en el galpón acortado (sv_sh4) + ventanas chicas
-    bx(g, 25.4, 0, -593.05, 3.4, 2.9, .06, '#e9e9e5');
-    bx(g, 25.4, 0, -593.08, .06, 2.9, .04, '#8a9096');
-    for (const x of [22.2, 28.6]) bx(g, x, 1.15, -593.05, 1.2, 1.05, .05, '#33414c');
-    // cara oeste del galpón acortado (x = 20.5, sv_sh4): dos ventiluces altos + cartelito + canteros escalonados con macetas al costado de todo
-    for (const z of [-590.5, -587.4]) bx(g, 20.46, 2.55, z, .05, .42, 1.35, '#3a454f');
-    bx(g, 20.45, 1.25, -591.8, .05, .65, .75, '#e8b824');
-    bx(g, 19.75, 0, -589.25, 1.35, .36, 7.2, '#e2e1dc');
-    bx(g, 19.75, 0, -589.25, 1.40, .16, 7.25, '#7a8086');
-    for (const [z, s] of [[-591.6, .85], [-589.6, .95], [-587.2, 1.15]]){
-      trunks.add(19.75, .36, z, .16, .42 * s, .16, 0, '#6a5a3a');
-      crowns.add(19.75, .78 + .48 * s, z, .24, .58 * s, .24, 0, '#4f7f38');
-      crowns.add(19.75, .72 + .36 * s, z, .50 * s, .22, .22, .6, '#628e42');
+    // Portón doble blanco detallado en el galpón (x = 24.0, sv_sh4): marco oscuro, hojas con paños/nervaduras, manijas y ventanas con marcos a los costados
+    bx(g, 24.0, 0, -593.03, 3.76, 3.04, .06, '#3c434a');         // marco exterior oscuro
+    bx(g, 24.0, .04, -593.06, 3.60, 2.94, .05, '#ecece8');       // hojas blancas
+    bx(g, 24.0, .04, -593.09, .06, 2.94, .04, '#5a6168');        // junta central
+    for (const y of [.72, 1.45, 2.18]) bx(g, 24.0, y, -593.09, 3.56, .04, .03, '#c8ccc8'); // nervaduras horizontales
+    for (const s of [-1, 1]) bx(g, 24.0 + s * .14, 1.12, -593.11, .06, .22, .05, '#2b3036'); // manijas
+    for (const x of [20.4, 27.7]){
+      bx(g, x, 1.10, -593.04, 1.38, 1.15, .05, '#d8dcd8');       // marco ventana
+      bx(g, x, 1.16, -593.07, 1.24, 1.02, .04, '#2c3944');       // vidrio
+      bx(g, x, 1.66, -593.09, 1.24, .04, .03, '#d8dcd8');        // travesaño
     }
-    addCol(19.05, -592.9, 20.5, -585.6);
-    for (let x = 21.8; x < 34; x += 2.05) bx(g, x, 3.95, -589.4, 1.9, .06, 3.2, '#1f2c4a', -.32);   // paneles solares
+    // cara oeste del galpón (x = 17.6, sv_sh4): dos ventiluces altos + cartelito + canteros escalonados con macetas al costado de todo
+    for (const z of [-590.5, -587.4]) bx(g, 17.56, 2.55, z, .05, .42, 1.35, '#3a454f');
+    bx(g, 17.55, 1.25, -591.8, .05, .65, .75, '#e8b824');
+    bx(g, 16.85, 0, -589.25, 1.35, .36, 7.2, '#e2e1dc');
+    bx(g, 16.85, 0, -589.25, 1.40, .16, 7.25, '#7a8086');
+    for (const [z, s] of [[-591.6, .85], [-589.6, .95], [-587.2, 1.15]]){
+      trunks.add(16.85, .36, z, .16, .42 * s, .16, 0, '#6a5a3a');
+      crowns.add(16.85, .78 + .48 * s, z, .24, .58 * s, .24, 0, '#4f7f38');
+      crowns.add(16.85, .72 + .36 * s, z, .50 * s, .22, .22, .6, '#628e42');
+    }
+    addCol(16.15, -592.9, 17.6, -585.6);
+    for (let x = 18.9; x < 34; x += 2.05) bx(g, x, 3.95, -589.4, 1.9, .06, 3.2, '#1f2c4a', -.32);   // paneles solares
     for (const x of [38, 42.5]) bx(g, x, 0, -590.05, 3.2, 2.6, .06, '#8e959b');
     for (let x = 50.5; x < 76; x += 4.6) bx(g, x, 0, -592.65, 3.6, 3.1, .06, (Math.round(x) % 2) ? '#7e868d' : '#8e959b');
-    // playón libre delante del galpón acortado hasta la avenida (donde estacionan autos, sv_sh4)
-    flat.rect(13.5, -593.0, 20.5, -585.5, .075, '#bdb8ae');
+    // playón libre delante del galpón hasta la avenida al nivel de la calle (sv_sh4)
+    flat.rect(9.0, -593.0, 17.6, -585.5, .022, '#bdb8ae');
   }
 
   // ---- antena reticulada entre el taller y los garajes ----
@@ -545,19 +567,57 @@ export function buildNorteIriondoShell(ctx) {
     }
     bx(ag, 0, 0, 0, 2.6, .3, 2.6, '#bdbab2'); addCol(40.8, -600.7, 43.2, -598.3); }
 
-  // ---- tres mástiles con banderas donde empieza el cerco del patio ----
-  const bTex = draw => { const cc = document.createElement('canvas'); cc.width = 96; cc.height = 64; draw(cc.getContext('2d')); const t = new THREE.CanvasTexture(cc); t.colorSpace = THREE.SRGBColorSpace; return t; };
+  // ---- tres mástiles con banderas reales: Argentina, Peyrano (amarillo/verde/verde oscuro + escudo circular) y Santa Fe (sv_sh7) ----
+  const bTex = draw => { const cc = document.createElement('canvas'); cc.width = 192; cc.height = 120; draw(cc.getContext('2d')); const t = new THREE.CanvasTexture(cc); t.colorSpace = THREE.SRGBColorSpace; return t; };
   const banderas = [
-    bTex(k => { k.fillStyle = '#74acdf'; k.fillRect(0, 0, 96, 64); k.fillStyle = '#ffffff'; k.fillRect(0, 21, 96, 22); k.fillStyle = '#f6b40e'; k.beginPath(); k.arc(48, 32, 6, 0, 7); k.fill(); }),
-    bTex(k => { k.fillStyle = '#d52b1e'; k.fillRect(0, 0, 96, 32); k.fillStyle = '#74acdf'; k.fillRect(0, 32, 96, 32); k.fillStyle = '#ffffff'; k.fillRect(0, 26, 96, 12); }),
-    bTex(k => { k.fillStyle = '#ffffff'; k.fillRect(0, 0, 96, 64); k.fillStyle = '#c0392b'; k.fillRect(0, 0, 96, 14); k.fillRect(0, 50, 96, 14); })
+    // 1) Argentina: celeste, blanco, celeste + Sol de Mayo
+    bTex(k => {
+      k.fillStyle = '#74acdf'; k.fillRect(0, 0, 192, 120);
+      k.fillStyle = '#ffffff'; k.fillRect(0, 40, 192, 40);
+      k.fillStyle = '#f6b40e'; k.beginPath(); k.arc(96, 60, 12, 0, Math.PI * 2); k.fill();
+      k.strokeStyle = '#d99010'; k.lineWidth = 2; k.stroke();
+    }),
+    // 2) Peyrano: 3 franjas horizontales (amarillo, verde claro, verde oscuro) + escudo circular blanco con borde azul, torre/mástil/palmera
+    bTex(k => {
+      k.fillStyle = '#f5c400'; k.fillRect(0, 0, 192, 40);
+      k.fillStyle = '#1ca61c'; k.fillRect(0, 40, 192, 40);
+      k.fillStyle = '#14690a'; k.fillRect(0, 80, 192, 40);
+      k.fillStyle = '#ffffff'; k.beginPath(); k.arc(96, 60, 46, 0, Math.PI * 2); k.fill();
+      k.strokeStyle = '#0d6efd'; k.lineWidth = 4; k.stroke();
+      k.fillStyle = '#1ca61c'; k.beginPath(); k.arc(96, 60, 34, 0, Math.PI * 2); k.fill();
+      k.strokeStyle = '#0d6efd'; k.lineWidth = 2.5; k.stroke();
+      k.fillStyle = '#ffffff'; k.beginPath(); k.arc(96, 60, 32, Math.PI * 1.15, Math.PI * 1.85); k.lineTo(96, 60); k.closePath(); k.fill();
+      // silueta negra: torre iglesia, mástil central, palmera y espigas
+      k.fillStyle = '#111111';
+      k.fillRect(94, 24, 4, 58);                                // mástil
+      k.fillRect(100, 36, 12, 42);                              // torre de la iglesia
+      k.fillRect(105, 29, 2, 7); k.fillRect(102, 31, 8, 2);     // cruz
+      k.beginPath(); k.arc(84, 52, 11, Math.PI, Math.PI * 1.9); k.fill(); // palmera
+      k.beginPath(); k.arc(96, 78, 16, Math.PI, 0); k.fill();   // base/espigas
+      k.fillStyle = '#f5c400'; k.beginPath(); k.arc(96, 28, 5, 0, Math.PI * 2); k.fill();
+      k.fillStyle = '#111111'; k.font = 'bold 8px Arial'; k.textAlign = 'center';
+      k.fillText('SANTA FE', 60, 62); k.fillText('PEYRANO', 132, 62);
+    }),
+    // 3) Provincia de Santa Fe: 3 franjas VERTICALES rojo, blanco y celeste + escudo ovalado dorado al centro
+    bTex(k => {
+      k.fillStyle = '#d52b1e'; k.fillRect(0, 0, 64, 120);
+      k.fillStyle = '#ffffff'; k.fillRect(64, 0, 64, 120);
+      k.fillStyle = '#5ba8e5'; k.fillRect(128, 0, 64, 120);
+      k.fillStyle = '#e8b923'; k.beginPath(); k.ellipse(96, 60, 17, 23, 0, 0, Math.PI * 2); k.fill();
+      k.fillStyle = '#5ba8e5'; k.beginPath(); k.ellipse(96, 54, 10, 10, 0, 0, Math.PI * 2); k.fill();
+      k.fillStyle = '#d52b1e'; k.beginPath(); k.ellipse(96, 67, 10, 8, 0, 0, Math.PI * 2); k.fill();
+    })
   ];
   banderas.forEach((t, i) => {
     const x = 64 + i * 1.2, z = -622.8 + i * .7, h = 8.2 - i * .5;
     poles.add(x, 0, z, .12, h, .12, 0, '#e6e6e3');
-    const f = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1), new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide }));
-    f.geometry.translate(.75, 0, 0); f.position.set(x, h - .6, z); f.rotation.y = .3; scene.add(f);
-    anims.push(tt => { f.rotation.y = .3 + Math.sin(tt * 1.7 + i) * .25; });
+    // dos caras FrontSide espalda con espalda para que el texto de la bandera de Peyrano se lea derecho de ambos lados
+    const fg = new THREE.Group(); fg.position.set(x, h - .6, z); fg.rotation.y = .3;
+    const matF = new THREE.MeshLambertMaterial({ map: t });
+    const f1 = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1), matF); f1.position.set(.75, 0, .006);
+    const f2 = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1), matF); f2.position.set(.75, 0, -.006); f2.rotation.y = Math.PI;
+    fg.add(f1, f2); scene.add(fg);
+    anims.push(tt => { fg.rotation.y = .3 + Math.sin(tt * 1.7 + i) * .25; });
     addCol(x - .12, z - .12, x + .12, z + .12);
   });
   crowns.add(66.2, .5, -623.6, .7, .5, .6, 0, '#4f7a3a');
@@ -570,26 +630,52 @@ export function buildNorteIriondoShell(ctx) {
   poles.add(76, 0, -626.5, .3, 8, .3, 0, '#c4c2bb');      // poste de hormigón con farol sobre la vereda
   poleIn(g, [76, 7.6, -626.5], [77.6, 7.9, -626.8], .05, '#9a9a96'); bx(g, 77.8, 7.75, -626.8, .7, .16, .3, '#d8d8d2');
   addCol(75.8, -626.7, 76.2, -626.3);
-  // cerco: murito blanco bajo, postes blancos cada 2,4 m y paños de tejido
-  const tejido = new THREE.MeshLambertMaterial({ color: 0xd9ded6, transparent: true, opacity: .38, side: THREE.DoubleSide, depthWrite: false });
-  const cerco = (x0, z0, x1, z1) => {
+  // cerco: murito premoldeado bajo, postes de hormigón cada 2,4 m y REJAS AMARILLAS (sv_sh8 y sv_sh9), con tapial blanco al final de Entre Ríos
+  const tejidoAm = new THREE.MeshLambertMaterial({ color: 0xdfb624, transparent: true, opacity: .45, side: THREE.DoubleSide, depthWrite: false });
+  const mediaVerde = new THREE.MeshLambertMaterial({ color: 0x2e8b4e, transparent: true, opacity: .82, side: THREE.DoubleSide });
+  const cerco = (x0, z0, x1, z1, verdeBays = []) => {
     const L = Math.hypot(x1 - x0, z1 - z0), fg = group(x0, z0, -Math.atan2(z1 - z0, x1 - x0));
-    bx(fg, L / 2, 0, 0, L, .5, .22, '#eeeeea');
-    for (let u = 0; u <= L + .01; u += 2.4) bx(fg, Math.min(u, L), 0, 0, .13, 2.0, .13, '#f1f1ec');
-    bx(fg, L / 2, 1.95, 0, L, .05, .05, '#f1f1ec');
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(L, 1.45), tejido); m.position.set(L / 2, 1.22, 0); fg.add(m);
+    bx(fg, L / 2, 0, 0, L, .48, .22, '#dcdad2');
+    const n = Math.max(1, Math.round(L / 2.4)), step = L / n;
+    for (let i = 0; i <= n; i++) bx(fg, i * step, 0, 0, .14, 2.05, .14, '#e2e0d8');
+    // marcos amarillos arriba, abajo y en cada paño (rejas amarillas reales)
+    bx(fg, L / 2, 1.96, 0, L, .06, .06, '#dfb624');
+    bx(fg, L / 2, .52, 0, L, .06, .06, '#dfb624');
+    for (let i = 0; i < n; i++){
+      const cx = (i + .5) * step;
+      bx(fg, i * step + .10, .52, 0, .05, 1.46, .05, '#dfb624');
+      bx(fg, (i + 1) * step - .10, .52, 0, .05, 1.46, .05, '#dfb624');
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(step - .2, 1.42), tejidoAm); m.position.set(cx, 1.24, 0); fg.add(m);
+      if (verdeBays.includes(i)){
+        const mv = new THREE.Mesh(new THREE.PlaneGeometry(step - .24, 1.12), mediaVerde); mv.position.set(cx, 1.18, .03); fg.add(mv);
+      }
+    }
     addCol(Math.min(x0, x1) - .15, Math.min(z0, z1) - .15, Math.max(x0, x1) + .15, Math.max(z0, z1) + .15);
   };
-  cerco(67, -624.5, 89.5, -624.5); cerco(89.5, -624.5, 89.5, -587); cerco(77.1, -587, 89.5, -587);
-  // paño de tejido verde con ligustro al lado de los mástiles (foto)
-  { const verde = new THREE.MeshLambertMaterial({ color: 0x7fa86a, transparent: true, opacity: .6, side: THREE.DoubleSide, depthWrite: false });
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 1.45), verde); m.position.set(68.3, 1.22, -624.42); scene.add(m);
-    crowns.add(70.6, 1.1, -623.7, 1.0, 1.0, .6, 0, '#3f6a2a'); }
-  // cipreses contra el cerco de Iriondo, sauce, árbol pelado y los árboles del patio (satelital)
+  cerco(67, -624.5, 89.5, -624.5, [0]);
+  cerco(89.5, -624.5, 89.5, -599.0, [4, 5, 9, 10]);
+  // Tapial blanco premoldeado al final sobre Entre Ríos (z = -599..-587, sv_sh8 y sv_sh9) y cerrando el fondo sur
+  { const tapB = (x0, z0, x1, z1) => {
+      const L = Math.hypot(x1 - x0, z1 - z0), fg = group(x0, z0, -Math.atan2(z1 - z0, x1 - x0));
+      bx(fg, L / 2, 0, 0, L, 2.25, .20, '#e5e5e0');
+      for (let u = 0; u <= L + .01; u += 2.4) bx(fg, Math.min(u, L), 0, 0, .18, 2.30, .24, '#d8d8d2');
+      addCol(Math.min(x0, x1) - .15, Math.min(z0, z1) - .15, Math.max(x0, x1) + .15, Math.max(z0, z1) + .15);
+    };
+    tapB(89.5, -599.0, 89.5, -587.0);
+    tapB(77.1, -587.0, 89.5, -587.0);
+  }
+  crowns.add(70.6, 1.1, -623.7, 1.0, 1.0, .6, 0, '#3f6a2a');
+  // cipreses contra el cerco de Iriondo, sauce, árbol del medio MÁS ATRÁS con óvalo de tierra (sv_sh7) y árboles del patio
   const cipres = (x, z, h) => { trunks.add(x, 0, z, .3, 1.2, .3, 0, '#5b4632'); crowns.add(x, h * .45 + .6, z, .95, h * .45, .95, 0, '#34512c'); crowns.add(x, h * .8, z, .6, h * .22, .6, .5, '#3b5a30'); addCol(x - .4, z - .4, x + .4, z + .4); };
   cipres(73.2, -622.9, 10); cipres(79.5, -622.9, 11.5); cipres(85.2, -622.9, 9.5); cipres(88.3, -621.5, 10.5);
   arbol(68.6, -619.3, 1.05, ['#5e8a3a', '#4b7a30', '#6b8f3d'], 1);   // sauce
-  arbol(59.4, -617.3, .95, ['#3f6b2a', '#4b7a30'], 2);
+  // Árbol del medio corrido más atrás (z = -607.5) con óvalo de tierra abajo (sv_sh7)
+  { const tx = 58.6, tz = -607.5;
+    const ov = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.2, .08, 20), lam({ color: '#7b674d' }));
+    ov.position.set(tx, .09, tz); ov.scale.set(.85, 1, 1.38); g.add(ov);
+    bx(g, tx, .12, tz - 1.35, .45, .36, .45, '#e7c51e');   // macetita amarilla al pie del árbol (sv_sh7)
+    arbol(tx, tz, 1.02, ['#3f6b2a', '#4b7a30'], 2);
+  }
   arbol(66.7, -611.6, 1.1, ['#4b7a30', '#557f35', '#3f6b2a'], 3);
   arbol(73.7, -598.7, 1.2, ['#3f6b2a', '#4b7a30'], 4);
   arbol(85, -602, 1.15, ['#4b7a30', '#557f35'], 5);
