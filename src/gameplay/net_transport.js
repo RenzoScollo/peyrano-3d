@@ -1,0 +1,627 @@
+// Transporte de sala híbrido sin servidor propio (compatible con GitHub Pages):
+// 1) Descubrimiento y señalización WebRTC por múltiples brokers MQTT over WSS en paralelo (sin crypto.subtle).
+// 2) WebRTC P2P con Trickle ICE real (sin esperar timeout de ICE gathering ni límite de 4.8s).
+// 3) Relay automático por MQTT 3.1.1 WebSocket si un par tiene CGNAT / NAT simétrico / WebRTC bloqueado.
+
+const BROKERS = [
+  'wss://broker.emqx.io:8084/mqtt',
+  'wss://broker.hivemq.com:8884/mqtt',
+  'wss://broker-cn.emqx.io:8084/mqtt',
+];
+const ICE_SERVERS = [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'stun:stun.cloudflare.com:3478' },
+];
+
+const CONNECT_TIMEOUT_MS = 8000;
+const PRESENCE_MS = 3000;
+const PEER_PRUNE_MS = 12000;
+const RTC_TIMEOUT_MS = 15000;
+const RTC_RETRY_MS = 4000;
+const STATE_HZ_MS = 100;
+
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+
+const randId = (len = 16) => {
+  const chars = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+  let s = '';
+  for (let i = 0; i < len; i++) s += chars[Math.floor(Math.random() * chars.length)];
+  return s;
+};
+
+// ---- Codificación y decodificación mínima de MQTT 3.1.1 sobre WebSocket ----
+function concatU8(parts) {
+  let total = 0;
+  for (const p of parts) total += p.length;
+  const out = new Uint8Array(total);
+  let off = 0;
+  for (const p of parts) { out.set(p, off); off += p.length; }
+  return out;
+}
+
+function mqttStr(s) {
+  const b = typeof s === 'string' ? enc.encode(s) : s;
+  const out = new Uint8Array(2 + b.length);
+  out[0] = (b.length >> 8) & 0xff;
+  out[1] = b.length & 0xff;
+  out.set(b, 2);
+  return out;
+}
+
+function mqttPkt(hdr, body) {
+  const rem = [];
+  let x = body.length;
+  do {
+    let d = x & 0x7f;
+    x >>>= 7;
+    if (x > 0) d |= 0x80;
+    rem.push(d);
+  } while (x > 0);
+  const out = new Uint8Array(1 + rem.length + body.length);
+  out[0] = hdr;
+  for (let i = 0; i < rem.length; i++) out[1 + i] = rem[i];
+  out.set(body, 1 + rem.length);
+  return out;
+}
+
+function encodeConnect(clientId, willTopic, willMsg) {
+  const body = concatU8([
+    mqttStr('MQTT'),
+    new Uint8Array([4, 0x06, 0, 25]),   // MQTT 3.1.1, CleanSession + WillFlag, keepalive 25 s
+    mqttStr(clientId),
+    mqttStr(willTopic),
+    mqttStr(willMsg),
+  ]);
+  return mqttPkt(0x10, body);
+}
+
+function encodeSubscribe(pktId, topics) {
+  const parts = [new Uint8Array([(pktId >> 8) & 0xff, pktId & 0xff])];
+  for (const t of topics) { parts.push(mqttStr(t)); parts.push(new Uint8Array([0])); }
+  return mqttPkt(0x82, concatU8(parts));
+}
+
+function encodePublish(topic, payload) {
+  return mqttPkt(0x30, concatU8([mqttStr(topic), enc.encode(payload)]));
+}
+
+const PKT_PINGREQ = new Uint8Array([0xc0, 0x00]);
+const PKT_DISCONNECT = new Uint8Array([0xe0, 0x00]);
+
+function parseMqttStream(buf, onPacket) {
+  let off = 0;
+  while (off + 2 <= buf.length) {
+    const hdr = buf[off];
+    let mult = 1, rem = 0, i = off + 1, ok = false;
+    while (i < buf.length && i - (off + 1) < 4) {
+      const b = buf[i++];
+      rem += (b & 0x7f) * mult;
+      if ((b & 0x80) === 0) { ok = true; break; }
+      mult *= 128;
+    }
+    if (!ok || i + rem > buf.length) break;
+    onPacket(hdr, buf.subarray(i, i + rem));
+    off = i + rem;
+  }
+  return off === 0 ? buf : buf.subarray(off);
+}
+
+export async function joinRoom(roomCode) {
+  const cleanRoom = String(roomCode || 'peyrano').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 24) || 'peyrano';
+  const selfId = randId(16);
+  const hasRTC = typeof RTCPeerConnection === 'function';
+
+  const T_PRES = `p3d/v3/${cleanRoom}/p`;
+  const T_BCAST = `p3d/v3/${cleanRoom}/b`;
+  const T_UNI = `p3d/v3/${cleanRoom}/u/`;
+  const T_MY_UNI = T_UNI + selfId;
+  const WILL_PAYLOAD = JSON.stringify({ t: 'l', id: selfId });
+
+  let closed = false;
+  let onJoinCb = null, onLeaveCb = null;
+  const actions = new Map();       // name -> cb(data, fromId)
+  const peers = new Map();         // peerId -> state
+  const seenMsgs = new Map();      // 'from:seq' -> timestamp
+  let msgSeq = 0;
+
+  // Cola de estados pendientes para pares que hoy salen por relay MQTT (coalesce a 10 Hz preservando nf/lk/pk)
+  const pendingSt = new Map();     // targetId -> { d, nf, lk, pk }
+  let stDirty = false;
+
+  const markSeen = k => {
+    if (!k) return true;
+    if (seenMsgs.has(k)) return false;
+    seenMsgs.set(k, Date.now());
+    if (seenMsgs.size > 3000) seenMsgs.delete(seenMsgs.keys().next().value);
+    return true;
+  };
+
+  // ---- Gestión de brokers MQTT over WebSocket ----
+  const sockets = BROKERS.map((url, idx) => ({
+    idx, url, ws: null, ready: false, rxBuf: new Uint8Array(0),
+    backoff: 1500, reconnTm: null, pingIv: null,
+  }));
+
+  const readyIndices = () => sockets.filter(s => s.ready).map(s => s.idx);
+
+  function pubOn(idx, topic, str) {
+    const s = sockets[idx];
+    if (!s || !s.ready || !s.ws || s.ws.readyState !== 1) return false;
+    try { s.ws.send(encodePublish(topic, str)); return true; } catch { return false; }
+  }
+
+  function pubAllReady(topic, str) {
+    let sent = false;
+    for (const s of sockets) if (pubOn(s.idx, topic, str)) sent = true;
+    return sent;
+  }
+
+  function bestSharedBroker(peer) {
+    const r = readyIndices();
+    if (!r.length) return -1;
+    if (peer?.brokers?.length) {
+      for (const i of r) if (peer.brokers.includes(i)) return i;
+    }
+    return r[0];
+  }
+
+  function coverBrokersFor(peerList) {
+    const r = readyIndices();
+    if (!r.length) return [];
+    const chosen = new Set();
+    for (const p of peerList) {
+      let pick = r[0];
+      if (p?.brokers?.length) {
+        const hit = r.find(i => p.brokers.includes(i));
+        if (hit !== undefined) pick = hit;
+      }
+      chosen.add(pick);
+    }
+    return [...chosen];
+  }
+
+  function sendSig(peer, obj) {
+    const bi = bestSharedBroker(peer);
+    if (bi >= 0) pubOn(bi, T_UNI + peer.id, JSON.stringify(obj));
+  }
+
+  function sendPresence(toId = '') {
+    const payload = JSON.stringify({ t: 'p', id: selfId, b: readyIndices() });
+    if (toId) {
+      const p = peers.get(toId);
+      const bi = bestSharedBroker(p);
+      if (bi >= 0) pubOn(bi, T_UNI + toId, payload);
+    } else {
+      pubAllReady(T_PRES, payload);
+    }
+  }
+
+  // ---- WebRTC P2P con Trickle ICE real ----
+  function closeRtc(peer) {
+    if (peer.rtcTm) { clearTimeout(peer.rtcTm); peer.rtcTm = null; }
+    if (peer.dc) { try { peer.dc.onopen = peer.dc.onclose = peer.dc.onerror = peer.dc.onmessage = null; peer.dc.close(); } catch {} peer.dc = null; }
+    if (peer.pc) { try { peer.pc.onicecandidate = peer.pc.onconnectionstatechange = peer.pc.ondatachannel = null; peer.pc.close(); } catch {} peer.pc = null; }
+    peer.dcOpen = false;
+    peer.remoteSet = false;
+    peer.iceQueue.length = 0;
+  }
+
+  function handleRtcFail(peer) {
+    if (closed || !peers.has(peer.id)) return;
+    closeRtc(peer);
+    if (!peer.rtcRetried) {
+      peer.rtcRetried = true;
+      peer.retryTm = setTimeout(() => {
+        peer.retryTm = null;
+        if (!closed && peers.has(peer.id) && !peer.dcOpen) maybeStartWebRTC(peer);
+      }, RTC_RETRY_MS);
+    } else {
+      peer.rtcFailed = true;
+    }
+  }
+
+  function attachDc(peer, dc) {
+    peer.dc = dc;
+    dc.binaryType = 'arraybuffer';
+    dc.onopen = () => {
+      if (closed || !peers.has(peer.id)) return;
+      peer.dcOpen = true;
+      peer.rtcFailed = false;
+      peer.lastSeen = Date.now();
+      if (peer.rtcTm) { clearTimeout(peer.rtcTm); peer.rtcTm = null; }
+    };
+    dc.onclose = () => {
+      peer.dcOpen = false;
+      if (!closed && peers.has(peer.id)) handleRtcFail(peer);
+    };
+    dc.onerror = () => { peer.dcOpen = false; };
+    dc.onmessage = ev => {
+      if (closed) return;
+      peer.lastSeen = Date.now();
+      try {
+        const text = typeof ev.data === 'string' ? ev.data : dec.decode(ev.data);
+        const msg = JSON.parse(text);
+        if (msg && typeof msg.a === 'string') actions.get(msg.a)?.(msg.d, peer.id);
+      } catch {}
+    };
+  }
+
+  function createPc(peer) {
+    closeRtc(peer);
+    const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS, iceCandidatePoolSize: 2 });
+    peer.pc = pc;
+    pc.onicecandidate = ev => {
+      if (closed || !ev.candidate || peer.pc !== pc) return;
+      const c = ev.candidate.toJSON ? ev.candidate.toJSON() : ev.candidate;
+      sendSig(peer, { t: 'ice', f: selfId, c });
+    };
+    pc.onconnectionstatechange = () => {
+      if (peer.pc !== pc) return;
+      if (pc.connectionState === 'failed' || pc.connectionState === 'closed' || pc.connectionState === 'disconnected') {
+        handleRtcFail(peer);
+      }
+    };
+    peer.rtcTm = setTimeout(() => {
+      if (peer.pc === pc && !peer.dcOpen) handleRtcFail(peer);
+    }, RTC_TIMEOUT_MS);
+    return pc;
+  }
+
+  async function maybeStartWebRTC(peer) {
+    if (closed || !hasRTC || peer.rtcFailed || peer.pc || peer.dcOpen) return;
+    if (!(selfId < peer.id)) return;   // solo el de ID menor inicia oferta (evita glare)
+    try {
+      const pc = createPc(peer);
+      const dc = pc.createDataChannel('d', { ordered: true });
+      attachDc(peer, dc);
+      const off = await pc.createOffer();
+      if (peer.pc !== pc || closed) return;
+      await pc.setLocalDescription(off);
+      sendSig(peer, { t: 'off', f: selfId, sdp: { type: pc.localDescription.type, sdp: pc.localDescription.sdp } });
+    } catch {
+      handleRtcFail(peer);
+    }
+  }
+
+  async function onSignal(msg) {
+    const id = msg?.f;
+    if (typeof id !== 'string' || !id || id === selfId || !hasRTC) return;
+    const peer = ensurePeer(id);
+    peer.lastSeen = Date.now();
+    if (msg.t === 'off' && msg.sdp) {
+      if (peer.dcOpen) return;
+      try {
+        const pc = createPc(peer);
+        pc.ondatachannel = ev => { if (peer.pc === pc) attachDc(peer, ev.channel); };
+        await pc.setRemoteDescription(msg.sdp);
+        if (peer.pc !== pc || closed) return;
+        peer.remoteSet = true;
+        while (peer.iceQueue.length) {
+          await pc.addIceCandidate(peer.iceQueue.shift()).catch(() => {});
+        }
+        const ans = await pc.createAnswer();
+        if (peer.pc !== pc || closed) return;
+        await pc.setLocalDescription(ans);
+        sendSig(peer, { t: 'ans', f: selfId, sdp: { type: pc.localDescription.type, sdp: pc.localDescription.sdp } });
+      } catch {
+        handleRtcFail(peer);
+      }
+    } else if (msg.t === 'ans' && msg.sdp && peer.pc) {
+      try {
+        if (peer.pc.signalingState === 'have-local-offer') {
+          await peer.pc.setRemoteDescription(msg.sdp);
+          if (peer.pc !== pcGuard(peer) || closed) return;
+          peer.remoteSet = true;
+          while (peer.iceQueue.length) {
+            await peer.pc.addIceCandidate(peer.iceQueue.shift()).catch(() => {});
+          }
+        }
+      } catch {
+        handleRtcFail(peer);
+      }
+    } else if (msg.t === 'ice' && msg.c && peer.pc) {
+      if (peer.remoteSet) peer.pc.addIceCandidate(msg.c).catch(() => {});
+      else if (peer.iceQueue.length < 48) peer.iceQueue.push(msg.c);
+    }
+  }
+  const pcGuard = p => p.pc;
+
+  // ---- Gestión de pares en la sala ----
+  function ensurePeer(id, brokers) {
+    let p = peers.get(id);
+    if (p) {
+      p.lastSeen = Date.now();
+      if (Array.isArray(brokers) && brokers.length) p.brokers = brokers;
+      return p;
+    }
+    p = {
+      id,
+      brokers: Array.isArray(brokers) ? brokers : [],
+      lastSeen: Date.now(),
+      pc: null, dc: null, dcOpen: false,
+      remoteSet: false, iceQueue: [],
+      rtcTm: null, retryTm: null, rtcRetried: false, rtcFailed: false,
+    };
+    peers.set(id, p);
+    try { onJoinCb?.(id); } catch (e) { console.warn('[NET]', e); }
+    return p;
+  }
+
+  function dropPeer(id) {
+    const p = peers.get(id);
+    if (!p) return;
+    if (p.retryTm) { clearTimeout(p.retryTm); p.retryTm = null; }
+    closeRtc(p);
+    peers.delete(id);
+    pendingSt.delete(id);
+    try { onLeaveCb?.(id); } catch (e) { console.warn('[NET]', e); }
+  }
+
+  function onMqttPublish(topic, payloadStr) {
+    if (closed || !payloadStr) return;
+    let m;
+    try { m = JSON.parse(payloadStr); } catch { return; }
+    if (!m || typeof m !== 'object') return;
+
+    if (topic === T_PRES) {
+      if (!m.id || m.id === selfId) return;
+      if (m.t === 'p') {
+        const isNew = !peers.has(m.id);
+        const p = ensurePeer(m.id, m.b);
+        if (isNew) sendPresence(m.id);   // responde directo para que el recién llegado nos vea al instante
+        maybeStartWebRTC(p);
+      } else if (m.t === 'l') {
+        dropPeer(m.id);
+      }
+      return;
+    }
+
+    if (topic === T_MY_UNI) {
+      if (m.t === 'p' && m.id && m.id !== selfId) {
+        const p = ensurePeer(m.id, m.b);
+        maybeStartWebRTC(p);
+        return;
+      }
+      if (m.t === 'off' || m.t === 'ans' || m.t === 'ice') {
+        onSignal(m);
+        return;
+      }
+    }
+
+    if ((topic === T_BCAST || topic === T_MY_UNI) && typeof m.a === 'string') {
+      if (!m.f || m.f === selfId) return;
+      if (Array.isArray(m.to) && !m.to.includes(selfId)) return;
+      if (m.q != null && !markSeen(m.f + ':' + m.q)) return;
+      const p = ensurePeer(m.f);
+      p.lastSeen = Date.now();
+      maybeStartWebRTC(p);
+      actions.get(m.a)?.(m.d, m.f);
+    }
+  }
+
+  // ---- Conexión y reconexión de brokers ----
+  let firstReadyResolve = null;
+  const firstReadyPromise = new Promise(res => { firstReadyResolve = res; });
+
+  function connectBroker(s) {
+    if (closed) return;
+    s.ready = false;
+    s.rxBuf = new Uint8Array(0);
+    let ws;
+    try {
+      ws = new WebSocket(s.url, ['mqtt']);
+    } catch {
+      scheduleReconnect(s);
+      return;
+    }
+    ws.binaryType = 'arraybuffer';
+    s.ws = ws;
+
+    ws.onopen = () => {
+      if (closed || s.ws !== ws) { try { ws.close(); } catch {} return; }
+      const cid = `p3d_${selfId.slice(0, 8)}_${s.idx}_${randId(4)}`;
+      ws.send(encodeConnect(cid, T_PRES, WILL_PAYLOAD));
+    };
+
+    ws.onmessage = ev => {
+      if (closed || s.ws !== ws) return;
+      const chunk = ev.data instanceof ArrayBuffer ? new Uint8Array(ev.data) : new Uint8Array(0);
+      if (!chunk.length) return;
+      s.rxBuf = s.rxBuf.length ? concatU8([s.rxBuf, chunk]) : chunk;
+      s.rxBuf = parseMqttStream(s.rxBuf, (hdr, body) => {
+        const type = hdr >> 4;
+        if (type === 2) {
+          if (body[1] !== 0) { try { ws.close(); } catch {} return; }
+          ws.send(encodeSubscribe(1, [T_PRES, T_BCAST, T_MY_UNI]));
+        } else if (type === 9) {
+          s.ready = true;
+          s.backoff = 1500;
+          if (!s.pingIv) {
+            s.pingIv = setInterval(() => {
+              if (!closed && s.ready && s.ws?.readyState === 1) {
+                try { s.ws.send(PKT_PINGREQ); } catch {}
+              }
+            }, 20000);
+          }
+          sendPresence();
+          if (firstReadyResolve) { const r = firstReadyResolve; firstReadyResolve = null; r(s.idx); }
+        } else if (type === 3) {
+          const tlen = (body[0] << 8) | body[1];
+          const qos = (hdr >> 1) & 3;
+          const pOff = 2 + tlen + (qos ? 2 : 0);
+          const topic = dec.decode(body.subarray(2, 2 + tlen));
+          const payload = dec.decode(body.subarray(pOff));
+          onMqttPublish(topic, payload);
+        }
+      });
+    };
+
+    const onEnd = () => {
+      if (s.ws !== ws) return;
+      s.ready = false;
+      s.ws = null;
+      if (s.pingIv) { clearInterval(s.pingIv); s.pingIv = null; }
+      if (!closed) scheduleReconnect(s);
+    };
+    ws.onclose = onEnd;
+    ws.onerror = () => { try { ws.close(); } catch {} };
+  }
+
+  function scheduleReconnect(s) {
+    if (closed || s.reconnTm) return;
+    const wait = s.backoff;
+    s.backoff = Math.min(10000, Math.round(s.backoff * 2));
+    s.reconnTm = setTimeout(() => { s.reconnTm = null; connectBroker(s); }, wait);
+  }
+
+  for (const s of sockets) connectBroker(s);
+
+  const timeoutTm = setTimeout(() => {
+    if (firstReadyResolve) { const r = firstReadyResolve; firstReadyResolve = null; r(-1); }
+  }, CONNECT_TIMEOUT_MS);
+
+  const firstIdx = await firstReadyPromise;
+  clearTimeout(timeoutTm);
+  if (firstIdx < 0) {
+    leave();
+    throw new Error('No se pudo conectar a los servidores de sala (revisá tu conexión)');
+  }
+
+  // ---- Envío agrupado a 10 Hz de estado ('st') por relay MQTT ----
+  function queueStateRelay(targetId, d) {
+    const prev = pendingSt.get(targetId);
+    if (!prev) {
+      pendingSt.set(targetId, { ...d });
+    } else {
+      const merged = { ...d };
+      if (!merged.nf && prev.nf) merged.nf = prev.nf;
+      if (!merged.lk && prev.lk) merged.lk = prev.lk;
+      if (!merged.pk && prev.pk) merged.pk = prev.pk;
+      pendingSt.set(targetId, merged);
+    }
+    stDirty = true;
+  }
+
+  function flushStates() {
+    if (closed || !stDirty || !pendingSt.size) return;
+    stDirty = false;
+    const relayPeers = [];
+    for (const p of peers.values()) if (!p.dcOpen) relayPeers.push(p);
+    const groups = new Map();
+    for (const [tid, d] of pendingSt) {
+      const p = peers.get(tid);
+      if (!p || p.dcOpen) continue;
+      const bi = bestSharedBroker(p);
+      if (bi < 0) continue;
+      const raw = JSON.stringify(d);
+      const gk = bi + '|' + raw;
+      let grp = groups.get(gk);
+      if (!grp) { grp = { bi, d, ids: [] }; groups.set(gk, grp); }
+      grp.ids.push(tid);
+    }
+    pendingSt.clear();
+
+    for (const { bi, d, ids } of groups.values()) {
+      const q = ++msgSeq;
+      if (ids.length === 1) {
+        pubOn(bi, T_UNI + ids[0], JSON.stringify({ a: 'st', f: selfId, q, d }));
+      } else {
+        const coversAll = relayPeers.length > 0 && ids.length >= relayPeers.length;
+        const pktObj = coversAll ? { a: 'st', f: selfId, q, d } : { a: 'st', f: selfId, q, to: ids, d };
+        pubOn(bi, T_BCAST, JSON.stringify(pktObj));
+      }
+    }
+  }
+
+  const stateIv = setInterval(flushStates, STATE_HZ_MS);
+  const presIv = setInterval(() => { if (!closed) sendPresence(); }, PRESENCE_MS);
+  const pruneIv = setInterval(() => {
+    if (closed) return;
+    const now = Date.now();
+    for (const [id, p] of [...peers]) {
+      if (!p.dcOpen && now - p.lastSeen > PEER_PRUNE_MS) dropPeer(id);
+    }
+  }, 2000);
+
+  // ---- API compatible con Trystero + estado real ----
+  function makeAction(name) {
+    const send = (data, to) => {
+      if (closed) return;
+      const targets = to == null ? [...peers.keys()] : (Array.isArray(to) ? to : [to]);
+      if (!targets.length) return;
+      const relayTargets = [];
+      let dcPayload = null;
+      for (const id of targets) {
+        const p = peers.get(id);
+        if (p?.dcOpen && p.dc?.readyState === 'open') {
+          if (dcPayload === null) dcPayload = JSON.stringify({ a: name, d: data });
+          try { p.dc.send(dcPayload); } catch { relayTargets.push(id); }
+        } else if (p || to != null) {
+          relayTargets.push(id);
+        }
+      }
+      if (!relayTargets.length) return;
+
+      if (name === 'st') {
+        for (const id of relayTargets) queueStateRelay(id, data);
+        return;
+      }
+
+      const q = ++msgSeq;
+      if (relayTargets.length === 1) {
+        const id = relayTargets[0];
+        const bi = bestSharedBroker(peers.get(id));
+        if (bi >= 0) pubOn(bi, T_UNI + id, JSON.stringify({ a: name, f: selfId, q, d: data }));
+      } else {
+        const relayPeers = relayTargets.map(id => peers.get(id)).filter(Boolean);
+        const coversAll = to == null && relayTargets.length >= [...peers.values()].filter(p => !p.dcOpen).length;
+        const pktStr = JSON.stringify(coversAll ? { a: name, f: selfId, q, d: data } : { a: name, f: selfId, q, to: relayTargets, d: data });
+        const brokers = coverBrokersFor(relayPeers);
+        for (const bi of brokers) pubOn(bi, T_BCAST, pktStr);
+      }
+    };
+    const onComplete = cb => { actions.set(name, cb); };
+    const onProgress = () => {};
+    return [send, onComplete, onProgress];
+  }
+
+  function leave() {
+    if (closed) return;
+    closed = true;
+    clearInterval(stateIv);
+    clearInterval(presIv);
+    clearInterval(pruneIv);
+    pubAllReady(T_PRES, WILL_PAYLOAD);
+    for (const id of [...peers.keys()]) {
+      const p = peers.get(id);
+      if (p?.retryTm) clearTimeout(p.retryTm);
+      if (p) closeRtc(p);
+    }
+    peers.clear();
+    pendingSt.clear();
+    for (const s of sockets) {
+      if (s.reconnTm) { clearTimeout(s.reconnTm); s.reconnTm = null; }
+      if (s.pingIv) { clearInterval(s.pingIv); s.pingIv = null; }
+      if (s.ws) {
+        try { if (s.ws.readyState === 1) s.ws.send(PKT_DISCONNECT); } catch {}
+        try { s.ws.close(); } catch {}
+        s.ws = null;
+      }
+      s.ready = false;
+    }
+  }
+
+  return {
+    selfId,
+    makeAction,
+    onPeerJoin: cb => {
+      onJoinCb = cb;
+      for (const id of peers.keys()) { try { cb?.(id); } catch {} }
+    },
+    onPeerLeave: cb => { onLeaveCb = cb; },
+    leave,
+    isP2P: id => !!peers.get(id)?.dcOpen,
+    readyBrokers: () => readyIndices().length,
+  };
+}
