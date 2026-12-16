@@ -1,4 +1,4 @@
-// Multijugador Peer-to-Peer por WebRTC (Trystero/MQTT — sin servidor propio, compatible con GitHub Pages)
+// Multijugador híbrido: Servidor WebSocket dedicado (Sudamérica) con respaldo P2P WebRTC (Trystero/MQTT)
 // Salas de hasta 12 (MAX_PLAYERS): a cada uno se le manda el estado más o menos seguido según la distancia (ver hzFor).
 // Sincroniza jugadores a pie, autos y helicópteros (con múltiples pasajeros: Supra 2, resto 4),
 // colisiones reales entre vehículos (cuerpos cinemáticos con velocidad + transferencia de impulso),
@@ -6,23 +6,20 @@
 import { buildHeliMesh } from './helicopter.js';
 import { MOTO_KEYS } from './motos.js';
 import { buildAvatar, applyLook, decodeLook, LOOK_DEFAULT } from './avatar.js';
+import { joinWsRoom, resolveWsUrl } from './ws_transport.js';
 
 const TRYSTERO_URLS = [
   'https://cdn.jsdelivr.net/npm/trystero@0.22.0/mqtt/+esm',
   'https://esm.sh/trystero@0.22.0/mqtt',
 ];
-// Brokers MQTT activos verificados (test.mosquitto.org da timeout)
+// Brokers MQTT activos verificados (hivemq primero: 0% pérdida a 20 Hz; emqx/cn como respaldo)
 const MQTT_RELAYS = [
-  'wss://broker.emqx.io:8084/mqtt',
   'wss://broker.hivemq.com:8884/mqtt',
+  'wss://broker.emqx.io:8084/mqtt',
   'wss://broker-cn.emqx.io:8084/mqtt',
 ];
 const ICE_SERVERS = [
   { urls: 'stun:stun.l.google.com:19302' },
-  { urls: 'stun:stun1.l.google.com:19302' },
-  { urls: 'stun:stun2.l.google.com:19302' },
-  { urls: 'stun:stun3.l.google.com:19302' },
-  { urls: 'stun:stun4.l.google.com:19302' },
   { urls: 'stun:stun.cloudflare.com:3478' },
 ];
 
@@ -622,7 +619,7 @@ export function createMultiplayer(env) {
     return true;
   }
   function sendMesh(to) {
-    if (!connected || !sendEvt || directPeers.size === 0) return;
+    if (!connected || !sendEvt || directPeers.size === 0 || room?.isServer) return;
     safeSendEvt({ t: 'mesh', d: [...directPeers], r: [...relayedPeers.keys()] }, to);
   }
   function shouldRelayState(sourceId, entry, targetId, now) {
@@ -641,7 +638,7 @@ export function createMultiplayer(env) {
     return true;
   }
   function flushRelays(now) {
-    if (!connected || !sendEvt || !meshCapable.size || !rawStates.size) return;
+    if (!connected || !sendEvt || !meshCapable.size || !rawStates.size || room?.isServer) return;
     for (const targetId of meshCapable) {
       if (!directPeers.has(targetId)) continue;
       let sent = sentToTarget.get(targetId);
@@ -809,16 +806,41 @@ export function createMultiplayer(env) {
     onStatusChange?.({ connected: false, connecting: true, roomCode: cleanCode, count: 1 });
 
     try {
-      const mod = await loadTrystero();
       await leaving;
-      selfId = mod.selfId;
       roomCode = cleanCode;
-      room = mod.joinRoom({
-        appId: 'peyrano-3d-v2',   // v2: autos compartidos y paquetes por distancia (no se mezcla con páginas viejas abiertas)
-        relayUrls: MQTT_RELAYS,
-        relayRedundancy: MQTT_RELAYS.length,
-        rtcConfig: { iceServers: ICE_SERVERS, iceCandidatePoolSize: 4 },
-      }, cleanCode);
+      const wsUrl = resolveWsUrl();
+      if (wsUrl) {
+        try {
+          room = await joinWsRoom(wsUrl, cleanCode);
+        } catch (wsErr) {
+          if (wsErr?.code === 'ROOM_FULL') {
+            const alt = /^(.*)-(\d+)$/.exec(cleanCode);
+            const next = alt ? `${alt[1]}-${+alt[2] + 1}` : cleanCode + '-2';
+            connecting = false;
+            connected = false;
+            refreshHud();
+            onStatusChange?.({
+              connected: false, connecting: false, roomCode: '', count: 1,
+              full: true, next, error: `La sala "${cleanCode}" está llena (${wsErr.max || MAX_PLAYERS} jugadores). Probá con "${next}".`,
+            });
+            return { ok: false, full: true, next, error: wsErr.message };
+          }
+          console.warn('[MP] Servidor WS no disponible, usando respaldo P2P:', wsErr?.message || wsErr);
+          room = null;
+        }
+      }
+      if (!room) {
+        const mod = await loadTrystero();
+        selfId = mod.selfId;
+        room = mod.joinRoom({
+          appId: 'peyrano-3d-v2',   // v2: autos compartidos y paquetes por distancia (no se mezcla con páginas viejas abiertas)
+          relayUrls: MQTT_RELAYS,
+          relayRedundancy: MQTT_RELAYS.length,
+          rtcConfig: { iceServers: ICE_SERVERS, iceCandidatePoolSize: 2 },
+        }, cleanCode);
+      } else {
+        selfId = room.selfId;
+      }
 
       const [stSend, onState] = room.makeAction('st');
       const [evSend, onEvt] = room.makeAction('ev');
@@ -1436,7 +1458,7 @@ export function createMultiplayer(env) {
     get playerColor() { return playerColor; },
     get chatOpen() { return chatOpen; },
     get peerCount() { return peers.size; },
-    getPeers: () => [...peers.values()].map(p => ({ id: p.id, name: p.name, color: p.color, mode: p.mode || 'foot', relayed: !directPeers.has(p.id), oc: p.oc })),
+    getPeers: () => [...peers.values()].map(p => ({ id: p.id, name: p.name, color: p.color, mode: p.mode || 'foot', relayed: !directPeers.has(p.id), server: !!room?.isServer, ping: room?.getPing?.() ?? -1, oc: p.oc })),
     get peerIds() { return [...peers.keys()]; },
     MAX_PLAYERS,
     remoteVehicles, vehicleAt, dropParked,

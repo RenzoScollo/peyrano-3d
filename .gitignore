@@ -5,6 +5,9 @@
 # Backups locales
 *.backup*.html
 
+# Dependencias locales del servidor
+node_modules/
+
 # Capturas y archivos del sistema
 Captura.PNG
 .DS_Store
