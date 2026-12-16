@@ -1045,7 +1045,7 @@ function addPlazaTree(x, z, kind){
   const tr = pl ? R(.68, .92) : R(.52, .68);
   trunks.add(x, 0, z, tr, th, tr, 0, pl ? '#b9ad94' : '#655240');
   const cols = pl ? AUTUMN : jac ? JACARANDA : CROWN_COLS;
-  const cr = pl ? R(3.8, 5.2) : jac ? R(3.2, 4.3) : R(2.9, 4.0);
+  const cr = pl ? R(2.9, 4.0) : jac ? R(2.5, 3.3) : R(2.2, 3.0);
   crowns.add(x, th + cr * .62, z, cr * 1.15, cr * .95, cr * 1.15, R(0, 6), pick(cols));
   for (let k = 0; k < (pl ? 4 : 3); k++){
     const a = k / (pl ? 4 : 3) * Math.PI * 2 + R(0, 1), d = cr * R(.42, .68);
@@ -1307,11 +1307,11 @@ function addTree(x, z, s, check, cols, tcol, y0){
     if (overlap(x - 1.6, z - 1.6, x + 1.6, z + 1.6) || inPlaza(x - 1, z - 1, x + 1, z + 1) || (inYard(x, z) && rnd() < .85)) return;
   }
   const by = y0 !== undefined ? y0 : 0;
-  const th = 2.4 * s;
-  trunks.add(x, by, z, .45 * s, th, .45 * s, 0, tcol || '#5b4330');
-  const cr = 2.4 * s * R(.85, 1.15);
-  crowns.add(x, by + th + cr * .7, z, cr, cr * R(.85, 1.1), cr, R(0, 6), pick(cols || CROWN_COLS));
-  if (rnd() < .5) crowns.add(x + R(-1, 1)*s, by + th + cr * 1.2, z + R(-1, 1)*s, cr * .7, cr * .7, cr * .7, R(0, 6), pick(cols || CROWN_COLS));
+  const th = 2.6 * s;
+  trunks.add(x, by, z, .42 * s, th, .42 * s, 0, tcol || '#5b4330');
+  const cr = 1.62 * s * R(.85, 1.12);
+  crowns.add(x, by + th + cr * .78, z, cr, cr * R(.85, 1.08), cr, R(0, 6), pick(cols || CROWN_COLS));
+  if (rnd() < .45) crowns.add(x + R(-.65, .65)*s, by + th + cr * 1.22, z + R(-.65, .65)*s, cr * .64, cr * .64, cr * .64, R(0, 6), pick(cols || CROWN_COLS));
   addCol(x - .3*s, z - .3*s, x + .3*s, z + .3*s);
 }
 

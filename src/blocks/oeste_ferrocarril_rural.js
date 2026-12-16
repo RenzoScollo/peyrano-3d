@@ -512,6 +512,36 @@ const RP26_F = (d, t) => { const [x, z, ux, uz] = RP26_AT(d); return [x + uz * t
     const lg = group(0, 0);
     for (const y of [7.7, 7.95]) poleIn(lg, [-496.6, y, ZA + 20], [-496.6, y, ZA + 20 + 42 * Math.floor((ZB - ZA - 20) / 42)], .012, '#202020');
   }
+  // --- continuación al sur de los cipreses hasta la tranquera del galpón 781 (z = -244..-135, lado oeste de Av. 25 de Mayo):
+  //     hilera continua de árboles muy altos y frondosos con hojas verdes + alambrado rural detrás (Street View y satélite)
+  {
+    const TX = -496.0, FX = -498.8, Z0 = -244, Z1 = -135;
+    const leafyCols = ['#366326', '#42732d', '#4e8034', '#2e5720', '#56883a'];
+    let k = 0;
+    for (let z = Z0; z <= Z1; z += 6.6, k++){
+      const j = Math.sin(k * 78.233 + 19.1) * 43758.5453, r = j - Math.floor(j);
+      const j2 = Math.sin(k * 37.719 + 4.7) * 43758.5453, r2 = j2 - Math.floor(j2);
+      const x = TX + (r - .5) * 1.1;
+      const th = 6.2 + r * 2.4;                                               // tronco alto (6.2–8.6 m)
+      const tr = .42 + r2 * .18;                                              // tronco grueso
+      const cr = 3.6 + r2 * 1.2;                                              // copa alta y ancha con hojas
+      trunks.add(x, 0, z, tr, th, tr, (r - .5) * .08, '#5a4e42');
+      // copa multi-lóbulo alta (altura total ~12–16 m)
+      crowns.add(x, th + cr * .62, z, cr * 1.12, cr * 1.05, cr * 1.12, r * 6, leafyCols[k % leafyCols.length]);
+      crowns.add(x + (r - .5) * 2.0, th + cr * 1.18, z + (r2 - .5) * 2.0, cr * .82, cr * .86, cr * .82, r2 * 6, leafyCols[(k + 2) % leafyCols.length]);
+      crowns.add(x - (r - .5) * 1.8, th + cr * .78, z - (r2 - .5) * 1.8, cr * .76, cr * .74, cr * .76, (r + r2) * 3, leafyCols[(k + 3) % leafyCols.length]);
+      addCol(x - tr * .6, z - tr * .6, x + tr * .6, z + tr * .6, th);
+    }
+    // alambrado rural detrás de la fila de árboles y postes de luz continuando hacia el sur
+    for (let z = Z0; z <= Z1; z += 3.5) poles.add(FX, 0, z, .11, 1.32, .11, 0, '#6a533c');
+    for (const y of [.45, .85, 1.22]) trims.add(FX, y, (Z0 + Z1) / 2, .02, .02, Z1 - Z0, 0, '#9aa0a4');
+    addCol(FX - .15, Z0, FX + .15, Z1, 1.35);
+    for (const pz of [-220, -182, -144]){
+      poles.add(-498.0, 0, pz, .15, 8.2, .15, 0, '#8a7a66');
+      trims.add(-498.0, 7.9, pz, 1.4, .08, .08, 0, '#8a7a66');
+      addCol(-498.15, pz - .15, -497.85, pz + .15);
+    }
+  }
   mapLabels.push([...Wd(0, -10), 'Av. 25 de Mayo 1070']);
   plazaRects.push([-479.5, ZC + XB0, -479.5 + FD, ZC + XC1]);   // sin árboles ni casas al azar en el baldío, la casa y la canchita
 }
