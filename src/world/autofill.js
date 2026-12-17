@@ -4,7 +4,7 @@ import { ruralReliefY, reliefNormal, drapePoly } from './terrain.js';
 // Edificios Overture (REAL_BUILDINGS) con detección frente/medianera y kits de fachada santafesinos, Cooperativa, patios/medianeras, arbolado real Meta/WRI y optimizador anti z-fighting
 export function buildAutofill(ctx) {
   const {
-    AB, ACC_PTS, ACOPIO_POLY, AGUA_POLY, AMFAC_INT_POLY, ARIGA_POLY, AVC_O_POLY, BOMB_N_POLY, BRUNET_ER_RIOJA_POLY, MZ25_OESTE_POLY, SF_LAV_CORD_SL_POLY, LAV_SF_MONG_IND_POLY, IND_LAV_SF_SL_POLY, BRUNET_IND_POLY, BRUNET_N_POLY, BRUNET_S_POLY, BV_FC_CAT_POLY, BV_FC_NE, BV_FC_SO, CAR_OPEN, CASA1070_POLY, CASA_IRI_POLY, CASITAS_COOP_POLY, CATAMARCA_CONN, CENT_BOL_POLY, CENT_EAST_POLY, CENT_O_BOL_POLY, CENT_O_BRUNET_RIOJA_POLY, CENT_E_BRUNET_RIOJA_POLY, CENT_E_RIOJA_CAT_POLY, CENT_O_RIOJA_CAT_POLY, CENT_O_MONG_BOL_POLY, CENT_E_MONG_BOL_POLY, CHACABUCO_EXT, CHACABUCO_PTS, COMISARIA_POLY, COOP_FP, COOP_POLY, CORDOBA_E_POLY, CORDOBA_LAVALLE_SF_MONG_POLY, CORD_BOMB_POLY, CORRIENTES_25MAYO_POLY, POLIDEPORTIVO_POLY, CORREO_N_POLY, DIABLITO_S_POLY, ENTRERIOS_O_POLY, ESC186_POLY, ESCEN_E_POLY, ESCEN_N_POLY, ESC_BRUNET_POLY, ESQ_AGUA_POLY, G, GALP26_POLY, CHACRA26_POLY, HOGAR_POLY, HOGAR_SUR_POLY, JUJUY_N_POLY, JUJUY_SO_POLY, JUJUY_S_POLY, LA_RIOJA_ESTACION_POLY, MANZANA_BRUNET_RIOJA_POLY, LAV25_E_POLY, LAV25_POLY, LAV_ER_MONG_POLY, MALV_POLY, MANZANA_BRUNET_POLY, MAP_LAMPS, MONG_POLY, MONG_S_POLY, MUSEO_POLY, NA, NB, PASO_OESTE, PLAZA_INM, TRI_SEMILLERO_POLY, PLAZA_SAGRADA_POLY, PLAZA_SE_SUR_POLY, QUINTA_POLY, R, REAL_BUILDINGS, RP26S_PTS, S, SAGARDUY_POLY, SANLUIS_E_POLY, SANLUIS_SO_POLY, SHELL_POLY, TERM_POLY, THREE, W, addBush, addCol, addColOBB, addTree, anims, bboxOf, box, boxGeo, boxIn, bx, camera, colLocal, crowns, cylIn, darks, distToPolyline, extrudePoly, fillPoly, flat, gableIn, ground, group, inOsmPark, inPlaza, inPoly, inRailZone, inTownBox, inYard, inner, isPlaza, lam, lampSpots, ledHeads, mapFields, mapLabels, mapRects, nearRail, nearRuralRoad, obb, overlap, pick, plazaRects, poleIn, poles, polyArea, polyCenter, railDist, region, regionRect, renderer, rnd, roofs, ruralExcl, ruralTreeSpots, scene, segs, shA, shB, signIn, streetReg, streetTreeSpots, treeSpots, trims, walls, xs
+    AB, ACC_PTS, ACOPIO_POLY, AGUA_POLY, AMFAC_INT_POLY, ARIGA_POLY, AVC_O_POLY, BOMB_N_POLY, BRUNET_ER_RIOJA_POLY, MZ25_OESTE_POLY, SF_LAV_CORD_SL_POLY, LAV_SF_MONG_IND_POLY, IND_LAV_SF_SL_POLY, BRUNET_IND_POLY, BRUNET_N_POLY, BRUNET_S_POLY, BV_FC_CAT_POLY, BV_FC_NE, BV_FC_SO, CAR_OPEN, CASA1070_POLY, CASA_IRI_POLY, CASITAS_COOP_POLY, CATAMARCA_CONN, CENT_BOL_POLY, CENT_EAST_POLY, CENT_O_BOL_POLY, CENT_O_BRUNET_RIOJA_POLY, CENT_E_BRUNET_RIOJA_POLY, CENT_E_RIOJA_CAT_POLY, CENT_O_RIOJA_CAT_POLY, CENT_O_MONG_BOL_POLY, CENT_E_MONG_BOL_POLY, CHACABUCO_EXT, CHACABUCO_PTS, COMISARIA_POLY, COOP_FP, COOP_POLY, CORDOBA_E_POLY, CORDOBA_LAVALLE_SF_MONG_POLY, CORD_BOMB_POLY, CORRIENTES_25MAYO_POLY, POLIDEPORTIVO_POLY, CORREO_N_POLY, DIABLITO_S_POLY, ENTRERIOS_O_POLY, ESC186_POLY, ESCEN_E_POLY, ESCEN_N_POLY, ESC_BRUNET_POLY, ESQ_AGUA_POLY, G, GALP26_POLY, CHACRA26_POLY, HOGAR_POLY, HOGAR_SUR_POLY, JUJUY_N_POLY, JUJUY_SO_POLY, JUJUY_S_POLY, LA_RIOJA_ESTACION_POLY, MANZANA_BRUNET_RIOJA_POLY, LAV25_E_POLY, LAV25_POLY, LAV_ER_MONG_POLY, MALV_POLY, MANZANA_BRUNET_POLY, MAP_LAMPS, MONG_POLY, MONG_S_POLY, MUSEO_POLY, NA, NB, PASO_OESTE, PLAZA_INM, TRI_SEMILLERO_POLY, PLAZA_SAGRADA_POLY, PLAZA_SE_SUR_POLY, QUINTA_POLY, R, REAL_BUILDINGS, RP26S_PTS, S, SAGARDUY_POLY, SANLUIS_E_POLY, SANLUIS_SO_POLY, SHELL_POLY, TERM_POLY, THREE, W, addBush, addCol, addColOBB, addTree, anims, bboxOf, box, boxGeo, boxIn, bx, camera, colLocal, crowns, cylIn, darks, distToPolyline, extrudePoly, fillPoly, flat, gableIn, ground, group, hipIn, inOsmPark, inPlaza, inPoly, inRailZone, inTownBox, inYard, inner, isPlaza, lam, lampSpots, ledHeads, mapFields, mapLabels, mapRects, nearRail, nearRuralRoad, obb, overlap, pick, plazaRects, poleIn, poles, polyArea, polyCenter, railDist, region, regionRect, renderer, rnd, roofs, ruralExcl, ruralTreeSpots, scene, segs, shA, shB, signIn, streetReg, streetTreeSpots, treeSpots, trims, walls, xs
   } = ctx;
 
 function pointOnRoad(x, z){
@@ -506,8 +506,7 @@ const USE_REAL_BUILDINGS = REAL_BUILDINGS.length > 0;
     rectL(0, 3.3, 42, 4.9, .066, '#4f6b33'); rectL(0, 3.9, 42, 4.3, .068, '#5d5a3e');            // zanja
     rectL(.4, 0, 4.6, 6.2, .075, '#a89678');                                                       // entrada al galpón de chapa
     rectL(36.3, 0, 39.9, 6.2, .075, '#a69476'); rectL(36.6, -11.2, 39.6, 0, .06, '#a69476');        // camino de tierra al galpón gris
-    rectL(26.6, 0, 28, 6.2, .075, '#c2bdb2');                                                      // caminito de cemento al portón negro
-    { const pg = group(...Wd(2.5, 4.1)); poleIn(pg, [0, .25, -2.4], [0, .25, 2.4], .28, '#9a958a'); }  // caño de la alcantarilla
+    rectL(26.5, 0, 27.1, 6.2, .075, '#c2bdb2'); rectL(27.9, 0, 28.5, 6.2, .075, '#c2bdb2');        // dos huellas de cemento al portón negro (w25_1)
     for (let k = 0; k < 9; k++) bx(G, 13.95 + k * .27, 0, 4.1, .24, .1, 2.0, k % 2 ? '#8a6e52' : '#9c7f60');   // puentecito de tablas (foto)
 
     // --- A) galpón de chapa blanca con portón doble (lx 0.4..4.6)
@@ -540,31 +539,45 @@ const USE_REAL_BUILDINGS = REAL_BUILDINGS.length > 0;
     rectL(13.9, -4, 16.1, 0, .06, '#c2bdb2');
     colLocal(G, 13.4, -9.2, 17.8, -4, LAD); colLocal(G, 13.6, -.3, 14.1, .3, null); colLocal(G, 15.9, -.3, 16.4, .3, null);
 
-    // --- E) casa blanca con alero de tejas, jardín tupido y torrecita de 2 pisos con techo de tejas y chimenea
-    bx(G, 21.4, 0, -6, 9.6, 2.8, 9, '#f2efe8');
-    { const eave = new THREE.Mesh(new THREE.BoxGeometry(9.9, .14, 1.2), lam({ color: 0xb5583a })); eave.position.set(21.4, 2.7, -1.1); eave.rotation.x = .3; eave.castShadow = true; G.add(eave);
-      for (let k = 0; k < 20; k++){ const t = new THREE.Mesh(new THREE.BoxGeometry(.08, .1, 1.2), lam({ color: 0x9e4a30 })); t.position.set(16.75 + k * .49, 2.77, -1.1); t.rotation.x = .3; G.add(t); } }
-    bx(G, 17.9, 1.0, -1.45, 1.3, 1.2, .06, '#3b4a55'); barras(17.9, 1.0, -1.4, 1.3, 1.2, '#e6e6e6', .14);
-    bx(G, 20.4, 0, -1.45, .95, 2.1, .06, '#5f8f6a');
-    bx(G, 23.8, .95, -1.44, 1.5, 1.25, .08, '#e2ddd2'); for (let y = 1.0; y < 2.15; y += .1) bx(G, 23.8, y, -1.39, 1.4, .02, .01, '#c9c3b6');
-    bx(G, 20.6, 2.8, -6.5, 4.2, 2.8, 4.2, '#efebe2'); gableIn(G, 20.6, 5.6, -6.5, 4.8, 1.3, 4.8, '#b5583a', 0);
-    bx(G, 21.7, 5.6, -7.4, .55, 1.5, .55, '#9a5a40'); bx(G, 21.7, 7.1, -7.4, .7, .12, .7, '#7f4a36');   // chimenea
-    bx(G, 20.6, 3.6, -4.37, 1.0, .9, .06, '#3b4a55');
-    cylIn(G, 23.3, 3.4, -8.5, .5, 1.1, '#e6e9ec');
-    colLocal(G, 16.6, -10.5, 26.2, -1.5, '#f2efe8');
+    // --- E) casa blanca con alero de tejas coloniales, zócalo de ladrillo, jardín tupido y torrecita de 2 pisos con techo a 4 aguas (w25_1..w25_4)
+    bx(G, 21.4, 0, -6, 9.6, 2.95, 9, '#f3f1eb');
+    bx(G, 21.4, 0, -1.46, 9.66, .42, .08, '#9e684e');                                               // zócalo de ladrillo al frente (w25_1)
+    bx(G, 21.4, 2.95, -6, 9.72, .22, 9.1, '#e6e2d8');                                               // carga superior
+    { const eave = new THREE.Mesh(new THREE.BoxGeometry(9.95, .14, 1.25), lam({ color: 0xb8593a })); eave.position.set(21.4, 2.86, -1.05); eave.rotation.x = .28; eave.castShadow = true; G.add(eave);
+      bx(G, 21.4, 2.66, -1.52, 9.9, .14, .12, '#ece9e1');                                           // cenefa blanca bajo alero
+      for (let k = 0; k < 22; k++){ const t = new THREE.Mesh(new THREE.BoxGeometry(.09, .11, 1.25), lam({ color: 0x9c482e })); t.position.set(16.6 + k * .455, 2.93, -1.05); t.rotation.x = .28; G.add(t); } }
+    // ventana corrediza izquierda con marco y hojas (w25_4)
+    bx(G, 18.0, 1.0, -1.46, 1.48, 1.24, .06, '#e6e4de'); bx(G, 18.0, 1.06, -1.43, 1.34, 1.12, .05, '#31404a');
+    bx(G, 18.0, 1.06, -1.40, .05, 1.12, .03, '#e6e4de');
+    // porche de entrada con puerta verde agua clara (w25_1)
+    bx(G, 20.6, 0, -1.46, 1.02, 2.15, .07, '#dcd9d0'); bx(G, 20.6, .02, -1.43, .90, 2.08, .05, '#7ba482');
+    // ventana ancha derecha con persiana/cortina clara (w25_1)
+    bx(G, 23.8, .96, -1.46, 1.65, 1.28, .06, '#e6e4de'); bx(G, 23.8, 1.02, -1.43, 1.52, 1.16, .05, '#cfd2ce');
+    for (let y = 1.08; y < 2.14; y += .09) bx(G, 23.8, y, -1.39, 1.50, .018, .01, '#b6bab4');
+    // torrecita de 2 pisos atrás con techo piramidal/4 aguas, faja de ladrillo, chimenea y tanque blanco (w25_1..w25_3)
+    bx(G, 21.8, 2.95, -7.2, 4.6, 2.65, 4.6, '#d9d6ce');
+    bx(G, 21.8, 5.20, -7.2, 4.68, .42, 4.68, '#9a5d44');                                            // banda superior de ladrillo
+    hipIn(G, 21.8, 5.60, -7.2, 5.2, 5.2, 1.35, '#8c8880');                                          // techo 4 aguas gris-teja (w25_2/w25_3)
+    bx(G, 21.8, 6.55, -7.2, .68, .95, .68, '#9a543c'); bx(G, 21.8, 7.50, -7.2, .80, .12, .80, '#7a4230');   // chimenea central
+    bx(G, 21.8, 3.75, -4.87, 1.1, .95, .06, '#36444e');
+    bx(G, 24.9, 2.95, -8.8, 1.1, .9, 1.1, '#9a5d44'); cylIn(G, 24.9, 4.45, -8.8, .52, 1.15, '#eceee9');     // tanque blanco elevado
+    colLocal(G, 16.6, -10.5, 26.2, -1.5, '#f3f1eb');
     for (const [lx, lz, s] of [[17.2, -.4, .9], [18.6, .3, 1.1], [19.8, -.6, .8], [21.2, .4, 1.2], [22.6, -.3, .9], [24.0, .5, 1.0], [25.2, -.5, .8], [23.4, 1.6, .7], [18.0, 1.9, .6]]){ const [x, z] = Wd(lx, lz); addBush(x, z, s, 0); }
-    addTree(...Wd(22.2, -.6), .75, false, ['#4b7a30', '#5e8a3a', '#557f35']);                    // naranjo del jardín
-    // cerco bajo con pilares de ladrillo sobre el frente del jardín
-    pilar(16.4, .2, 1.2); pilar(26.2, .2, 1.2);
+    addTree(...Wd(21.5, -.2), .82, false, ['#4b7a30', '#5e8a3a', '#557f35']);                       // árbol verde del jardín (w25_1/w25_4)
+    pilar(16.4, .2, 1.25); pilar(26.2, .2, 1.25);
 
-    // --- F) portón de reja negro entre pilares, cerco de santa rita roja tras rejita negra, pilar con buzón y tranquera de caño
-    pilar(26.4, .2, 2.0); pilar(28.8, .2, 2.0); barras(27.6, 0, .2, 2.0, 1.85, IRON, .12);
-    barras(32.2, 0, .25, 6.6, 1.1, IRON, .14);
-    for (let lx = 29.2; lx < 35.4; lx += .9){ const [x, z] = Wd(lx, -.5); const s = R(.9, 1.2);
-      crowns.add(x, .8 * s, z, 1.1 * s, .95 * s, 1.0 * s, R(0, 6), '#3f6b2a');
-      for (let k = 0; k < 4; k++) crowns.add(x + R(-.6, .6), R(.6, 1.7) * s, z + R(-.6, .4), .38, .32, .38, R(0, 6), pick(['#c43e2d', '#d9583a', '#b8322a', '#e0603f'])); }
+    // --- F) pilares de ladrillo con capitel, portón negro doble, santa rita roja tupida, pilar con buzón rojo y tranquera (w25_1..w25_3)
+    pilar(26.4, .2, 2.05); bx(G, 26.4, 2.05, .2, .54, .09, .54, '#ccc8be');
+    pilar(28.9, .2, 2.05); bx(G, 28.9, 2.05, .2, .54, .09, .54, '#ccc8be');
+    barras(27.65, 0, .2, 2.05, 1.92, IRON, .14); bx(G, 27.65, .95, .2, 2.05, .05, .05, IRON);
+    barras(32.2, 0, .25, 6.4, 1.25, IRON, .16);
+    for (let lx = 29.2; lx < 35.4; lx += .85){ const [x, z] = Wd(lx, -.5); const s = R(.95, 1.25);
+      crowns.add(x, .85 * s, z, 1.15 * s, 1.0 * s, 1.05 * s, R(0, 6), '#3f6b2a');
+      for (let k = 0; k < 5; k++) crowns.add(x + R(-.6, .6), R(.7, 1.85) * s, z + R(-.6, .4), .40, .34, .40, R(0, 6), pick(['#c43e2d', '#d9583a', '#b8322a', '#e04f3a'])); }
     colLocal(G, 28.8, -1.1, 35.6, .4, null);
-    pilar(35.85, .2, 1.6); bx(G, 35.85, .95, .45, .3, .35, .1, '#c0392b'); bx(G, 35.85, 1.4, .44, .35, .25, .03, '#f2f2f2');
+    pilar(35.85, .2, 1.95); bx(G, 35.85, 1.95, .2, .54, .09, .54, '#ccc8be');
+    bx(G, 35.85, 1.25, .44, .36, .34, .04, '#f2f2ee');                                              // medidor blanco (w25_2)
+    bx(G, 35.45, .75, .52, .34, .42, .30, '#c0392b'); bx(G, 35.45, 0, .52, .22, .75, .22, '#9a5d44');   // buzón rojo con techito (w25_2)
     bx(G, 36.15, 0, .2, .22, 1.7, .22, '#6e523a'); bx(G, 40.1, 0, .2, .22, 1.7, .22, '#6e523a');   // postes de la tranquera
     for (const y of [.35, .75, 1.15]) bx(G, 38.1, y, .2, 3.8, .06, .06, '#8d8f8c');
     for (const x of [37.1, 38.1, 39.1]) bx(G, x, .3, .2, .06, .9, .06, '#8d8f8c');

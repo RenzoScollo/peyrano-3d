@@ -376,7 +376,12 @@ function drawSeg(s){
       let c0 = sw0 + (pSw0 ? .12 : 0), c1 = sw1 - (pSw1 ? .12 : 0);
       // Recortar el cordón 3D justo hasta el borde de Bv. Ferrocarril / Chacabuco
       const o0 = sg * st.w/2, o1 = sg * (st.w/2 + swW), oLo = Math.min(o0, o1), oHi = Math.max(o0, o1);
-      const curbHitsDiag = u => { const [px, pz] = P(u, sg * (st.w/2 + .06)); return nearDiagRoad(px, pz, 4.6) || inPoly(px, pz, RAIL_YARD_POLY); };
+      const curbHitsDiag = u => {
+        const [px, pz] = P(u, sg * (st.w/2 + .06));
+        if (nearDiagRoad(px, pz, 4.6) || inPoly(px, pz, RAIL_YARD_POLY)) return true;
+        if (s.reg === 'SO'){ const ca = px / S + CA, cb = pz / S + CB; if (ca > 158 && cb < chacabucoB(ca)) return true; }
+        return false;
+      };
       if (ext0){ while (c0 < c1 && curbHitsDiag(c0)) c0 += .25; }
       if (ext1){ while (c1 > c0 && curbHitsDiag(c1)) c1 -= .25; }
       // esquina redondeada: el cordón recto termina R antes de la esquina y el arco lo une con la calle perpendicular
@@ -574,6 +579,8 @@ for (const s of segs) drawSeg(s);
   };
   drawPolyRoad(BV_FC_NE.slice(0, 7), 'paved', 63, false, true, false);  // Bv. Ferrocarril NE tramo este (Catamarca -> Santa Fe)
   drawPolyRoad(BV_FC_NE.slice(6), 'gravel', 64, false, false, true);    // Bv. Ferrocarril NE tramo oeste -> RP20-S (ripio/escoria, por encima de las calles claras!)
+  // Relleno continuo de ripio frente a la Plazoleta del Inmigrante y punta este del Triángulo del Semillero (sin parches verdes)
+  roadLayer.addPoly([[-446.6, -43.0], [-428.5, -43.0], [-428.5, -38.8], [-439.6, -35.8], [-446.1, -31.1], [-454.0, -21.5]], 63.5, ST.gravel.c);
   roadLayer.addRibbon(BV_FC_SO, ST.paved.w, 64, ST.paved.c, 0, true, true); // Bv. Ferrocarril SO (asfalto del mismo color que el resto de calles)
   mapRoads.push({ pts: BV_FC_SO.slice(0, 7), w: ST.paved.w, col: ST.paved.map, y: ST.paved.y, top: false });
   mapRoads.push({ pts: BV_FC_SO.slice(6), w: ST.paved.w, col: ST.paved.map, y: 1, top: true });
@@ -581,7 +588,7 @@ for (const s of segs) drawSeg(s);
   drawPolyRoad(RP20S_PTS, 'dirt', 22);                      // RP 20-S de tierra: bordea la Cooperativa y sigue al NO (OSM)
   drawPolyRoad(RP26S_PTS, 'dirt', 22);                      // RP 26-S de tierra: hacia el oeste, pasa junto al cementerio (OSM)
   drawPolyRoad(CINCO_ESQ, 'gravel', 36);                    // cruce de 5 esquinas: Dr. Brunet / Maipú / RP 20-S
-  drawPolyRoad(CHACABUCO_PTS, 'dirt', 37);                  // Chacabuco de tierra paralela SE del lado SO de las vías (sigue hacia el Monte de Eucaliptus)
+  drawPolyRoad(CHACABUCO_PTS, 'dirt', 62);                  // Chacabuco de tierra paralela SE del lado SO de las vías (recorta calles de pavimento y veredas antes de cruzar!)
   drawPolyRoad(RP10S_E, 'dirt', 24, false, false, true);    // RP 10-S de tierra: de Iriondo a la Ruta 18 (OSM)
   drawPolyRoad(NUEVE_JULIO_N, 'dirt', 23, false, false, false);   // Av. 9 de Julio de tierra hasta la RP 10-S
   roadLayer.addRibbon(IRIONDO_TIERRA, 6, 21, '#a98a5f', 0, false, false);   // callecita de tierra de Iriondo hasta 9 de Julio

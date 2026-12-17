@@ -518,7 +518,7 @@ class RoadLayer {
         if (item.clipRail){
           let cx = 0, cz = 0; for (const q of p){ cx += q[0]; cz += q[1]; } cx /= p.length; cz /= p.length;
           if (inPoly(cx, cz, RAIL_YARD_POLY)) continue;
-          if (item.clipRail === 'SO'){ const [ca, cb] = AB(cx, cz); if (ca > 165 && cb < chacabucoB(ca)) continue; }
+          if (item.clipRail === 'SO'){ const [ca, cb] = AB(cx, cz); if (ca > 158 && cb < chacabucoB(ca)) continue; }
         }
         for (let i = 1; i < p.length - 1; i++) flat._triRaw(p[0], p[i], p[i + 1], ROAD_Y, item.col);
       }
@@ -557,7 +557,7 @@ class RoadLayer {
         if (sw.clipRail){
           let cx = 0, cz = 0; for (const q of p){ cx += q[0]; cz += q[1]; } cx /= p.length; cz /= p.length;
           if (inPoly(cx, cz, RAIL_YARD_POLY)) continue;
-          if (sw.clipRail === 'SO'){ const [ca, cb] = AB(cx, cz); if (ca > 165 && cb < chacabucoB(ca)) continue; }
+          if (sw.clipRail === 'SO'){ const [ca, cb] = AB(cx, cz); if (ca > 158 && cb < chacabucoB(ca)) continue; }
         }
         for (let i = 1; i < p.length - 1; i++) flat._triRaw(p[0], p[i], p[i + 1], .215, sw.col);
       }

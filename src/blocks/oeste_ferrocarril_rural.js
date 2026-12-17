@@ -1363,11 +1363,11 @@ const RP26_F = (d, t) => { const [x, z, ux, uz] = RP26_AT(d); return [x + uz * t
 {
   const P = PLAZA_INM;
   plazaRects.push(bboxOf(P));
-  fillPoly([[-433.3, -43.0], [-394.4, -43.0], [-394.4, -30.2]], .055, '#5f9140');
+  fillPoly([[-429.2, -43.0], [-394.4, -43.0], [-394.4, -30.2], [-429.2, -40.2]], .055, '#5f9140');
   const [px, pz] = [-404, -37.3];   // centro de la explanada (extremo ancho, hacia Buenos Aires)
   const ring = []; for (let k = 0; k <= 40; k++){ const a = k / 40 * Math.PI * 2; ring.push([px + Math.cos(a) * 1.9, pz + Math.sin(a) * 1.9]); }
   const disc = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.2, .14, 40), lam({ color: 0xd9d4c9 })); disc.position.set(px, .07, pz); disc.receiveShadow = true; scene.add(disc);
-  flat.ribbon([[-431, -41.2], [px - 4, pz - .5]], 2.2, .07, '#d3cec2');
+  flat.ribbon([[-429.2, -41.2], [px - 4, pz - .5]], 2.2, .07, '#d3cec2');
   // anillo de asientos de piedra
   for (let k = 0; k < 10; k++){ const a = k / 10 * Math.PI * 2; if (k === 5) continue; const sx = px + Math.cos(a) * 3.7, sz = pz + Math.sin(a) * 3.7; box(sx, 0, sz, 1.6, .45, .55, '#a39a8c', -a + Math.PI / 2); }
   // monumento de piedra con placa

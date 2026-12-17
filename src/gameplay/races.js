@@ -395,9 +395,9 @@ export function createRaces(env) {
   for (let i = 0; i < 3; i++) ringPool.push(makeRing());
   const finM = new THREE.MeshBasicMaterial({ map: checker, transparent: true, opacity: .95, depthWrite: false });
   const arrow = new THREE.Group();
-  { const m = new THREE.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: .92, depthTest: false });
-    const head = new THREE.Mesh(new THREE.ConeGeometry(.42, .8, 4).rotateX(Math.PI / 2), m); head.position.z = .55; head.scale.y = .35;
-    const tail = new THREE.Mesh(new THREE.BoxGeometry(.24, .1, .8), m); tail.position.z = -.1;
+  { const m = new THREE.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: .94 });
+    const head = new THREE.Mesh(new THREE.ConeGeometry(1.15, 1.85, 4).rotateX(Math.PI / 2), m); head.position.z = 1.25; head.scale.y = .35;
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(.65, .26, 1.85), m); tail.position.z = -.25;
     arrow.add(head, tail); arrow.renderOrder = 20; head.renderOrder = tail.renderOrder = 20; arrow.visible = false; scene.add(arrow); }
   // carteles de flecha (amarillo con chevrones negros) en la calle que sigue derecho, apuntando hacia donde hay que doblar
   const chevTex = dir => { const c = document.createElement('canvas'); c.width = 128; c.height = 128; const x = c.getContext('2d');
@@ -1071,13 +1071,18 @@ export function createRaces(env) {
     }
     const now = race.phase === 'run' ? race.run * 1000 : 0;
     const nextCp = r.cps[race.cp];
+    const afterCp = r.cps[race.cp + 1];
     // aros: el próximo bien visible y el siguiente más tenue
-    showRing(0, nextCp, 'next'); showRing(1, r.cps[race.cp + 1], 'after');
-    // flecha arriba del auto apuntando al próximo aro
-    arrow.visible = true;
-    arrow.position.set(s.x, s.y + c.def.chY + 2.1 + Math.sin(anim * 4) * .08, s.z);
+    showRing(0, nextCp, 'next'); showRing(1, afterCp, 'after');
     const aim = r.custom ? guide(nextCp, s.x, s.z) : { p: nextCp.p };
-    arrow.rotation.y = Math.atan2(aim.p[0] - s.x, aim.p[1] - s.z);
+    // flecha estilo GTA V adentro del checkpoint actual apuntando hacia el siguiente checkpoint
+    if (afterCp && !nextCp.finish){
+      arrow.visible = true;
+      arrow.position.set(nextCp.p[0], ruralReliefY(nextCp.p[0], nextCp.p[1]) + 2.45 + Math.sin(anim * 4) * .18, nextCp.p[1]);
+      arrow.rotation.y = Math.atan2(afterCp.p[0] - nextCp.p[0], afterCp.p[1] - nextCp.p[1]);
+    } else {
+      arrow.visible = false;
+    }
     if (r.custom){
       beam.visible = true; beam.position.set(nextCp.p[0], ruralReliefY(nextCp.p[0], nextCp.p[1]), nextCp.p[1]); beam.scale.set(1.1 + nextCp.R * .06, 1, 1.1 + nextCp.R * .06); beam.material.color.set(nextCp.finish ? 0xffffff : 0x5ec8ff); beam.material.opacity = .38 + .14 * Math.sin(anim * 4);
       if (r.opt.turbo === 1){ s.nitro = 0; s.nitroLock = true; } else if (r.opt.turbo === 2) s.nitro = 1;
