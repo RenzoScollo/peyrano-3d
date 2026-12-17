@@ -2067,6 +2067,13 @@ function applyOpts(save = true){
   renderer.setPixelRatio(Math.min(devicePixelRatio, OPT.res)); renderer.setSize(...viewSize());
   scene.fog.far = OPT.view; scene.fog.near = Math.min(250, OPT.view * .15); camera.far = OPT.view + 500; camera.fov = OPT.fov; camera.updateProjectionMatrix();
   lod.setDetail(+OPT.lod || 1);
+  // Escalar cantidad y alcance de luces nocturnas dinámicas según la calidad gráfica (más luces en gráficos altos, menos en bajos para ganar FPS)
+  if (ctx.dayNight?.setMaxLights){
+    const lodV = +OPT.lod || 1, shV = +OPT.shadows || 0, resV = +OPT.res || 1;
+    const gScore = (lodV <= .5 ? 0 : lodV >= 2 ? 2 : 1) + (shV >= 2048 ? 1 : shV > 0 ? .5 : 0) + (resV >= 1.5 ? 1 : resV >= 1 ? .5 : 0);
+    const [nL, dL] = gScore <= .5 ? [8, 95] : gScore <= 1.5 ? [14, 130] : gScore <= 2.5 ? [22, 175] : gScore <= 3.2 ? [30, 220] : [40, 270];
+    ctx.dayNight.setMaxLights(nL, dL);
+  }
   sun.castShadow = OPT.shadows > 0;
   if (OPT.shadows > 0 && sun.shadow.mapSize.x !== OPT.shadows){ sun.shadow.mapSize.set(OPT.shadows, OPT.shadows); if (sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map = null; } }
   renderer.shadowMap.needsUpdate = true;
@@ -2175,7 +2182,8 @@ addEventListener('keydown', e => {
   keys[e.code] = true; if (e.code === 'KeyM') toggleBig();
   if (e.code === 'KeyQ' && !e.repeat){ if (juegos?.playing) juegos.quit(); else if (social?.keyQ()) {} else if (pen?.playing) pen.quit(); else if (races?.testing) races.abandon(); }
   if (e.code === 'KeyE' && !e.repeat){
-    if (juegos?.playing) {}   // durante un minijuego no te subís ni te bajás de nada
+    if (races?.keyE()) {}   // en carrera: doble E en 5 s para confirmar abandono sin bajarse del auto
+    else if (juegos?.playing) {}   // durante un minijuego no te subís ni te bajás de nada
     else if (!driving && !flying && !riding && inv?.tryPickup()) {}   // armería de la Comisaría
     else if (caceria?.keyE()) {}
     else if (juegos?.tryStart() || social?.keyE()) {}

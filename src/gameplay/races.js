@@ -323,6 +323,9 @@ export function createRaces(env) {
   @keyframes rdPulse{from{transform:translateX(-50%) scale(1)}to{transform:translateX(-50%) scale(1.07)}}
   #raceOut{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);display:none;z-index:31;pointer-events:none;text-align:center;color:#fff;background:rgba(150,20,20,.88);border-radius:14px;padding:12px 26px;box-shadow:0 8px 30px rgba(0,0,0,.45)}
   #raceOut b{display:block;font-size:64px;line-height:1.05;font-variant-numeric:tabular-nums}#raceOut span{font-size:15px;font-weight:700}
+  #raceConfirm{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);display:none;z-index:36;pointer-events:none;background:rgba(16,20,28,.90);color:#fff;border:1px solid rgba(255,190,60,.55);border-radius:12px;padding:9px 16px;box-shadow:0 8px 24px rgba(0,0,0,.48);font:700 13px/1.3 system-ui,Segoe UI,sans-serif;text-align:center;white-space:nowrap;backdrop-filter:blur(6px)}
+  #raceConfirm kbd{display:inline-block;padding:1px 6px;margin:0 2px;border-radius:5px;background:#e0483a;color:#fff;font:900 12px/1.25 system-ui,Segoe UI,sans-serif;vertical-align:baseline}
+  #raceConfirm small{margin-left:6px;color:#ffd066;font-variant-numeric:tabular-nums;font-weight:800}
   #raceDrs{position:fixed;left:50%;top:150px;transform:translateX(-50%);display:none;z-index:20;pointer-events:none;background:rgba(12,18,26,.8);color:#9aa4ad;border:2px solid #5b636b;border-radius:8px;padding:3px 14px;text-align:center;font-weight:900;letter-spacing:1.5px;font-size:15px}
   #raceDrs small{display:block;font-size:10.5px;letter-spacing:.4px;font-weight:700;opacity:.85}
   #raceDrs.ok{color:#39e26a;border-color:#39e26a}#raceDrs.open{color:#0c1a10;background:#39e26a;border-color:#b6ffca;font-size:20px}
@@ -344,8 +347,8 @@ export function createRaces(env) {
   const lobbyEl = el('raceLobby', `<canvas width="500" height="500"></canvas><div class="rl-col"></div>`);
   const lobCv = lobbyEl.querySelector('canvas'), lobCol = lobbyEl.querySelector('.rl-col');
   const hudEl = el('raceHud', `<div><small>TIEMPO</small><b id="rhT">0:00.00</b></div><div><small>VUELTA</small><b id="rhL">1/2</b></div><div><small>CONTROL</small><b id="rhC">0/0</b></div><div><small>POSICIÓN</small><b id="rhP">1/1</b></div>`);
-  const bigEl = el('raceBig'), warnEl = el('raceWarn'), resEl = el('raceRes'), draftEl = el('raceDraft'), outEl = el('raceOut'), drsEl = el('raceDrs'), specEl = el('raceSpec');
-  let draftKey = '', drsKey = '';
+  const bigEl = el('raceBig'), warnEl = el('raceWarn'), resEl = el('raceRes'), draftEl = el('raceDraft'), outEl = el('raceOut'), confirmEl = el('raceConfirm'), drsEl = el('raceDrs'), specEl = el('raceSpec');
+  let draftKey = '', drsKey = '', confirmSec = -1;
   const $ = id => document.getElementById(id);
 
   // ---------- 3D: círculos de inscripción ----------
@@ -745,7 +748,7 @@ export function createRaces(env) {
     api.setLock(true);
     api.setBumps?.(false);   // sin lomas de burro durante la carrera
     api.setRaceGhosts?.(c);
-    outEl.style.display = 'none'; warnEl.style.display = 'none'; warnT = 0;
+    outEl.style.display = 'none'; confirmEl.style.display = 'none'; confirmSec = -1; warnEl.style.display = 'none'; warnT = 0;
     r.chevG.visible = true;
     if (r.gp){ try { GP.decorate(r, r.chevG); } catch (e) { console.warn('Gran Prix:', e); } api.setRaceWalls?.(r.gpT.walls); }
     inCircle = null; lobbyStage = 'idle'; leaveT = 0; refreshLobby();
@@ -786,7 +789,7 @@ export function createRaces(env) {
     api.setRaceGhosts?.(null);
     document.body.classList.remove('racing');
     hudEl.style.display = 'none'; bigEl.style.display = 'none'; warnEl.style.display = 'none'; arrow.visible = false;
-    draftEl.style.display = 'none'; outEl.style.display = 'none'; draftKey = ''; warnT = 0;
+    draftEl.style.display = 'none'; outEl.style.display = 'none'; confirmEl.style.display = 'none'; confirmSec = -1; draftKey = ''; warnT = 0;
     for (let i = 0; i < ringPool.length; i++) showRing(i, null);
     api.setTempPaint(c, null);
     if (test || r.dead) removeRace(r.id);
@@ -991,26 +994,29 @@ export function createRaces(env) {
     // ---- carrera ----
     const r = race.r, c = race.car, s = c.state, st2 = api.state();
     api.setRaceGhosts?.(c);   // todo lo local que no es de la carrera (incluido el auto con el que llegaste): fantasma
-    // bajarse del auto: FUERA_DEL_AUTO_S segundos para volver a subir; si no, descalificado
+    // confirmación para abandonar la carrera con doble E (sin bajar del auto ni timer de volver a subir)
+    if (race.exitConfirmT > 0){
+      race.exitConfirmT -= dt;
+      if (race.exitConfirmT <= 0){
+        race.exitConfirmT = 0; confirmSec = -1;
+        confirmEl.style.display = 'none';
+      } else {
+        const sec = Math.ceil(race.exitConfirmT);
+        if (sec !== confirmSec){
+          confirmSec = sec;
+          confirmEl.innerHTML = `¿Seguro que querés abandonar la carrera? Apretá <kbd>E</kbd> de nuevo <small>(${sec}s)</small>`;
+        }
+      }
+    }
     const inCar = st2.driving && st2.cur === c;
     if (inCar){
-      if (race.outT > 0){ race.outT = 0; outEl.style.display = 'none'; }
-      race.fallT = 0;
+      if (race.fallT > 0){ race.fallT = 0; outEl.style.display = 'none'; }
     } else if (c.def.bike && s.fell && race.phase === 'run' && api.remount){
       // en moto, si te caés no te descalifica: a los 1,6 s volvés a la moto en el último aro
       race.fallT = (race.fallT || 0) + dt;
-      race.outT = 0;
       outEl.style.display = 'block';
       outEl.innerHTML = `<b>¡Te caíste!</b><span>Volviendo al último punto de control…</span>`;
       if (race.fallT >= 1.6){ race.fallT = 0; outEl.style.display = 'none'; respawn(); }
-    } else {
-      const prevLeft = Math.ceil(FUERA_DEL_AUTO_S - race.outT);
-      race.outT += dt;
-      const left = FUERA_DEL_AUTO_S - race.outT;
-      if (left <= 0){ endRace('abandon'); showWarn('Descalificado: no volviste al auto a tiempo', 3); return; }
-      if (Math.ceil(left) !== prevLeft || outEl.style.display !== 'block') api.sfx?.('out');
-      outEl.style.display = 'block';
-      outEl.innerHTML = `<b>${left.toFixed(1).replace('.', ',')}</b><span>¡Volvé a subirte o quedás descalificado!</span>`;
     }
     if (race.respawnGhostT > 0) race.respawnGhostT = Math.max(0, race.respawnGhostT - dt);
     if (race.phase === 'run' && race.run >= 3.5 && race.respawnGhostT <= 0 && race.ghostSet.size){
@@ -1330,8 +1336,23 @@ export function createRaces(env) {
     }
   }
 
+  function keyE(){
+    if (!race) return false;
+    if (race.exitConfirmT > 0){
+      race.exitConfirmT = 0; confirmSec = -1;
+      confirmEl.style.display = 'none';
+      endRace('abandon');
+      return true;
+    }
+    race.exitConfirmT = 5.0;
+    confirmSec = 5;
+    confirmEl.innerHTML = `¿Seguro que querés abandonar la carrera? Apretá <kbd>E</kbd> de nuevo <small>(5s)</small>`;
+    confirmEl.style.display = 'block';
+    return true;
+  }
+
   return {
-    RACES, update, onNet: onNetAll, drawMini, drawMarkers, isGhost,
+    RACES, update, onNet: onNetAll, drawMini, drawMarkers, isGhost, keyE,
     publish, unpublish, test, legsOf, startDir, canRemove, customs, fmt, get testing(){ return !!race?.test; },
     // mejores tiempos de cada carrera (para el cartel de la plaza)
     board: () => RACES.filter(r => !r.hidden).map(r => { const m = new Map(roomTimes[r.id] || []); if (BEST[r.id]) { const o = m.get(mp.playerName); if (o == null || BEST[r.id] < o) m.set(mp.playerName || 'Vos', BEST[r.id]); } return { name: r.name, color: r.color, top: [...m].sort((a, b) => a[1] - b[1]).slice(0, 3).map(([n, t]) => [n, fmt(t)]) }; }),

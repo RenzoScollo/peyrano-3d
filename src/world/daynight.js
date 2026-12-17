@@ -44,15 +44,28 @@ export function initDayNight(ctx) {
   const stars = new THREE.Points(starGeo, starMat);
   skyGroup.add(stars);
 
-  // Pool unificado de 14 PointLights dinámicos (faroles callejeros, guirnaldas, reflectores y luces interiores)
-  // Ahorra compilación/evaluación de decenas de luces fijas en cada shader del mundo.
-  const LAMP_N = 14;
+  // Pool dinámico de PointLights (escala según la calidad gráfica: 8 en bajo hasta 40 en alto)
+  const MAX_LAMP_N = 40;
+  let lampCount = 14, lampMaxDist = 135;
   const lampLights = [];
-  for (let i = 0; i < LAMP_N; i++) {
+  const makeLampLight = () => {
     const pl = new THREE.PointLight(0xeaf4ff, 0, 48, 1.45);
     pl.position.set(0, 6.4, 0);
     scene.add(pl);
-    lampLights.push(pl);
+    return pl;
+  };
+  for (let i = 0; i < lampCount; i++) lampLights.push(makeLampLight());
+  function setMaxLights(n, maxDist) {
+    const target = Math.max(4, Math.min(MAX_LAMP_N, n | 0));
+    while (lampLights.length < target) lampLights.push(makeLampLight());
+    while (lampLights.length > target) {
+      const pl = lampLights.pop();
+      pl.intensity = 0;
+      scene.remove(pl);
+    }
+    lampCount = target;
+    if (maxDist > 0) lampMaxDist = maxDist;
+    lastLampUpdate = 999;
   }
   const extraSpots = [];
   function addLightSpot(x, y, z, col = 0xffffff, dist = 26, decay = 2, kind = 'fixed', baseInt = 1.0) {
@@ -80,8 +93,8 @@ export function initDayNight(ctx) {
   absorbLights(ctx.stadiumFloodLights, 'flood');
   absorbLights(ctx.canopyLights, 'canopy');
   absorbLights(ctx.staticLights, 'fixed');
-  const bestD2 = new Float64Array(LAMP_N), bestX = new Float64Array(LAMP_N), bestY = new Float64Array(LAMP_N), bestZ = new Float64Array(LAMP_N);
-  const bestCol = new Int32Array(LAMP_N), bestDist = new Float32Array(LAMP_N), bestDecay = new Float32Array(LAMP_N), bestInt = new Float32Array(LAMP_N);
+  const bestD2 = new Float64Array(MAX_LAMP_N), bestX = new Float64Array(MAX_LAMP_N), bestY = new Float64Array(MAX_LAMP_N), bestZ = new Float64Array(MAX_LAMP_N);
+  const bestCol = new Int32Array(MAX_LAMP_N), bestDist = new Float32Array(MAX_LAMP_N), bestDecay = new Float32Array(MAX_LAMP_N), bestInt = new Float32Array(MAX_LAMP_N);
   let lampY = null;
 
   // Paleta clave por hora del día [hora, cielo, sol, hemiSky, hemiGround, sunInt, hemiInt]
@@ -243,8 +256,9 @@ export function initDayNight(ctx) {
     const lf = state.lampFactor;
     prevAppliedLightFactor = lf;
     let n = 0;
+    const lim = lampCount;
     const addCand = (d2, x, y, z, col, dist, decay, inten) => {
-      if (n < LAMP_N) {
+      if (n < lim) {
         let j = n++;
         while (j > 0 && bestD2[j - 1] > d2) {
           bestD2[j] = bestD2[j - 1]; bestX[j] = bestX[j - 1]; bestY[j] = bestY[j - 1]; bestZ[j] = bestZ[j - 1];
@@ -253,8 +267,8 @@ export function initDayNight(ctx) {
         }
         bestD2[j] = d2; bestX[j] = x; bestY[j] = y; bestZ[j] = z;
         bestCol[j] = col; bestDist[j] = dist; bestDecay[j] = decay; bestInt[j] = inten;
-      } else if (d2 < bestD2[LAMP_N - 1]) {
-        let j = LAMP_N - 1;
+      } else if (d2 < bestD2[lim - 1]) {
+        let j = lim - 1;
         while (j > 0 && bestD2[j - 1] > d2) {
           bestD2[j] = bestD2[j - 1]; bestX[j] = bestX[j - 1]; bestY[j] = bestY[j - 1]; bestZ[j] = bestZ[j - 1];
           bestCol[j] = bestCol[j - 1]; bestDist[j] = bestDist[j - 1]; bestDecay[j] = bestDecay[j - 1]; bestInt[j] = bestInt[j - 1];
@@ -280,7 +294,7 @@ export function initDayNight(ctx) {
         lampY = new Float32Array(lampSpots.length);
         for (let i = 0; i < lampSpots.length; i++) lampY[i] = ruralReliefY(lampSpots[i][0], lampSpots[i][1]);
       }
-      const baseInt = lf * 24, maxD2 = 115 * 115;
+      const baseInt = lf * 24, maxD2 = lampMaxDist * lampMaxDist;
       for (let i = 0; i < lampSpots.length; i++) {
         const sp = lampSpots[i], dx = sp[0] - cx, dz = sp[1] - cz, d2 = dx * dx + dz * dz;
         if (d2 > maxD2) continue;
@@ -288,7 +302,7 @@ export function initDayNight(ctx) {
         addCand(d2, sp[0], (dbl ? 7.0 : 6.3) + lampY[i], sp[1], 0xeaf4ff, 48, 1.45, dbl ? baseInt * 1.25 : baseInt);
       }
     }
-    for (let i = 0; i < LAMP_N; i++) {
+    for (let i = 0; i < lim; i++) {
       const pl = lampLights[i];
       if (i < n) {
         pl.position.set(bestX[i], bestY[i], bestZ[i]);
@@ -327,5 +341,5 @@ export function initDayNight(ctx) {
   }
 
   applyHour(state.hour);
-  ctx.dayNight = { state, base, skyGroup, sunDisc, moonDisc, stars, starMat, applyHour, update, updateLamps, syncLampFactor, addLightSpot, formatHour };
+  ctx.dayNight = { state, base, skyGroup, sunDisc, moonDisc, stars, starMat, applyHour, update, updateLamps, syncLampFactor, addLightSpot, setMaxLights, formatHour };
 }
