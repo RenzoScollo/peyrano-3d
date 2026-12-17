@@ -1,3 +1,4 @@
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { inRiver } from './arroyo.js';
 import { ruralReliefY } from './terrain.js';
 // Red vial, ferrocarril, pasos a nivel, campos rurales y Acceso a Peyrano
@@ -662,7 +663,6 @@ for (const [a0, b0, a1, b1] of [[-1500,429,0,429],[0,BMAX,0,1500]]){   // (la sa
   };
   const trimPolyStart = (pts, dist) => trimPolyEnd(pts.slice().reverse(), dist).reverse();
   const drawAsphalt = (pts, ramps = false) => {
-    roadLayer.addRibbon(pts, 13, ramps ? 14 : 15, '#a49a86');
     roadLayer.addRibbon(pts, 7.4, ramps ? 66 : 68, '#55575c');
     let lPts = trimPolyEnd(pts, 4.2);
     if (ramps) lPts = trimPolyStart(lPts, 8.5);
@@ -673,27 +673,99 @@ for (const [a0, b0, a1, b1] of [[-1500,429,0,429],[0,BMAX,0,1500]]){   // (la sa
   drawAsphalt(ACC_PTS);
   drawAsphalt(ACC_RAMP_S, true);
   drawAsphalt(ACC_RAMP_N, true);
-  // túnel de árboles siguiendo las curvas reales del acceso
-  const TREE = ['#3f6b2a', '#4b7a30', '#557f35', '#4f7a33', '#5e8a3a'];
+  // Pasto verde continuo entre alambrado y alambrado a lo largo del Acceso (±13.5 m) y en el empalme/Virgen hasta la Ruta 18
+  roadLayer.addRibbon(ACC_PTS, 27, 8, '#638a3d');
+  roadLayer.addPoly([[35.64, -2632.97], [62.55, -2630.75], [62.55, -2642.8], [33.67, -2642.8]], 8, '#638a3d');
+  roadLayer.addPoly([[33.67, -2642.8], [89.85, -2642.8], [15.48, -2733.39]], 8, '#638a3d');
+  // túnel de árboles altos y frondosos siguiendo las curvas reales del acceso (tronco despejado + horqueta + copa arqueada que forma techo verde sobre la calzada)
+  const TREE = ['#325921', '#3b6626', '#44702c', '#2d511e', '#4c7932'];
+  const BARK = ['#686056', '#5e574e', '#72695e', '#575148'];
   let totalLen = 0; for (let i = 1; i < ACC_PTS.length; i++) totalLen += Math.hypot(ACC_PTS[i][0] - ACC_PTS[i-1][0], ACC_PTS[i][1] - ACC_PTS[i-1][1]);
-  let acc = 0, passed = 0, lastTree = [49.0, -2642, 0];
+  let acc = 0, passed = 0;
+  const lastTree = [49.06, -2642.66, -0.00314];
+  const accTrees = [];
   for (let i = 1; i < ACC_PTS.length; i++){
     const [x0, z0] = ACC_PTS[i-1], [x1, z1] = ACC_PTS[i], l = Math.hypot(x1-x0, z1-z0) || 1;
     const tx = (x1 - x0) / l, tz = (z1 - z0) / l, nx = -tz, nz = tx;
-    for (; acc < l; acc += 7){
+    for (; acc < l; acc += 10.5){
       const d = passed + acc;
-      if (d > 10 && d < totalLen - 55){
+      // Terminar los árboles ~10 m antes del pórtico para que no se clipeen con el cartel PEYRANO ni sus pilares
+      if (d > 10 && d < totalLen - 65){
         const px = x0 + tx * acc, pz = z0 + tz * acc;
-        lastTree = [px, pz, Math.atan2(tx, -tz)];
-        for (const s of [-1, 1]) if (rnd() < .93){
+        for (const s of [-1, 1]) if (rnd() < .94){
           // dejar despejadas en el lado SE las entradas a la Virgen de Luján y al camino de tierra de La Posta
           if (s > 0 && ((pz > -1289 && pz < -1269) || (pz > -1337 && pz < -1319))) continue;
-          const off = s * R(8.6, 10), j = R(-1.2, 1.2);
-          addTree(px + nx * off + tx * j, pz + nz * off + tz * j, R(1.15, 1.5), false, TREE, '#77726a');
+          const off = s * R(6.3, 7.0), j = R(-1.1, 1.1);
+          const wx = px + nx * off + tx * j, wz = pz + nz * off + tz * j;
+          // +X local apunta hacia el eje de la ruta para arquear ramas y copa formando el túnel verde
+          const inX = -s * nx, inZ = -s * nz;
+          const ry = Math.atan2(-inZ, inX) + R(-.16, .16);
+          const sc = R(.90, 1.12);
+          accTrees.push([wx, wz, ry, sc, pick(BARK), pick(TREE)]);
+          addCol(wx - .42 * sc, wz - .42 * sc, wx + .42 * sc, wz + .42 * sc);
         }
       }
     }
     acc -= l; passed += l;
+  }
+  if (accTrees.length){
+    const limbGeo = (p0, p1, r0, r1, seg = 6) => {
+      const a = new THREE.Vector3(...p0), b = new THREE.Vector3(...p1);
+      const dir = b.clone().sub(a), len = dir.length();
+      const g0 = new THREE.CylinderGeometry(r1, r0, len, seg, 1, false);
+      g0.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize()));
+      g0.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+      return g0.index ? g0.toNonIndexed() : g0;
+    };
+    const trunkGeo = mergeGeometries([
+      limbGeo([0, -.35, 0], [.36, 5.2, 0], .44, .27, 7),
+      limbGeo([.30, 4.9, .05], [4.2, 8.9, .35], .21, .09, 5),
+      limbGeo([.25, 5.0, -.05], [2.2, 10.2, -1.5], .18, .08, 5),
+      limbGeo([.18, 4.7, .05], [-1.7, 9.5, 1.3], .17, .08, 5),
+      limbGeo([.32, 4.4, -.10], [2.5, 7.6, -1.1], .14, .06, 5),
+    ]);
+    const crownClusters = [
+      [4.6,  9.4,  .2, 3.6, 2.2, 4.4, 1],
+      [2.6, 11.4, -1.2, 3.7, 2.7, 4.1, 1],
+      [ .5, 12.6,  .5, 3.5, 2.8, 3.9, 1],
+      [1.8,  9.8,  3.4, 2.9, 2.2, 3.5, 0],
+      [1.4, 10.0, -3.4, 2.8, 2.2, 3.5, 0],
+      [-1.8, 10.0, .2, 3.0, 2.5, 3.7, 0],
+    ];
+    const crownParts = crownClusters.map(([cx, cy, cz, sx, sy, sz, det], idx) => {
+      const g0 = new THREE.IcosahedronGeometry(1, det);
+      const pa = g0.attributes.position;
+      for (let k = 0; k < pa.count; k++){
+        const vx = pa.getX(k), vy = pa.getY(k), vz = pa.getZ(k);
+        const lobe = 1 + .16 * Math.sin(vx * 3.9 + idx * 1.7 + vy * 2.3) * Math.cos(vz * 3.4 - vx * 1.9);
+        pa.setXYZ(k, cx + vx * sx * lobe, cy + vy * sy * lobe, cz + vz * sz * lobe);
+      }
+      g0.computeVertexNormals();
+      return g0.index ? g0.toNonIndexed() : g0;
+    });
+    const crownGeo = mergeGeometries(crownParts);
+    const trunkMesh = new THREE.InstancedMesh(trunkGeo, lam(), accTrees.length);
+    const crownMesh = new THREE.InstancedMesh(crownGeo, lam(), accTrees.length);
+    const tmp = new THREE.Object3D(), colTmp = new THREE.Color();
+    for (let i = 0; i < accTrees.length; i++){
+      const [wx, wz, ry, sc, bCol, cCol] = accTrees[i];
+      tmp.position.set(wx, ruralReliefY(wx, wz), wz);
+      tmp.rotation.set(0, ry, 0);
+      tmp.scale.set(sc, sc, sc);
+      tmp.updateMatrix();
+      trunkMesh.setMatrixAt(i, tmp.matrix);
+      trunkMesh.setColorAt(i, colTmp.set(bCol));
+      crownMesh.setMatrixAt(i, tmp.matrix);
+      crownMesh.setColorAt(i, colTmp.set(cCol));
+    }
+    for (const m of [trunkMesh, crownMesh]){
+      m.instanceMatrix.needsUpdate = true;
+      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      m.castShadow = true; m.receiveShadow = true;
+      m.frustumCulled = false;
+      m.userData.noRelief = true; m.userData.noMerge = true;
+      scene.add(m);
+    }
   }
   // portal de entrada (doble pilar de ladrillo + torre reticulada + panel verde traslúcido + letras 3D PEYRANO) justo en los últimos árboles antes de la Ruta 18
   const [px, pz, pang] = lastTree, g = group(px, pz, pang);
@@ -944,11 +1016,7 @@ for (const [a0, b0, a1, b1] of [[-1500,429,0,429],[0,BMAX,0,1500]]){   // (la sa
     }
     g.add(vg);
 
-    // Alambrado rural con postes de madera vieja detrás de la plazoleta
-    for (let x = 10.2; x <= 18.2; x += 1.6){
-      poleIn(g, [x, -.15, -.38], [x + (x > 16.5 ? -.06 : .03), 1.02, -.38], .055, '#6e6050');
-    }
-    for (const wy of [.32, .62, .90]) poleIn(g, [10.2, wy, -.38], [18.2, wy, -.38], .009, '#8b9094');
+    // (el alambrado detrás de la plazoleta ahora continúa integrado con el alambrado rural de Ruta 18 / Acceso en autofill.js)
 
     // Colisiones del banco y la ermita en coordenadas del mundo
     const ca = Math.cos(pang), sa = Math.sin(pang);
@@ -981,7 +1049,8 @@ for (const [a0, b0, a1, b1] of [[-1500,429,0,429],[0,BMAX,0,1500]]){   // (la sa
 }
 // Ruta 18 (traza real curva de OSM)
 {
-  roadLayer.addRibbon(R18_PTS, 15, 16, '#a49a86');
+  // Pasto verde continuo entre ambos alambrados (±17.5 m)
+  roadLayer.addRibbon(R18_PTS, 35, 8, '#638a3d');
   roadLayer.addRibbon(R18_PTS, 7.8, 75, '#4d4f54');
   for (const o of [-3.6, 3.6]) flat.ribbon(R18_PTS, .2, ROAD_Y + .025, '#e8e8e8', o);
   for (let i = 1; i < R18_PTS.length; i++){

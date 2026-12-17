@@ -4,7 +4,7 @@ import { ruralReliefY, reliefNormal, drapePoly } from './terrain.js';
 // Edificios Overture (REAL_BUILDINGS) con detección frente/medianera y kits de fachada santafesinos, Cooperativa, patios/medianeras, arbolado real Meta/WRI y optimizador anti z-fighting
 export function buildAutofill(ctx) {
   const {
-    AB, ACC_PTS, ACOPIO_POLY, AGUA_POLY, AMFAC_INT_POLY, ARIGA_POLY, AVC_O_POLY, BOMB_N_POLY, BRUNET_ER_RIOJA_POLY, MZ25_OESTE_POLY, SF_LAV_CORD_SL_POLY, LAV_SF_MONG_IND_POLY, IND_LAV_SF_SL_POLY, BRUNET_IND_POLY, BRUNET_N_POLY, BRUNET_S_POLY, BV_FC_CAT_POLY, BV_FC_NE, BV_FC_SO, CAR_OPEN, CASA1070_POLY, CASA_IRI_POLY, CASITAS_COOP_POLY, CATAMARCA_CONN, CENT_BOL_POLY, CENT_EAST_POLY, CENT_O_BOL_POLY, CENT_O_BRUNET_RIOJA_POLY, CENT_E_BRUNET_RIOJA_POLY, CENT_E_RIOJA_CAT_POLY, CENT_O_RIOJA_CAT_POLY, CENT_O_MONG_BOL_POLY, CENT_E_MONG_BOL_POLY, CHACABUCO_EXT, CHACABUCO_PTS, COMISARIA_POLY, COOP_FP, COOP_POLY, CORDOBA_E_POLY, CORDOBA_LAVALLE_SF_MONG_POLY, CORD_BOMB_POLY, CORRIENTES_25MAYO_POLY, POLIDEPORTIVO_POLY, CORREO_N_POLY, DIABLITO_S_POLY, ENTRERIOS_O_POLY, ESC186_POLY, ESCEN_E_POLY, ESCEN_N_POLY, ESC_BRUNET_POLY, ESQ_AGUA_POLY, G, GALP26_POLY, CHACRA26_POLY, HOGAR_POLY, HOGAR_SUR_POLY, JUJUY_N_POLY, JUJUY_SO_POLY, JUJUY_S_POLY, LA_RIOJA_ESTACION_POLY, MANZANA_BRUNET_RIOJA_POLY, LAV25_E_POLY, LAV25_POLY, LAV_ER_MONG_POLY, MALV_POLY, MANZANA_BRUNET_POLY, MAP_LAMPS, MONG_POLY, MONG_S_POLY, MUSEO_POLY, NA, NB, PASO_OESTE, PLAZA_INM, TRI_SEMILLERO_POLY, PLAZA_SAGRADA_POLY, PLAZA_SE_SUR_POLY, QUINTA_POLY, R, REAL_BUILDINGS, RP26S_PTS, S, SAGARDUY_POLY, SANLUIS_E_POLY, SANLUIS_SO_POLY, SHELL_POLY, TERM_POLY, THREE, W, addBush, addCol, addColOBB, addTree, anims, bboxOf, box, boxGeo, boxIn, bx, camera, colLocal, crowns, cylIn, darks, distToPolyline, extrudePoly, fillPoly, flat, gableIn, ground, group, hipIn, inOsmPark, inPlaza, inPoly, inRailZone, inTownBox, inYard, inner, isPlaza, lam, lampSpots, ledHeads, mapFields, mapLabels, mapRects, nearRail, nearRuralRoad, obb, overlap, pick, plazaRects, poleIn, poles, polyArea, polyCenter, railDist, region, regionRect, renderer, rnd, roofs, ruralExcl, ruralTreeSpots, scene, segs, shA, shB, signIn, streetReg, streetTreeSpots, treeSpots, trims, walls, xs
+    AB, ACC_PTS, ACOPIO_POLY, AGUA_POLY, AMFAC_INT_POLY, ARIGA_POLY, AVC_O_POLY, BOMB_N_POLY, BRUNET_ER_RIOJA_POLY, MZ25_OESTE_POLY, SF_LAV_CORD_SL_POLY, LAV_SF_MONG_IND_POLY, IND_LAV_SF_SL_POLY, BRUNET_IND_POLY, BRUNET_N_POLY, BRUNET_S_POLY, BV_FC_CAT_POLY, BV_FC_NE, BV_FC_SO, CAR_OPEN, CASA1070_POLY, CASA_IRI_POLY, CASITAS_COOP_POLY, CATAMARCA_CONN, CENT_BOL_POLY, CENT_EAST_POLY, CENT_O_BOL_POLY, CENT_O_BRUNET_RIOJA_POLY, CENT_E_BRUNET_RIOJA_POLY, CENT_E_RIOJA_CAT_POLY, CENT_O_RIOJA_CAT_POLY, CENT_O_MONG_BOL_POLY, CENT_E_MONG_BOL_POLY, CHACABUCO_EXT, CHACABUCO_PTS, COMISARIA_POLY, COOP_FP, COOP_POLY, CORDOBA_E_POLY, CORDOBA_LAVALLE_SF_MONG_POLY, CORD_BOMB_POLY, CORRIENTES_25MAYO_POLY, POLIDEPORTIVO_POLY, CORREO_N_POLY, DIABLITO_S_POLY, ENTRERIOS_O_POLY, ESC186_POLY, ESCEN_E_POLY, ESCEN_N_POLY, ESC_BRUNET_POLY, ESQ_AGUA_POLY, G, GALP26_POLY, CHACRA26_POLY, HOGAR_POLY, HOGAR_SUR_POLY, JUJUY_N_POLY, JUJUY_SO_POLY, JUJUY_S_POLY, LA_RIOJA_ESTACION_POLY, MANZANA_BRUNET_RIOJA_POLY, LAV25_E_POLY, LAV25_POLY, LAV_ER_MONG_POLY, MALV_POLY, MANZANA_BRUNET_POLY, MAP_LAMPS, MONG_POLY, MONG_S_POLY, MUSEO_POLY, NA, NB, PASO_OESTE, PLAZA_INM, TRI_SEMILLERO_POLY, PLAZA_SAGRADA_POLY, PLAZA_SE_SUR_POLY, QUINTA_POLY, R, R18_PTS, REAL_BUILDINGS, RP10S_E, RP26S_PTS, S, SAGARDUY_POLY, SANLUIS_E_POLY, SANLUIS_SO_POLY, SHELL_POLY, TERM_POLY, THREE, W, addBush, addCol, addColOBB, addTree, anims, bboxOf, box, boxGeo, boxIn, bx, camera, colLocal, crowns, cylIn, darks, distToPolyline, extrudePoly, fillPoly, flat, gableIn, ground, group, hipIn, inOsmPark, inPlaza, inPoly, inRailZone, inTownBox, inYard, inner, isPlaza, lam, lampSpots, ledHeads, mapFields, mapLabels, mapRects, nearRail, nearRuralRoad, obb, overlap, pick, plazaRects, poleIn, poles, polyArea, polyCenter, railDist, region, regionRect, renderer, rnd, roofs, ruralExcl, ruralTreeSpots, scene, segs, shA, shB, signIn, streetReg, streetTreeSpots, treeSpots, trims, walls, xs
   } = ctx;
 
 function pointOnRoad(x, z){
@@ -1144,6 +1144,78 @@ for (const [x, z, s] of ruralTreeSpots){
     }
   }
 
+  // Alambrado a ambos lados de la Ruta 18 dejando ~10 m de pasto libre fuera de la banquina (±17.5 m del eje).
+  // En el empalme del Acceso a Peyrano el alambrado NO rodea las ramas de la ruta: del lado SE pasa por detrás de la Virgen hasta unir con el alambrado del Acceso, y del lado NO conecta directo al tramo NO de la Ruta 18.
+  {
+    const addFencePoly = (pts, gapFn, idOff) => {
+      let bayIdx = 0;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const [ax, az] = pts[i], [bx2, bz2] = pts[i + 1];
+        const dx = bx2 - ax, dz = bz2 - az, L = Math.hypot(dx, dz);
+        if (L < 1.5) continue;
+        const ux = dx / L, uz = dz / L, ry = Math.atan2(-dz, dx);
+        let runStart = -1;
+        const closeRun = endU => {
+          if (runStart < 0) return;
+          const rLen = endU - runStart;
+          if (rLen >= 2) {
+            const sx0 = ax + ux * runStart, sz0 = az + uz * runStart;
+            const ex0 = ax + ux * endU, ez0 = az + uz * endU;
+            addColOBB((sx0 + ex0) / 2, (sz0 + ez0) / 2, rLen / 2, .16, ry, 1.35);
+            pushStump(ex0, ez0, 1.05, 1.02, 0.8, 0, 0, STUMP_COLS[0]);
+          }
+          runStart = -1;
+        };
+        for (let u = 0; u < L - .5; ) {
+          const step = Math.min(BAY, L - u);
+          const px = ax + ux * u, pz = az + uz * u;
+          const mx = ax + ux * (u + step * .5), mz = az + uz * (u + step * .5);
+          const qx = ax + ux * (u + step), qz = az + uz * (u + step);
+          if (gapFn(px, pz) || gapFn(mx, mz) || gapFn(qx, qz)) {
+            closeRun(u);
+          } else {
+            const h = fh(idOff + bayIdx * 7.3);
+            const isStart = runStart < 0;
+            if (isStart) runStart = u;
+            pushBay(px, pz, step / BAY, .93 + h * .14, 1, ry);
+            if (isStart || (bayIdx > 0 && bayIdx % (h > .45 ? 3 : 2) === 0)) {
+              const h2 = fh(idOff + bayIdx * 19.1);
+              pushStump(px, pz, .95 + h2 * .30, .94 + h * .18, h2 * 6.28, (h - .5) * .06, (h2 - .5) * .06, STUMP_COLS[Math.floor(h2 * 4) % 4]);
+            }
+          }
+          u += step; bayIdx++;
+        }
+        closeRun(L);
+      }
+      if (pts.length) {
+        const [ex, ez] = pts[pts.length - 1];
+        pushStump(ex, ez, 1.12, 1.05, 1.2, 0, 0, STUMP_COLS[0]);
+      }
+    };
+    const rLens = [];
+    for (let i = 1; i < R18_PTS.length; i++) rLens.push(Math.hypot(R18_PTS[i][0] - R18_PTS[i - 1][0], R18_PTS[i][1] - R18_PTS[i - 1][1]));
+    const rNormAt = i => {
+      let nx = 0, nz = 0;
+      if (i > 0) { const dx = R18_PTS[i][0] - R18_PTS[i - 1][0], dz = R18_PTS[i][1] - R18_PTS[i - 1][1], l = rLens[i - 1] || 1; nx += -dz / l; nz += dx / l; }
+      if (i < R18_PTS.length - 1) { const dx = R18_PTS[i + 1][0] - R18_PTS[i][0], dz = R18_PTS[i + 1][1] - R18_PTS[i][1], l = rLens[i] || 1; nx += -dz / l; nz += dx / l; }
+      const nl = Math.hypot(nx, nz) || 1; return [nx / nl, nz / nl];
+    };
+    const R18_OFF = 17.5;
+    const r18NE = R18_PTS.map((p, i) => { const [nx, nz] = rNormAt(i); return [p[0] + nx * R18_OFF, p[1] + nz * R18_OFF]; });
+    const r18SW = R18_PTS.map((p, i) => { const [nx, nz] = rNormAt(i); return [p[0] - nx * R18_OFF, p[1] - nz * R18_OFF]; });
+    const r18Gap = (x, z) => distToPolyline(x, z, RP10S_E) < 14 || inRiver(x, z);
+    // Lado NE (continuo a todo lo largo de la Ruta 18)
+    addFencePoly(r18NE, r18Gap, 101001);
+    // Lado SO tramo SE: llega hasta la línea detrás de la Virgen (z = -2642.8), gira por detrás de la Virgen y se une al fin del alambrado SE del Acceso
+    const virgenZ = -2642.8;
+    const p13 = r18SW[13], p14 = r18SW[14];
+    const tV = (virgenZ - p13[1]) / (p14[1] - p13[1]);
+    const r18Virgen = [p13[0] + (p14[0] - p13[0]) * tV, virgenZ];
+    addFencePoly([...r18SW.slice(0, 14), r18Virgen, [62.55, virgenZ], [62.55, -2630.75]], r18Gap, 106001);
+    // Lado SO tramo NO: une el fin del alambrado NO del Acceso directo con la Ruta 18 pasada la rama norte (sin rodear la rama)
+    addFencePoly([[35.64, -2632.97], ...r18SW.slice(17)], r18Gap, 111001);
+  }
+
   const fenceChunks = [];
   const dObj = new THREE.Object3D();
   dObj.rotation.order = 'YXZ';
@@ -1238,8 +1310,80 @@ for (const [x, z, s] of ruralTreeSpots){
   // Postes de luz dobles en el cantero central de Bv. Lavalle (frente al cartel VENDO y en el cantero entre el corte de la plaza SO y Bv. Independencia)
   addLedCol(-441.75, -340.0, 1, Math.PI / 2);
   addLedCol(-325.75, -340.0, 1, Math.PI / 2);
+  // Columnas simples LED cada 30 m en el Acceso a Peyrano, sobre la mano derecha entrando al pueblo (lado oeste, detrás de los árboles, brazo largo inclinado + cable aéreo)
+  {
+    let accTotal = 0;
+    for (let i = 1; i < ACC_PTS.length; i++) accTotal += Math.hypot(ACC_PTS[i][0] - ACC_PTS[i - 1][0], ACC_PTS[i][1] - ACC_PTS[i - 1][1]);
+    const dStart = 20, dEnd = accTotal - 62;
+    const accCols = [];
+    let passed = 0, nextD = dStart;
+    for (let i = 1; i < ACC_PTS.length; i++) {
+      const [x0, z0] = ACC_PTS[i - 1], [x1, z1] = ACC_PTS[i], l = Math.hypot(x1 - x0, z1 - z0) || 1;
+      const tx = (x1 - x0) / l, tz = (z1 - z0) / l, nx = -tz, nz = tx;
+      while (nextD <= passed + l && nextD <= dEnd) {
+        const u = nextD - passed;
+        const px = x0 + tx * u - nx * 8.0, pz = z0 + tz * u - nz * 8.0;
+        const by = ruralReliefY(px, pz), ang = Math.atan2(nz, nx), ry = -ang;
+        const dyAt = (qx, qz) => by - ruralReliefY(qx, qz);
+        ctx.lampBases.push([px, pz]);
+        // Mástil fino color óxido/terracota (por debajo del techo de copas del acceso)
+        trims.add(px, 0, pz, .18, .15, .18, ry, '#a84723');
+        poles.add(px, 0, pz, .11, 5.6, .11, 0, '#c85c32');
+        // Luminaria LED en la punta del brazo inclinado (por debajo del túnel verde)
+        const lx = px + nx * 2.45, lz = pz + nz * 2.45, d = dyAt(lx, lz);
+        trims.add(lx, 6.57 + d, lz, .76, .08, .26, ry, '#5a6068');
+        ledHeads.add(lx, 6.52 + d, lz, .64, .05, .20, ry, '#f0f8ff');
+        lampSpots.push([lx, lz, 0, nx, nz]);
+        accCols.push({ px, pz, by, nx, nz, ry });
+        nSng++;
+        nextD += 30;
+      }
+      passed += l;
+    }
+    if (accCols.length) {
+      const armSlope = Math.atan2(1.30, 2.70);
+      const armLen = Math.hypot(2.70, 1.30);
+      const armGeo = new THREE.CylinderGeometry(.034, .044, armLen, 6);
+      armGeo.rotateZ(-Math.PI / 2);
+      const armMesh = new THREE.InstancedMesh(armGeo, lam({ color: '#c85c32' }), accCols.length);
+      const tmp = new THREE.Object3D();
+      tmp.rotation.order = 'YXZ';
+      for (let i = 0; i < accCols.length; i++) {
+        const c = accCols[i];
+        tmp.position.set(c.px + c.nx * 1.10, c.by + 5.90, c.pz + c.nz * 1.10);
+        tmp.rotation.set(0, c.ry, armSlope);
+        tmp.scale.set(1, 1, 1);
+        tmp.updateMatrix();
+        armMesh.setMatrixAt(i, tmp.matrix);
+      }
+      armMesh.instanceMatrix.needsUpdate = true;
+      armMesh.frustumCulled = false;
+      scene.add(armMesh);
+      // Cable aéreo oscuro uniendo las columnas del acceso
+      if (accCols.length > 1) {
+        const wireGeo = new THREE.CylinderGeometry(.024, .024, 1, 4);
+        wireGeo.rotateZ(-Math.PI / 2);
+        const wireMesh = new THREE.InstancedMesh(wireGeo, lam({ color: '#22262a' }), accCols.length - 1);
+        for (let i = 0; i < accCols.length - 1; i++) {
+          const a = accCols[i], b = accCols[i + 1];
+          const dx = b.px - a.px, dz = b.pz - a.pz, dy = b.by - a.by;
+          const hLen = Math.hypot(dx, dz) || 1, len = Math.hypot(hLen, dy);
+          tmp.position.set((a.px + b.px) * .5, (a.by + b.by) * .5 + 5.20, (a.pz + b.pz) * .5);
+          tmp.rotation.set(0, Math.atan2(-dz, dx), Math.atan2(dy, hLen));
+          tmp.scale.set(len, 1, 1);
+          tmp.updateMatrix();
+          wireMesh.setMatrixAt(i, tmp.matrix);
+        }
+        wireMesh.instanceMatrix.needsUpdate = true;
+        wireMesh.frustumCulled = false;
+        scene.add(wireMesh);
+      }
+    }
+  }
   for (const [rx, rz, dbl, ang] of MAP_LAMPS) {
     let x = rx, z = rz;
+    // El Acceso a Peyrano ya tiene sus propias columnas cada 30 m solo de la mano derecha entrando al pueblo
+    if (z < -638 && distToPolyline(x, z, ACC_PTS) < 22) continue;
     const dx = Math.cos(ang), dz = Math.sin(ang);
     const [a0, b0] = AB(x, z);
     if (inRailZone(x, z) || Math.abs(railDist(a0, b0)) * S < 5.5) continue;
