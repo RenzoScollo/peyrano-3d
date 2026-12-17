@@ -87,6 +87,7 @@ const MZ25_OESTE_POLY = [[-483, -331.5], [-394.5, -331.5], [-394.5, -247], [-398
 const BRUNET_ER_RIOJA_POLY = [[32.0, -40.5], [90.5, -40.5], [90.5, 43.0], [44.0, 43.0], [44.0, 18.0], [38.0, 18.0], [38.0, -25.0], [32.0, -25.0]];   // manzana Dr. Brunet / Entre Ríos / La Rioja (resto este junto a Av. Centenario armada a mano)
 const SF_LAV_CORD_SL_POLY = [[-188.0, -330.5], [-104.5, -330.5], [-104.5, -249.5], [-188.0, -249.5]];   // manzana completa Santa Fe / Bv. Lavalle / Córdoba / San Luis (armada a mano)
 const LAV_SF_MONG_IND_POLY = [[-283.5, -431.0], [-202.0, -431.0], [-202.0, -349.0], [-283.5, -349.0]];   // manzana completa Bv. Lavalle / Santa Fe / Monguillot / Bv. Independencia (armada a mano)
+const IND_LAV_SF_SL_POLY = [[-283.0, -330.5], [-202.0, -330.5], [-202.0, -249.5], [-283.0, -249.5]];   // manzana completa Santa Fe / Bv. Lavalle / Bv. Independencia / San Luis (plaza SE + sector en L armado a mano)
 
 // rebajes de cordón: zonas [x0, z0, x1, z1] donde la vereda no frena al auto (entrada a la Shell)
 const CAR_OPEN = [[8.8, -630.0, 13.7, -586],
@@ -147,7 +148,10 @@ const CAR_OPEN = [[8.8, -630.0, 13.7, -586],
   [-120.8, -251.0, -116.6, -246.5], [-126.4, -251.0, -121.6, -246.5], [-151.2, -251.0, -145.8, -246.5], [-170.0, -251.0, -166.0, -246.5], [-179.2, -251.0, -175.0, -246.5],   // San Luis sur
   [-191.0, -269.5, -186.5, -265.2], [-191.0, -287.2, -186.5, -283.6], [-191.0, -291.5, -186.5, -287.5], [-191.0, -307.2, -186.5, -304.0], [-191.0, -317.2, -186.5, -313.5],   // Santa Fe oeste
   // entradas vehiculares de manzana Bv. Lavalle / Santa Fe / Monguillot / Bv. Independencia
-  [-256.2, -434.0, -249.8, -428.5], [-240.0, -352.0, -231.5, -347.5]];   // quinta Monguillot y acceso abierto al potrero en Bv. Lavalle
+  [-256.2, -434.0, -249.8, -428.5], [-240.0, -352.0, -231.5, -347.5],   // quinta Monguillot y acceso abierto al potrero en Bv. Lavalle
+  // entradas vehiculares de manzana Santa Fe / Bv. Lavalle / Bv. Independencia / San Luis
+  [-203.5, -321.5, -198.5, -318.2], [-203.5, -301.5, -198.5, -298.0], [-203.5, -291.5, -198.5, -288.2], [-203.5, -280.5, -198.5, -274.0], [-203.5, -263.5, -198.5, -259.5],   // Santa Fe oeste
+  [-219.0, -251.0, -215.2, -246.5], [-232.0, -251.0, -228.5, -246.5], [-249.5, -251.0, -245.5, -246.5], [-281.5, -251.0, -277.8, -246.5]];   // San Luis sur
 
 export {
   ACC_PTS,
@@ -234,5 +238,6 @@ export {
   MZ25_OESTE_POLY,
   SF_LAV_CORD_SL_POLY,
   LAV_SF_MONG_IND_POLY,
+  IND_LAV_SF_SL_POLY,
   CAR_OPEN
 };

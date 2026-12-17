@@ -90,6 +90,7 @@ const {
   MZ25_OESTE_POLY,
   SF_LAV_CORD_SL_POLY,
   LAV_SF_MONG_IND_POLY,
+  IND_LAV_SF_SL_POLY,
   CAR_OPEN
 } = POLYS;
 
@@ -1430,6 +1431,7 @@ export const ctx = {
   MZ25_OESTE_POLY,
   SF_LAV_CORD_SL_POLY,
   LAV_SF_MONG_IND_POLY,
+  IND_LAV_SF_SL_POLY,
   CAR_OPEN,
   rnd,
   R,
