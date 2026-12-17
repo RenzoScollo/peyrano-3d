@@ -9,7 +9,7 @@ const ACTIONS = [
   ['r', 'Recargar / volver al último aro (R)', 'KeyR', 'b3'], ['f', 'Disparar / cargar nafta (F)', 'KeyF', 'b5'],
   ['q', 'Salir del juego o carrera (Q)', 'KeyQ', 'b4'], ['horn', 'Bocina (H)', 'KeyH', 'b13'],
   ['ready', 'Listo en las carreras (L)', 'KeyL', 'b12'], ['emo', 'Gestos (G)', 'KeyG', 'b14'],
-  ['inv', 'Inventario (I)', 'KeyI', 'b15'], ['paint', 'Pintura (C)', 'KeyC', 'b11'],
+  ['inv', 'Inventario (I)', 'KeyI', 'b15'], ['paint', 'Cuerpo a tierra / Pintura (C)', 'KeyC', 'b11'],
   ['map', 'Mapa (M)', 'KeyM', 'b8'], ['pause', 'Pausa', 'Escape', 'b9'],
 ];
 const BNAME_PS = ['✕ (Cruz)', '○ (Círculo)', '□ (Cuadrado)', '△ (Triángulo)', 'L1', 'R1', 'L2', 'R2', 'Share', 'Options', 'L3 (Stick izq.)', 'R3 (Stick der.)', 'Cruz ↑', 'Cruz ↓', 'Cruz ←', 'Cruz →', 'Botón PS'];

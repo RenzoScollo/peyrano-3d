@@ -158,13 +158,14 @@ export function createTouch({ canvas, look, zoom, pause, toggleFP, state }){
     if (s.pen) return [['Space', 'Espacio', 'hold', 'big']];
     if (s.game) return [['Space', 'Saltar', 'hold', 'big'], ['KeyE', 'E', 'tap']];
     const shoot = s.armed ? ['KeyF', '🔫<br>Disparar', 'hold', 'red'] : ['KeyF', s.holding ? '🏏<br>Pegar' : '👊<br>Pegar', 'tap', 'red'];
-    const b = [['Space', s.rag ? 'Levan-<br>tarse' : 'Saltar', 'hold', 'big'], shoot, ['KeyE', 'E<br>Acción', 'tap'], ['run', '🏃<br>Correr', 'run'], ['KeyG', '😀<br>Gestos', 'tap']];
+    const b = [['Space', s.rag ? 'Levan-<br>tarse' : 'Saltar', 'hold', 'big'], shoot, ['KeyE', 'E<br>Acción', 'tap'], ['run', '🏃<br>Correr', 'run'], ['KeyC', '⬇️<br>Tierra', 'tap', s.prone ? 'on' : ''], ['KeyG', '😀<br>Gestos', 'tap']];
     if (s.armed) b.push(['KeyZ', '🎯<br>Apuntar', 'tap'], ['KeyR', '🔄<br>Recargar', 'tap']);
     return b;
   }
   function topFor(s){
     const b = [['pause', '⏸', 'pause'], ['KeyM', '🗺', 'tap'], ['fp', s.fp ? '👁 1P' : '👁 3P', 'fp', s.fp ? 'fp on' : 'fp']];
     if (s.connected) b.push(['KeyT', '💬', 'tap']);
+    if (s.connected && s.voiceOn) b.push(['KeyK', s.talking ? '🟢 🎙' : '🎙️', 'hold', s.talking ? 'fp on' : 'fp']);
     if (s.game || s.social || s.testing) b.push(['KeyQ', '✖ Salir', 'tap', 'q']);
     return b;
   }

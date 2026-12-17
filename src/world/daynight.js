@@ -176,11 +176,18 @@ export function initDayNight(ctx) {
     cH1.setHex(a[3]).lerp(cH1b.setHex(b[3]), s);
     cH2.setHex(a[4]).lerp(cH2b.setHex(b[4]), s);
 
+    // Arco del sol (sale ~6:00, cenit ~12:30, se pone ~19:00)
+    const sunAngle = ((h - 6.0) / 13.0) * Math.PI; // 0..PI de día
+    const sunElev = Math.sin(sunAngle);
+    const sunHoriz = Math.cos(sunAngle);
+    const dist = 155;
+    const horizonFade = (sunElev > -0.04 && sunElev < 0.12) ? Math.min(1, Math.abs(sunElev - 0.04) / 0.08) : 1;
+
     base.sky.copy(cSky);
     base.sun.copy(cSun);
     base.h1.copy(cH1);
     base.h2.copy(cH2);
-    base.sunInt = a[5] + (b[5] - a[5]) * s;
+    base.sunInt = (a[5] + (b[5] - a[5]) * s) * horizonFade;
     base.hemiInt = a[6] + (b[6] - a[6]) * s;
 
     scene.background.copy(cSky);
@@ -190,12 +197,6 @@ export function initDayNight(ctx) {
     hemi.color.copy(cH1);
     hemi.groundColor.copy(cH2);
     hemi.intensity = base.hemiInt;
-
-    // Arco del sol (sale ~6:00, cenit ~12:30, se pone ~19:00)
-    const sunAngle = ((h - 6.0) / 13.0) * Math.PI; // 0..PI de día
-    const sunElev = Math.sin(sunAngle);
-    const sunHoriz = Math.cos(sunAngle);
-    const dist = 155;
 
     // Posición visual del sol y la luna en la bóveda
     const sx = -sunHoriz * 1350, sy = sunElev * 1250, sz = 420;
@@ -209,14 +210,14 @@ export function initDayNight(ctx) {
     base.moonVis = my > -80;
     moonDisc.visible = base.moonVis;
 
-    // Dirección de la luz principal (cuantizada cada 7,5 min de juego para que la grilla de sombras no titile al moverse el sol)
-    const hQ = Math.round(h * 8) / 8;
+    // Dirección de la luz principal (pasos finos para que la sombra se deslice suave con el sol)
+    const hQ = Math.round(h * 150) / 150;
     if (hQ !== lastSunHQ) {
       lastSunHQ = hQ;
       const qAng = ((hQ - 6.0) / 13.0) * Math.PI;
       const qElev = Math.sin(qAng), qHoriz = Math.cos(qAng);
-      if (qElev > 0.08) {
-        setSunDir(-qHoriz * dist, Math.max(24, qElev * dist), 48);
+      if (qElev > 0.04) {
+        setSunDir(-qHoriz * dist, Math.max(20, qElev * dist), 48);
       } else {
         const mElev = Math.max(0.32, -qElev);
         setSunDir(qHoriz * dist * 0.7, mElev * dist, -42);

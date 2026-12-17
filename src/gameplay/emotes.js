@@ -17,6 +17,7 @@ export function createEmoteWheel({ onPick, onOpen, onClose }) {
   #emoWheel text{pointer-events:none;fill:#fff;text-anchor:middle;dominant-baseline:middle}
   #emoWheel .em{font-size:38px}
   #emoWheel .lb{font-size:11px;font-weight:900;letter-spacing:1px;text-transform:uppercase;fill:#cfe3ff}
+  #emoWheel .lb.sm{font-size:8.5px;letter-spacing:.3px}
   #emoWheel .nm{font-size:10px;font-weight:900;fill:#ffe066}
   #emoWheel .ct{fill:rgba(12,10,30,.92);stroke:rgba(150,200,255,.6);stroke-width:2}
   #emoWheel .cn{font-size:15px;font-weight:900;letter-spacing:1px;text-transform:uppercase}
@@ -31,7 +32,8 @@ export function createEmoteWheel({ onPick, onOpen, onClose }) {
     const s = a0 + i * 2 * Math.PI / N + .03, e = a0 + (i + 1) * 2 * Math.PI / N - .03, m = (s + e) / 2;
     svg += `<path data-i="${i}" d="M${pt(R0, s)} L${pt(R, s)} A${R},${R} 0 0 1 ${pt(R, e)} L${pt(R0, e)} A${R0},${R0} 0 0 0 ${pt(R0, s)} Z"/>`;
     const [x, y] = pt((R + R0) / 2, m).split(',');
-    svg += `<text class="em" x="${x}" y="${+y - 8}">${EMOTES[k][0]}</text><text class="lb" x="${x}" y="${+y + 24}">${EMOTES[k][2] || EMOTES[k][1]}</text>`;
+    const lbl = EMOTES[k][2] || EMOTES[k][1];
+    svg += `<text class="em" x="${x}" y="${+y - 8}">${EMOTES[k][0]}</text><text class="lb${lbl.length > 9 ? ' sm' : ''}" x="${x}" y="${+y + 24}">${lbl}</text>`;
     const [nx, ny] = pt(R - 12, m).split(',');
     svg += `<text class="nm" x="${nx}" y="${ny}">${i + 1}</text>`;
   });
@@ -45,7 +47,9 @@ export function createEmoteWheel({ onPick, onOpen, onClose }) {
     if (i === hi) return;
     hi = i;
     paths.forEach((p, j) => p.classList.toggle('hi', j === i));
-    nameEl.textContent = i >= 0 ? (EMOTES[keys[i]][2] || EMOTES[keys[i]][1]) : 'GESTOS';
+    const cn = i >= 0 ? (EMOTES[keys[i]][2] || EMOTES[keys[i]][1]) : 'GESTOS';
+    nameEl.textContent = cn;
+    nameEl.style.fontSize = cn.length > 9 ? '12px' : '';
   }
   function show() { if (open) return; open = true; vx = vy = 0; setHi(-1); el.classList.add('on'); onOpen?.(); }
   function hide() { if (!open) return; open = false; el.classList.remove('on'); onClose?.(); }

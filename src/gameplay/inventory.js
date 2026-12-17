@@ -30,7 +30,7 @@ export function createInventory(env) {
   let lastSel = 0;             // para el cambio rápido (Tab / X)
   let modalOpen = false;
   let cd = 0, reloadT = 0, reloadDur = 1, recoilT = 0, bloom = 0;
-  let trig = false, aimHeld = false, aimToggle = false, adsT = 0, hitT = 0, dmgT = 0;
+  let trig = false, aimHeld = false, aimToggle = false, adsT = 0, guardT = 0, hitT = 0, dmgT = 0;
   let activeCount = 0, armory = null;
   const cur = () => (sel >= 0 && slots[sel]) || FISTS;
   const isRanged = d => d.type === 'gun' || d.type === 'rocket' || d.type === 'throw';
@@ -273,7 +273,7 @@ export function createInventory(env) {
     }
     const c = cur(), d = c.d;
     icEl.textContent = d.icon; nameEl.textContent = d.name;
-    keyEl.textContent = d.type === 'fists' || d.type === 'melee' ? 'CLICK / F: PEGAR' : d.type === 'throw' ? 'CLICK / F: TIRAR · CLIC DER: APUNTAR' : 'CLICK: TIRAR · CLIC DER: APUNTAR · R';
+    keyEl.textContent = d.type === 'fists' ? 'CLICK / F: PEGAR · CLIC DER: PELEA (4° GOLPE PATADA)' : d.type === 'melee' ? 'CLICK / F: PEGAR' : d.type === 'throw' ? 'CLICK / F: TIRAR · CLIC DER: APUNTAR' : 'CLICK: TIRAR · CLIC DER: APUNTAR · R';
     renderAmmo();
     if (modalOpen) {
       const cells = [[-1, FISTS], ...slots.map((it, i) => [i, it])];
@@ -325,13 +325,13 @@ export function createInventory(env) {
     // jugadores remotos (cápsula vertical)
     for (const rm of api.remoteMarkers()) {
       if (rm.mode !== 'foot' && rm.mode !== 'rag') continue;
-      const rag = rm.mode === 'rag', y0 = (rm.y || 0) + (rag ? -.2 : .05), y1 = (rm.y || 0) + (rag ? 1.1 : 1.85), r = rag ? .55 : .36;
+      const rag = rm.mode === 'rag', pr = !rag && !!rm.prone, y0 = (rm.y || 0) + (rag ? -.2 : pr ? .02 : .05), y1 = (rm.y || 0) + (rag ? 1.1 : pr ? .62 : 1.85), r = rag ? .55 : pr ? .48 : .36;
       const hx = rm.x - o.x, hz = rm.z - o.z, den = d.x * d.x + d.z * d.z;
       if (den < 1e-6) { if (Math.hypot(hx, hz) < r) { const t = d.y < 0 ? (o.y - y1) : (y0 - o.y); consider(Math.abs(t), 'player', rm, !rag); } continue; }
       const tc = (hx * d.x + hz * d.z) / den, px = o.x + d.x * tc - rm.x, pz = o.z + d.z * tc - rm.z, h2 = px * px + pz * pz;
       if (h2 > r * r) continue;
       const te = tc - Math.sqrt((r * r - h2) / den);
-      for (const t of [te, tc]) { const y = o.y + d.y * t; if (y >= y0 && y <= y1) { consider(t, 'player', rm, !rag && y > (rm.y || 0) + 1.5); break; } }
+      for (const t of [te, tc]) { const y = o.y + d.y * t; if (y >= y0 && y <= y1) { consider(t, 'player', rm, !rag && (pr ? y > (rm.y || 0) + .42 : y > (rm.y || 0) + 1.5)); break; } }
     }
     // mis autos (caja girada)
     for (const c of api.cars()) {
@@ -361,20 +361,21 @@ export function createInventory(env) {
   // origen y dirección de la mira; tStart: el rayo arranca a la altura del jugador (no le pega a lo que está entre la cámara y vos)
   function aimRay() {
     camera.getWorldPosition(_origin); camera.getWorldDirection(_dir);
-    const p = api.pos();
-    _cp.set(p.x - _origin.x, p.y + 1.4 - _origin.y, p.z - _origin.z);
+    const p = api.pos(), prK = api.proneK?.() || 0;
+    _cp.set(p.x - _origin.x, p.y + (1.4 - .95 * prK) - _origin.y, p.z - _origin.z);
     return Math.max(0, _cp.dot(_dir));
   }
   function syncWeaponPose(ok, isFp, wid, d, c, scoped) {
     ensureMeshes(ok ? wid : '');
     const a = Math.max(-1.2, Math.min(1.2, -api.pitch()));   // ángulo de apuntado (arriba +)
+    const pk = api.proneK?.() || 0;
     if (tp) {
       const par = tp.userData.hold === 'shoulder' ? P.g : P.armR;
       if (tp.parent !== par) par.add(tp);
       tp.visible = ok && !isFp;
       if (ok) {
-        poseArms(P, tp.userData.hold, tp.userData.two, a - recoilT * .08);
-        if (tp.userData.hold === 'shoulder') tp.rotation.x = Math.max(-.7, Math.min(.9, -a)) - recoilT * .1;
+        poseArms(P, tp.userData.hold, tp.userData.two, a - recoilT * .08, pk);
+        if (tp.userData.hold === 'shoulder') tp.rotation.x = Math.max(-.7, Math.min(.9, -a)) - recoilT * .1 - (Math.PI / 2) * pk;
         if (tp.userData.warhead) tp.userData.warhead.visible = c.ammo > 0 && reloadT <= 0;
       }
     }
@@ -449,7 +450,8 @@ export function createInventory(env) {
   function spreadNow(d) {
     const v = api.vitals?.() || {}, moving = Math.min(1, (v.speed || 0) / 5), air = v.air ? 1 : 0;
     const base = d.spread + (d.ads - d.spread) * adsT;
-    return base * (1 + bloom * .8) + moving * .012 * (1 - adsT * .6) + air * .03;
+    const pk = api.proneK?.() || 0;
+    return (base * (1 + bloom * .8) + moving * .012 * (1 - adsT * .6) + air * .03) * (1 - .45 * pk);
   }
   function fireGun(c) {
     const d = c.d, t0 = aimRay(), sp = spreadNow(d);
@@ -625,10 +627,13 @@ export function createInventory(env) {
     const ranged = ok && isRanged(d);
     armory?.update(dt);
 
-    // apuntar (clic derecho / botón): acerca la cámara, baja la dispersión, frena un poco al caminar
+    // apuntar (clic derecho / botón): armas con zoom o postura de pelea con puños
     const aiming = ranged && (aimHeld || aimToggle) && !modalOpen && reloadT <= 0;
+    const canGuard = ok && d.type === 'fists' && !modalOpen && (api.proneK?.() || 0) < .2;
+    const guarding = canGuard && (aimHeld || aimToggle);
     adsT += ((aiming ? 1 : 0) - adsT) * (1 - Math.exp(-14 * dt));
-    if (!ranged) aimToggle = false;
+    guardT += ((guarding ? 1 : 0) - guardT) * (1 - Math.exp(-14 * dt));
+    if (!ranged && !canGuard) aimToggle = false;
     if (cd > 0) cd = Math.max(0, cd - dt);
     bloom = Math.max(0, bloom - dt * (d.auto ? 2.2 : 3));
     if (recoilT > 0) recoilT = Math.max(0, recoilT - dt * 6);
@@ -640,11 +645,11 @@ export function createInventory(env) {
       syncWeaponPose(ok, isFp, wid, d, c, scoped);
     }
     // mira, marcador de impacto y mira telescópica
-    const showAim = ok && !modalOpen && d.type !== 'fists' && !scoped;
+    const showAim = ok && !modalOpen && (d.type !== 'fists' || guarding) && !scoped;
     aimEl.style.display = showAim ? 'block' : 'none';
     if (showAim) {
       aimEl.classList.toggle('cd', cd > .12 || reloadT > 0);
-      aimEl.classList.toggle('melee', d.type === 'melee');
+      aimEl.classList.toggle('melee', d.type === 'melee' || d.type === 'fists');
       if (isRanged(d)) {
         const fovR = (camera.fov * Math.PI / 180) / 2, px = Math.tan(spreadNow(d)) / Math.tan(fovR) * (innerHeight / 2);
         aimEl.style.setProperty('--g', (4 + Math.min(80, px)).toFixed(1) + 'px');
@@ -751,16 +756,18 @@ export function createInventory(env) {
     update, fire: use, use, triggerDown, triggerUp, select, selectFists, quickToggle, openModal, closeModal, toggleModal, remoteRocket, remoteShot, blast,
     reload: () => { if (usable()) startReload(); },
     setAim: on => { aimHeld = !!on; },
-    toggleAim: () => { aimToggle = !aimToggle && armedNow(); },
+    toggleAim: () => { aimToggle = !aimToggle && (armedNow() || (usable() && cur().d.type === 'fists')); },
     flashDamage: (k = 1) => { dmgT = Math.min(1, dmgT + .5 * k); },
     initArmory, setArmory, prompt, tryPickup,
     get modalOpen() { return modalOpen; },
     get hasRpg() { return usable() && cur().id === 'rpg'; },
     get armed() { return armedNow(); },
+    get guard() { return guardT; },
+    get guarding() { return usable() && cur().d.type === 'fists' && !modalOpen && (api.proneK?.() || 0) < .2 && (aimHeld || aimToggle); },
     get holding() { return usable() && cur() !== FISTS; },
     get aiming() { return adsT; },
-    get zoom() { const d = cur().d; return armedNow() ? 1 + ((d.zoom || 1) - 1) * adsT : 1; },
-    get speedMult() { const d = cur().d; return (usable() && d.slow ? d.slow : 1) * (1 - adsT * .35); },
+    get zoom() { const d = cur().d; return armedNow() ? 1 + ((d.zoom || 1) - 1) * adsT : (1 - guardT * .07); },
+    get speedMult() { const d = cur().d; return (usable() && d.slow ? d.slow : 1) * (1 - adsT * .35 - guardT * .20); },
     get shownWeapon() { return usable() && cur() !== FISTS ? cur().id : ''; },
     get equippedId() { return cur().id; },
   };

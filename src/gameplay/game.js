@@ -2,6 +2,8 @@
 import * as CANNON from 'cannon-es';
 import { createHelicopter } from './helicopter.js';
 import { createAudioEngine } from './audio.js';
+import { createAnimState, animateAvatar, PUNCH_DUR, KICK_DUR } from './anim.js';
+import { createVoiceChat } from './voice.js';
 import { createMultiplayer } from './multiplayer.js';
 import { createAutosCompartidos } from './autos_compartidos.js';
 import { createMotos } from './motos.js';
@@ -139,7 +141,48 @@ const vel = new THREE.Vector2();
 let vy = 0, onGround = true, facing = SPAWN[2], phase = 0;
 // vida y stamina a pie (HUD de abajo a la derecha): correr gasta stamina; las piñas, explosiones y atropellos sacan vida
 let plHp = 100, plSt = 100, stTired = false, hpCalmT = 0, ranNow = false;
-let punchT = 9, punchCd = 0, flip = null, emoWheel = null;   // piña (animación y espera), backflip en curso y rueda de gestos (G)
+let punchT = 9, punchCd = 0, punchSide = 1, lastPunchAt = -9, punchKind = 'punch', guardCombo = 0, guardComboAt = -9, flip = null, emoWheel = null;   // piña (animación y espera), backflip en curso y rueda de gestos (G)
+const plAnim = createAnimState();
+let prone = false, proneT = 0, crawlPhase = 0, diveAir = false, diveSlideT = 0, diveCd = 0, proneSprintLock = false;   // cuerpo a tierra y salto cuerpo a tierra (C / Ctrl izq.)
+const diveHitPeers = new Set();
+function setProne(on, dive = false){
+  const want = !!on;
+  if (!want){
+    if (diveAir || diveSlideT > 0 || proneT < 0.78) return;
+    if (prone){ prone = false; diveAir = false; diveSlideT = 0; proneSprintLock = false; diveHitPeers.clear(); mp.sendStateNow?.(); }
+    return;
+  }
+  if (prone || diveAir || diveSlideT > 0 || proneT > 0.15) return;
+  const fly = ADMIN.on && ADMIN.fly;
+  const plP = poolAt(pos.x, pos.z), inPool = !!(plP && pos.y < plP.waterY - .12);
+  const rvP = riverAt(pos.x, pos.z), inWater = inPool || !!(rvP && pos.y < rvP.water - .2);
+  const gy = groundY(pos.x, pos.z, pos.y);
+  const lowAir = !onGround && (pos.y - gy) < 1.6 && vy > -6;
+  const canDive = dive && diveCd <= 0 && (ADMIN.on || (!stTired && plSt >= 18));
+  const isRunningDive = canDive && (keys.ShiftLeft || keys.ShiftRight) && vel.length() > 4.6;
+  if ((!onGround && !(lowAir && isRunningDive)) || fly || inWater || sitting || flip || footLock) return;
+  prone = true;
+  proneSprintLock = !!(keys.ShiftLeft || keys.ShiftRight);
+  if (isRunningDive){
+    diveHitPeers.clear();
+    if (!ADMIN.on){ plSt = Math.max(0, plSt - 22); if (plSt <= 0) stTired = true; }
+    diveCd = 1.2;
+    const curSp = vel.length();
+    const dirX = curSp > .1 ? vel.x / curSp : Math.sin(facing);
+    const dirZ = curSp > .1 ? vel.y / curSp : Math.cos(facing);
+    const diveSp = Math.min(10.6, Math.max(curSp, 8.6));
+    vel.set(dirX * diveSp, dirZ * diveSp);
+    facing = Math.atan2(dirX, dirZ);
+    vy = onGround ? 4.3 : Math.max(vy, 2.2);
+    onGround = false;
+    diveAir = true; diveSlideT = 0;
+    proneT = Math.max(proneT, .38);
+    audio.playJump();
+    const dg = groundInfoAt(pos.x, pos.z, pos.y, false);
+    emitFootFx(pos.x, pos.y, pos.z, -dirX, -dirZ, diveSp, dg.surface, dg.color, true, true, 0);
+  }
+  mp.sendStateNow?.();
+}
 let landT = -9;   // momento del último aterrizaje
 const bhopHud = document.createElement('div');
 bhopHud.style.cssText = 'position:fixed;left:50%;bottom:70px;transform:translateX(-50%);font:bold 22px Arial,sans-serif;text-shadow:0 2px 4px #000;pointer-events:none;display:none;z-index:20';
@@ -433,7 +476,7 @@ function enterPassenger(v, seat){
   if (driving){ driving = false; cur.lastUse = performance.now(); car.turbo = false; for (const f of CAR.flames) f.visible = false; audio.setHorn(false); closePaintMenu(false); }
   flying = false;
   riding = { uid: v.uid, seat, mode: v.key === 'heli' ? 'heli' : 'car', carKey: v.key === 'heli' ? '' : v.key, label: share.label(v.key), lostT: 0, v };
-  P.g.visible = false; vel.set(0, 0); vy = 0;
+  prone = false; proneT = 0; diveAir = false; diveSlideT = 0; proneSprintLock = false; P.g.visible = false; vel.set(0, 0); vy = 0;
   riding.bike = CAR_DEFS[v.key]?.bike ? CAR_DEFS[v.key] : null;
   if (!riding.bike || dist > 1.35) dist = Math.max(dist, v.key === 'heli' ? 13.5 : riding.bike ? 5.5 : 8.5);
   if (!riding.bike) audio.playDoor(true);
@@ -463,8 +506,8 @@ function exitPassenger(silent = false){
     if (bailSpd > 13.5) triggerRagdoll(bailVx * .85, 3.0, bailVz * .85, 8);
   }
 }
-function enterCar(c){ setCurrent(c); c.lastUse = performance.now(); driving = true; P.g.visible = false; c.state.down = false; c.state.fell = false; if (!c.def.bike) { dist = Math.max(dist, c.def.len > 5 ? 9 : 8); audio.playDoor(true); } else dist = Math.max(dist, 5.5); }
-function enterHeli(){ flying = true; P.g.visible = false; dist = Math.max(dist, 13.5); audio.playDoor(true); }
+function enterCar(c){ setCurrent(c); c.lastUse = performance.now(); driving = true; prone = false; proneT = 0; diveAir = false; diveSlideT = 0; proneSprintLock = false; P.g.visible = false; c.state.down = false; c.state.fell = false; if (!c.def.bike) { dist = Math.max(dist, c.def.len > 5 ? 9 : 8); audio.playDoor(true); } else dist = Math.max(dist, 5.5); }
+function enterHeli(){ flying = true; prone = false; proneT = 0; diveAir = false; diveSlideT = 0; proneSprintLock = false; P.g.visible = false; dist = Math.max(dist, 13.5); audio.playDoor(true); }
 // saca un auto mío del mundo (se lo llevó otro, se recicló o se limpió)
 function removeCar(c){
   const i = cars.indexOf(c); if (i < 0) return;
@@ -908,8 +951,8 @@ function emitSmoke(x, y, z, dark){
   smk[smkI] = { x, y, z, vx: (Math.random() - .5) * .5, vy: 1 + Math.random() * .8, vz: (Math.random() - .5) * .5, life: 0, max: 1.3 + Math.random() * 1.1, s: .16 + Math.random() * .12, c: dark ? .015 + Math.random() * .025 : .3 + Math.random() * .15 };
   smkI = (smkI + 1) % SMK_N;
 }
-// ---- Partículas de polvo (calles de tierra) y piedritas (calles de ripio) levantadas por vehículos ----
-const DUST_N = 110, PEB_N = 120;
+// ---- Partículas de polvo (calles de tierra) y piedritas (calles de ripio) levantadas por vehículos y pisadas ----
+const DUST_N = 150, PEB_N = 160;
 const dustMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: .44, depthWrite: false, flatShading: true }), DUST_N);
 dustMesh.frustumCulled = false; dustMesh.visible = false; scene.add(dustMesh);
 const pebMesh = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), PEB_N);
@@ -957,6 +1000,259 @@ function emitPebble(x, y, z, bx, bz, spd){
     gy: y
   };
   pebI = (pebI + 1) % PEB_N;
+}
+const _mixA = new THREE.Color(), _mixB = new THREE.Color();
+function mixHex(a, b, t){ return _mixA.setHex(a).lerp(_mixB.setHex(b), t).getHex(); }
+function tintHex(hex, lShift = 0, sShift = 0){ _mixA.setHex(hex).offsetHSL(0, sShift, lShift); return _mixA.getHex(); }
+const LEAF_COLS = [0x8b6239, 0xa87c3e, 0x6b5832, 0x796838, 0xb58d46];
+const _gInfo = { surface: 'asphalt', color: 0x55585e, inside: false };
+function groundInfoAt(x, z, y = pos.y, enMonte = false){
+  if (isInsideChurch()){ _gInfo.surface = 'tile'; _gInfo.color = 0xd8cfc0; _gInfo.inside = true; return _gInfo; }
+  if (isInsideComuna()){ _gInfo.surface = 'tile'; _gInfo.color = 0xc9c2b4; _gInfo.inside = true; return _gInfo; }
+  const plP = poolAt(x, z);
+  if (plP && y < plP.waterY - .05){ _gInfo.surface = 'water'; _gInfo.color = 0x7fd4ec; _gInfo.inside = false; return _gInfo; }
+  const rvP = riverAt(x, z);
+  if (rvP && y < rvP.water - .04){ _gInfo.surface = 'water'; _gInfo.color = 0x6fc2d6; _gInfo.inside = false; return _gInfo; }
+  if (ctx.weather && ctx.weather.getFootSlip() > .35){ _gInfo.surface = 'snow'; _gInfo.color = 0xeef6ff; _gInfo.inside = false; return _gInfo; }
+  if (enMonte){
+    const onSend = senderoY(x, z) > 0;
+    _gInfo.surface = onSend ? 'gravel' : 'leaves';
+    _gInfo.color = onSend ? 0x9b9282 : 0x7a5b36;
+    _gInfo.inside = false;
+    return _gInfo;
+  }
+  const sm = ctx.sampleGroundAt ? ctx.sampleGroundAt(x, z, y) : null;
+  let surface = sm ? sm.surface : '';
+  let color = sm ? sm.color : 0x5c8a36;
+  if (sm && sm.y < .12){
+    const rs = roadSurfaceAt(x, z);
+    if (rs === 'dirt'){ if (surface !== 'dirt') color = 0xa8865e; surface = 'dirt'; }
+    else if (rs === 'gravel'){ surface = 'gravel'; }
+  }
+  if (inPlaza(x, z, x, z) && (surface === 'concrete' || (sm && sm.y >= .16 && surface !== 'grass'))){
+    surface = 'tile';
+  }
+  if (!surface){
+    const rs = roadSurfaceAt(x, z);
+    if (rs === 'dirt'){ surface = 'dirt'; color = 0xa8865e; }
+    else if (rs === 'gravel'){ surface = 'gravel'; color = 0x8d9197; }
+    else if (pointOnRoad && pointOnRoad(x, z)){ surface = 'asphalt'; color = 0x45484f; }
+    else if (inTownBox(x, z, 15) && !inRailZone(x, z)){ surface = 'gravel'; color = 0x8d9197; }
+    else { surface = 'grass'; color = 0x5c8a36; }
+  }
+  _gInfo.surface = surface; _gInfo.color = color; _gInfo.inside = false;
+  return _gInfo;
+}
+function pushFootDust(px, py, pz, vx, vy, vz, max, s0, s1, col){
+  dustP[dustI] = { x: px, y: py, z: pz, vx, vy, vz, life: 0, max, s0, s1, col };
+  dustI = (dustI + 1) % DUST_N;
+}
+function pushFootPeb(px, py, pz, vx, vy, vz, max, s, col, gy){
+  pebP[pebI] = {
+    x: px, y: py, z: pz, vx, vy, vz,
+    rx: Math.random() * 6, ry: Math.random() * 6,
+    vrx: (Math.random() - .5) * 20, vry: (Math.random() - .5) * 20,
+    life: 0, max, s, col, gy
+  };
+  pebI = (pebI + 1) % PEB_N;
+}
+function emitFootFx(x, y, z, bx, bz, spd, surface, hexCol, isRun = true, isLand = false, side = 1){
+  if (!OPT.particles) return;
+  const k = Math.min(1.4, Math.max(.65, spd / 9));
+  const rx = -bz, rz = bx;
+  const lat = isLand ? 0 : side * .24;
+  const fx = x + rx * lat + bx * .28, fz = z + rz * lat + bz * .28;
+  const inside = isInsideInterior();
+
+  if (surface === 'dirt'){
+    const nD = isLand ? 5 : 3;
+    for (let i = 0; i < nD; i++){
+      const c = tintHex(mixHex(hexCol, 0xe8d5b7, .35 + Math.random() * .15), (Math.random() - .5) * .08);
+      pushFootDust(
+        fx + (Math.random() - .5) * .26, y + .14, fz + (Math.random() - .5) * .26,
+        bx * (.8 + Math.random() * 1.1) * k + rx * side * (.25 + Math.random() * .45) + (Math.random() - .5) * .8,
+        (.55 + Math.random() * .70) * k,
+        bz * (.8 + Math.random() * 1.1) * k + rz * side * (.25 + Math.random() * .45) + (Math.random() - .5) * .8,
+        .56 + Math.random() * .26, .14 + Math.random() * .06, (.55 + Math.random() * .26) * (isLand ? 1.25 : 1), c
+      );
+    }
+    const nP = isLand ? 6 : 5;
+    for (let i = 0; i < nP; i++){
+      const c = tintHex(hexCol, -.10 + Math.random() * .16, .06);
+      pushFootPeb(
+        fx + (Math.random() - .5) * .24, y + .10, fz + (Math.random() - .5) * .24,
+        bx * (1.5 + Math.random() * 2.1) * k + (Math.random() - .5) * 2.0,
+        (1.6 + Math.random() * 1.9) * k,
+        bz * (1.5 + Math.random() * 2.1) * k + (Math.random() - .5) * 2.0,
+        .45 + Math.random() * .25, .042 + Math.random() * .022, c, y
+      );
+    }
+    return;
+  }
+
+  if (surface === 'gravel'){
+    const nD = isLand ? 4 : 3;
+    for (let i = 0; i < nD; i++){
+      const c = mixHex(hexCol, 0xdce0e5, .38);
+      pushFootDust(
+        fx + (Math.random() - .5) * .24, y + .13, fz + (Math.random() - .5) * .24,
+        bx * (.6 + Math.random() * .9) * k + (Math.random() - .5) * .75,
+        .45 + Math.random() * .50,
+        bz * (.6 + Math.random() * .9) * k + (Math.random() - .5) * .75,
+        .46 + Math.random() * .22, .12 + Math.random() * .05, .48 + Math.random() * .20, c
+      );
+    }
+    const nP = isLand ? 8 : 6;
+    for (let i = 0; i < nP; i++){
+      const c = tintHex(hexCol, -.14 + Math.random() * .32);
+      pushFootPeb(
+        fx + (Math.random() - .5) * .24, y + .10, fz + (Math.random() - .5) * .24,
+        bx * (1.9 + Math.random() * 2.5) * k + (Math.random() - .5) * 2.5,
+        (1.8 + Math.random() * 2.1) * k,
+        bz * (1.9 + Math.random() * 2.5) * k + (Math.random() - .5) * 2.5,
+        .46 + Math.random() * .28, .042 + Math.random() * .026, c, y
+      );
+    }
+    return;
+  }
+
+  if (surface === 'grass'){
+    const nP = isLand ? 7 : 5;
+    for (let i = 0; i < nP; i++){
+      const c = tintHex(hexCol, .08 + Math.random() * .16, .12);
+      pushFootPeb(
+        fx + (Math.random() - .5) * .26, y + .11, fz + (Math.random() - .5) * .26,
+        bx * (1.2 + Math.random() * 1.7) * k + (Math.random() - .5) * 1.9,
+        (1.6 + Math.random() * 2.0) * k,
+        bz * (1.2 + Math.random() * 1.7) * k + (Math.random() - .5) * 1.9,
+        .44 + Math.random() * .24, .040 + Math.random() * .022, c, y
+      );
+    }
+    const nD = isLand ? 3 : 2;
+    for (let i = 0; i < nD; i++){
+      const c = mixHex(hexCol, 0xc2ab76, .52);
+      pushFootDust(
+        fx + (Math.random() - .5) * .22, y + .12, fz + (Math.random() - .5) * .22,
+        bx * (.65 + Math.random() * .5) * k + (Math.random() - .5) * .65, .42 + Math.random() * .38, bz * (.65 + Math.random() * .5) * k + (Math.random() - .5) * .65,
+        .44 + Math.random() * .18, .12, .40 + Math.random() * .14, c
+      );
+    }
+    return;
+  }
+
+  if (surface === 'leaves'){
+    const nP = isLand ? 8 : 5;
+    for (let i = 0; i < nP; i++){
+      const c = mixHex(hexCol, LEAF_COLS[(Math.random() * LEAF_COLS.length) | 0], .60);
+      pushFootPeb(
+        fx + (Math.random() - .5) * .28, y + .11, fz + (Math.random() - .5) * .28,
+        bx * (1.2 + Math.random() * 1.6) * k + (Math.random() - .5) * 2.1,
+        (1.7 + Math.random() * 1.9) * k,
+        bz * (1.2 + Math.random() * 1.6) * k + (Math.random() - .5) * 2.1,
+        .54 + Math.random() * .30, .048 + Math.random() * .026, c, y
+      );
+    }
+    for (let i = 0; i < 2; i++){
+      pushFootDust(
+        fx + (Math.random() - .5) * .22, y + .12, fz + (Math.random() - .5) * .22,
+        bx * .6 + (Math.random() - .5) * .6, .38 + Math.random() * .34, bz * .6 + (Math.random() - .5) * .6,
+        .48, .12, .44 + Math.random() * .14, mixHex(hexCol, 0xb89668, .45)
+      );
+    }
+    return;
+  }
+
+  if (surface === 'water'){
+    const nP = isLand ? 9 : (isRun ? 6 : 4);
+    for (let i = 0; i < nP; i++){
+      const c = mixHex(hexCol, 0xffffff, .45 + Math.random() * .5);
+      pushFootPeb(
+        fx + (Math.random() - .5) * .28, y + .12, fz + (Math.random() - .5) * .28,
+        bx * (1.0 + Math.random() * 1.7) + (Math.random() - .5) * 2.5,
+        (2.0 + Math.random() * 2.2) * (isRun ? 1.15 : .8),
+        bz * (1.0 + Math.random() * 1.7) + (Math.random() - .5) * 2.5,
+        .40 + Math.random() * .24, .042 + Math.random() * .026, c, y
+      );
+    }
+    const nD = isLand ? 4 : 3;
+    for (let i = 0; i < nD; i++){
+      pushFootDust(
+        fx + (Math.random() - .5) * .24, y + .14, fz + (Math.random() - .5) * .24,
+        bx * .5 + (Math.random() - .5) * .85, .60 + Math.random() * .55, bz * .5 + (Math.random() - .5) * .85,
+        .38 + Math.random() * .18, .14, .48 + Math.random() * .16, 0xeefaff
+      );
+    }
+    return;
+  }
+
+  if (surface === 'snow'){
+    const nD = isLand ? 5 : 3;
+    for (let i = 0; i < nD; i++){
+      pushFootDust(
+        fx + (Math.random() - .5) * .24, y + .13, fz + (Math.random() - .5) * .24,
+        bx * (.6 + Math.random() * .8) * k + (Math.random() - .5) * .75,
+        .45 + Math.random() * .48,
+        bz * (.6 + Math.random() * .8) * k + (Math.random() - .5) * .75,
+        .50 + Math.random() * .22, .14 + Math.random() * .04, .50 + Math.random() * .18, mixHex(hexCol, 0xffffff, .7)
+      );
+    }
+    const nP = isLand ? 7 : 5;
+    for (let i = 0; i < nP; i++){
+      pushFootPeb(
+        fx + (Math.random() - .5) * .24, y + .11, fz + (Math.random() - .5) * .24,
+        bx * (1.3 + Math.random() * 1.8) * k + (Math.random() - .5) * 1.8,
+        (1.6 + Math.random() * 1.8) * k,
+        bz * (1.3 + Math.random() * 1.8) * k + (Math.random() - .5) * 1.8,
+        .42 + Math.random() * .22, .042 + Math.random() * .022, Math.random() < .65 ? 0xffffff : 0xbde0ff, y
+      );
+    }
+    return;
+  }
+
+  if (surface === 'tile'){
+    const nD = isLand ? 3 : 2;
+    for (let i = 0; i < nD; i++){
+      pushFootDust(
+        fx + (Math.random() - .5) * .20, y + .11, fz + (Math.random() - .5) * .20,
+        bx * .55 * k + (Math.random() - .5) * .50, .34 + Math.random() * .28, bz * .55 * k + (Math.random() - .5) * .50,
+        .36 + Math.random() * .15, inside ? .06 : .11, inside ? .20 : (.34 + Math.random() * .12), mixHex(hexCol, 0xfaf7f2, .48)
+      );
+    }
+    if (!inside && (isLand || spd > 7.0)){
+      for (let i = 0; i < (isLand ? 3 : 2); i++){
+        pushFootPeb(
+          fx + (Math.random() - .5) * .20, y + .09, fz + (Math.random() - .5) * .20,
+          bx * 1.2 + (Math.random() - .5) * 1.2, 1.2 + Math.random() * 1.0, bz * 1.2 + (Math.random() - .5) * 1.2,
+          .34 + Math.random() * .14, .030 + Math.random() * .012, tintHex(hexCol, -.15, .05), y
+        );
+      }
+    }
+    return;
+  }
+
+  // Asfalto / hormigón: roce visible de zapatilla adaptado al color del pavimento
+  const nD = isLand ? 4 : 2;
+  const isAsph = surface === 'asphalt';
+  const dustCol = mixHex(hexCol, isAsph ? 0xd0d5dd : 0xf2f2ee, isAsph ? .58 : .52);
+  for (let i = 0; i < nD; i++){
+    pushFootDust(
+      fx + (Math.random() - .5) * .22, y + .12, fz + (Math.random() - .5) * .22,
+      bx * (.6 + Math.random() * .6) * k + (Math.random() - .5) * .60,
+      .36 + Math.random() * .32,
+      bz * (.6 + Math.random() * .6) * k + (Math.random() - .5) * .60,
+      .42 + Math.random() * .16, .12, .38 + Math.random() * .14, dustCol
+    );
+  }
+  const nP = isLand ? 4 : 2;
+  for (let i = 0; i < nP; i++){
+    pushFootPeb(
+      fx + (Math.random() - .5) * .22, y + .09, fz + (Math.random() - .5) * .22,
+      bx * (1.3 + Math.random() * 1.4) + (Math.random() - .5) * 1.4,
+      1.25 + Math.random() * 1.2,
+      bz * (1.3 + Math.random() * 1.4) + (Math.random() - .5) * 1.4,
+      .36 + Math.random() * .16, .032 + Math.random() * .014, tintHex(hexCol, isAsph ? .12 : -.16), y
+    );
+  }
 }
 const BV_FC_GRAV = ctx.BV_FC_NE ? ctx.BV_FC_NE.slice(6) : null;
 function roadSurfaceAt(x, z){
@@ -1240,7 +1536,7 @@ function triggerRagdoll(ivx, ivy, ivz, spin = 7, tilt = 0){
   }
   closePaintMenu(false);
   emoWheel?.close();
-  P.g.visible = false; bhopHud.style.display = 'none';
+  prone = false; proneT = 0; diveAir = false; diveSlideT = 0; proneSprintLock = false; P.g.visible = false; bhopHud.style.display = 'none';
   vel.set(0, 0); vy = 0; flip = null;
   // el ragdoll es una copia de TU personaje (cuerpo, ropa y accesorios) partida en 6 pedazos
   const ra = buildAvatar(THREE, lam, P.look || LOOK_DEFAULT);
@@ -1768,12 +2064,14 @@ function setRaceHour(h){
   const dn = ctx.dayNight; if (!dn || (h == null && !raceHour)) return;
   if (h == null){ const q = roomHour(); raceHour = null; dn.applyHour(q.hour); dn.state.paused = q.paused; }
   else { raceHour ||= { hour: dn.state.hour, paused: dn.state.paused, at: performance.now() }; dn.applyHour(h); dn.state.paused = true; }
-  dn.updateLamps(pos.x, pos.z); updateSun(pos.x, pos.z);
+  dn.updateLamps(pos.x, pos.z); updateSun(pos.x, pos.z, yaw);
 }
 // ¿está en otra partida que yo? (uno jugando y el otro no, o dos partidas distintas). Las carreras ya se fijan solas.
 const otherGame = id => { const a = gameTag(), p = mp.getPeer(id), b = p && !p.oc.startsWith('carrera:') ? p.oc : ''; return (!!a || !!b) && a !== b; };
 const heliUid = () => heli.spawned ? (heli.uid ||= share.newUid()) : (heli.uid = '');
 const vehExtra = c => [+c.state.fuel.toFixed(2), Math.round(c.state.hp), (c.state.broken ? 1 : 0) | (c.state.drowned ? 2 : 0), +c.state.nitro.toFixed(1)];
+let keybinds = null;
+const voice = createVoiceChat({ toast: msg => toast(msg) });
 const mp = createMultiplayer({
   THREE, CANNON, lam, scene, world, matChassis, logoTex, CAR_DEFS, audio,
   getLocalState: () => {
@@ -1781,7 +2079,7 @@ const mp = createMultiplayer({
     if (riding) return { mode: 'pass', uid: riding.uid, seat: riding.seat, carKey: riding.carKey || '', x: pos.x, y: pos.y, z: pos.z, vx: vel.x, vy: 0, vz: vel.y, facing, speed: vel.length(), onGround: false };
     if (flying) return { mode: 'heli', uid: heliUid(), vehColor: '#' + HELI.bodyMat.color.getHexString(), x: HELI.g.position.x, y: HELI.g.position.y, z: HELI.g.position.z, vx: heliBody.velocity.x, vy: heliBody.velocity.y, vz: heliBody.velocity.z, q: HELI.g.quaternion, facing: heli.h, speed: heli.speed, rpm: heli.rpm, onGround: heli.grounded };
     if (driving && cur) return { mode: 'car', uid: cur.uid, carKey: cur.key, vehColor: '#' + CAR.bodyMat.color.getHexString(), x: CAR.g.position.x, y: CAR.g.position.y, z: CAR.g.position.z, vx: chassis.velocity.x, vy: chassis.velocity.y, vz: chassis.velocity.z, q: CAR.g.quaternion, facing: car.h, speed: car.speed, steer: car.steer, turbo: car.turbo, wing: cur.wing || 0, onGround: true };
-    return { mode: 'foot', x: pos.x, y: pos.y, z: pos.z, vx: vel.x, vy, vz: vel.y, facing, speed: vel.length(), onGround, weapon: inv?.shownWeapon || '', ap: -pitch };
+    return { mode: 'foot', x: pos.x, y: pos.y, z: pos.z, vx: vel.x, vy, vz: vel.y, facing, speed: vel.length(), onGround, prone, guard: !!inv?.guarding, tired: !!stTired, weapon: inv?.shownWeapon || '', ap: -pitch };
   },
   makeWeapon: id => WEAPONS[id] ? mountWeapon(THREE, lam, id) : null,   // el arma que tienen en la mano los demás
   onShot: (id, e) => onShot(id, e),
@@ -1802,7 +2100,7 @@ const mp = createMultiplayer({
   onAdmin: e => onAdminMsg(e),
   getRules: () => RULES.v ? { t: 'rul', v: RULES.v, arm: RULES.arm, pvp: RULES.pvp } : null,
   gameTag: () => races?.racing ? 'carrera:' + races.race.sid : gameTag(),
-  isFirstPerson: () => isFirstPerson(),
+  isFirstPerson: () => isFirstPerson(), voice,
   myVehicle: (any = false) => driving && cur ? cur.uid : flying ? heliUid() : any && riding ? riding.uid : '',
   findVehicle: uid => share.find(uid), motos,
   getVehExtra: () => driving && cur ? vehExtra(cur) : flying ? [1, Math.round(heli.hp), heli.broken ? 1 : 0, 1] : null,
@@ -1854,7 +2152,7 @@ const mp = createMultiplayer({
     }
   },
   getLocalTime: () => raceHour ? roomHour() : ctx.dayNight ? { hour: ctx.dayNight.state.hour, paused: ctx.dayNight.state.paused } : { hour: 13, paused: false },
-  onRemoteTime: (h, p) => { if (!ctx.dayNight) return; if (raceHour){ raceHour = { hour: h, paused: p, at: performance.now() }; return; } ctx.dayNight.applyHour(h); ctx.dayNight.state.paused = p; ctx.dayNight.updateLamps(pos.x, pos.z); updateSun(pos.x, pos.z); },
+  onRemoteTime: (h, p) => { if (!ctx.dayNight) return; if (raceHour){ raceHour = { hour: h, paused: p, at: performance.now() }; return; } ctx.dayNight.applyHour(h); ctx.dayNight.state.paused = p; ctx.dayNight.updateLamps(pos.x, pos.z); updateSun(pos.x, pos.z, yaw); },
   onStatusChange: st => mpStatusCb?.(st),
   onChatLock: (open, relock) => {
     if (open) { for (const k in keys) keys[k] = false; if (document.pointerLockElement) { skipPause = true; document.exitPointerLock?.(); } }
@@ -2058,20 +2356,25 @@ const keys = {};
 // estado del juego: 'menu' (pantalla de inicio con cinemática) · 'play' · 'pause' (ESC: mismo cartel con REANUDAR y fondo borroso)
 let GS = 'menu', pauseDirty = true, skipPause = false, chatEscUntil = 0;
 // OPCIONES (se guardan en el navegador)
-const OPT_DEF = { sens: 1, invY: false, fov: 60, view: 1700, lod: 1, res: 1.5, shadows: 2048, particles: true, screamers: true, vol: 70, volVeh: 80, volAmb: 70, volRain: 100, volThunder: 100, mute: false, mini: true, help: true, street: true, chatCol: '#5a6270', chatMute: false, chatNoBubbles: false };
+const OPT_DEF = { sens: 1, invY: false, fov: 60, view: 1700, lod: 1, res: 1.5, shadows: 2048, particles: true, screamers: true, vol: 70, volVeh: 80, volAmb: 70, volRain: 100, volThunder: 100, mute: false, mini: true, help: true, street: true, chatCol: '#5a6270', chatMute: false, chatNoBubbles: false, voiceOn: true, voiceMode: 'ptt', voiceVol: 100, voiceMute: false };
 const OPT_MOBILE = { lod: .5, res: 0.6, shadows: 0, view: 400, sens: 1.2 };
 const OPT = Object.assign({}, OPT_DEF, (() => { try { return JSON.parse(localStorage.getItem('peyrano-opciones') || '{}'); } catch (e) { return {}; } })());
 // en el celular, por defecto todos los gráficos arrancan al mínimo (se puede cambiar en OPCIONES)
 try { if (isTouchDevice() && !localStorage.getItem('peyrano-opciones')) Object.assign(OPT, OPT_MOBILE); } catch (e) {}
+const shadowRadiusFor = (sz, mode = 'foot') => {
+  if (sz >= 4096) return mode === 'heli' ? 110 : mode === 'car' ? 82 : 64;
+  if (sz >= 2048) return mode === 'heli' ? 95 : mode === 'car' ? 68 : 52;
+  return mode === 'heli' ? 80 : mode === 'car' ? 60 : 50;
+};
+const shadowModeNow = () => (flying || (riding && riding.mode === 'heli')) ? 'heli' : (driving || riding) ? 'car' : 'foot';
 function applyOpts(save = true){
   renderer.setPixelRatio(Math.min(devicePixelRatio, OPT.res)); renderer.setSize(...viewSize());
   scene.fog.far = OPT.view; scene.fog.near = Math.min(250, OPT.view * .15); camera.far = OPT.view + 500; camera.fov = OPT.fov; camera.updateProjectionMatrix();
   lod.setDetail(+OPT.lod || 1);
-  sun.castShadow = OPT.shadows > 0;
-  if (OPT.shadows > 0 && sun.shadow.mapSize.x !== OPT.shadows){ sun.shadow.mapSize.set(OPT.shadows, OPT.shadows); if (sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map = null; } }
-  renderer.shadowMap.needsUpdate = true;
+  ctx.configureShadows?.(OPT.shadows, shadowRadiusFor(OPT.shadows, shadowModeNow()));
   audio.setVolumes({ master: (OPT.vol ?? 70) / 100, vehicles: (OPT.volVeh ?? 80) / 100, ambient: (OPT.volAmb ?? 70) / 100, rain: (OPT.volRain ?? 100) / 100, thunder: (OPT.volThunder ?? 100) / 100, muted: !!OPT.mute });
   mp?.setChatPrefs?.({ bubbleColor: OPT.chatCol || OPT_DEF.chatCol, muted: !!OPT.chatMute, noBubbles: !!OPT.chatNoBubbles });
+  voice?.setPrefs?.({ enabled: OPT.voiceOn !== false, mode: OPT.voiceMode === 'open' ? 'open' : 'ptt', vol: (OPT.voiceVol ?? 100) / 100, masterVol: (OPT.vol ?? 70) / 100, muted: !!OPT.mute || !!OPT.voiceMute, keyLabel: keybinds?.getKeyName?.('voice') || 'K' });
   document.body.classList.toggle('nomini', !OPT.mini); document.body.classList.toggle('nohelp', !OPT.help); document.body.classList.toggle('nostreet', !OPT.street);
   window.__screamersOff = !OPT.screamers;
   if (!OPT.particles){
@@ -2084,8 +2387,8 @@ function applyOpts(save = true){
   pauseDirty = true;
 }
 applyOpts(false);
-addEventListener('pointerdown', () => audio.unlock(), { passive: true });
-addEventListener('keydown', () => audio.unlock(), { passive: true });
+addEventListener('pointerdown', () => { audio.unlock(); voice?.unlock?.(); }, { passive: true });
+addEventListener('keydown', () => { audio.unlock(); voice?.unlock?.(); }, { passive: true });
 document.addEventListener('pointerlockchange', () => {
   if (document.pointerLockElement !== canvas && emoWheel?.isOpen && !isTouchDevice()) emoWheel.close();
   if (document.pointerLockElement !== canvas && GS === 'play'){ if (skipPause) skipPause = false; else if (performance.now() >= chatEscUntil && !vehMenuOpen && !paintOpen && !uiOpen() && !inv?.modalOpen && !mp.chatOpen) openPause(); }
@@ -2159,7 +2462,12 @@ addEventListener('keydown', e => {
   if (caceria?.key(e)){ e.preventDefault(); keys[e.code] = true; return; }   // la Cacería (sala de espera y habilidades)
   if (e.code === 'Escape' && document.pointerLockElement !== canvas){ if (performance.now() < chatEscUntil) return; openPause(); return; }
   if (e.code === 'KeyT' && !e.repeat && mp.connected){ e.preventDefault(); mp.openChat(); return; }
+  if (e.code === 'KeyK' && !e.repeat && mp.connected){ voice.setPtt(true); }
   if (e.code === 'KeyC' && !e.repeat && flying && !races?.racing){ e.preventDefault(); openPaintMenu(); return; }
+  if ((e.code === 'KeyC' || e.code === 'ControlLeft') && !e.repeat && !driving && !flying && !riding && !rag.active && !(ADMIN.on && ADMIN.fly) && !juegos?.playing && !pen?.playing && !social?.busy && !caceria?.playing){
+    const plP = poolAt(pos.x, pos.z), deepP = !!(plP && pos.y < plP.waterY - .12 && (plP.waterY - plP.floorY) > 1.0);
+    if (!deepP){ e.preventDefault(); setProne(!prone, true); return; }
+  }
   if (e.code === 'KeyI' && !e.repeat && !bigOpen){ e.preventDefault(); inv?.toggleModal(); return; }
   if (e.code === 'Tab'){ e.preventDefault(); if (!e.repeat && !bigOpen) setTabRoster(true); return; }
   if (e.code === 'KeyX' && !e.repeat && !bigOpen){ e.preventDefault(); inv?.quickToggle(); return; }
@@ -2189,8 +2497,8 @@ addEventListener('keydown', e => {
   // bocina que escuchan todos
   if (e.code === 'KeyH' && !e.repeat && driving && cur && !car.broken) mp.broadcastSfx?.('horn', pos.x, pos.z);
   if (e.code === 'Space'){ e.preventDefault(); if (!e.repeat) jumpBuf = .18; } });
-addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyF') inv?.triggerUp(); if (e.code === 'Tab') setTabRoster(false); });
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; jumpBuf = 0; setTabRoster(false); touch?.releaseAll(); });
+addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyK') voice.setPtt(false); if (e.code === 'KeyF') inv?.triggerUp(); if (e.code === 'Tab') setTabRoster(false); });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; jumpBuf = 0; voice.setPtt(false); inv?.setAim(false); guardCombo = 0; setTabRoster(false); touch?.releaseAll(); });
 let jumpBuf = 0;
 let dragging = false;
 canvas.addEventListener('mousedown', e => {
@@ -2198,13 +2506,19 @@ canvas.addEventListener('mousedown', e => {
   if (e.button === 0 && emoWheel?.isOpen){ emoWheel.confirm(); return; }
   const free = GS === 'play' && !vehMenuOpen && !paintOpen && !uiOpen() && !inv?.modalOpen && !mp.chatOpen && !bigOpen && !driving && !flying && !riding;
   if (e.button === 0 && free && caceria?.playing){ caceria.click(); return; }   // Pombero: atrapar
-  if (e.button === 0 && free && document.pointerLockElement === canvas) inv?.triggerDown();
-  if (e.button === 2 && free) inv?.setAim(true);   // clic derecho: apuntar
+  if (e.button === 0 && free && (document.pointerLockElement === canvas || inv?.guarding)) inv?.triggerDown();
+  if (e.button === 2 && free){ e.preventDefault(); inv?.setAim(true); }   // clic derecho: apuntar
 });
-addEventListener('mouseup', e => { dragging = false; if (e.button === 0) inv?.triggerUp(); if (e.button === 2) inv?.setAim(false); });
-canvas.addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('mousedown', e => {
+  if (e.button !== 2 || e.target === canvas) return;
+  if (e.target?.closest?.('button,input,select,a,#menu,#opts,#mpCard,#invModal,#bigwrap')) return;
+  const free = GS === 'play' && !vehMenuOpen && !paintOpen && !uiOpen() && !inv?.modalOpen && !mp.chatOpen && !bigOpen && !driving && !flying && !riding;
+  if (free){ e.preventDefault(); inv?.setAim(true); }
+});
+addEventListener('mouseup', e => { dragging = !!(e.buttons & 3); if (e.button === 0) inv?.triggerUp(); if (e.button === 2) inv?.setAim(false); });
+addEventListener('contextmenu', e => { if (GS === 'play') e.preventDefault(); });
 const lockMouse = () => { if (isTouchDevice()) return; try { const p = canvas.requestPointerLock?.(); p?.catch?.(() => {}); } catch (e) {} };
-canvas.addEventListener('click', () => { if (GS === 'play' && !vehMenuOpen && !paintOpen && !uiOpen() && !inv?.modalOpen && !mp.chatOpen && document.pointerLockElement !== canvas) lockMouse(); });
+canvas.addEventListener('click', () => { if (GS === 'play' && !vehMenuOpen && !paintOpen && !uiOpen() && !inv?.modalOpen && !mp.chatOpen && !inv?.guarding && document.pointerLockElement !== canvas) lockMouse(); });
 addEventListener('mousemove', e => {
   if (emoWheel?.isOpen && document.pointerLockElement === canvas){ emoWheel.move(e.movementX, e.movementY); return; }   // la rueda usa el mouse
   if (GS === 'play' && !vehMenuOpen && !paintOpen && !uiOpen() && !inv?.modalOpen && !mp.chatOpen && (document.pointerLockElement === canvas || dragging)){
@@ -2229,10 +2543,27 @@ const canEmote = () => GS === 'play' && !driving && !flying && !riding && !rag.a
 // o = { dmg, reach, knock, cd } para el bate y el cuchillo (sin nada: piña de 12)
 function doPunch(o = null){
   if (punchCd > 0 || rag.active || flip) return false;
-  punchCd = o?.cd || .45; punchT = 0;
+  const nowP = performance.now() / 1000;
+  const isGuardFists = !o && !inv?.shownWeapon && !!inv?.guarding;
+  let isKick = false;
+  if (isGuardFists) {
+    if (nowP - guardComboAt > 2.0) guardCombo = 0;
+    if (guardCombo >= 3) { isKick = true; guardCombo = 0; }
+    else { guardCombo++; }
+    guardComboAt = nowP;
+  } else {
+    guardCombo = 0;
+  }
+  punchKind = isKick ? 'kick' : 'punch';
+  punchCd = o?.cd || (isKick ? .55 : isGuardFists ? .36 : .45); punchT = 0;
+  punchSide = (inv?.shownWeapon || isKick) ? 1 : (nowP - lastPunchAt < 1.2 ? -punchSide : 1);
+  lastPunchAt = nowP;
   facing = Math.atan2(-Math.sin(yaw), -Math.cos(yaw));   // pega para donde mira la cámara
-  const fx = Math.sin(facing) * (o?.knock || 1), fz = Math.cos(facing) * (o?.knock || 1);
-  let best = null, bd = o?.reach || 1.9;
+  const dmg = o?.dmg || (isKick ? 18 : 12);
+  const reach = o?.reach || (isKick ? 2.25 : 1.9);
+  const knock = o?.knock || (isKick ? 1.55 : 1);
+  const fx = Math.sin(facing) * knock, fz = Math.cos(facing) * knock;
+  let best = null, bd = reach;
   for (const rm of mp.getRemoteMarkers()){
     if (rm.mode !== 'foot' && rm.mode !== 'rag') continue;
     const dx = rm.x - pos.x, dz = rm.z - pos.z, d = Math.hypot(dx, dz);
@@ -2240,8 +2571,8 @@ function doPunch(o = null){
     if (d > .3 && (dx * Math.sin(facing) + dz * Math.cos(facing)) / d < .35) continue;   // tiene que estar adelante
     best = rm; bd = d;
   }
-  mp.sendPunch?.(best ? best.id : '', fx, fz, o?.dmg || 12);
-  if (best){ audio.playBump(.5, false); camShake = Math.min(1, camShake + .12); }
+  mp.sendPunch?.(best ? best.id : '', fx, fz, dmg, false, isKick);
+  if (best){ audio.playBump(isKick ? .68 : .5, false); camShake = Math.min(1, camShake + (isKick ? .20 : .12)); }
   return true;
 }
 // me tiró otro jugador: trazadoras para todos; si me pegó a mí, me saca vida (el táser me tira en ragdoll)
@@ -2263,12 +2594,19 @@ function onShot(fromId, e){
   hurtPlayer(d, kx, kz);
   if (plHp <= 0 && !rag.active) triggerRagdoll(kx * 5, 3, kz * 5, 6);
 }
-// me pegó otro jugador: me saca vida y me empuja (si me deja en 0, caigo desmayado)
+// me pegó otro jugador: me saca vida y me empuja (si me tiran un tacle cuerpo a tierra o me deja en 0, caigo en ragdoll y después me puedo levantar)
 function onPunched(fromId, e){
   if (driving || flying || riding || GS !== 'play' || safeFromOthers()) return;
   const dx = +e.dx || 0, dz = +e.dz || 0;
   audio.playBump(.6, false); camShake = Math.min(1.2, camShake + .35);
   if (rag.active){ if (rag.torso){ rag.torso.wakeUp(); rag.torso.velocity.x += dx * 4; rag.torso.velocity.z += dz * 4; rag.torso.velocity.y += 2; } return; }
+  if (e.rg){
+    const ix = Math.max(-12, Math.min(12, dx)), iz = Math.max(-12, Math.min(12, dz));
+    triggerRagdoll(ix, 3.6, iz, 8);
+    if (+e.d > 0) hurtPlayer(Math.min(25, +e.d), ix, iz);
+    mp.sendStateNow?.();
+    return;
+  }
   hurtPlayer(Math.max(1, Math.min(60, +e.d || 12)), dx, dz);
   if (!rag.active){ vel.x += dx * 5.5; vel.y += dz * 5.5; vy = Math.max(vy, 3.2); onGround = false; flip = null; }
 }
@@ -2282,6 +2620,7 @@ function startBackflip(){
 function doEmote(k){
   if (!canEmote()) return;
   if (k === 6 && !startBackflip()) return;
+  prone = false; proneT = 0; diveAir = false; diveSlideT = 0; proneSprintLock = false;
   social?.emote(k);
 }
 
@@ -2290,19 +2629,35 @@ function updateFoot(dt){
   const mz = footLock ? 0 : (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
   const mx = footLock ? 0 : (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
   let dx = fx * mz + rx * mx, dz = fz * mz + rz * mx; const l = Math.hypot(dx, dz);
-  const run = (keys.ShiftLeft || keys.ShiftRight) && (ADMIN.on || !stTired), fly = ADMIN.on && ADMIN.fly;   // sin stamina no se puede correr
+  if (!inv?.guarding) guardCombo = 0;
+  const run = (keys.ShiftLeft || keys.ShiftRight) && (ADMIN.on || !stTired) && !inv?.guarding, fly = ADMIN.on && ADMIN.fly;   // sin stamina no se puede correr; en guardia no corre
   const plP = poolAt(pos.x, pos.z), inPool = !!(plP && pos.y < plP.waterY - .12), deepPool = !!(inPool && (plP.waterY - plP.floorY) > 1.0);
   const rvP = riverAt(pos.x, pos.z), wet = inPool ? (deepPool ? .58 : .68) : (rvP && pos.y < rvP.water - .2 ? (pos.y < rvP.water - 1.1 ? .48 : .62) : 1);   // vadeando o nadando en el arroyo o en la pileta se avanza más lento
-  const sp = ADMIN.on ? ADMIN.speed * (run ? 3 : 1) : (run ? (footCfg?.run ?? 11) : (footCfg?.walk ?? 4.5)) * footMult * (inv?.speedMult || 1) * wet;
-  let tx = 0, tz = 0;
-  if (run && l > 0) ranNow = true;
-  if (l > 0){ dx /= l; dz /= l; tx = dx * sp; tz = dz * sp; if (!flip) facing = lerpAngle(facing, Math.atan2(dx, dz), 1 - Math.exp(-12 * dt)); }
-  if ((isFirstPerson() || inv?.armed) && !flip){ facing = lerpAngle(facing, yaw + Math.PI, 1 - Math.exp(-16 * dt)); }
   const inWater = inPool || !!(rvP && pos.y < rvP.water - .2);
+  if (diveCd > 0) diveCd = Math.max(0, diveCd - dt);
+  if (!(keys.ShiftLeft || keys.ShiftRight)) proneSprintLock = false;
+  if (diveSlideT > 0) diveSlideT = Math.max(0, diveSlideT - dt);
+  if (diveAir || diveSlideT > 0) jumpBuf = 0;
+  if (prone && (fly || deepPool || inWater || sitting || flip || footLock)){ prone = false; diveAir = false; diveSlideT = 0; proneSprintLock = false; diveHitPeers.clear(); }
+  if (prone && !footLock && !diveAir && diveSlideT <= 0 && proneT > 0.78){
+    if ((keys.Space || jumpBuf > 0) && onGround){ prone = false; diveSlideT = 0; jumpBuf = 0; mp.sendStateNow?.(); }
+    else if (run && l > 0 && onGround && !proneSprintLock){ prone = false; mp.sendStateNow?.(); }
+  }
+  proneT += ((prone ? 1 : 0) - proneT) * (1 - Math.exp(-(diveAir ? 16 : 10) * dt));
+  if (proneT < .002 && !prone) proneT = 0;
+  const sp = prone ? 1.75 * footMult * (inv?.speedMult || 1) * wet : (ADMIN.on ? ADMIN.speed * (run ? 3 : 1) : (run ? (footCfg?.run ?? 11) : (footCfg?.walk ?? 4.5)) * footMult * (inv?.speedMult || 1) * wet);
+  let tx = 0, tz = 0;
+  if (run && l > 0 && !prone) ranNow = true;
+  if (diveAir){
+    tx = vel.x; tz = vel.y;
+  } else {
+    if (l > 0){ dx /= l; dz /= l; tx = dx * sp; tz = dz * sp; if (!flip) facing = lerpAngle(facing, Math.atan2(dx, dz), 1 - Math.exp(-12 * dt)); }
+    if ((isFirstPerson() || inv?.armed || inv?.guarding) && !flip){ facing = lerpAngle(facing, yaw + Math.PI, 1 - Math.exp(-16 * dt)); }
+  }
   // sin bunnyhop: saltar no suma velocidad; en el aire se controla menos (k más bajo); en el agua pierde inercia al dejar de nadar
   const now = performance.now() / 1000;
   { const snowSlip = (onGround && !fly && !inWater && !isInsideInterior() && ctx.weather) ? ctx.weather.getFootSlip() : 0;
-    let rate = (onGround || fly) ? 10 : inWater ? (l > 0 ? 5.5 : 8.5) : 2;
+    let rate = diveAir ? .65 : diveSlideT > 0 ? 5.2 : (onGround || fly) ? 10 : inWater ? (l > 0 ? 5.5 : 8.5) : 2;
     if (snowSlip > 0.01) {
       const onPaved = (pointOnRoad && pointOnRoad(pos.x, pos.z)) || inTownBox(pos.x, pos.z, 20);
       const slipAccel = onPaved ? 2.8 : 4.5;
@@ -2315,6 +2670,24 @@ function updateFoot(dt){
   // a mucha velocidad se mueve en pasitos para no atravesar paredes
   const steps = Math.max(1, Math.ceil(Math.hypot(vel.x, vel.y) * dt / .3));
   for (let i = 0; i < steps; i++){ pos.x += vel.x * dt / steps; pos.z += vel.y * dt / steps; if (!(ADMIN.on && ADMIN.noclip)) collide(); }
+  // tacle cuerpo a tierra en el aire o deslizando: si chocás a otro jugador a pie lo tirás en ragdoll
+  if ((diveAir || (diveSlideT > .08 && vel.length() > 4.2)) && !safeFromOthers() && !(ADMIN.on && ADMIN.noclip)){
+    const cx = pos.x + Math.sin(facing) * .35, cz = pos.z + Math.cos(facing) * .35;
+    for (const rm of mp.getRemoteMarkers()){
+      if (rm.mode !== 'foot' || diveHitPeers.has(rm.id)) continue;
+      if (Math.hypot(rm.x - cx, rm.z - cz) < 1.15 && Math.abs((rm.y || 0) - pos.y) < 1.55){
+        diveHitPeers.add(rm.id);
+        const spNow = vel.length();
+        const kx = (spNow > .2 ? vel.x / spNow : Math.sin(facing)) * Math.max(6, spNow) * .65;
+        const kz = (spNow > .2 ? vel.y / spNow : Math.cos(facing)) * Math.max(6, spNow) * .65;
+        mp.sendPunch?.(rm.id, kx, kz, 10, true);
+        audio.playBump(.7, false);
+        camShake = Math.min(.75, camShake + .22);
+        vel.multiplyScalar(.62);
+        for (let k = 0; k < 2; k++) emitDust(rm.x + (Math.random() - .5) * .3, (rm.y || pos.y) + .2, rm.z + (Math.random() - .5) * .3, -Math.sin(facing), -Math.cos(facing), 4, false);
+      }
+    }
+  }
   const gy = groundY(pos.x, pos.z, pos.y);
   if (fly){   // ADMIN: volar (Espacio sube, C / Ctrl baja)
     vy = ((keys.Space ? 1 : 0) - (keys.KeyC || keys.ControlLeft ? 1 : 0)) * sp * .6;
@@ -2335,7 +2708,7 @@ function updateFoot(dt){
     }
   } else {
     if (jumpBuf > 0) jumpBuf = Math.max(0, jumpBuf - dt);
-    if ((keys.Space || jumpBuf > 0) && onGround && !footLock){
+    if ((keys.Space || jumpBuf > 0) && onGround && !footLock && !prone && !diveAir && diveSlideT <= 0){
       jumpBuf = 0;
       vy = 6.5; onGround = false;
       audio.playJump();
@@ -2348,36 +2721,67 @@ function updateFoot(dt){
       pos.y = gy; vy = 0;
     } else {
       vy -= 20 * dt; pos.y += vy * dt;
-      if (pos.y <= gy){ if (!onGround){ landT = now; if (vy < -4) audio.playBump(Math.min(.55, -vy / 16), false); } pos.y = gy; vy = 0; onGround = true; }
+      if (pos.y <= gy){
+        if (!onGround){
+          landT = now;
+          const lg = groundInfoAt(pos.x, pos.z, gy, false);
+          if (diveAir){
+            diveAir = false; diveSlideT = .46;
+            audio.playFootstep(lg.surface, true, { inside: lg.inside, land: true, intensity: 1.15 });
+            audio.playBump(.45, false);
+            camShake = Math.min(.55, camShake + .14);
+            emitFootFx(pos.x, gy, pos.z, -Math.sin(facing), -Math.cos(facing), Math.max(5, vel.length()), lg.surface, lg.color, true, true, 0);
+            mp.sendStateNow?.();
+          } else if (vy < -3.8){
+            audio.playFootstep(lg.surface, true, { inside: lg.inside, land: true, intensity: Math.min(1.2, -vy / 11) });
+            emitFootFx(pos.x, gy, pos.z, -Math.sin(facing), -Math.cos(facing), Math.max(4, vel.length()), lg.surface, lg.color, true, true, 0);
+          }
+        }
+        pos.y = gy; vy = 0; onGround = true;
+      }
       else onGround = false;
     }
     // caída larga (tirarte del helicóptero, de un techo alto...): pasás a ragdoll en el aire y seguís así hasta tocar el piso
     if (!onGround && vy < -14 && !flip && !(ADMIN.on && ADMIN.noclip)){ triggerRagdoll(vel.x, vy, vel.y, 4); return; }
   }
 
-  // animación
+  // animación procedural (idle, caminar, correr, salto/caída/aterrizaje, piña/golpe)
   const speed = vel.length();
-  phase += dt * speed * 2.1;
-  const amp = Math.min(speed / 5, 1) * (run ? .9 : .6);
-  const sw = onGround ? Math.sin(phase) * amp : .5;
-  P.legL.rotation.x = sw; P.legR.rotation.x = onGround ? -sw : -.3;
-  P.armL.rotation.y = P.armR.rotation.y = 0; P.armL.rotation.z = P.armR.rotation.z = 0;
-  P.armL.rotation.x = onGround ? -sw * .8 : -2.4; P.armR.rotation.x = inv?.hasRpg ? -1.42 : (onGround ? sw * .8 : -2.4);
-  P.g.position.set(pos.x, pos.y + (onGround ? Math.abs(Math.cos(phase)) * amp * .08 : 0), pos.z);
-  P.g.rotation.set(0, facing, 0);   // también endereza al personaje si quedó inclinado (arquero tirándose en los penales)
+  const isMelee = !!(inv?.shownWeapon && !inv?.armed && !inv?.hasRpg);
+  const hasWeapon = !!(inv?.shownWeapon && (inv?.armed || inv?.hasRpg));
+  animateAvatar(P, plAnim, dt, {
+    pos, facing, speed, vy, onGround, run,
+    punchT, punchSide, punchKind, guard: !!inv?.guarding, tired: !!stTired, melee: isMelee, hasWeapon, hasRpg: !!inv?.hasRpg,
+    proneK: (!flip && !sitting && !(deepPool && !fly && pos.y > gy + .12)) ? proneT : 0,
+    diveSlide: diveSlideT > 0,
+  });
+  phase = plAnim.phase;
   if (deepPool && !fly && pos.y > gy + .12){
+    if (P.body) { P.body.position.set(0, 0, 0); P.body.rotation.set(0, 0, 0); P.body.scale.set(1, 1, 1); }
+    P.legL.rotation.y = P.legR.rotation.y = 0; P.legL.rotation.z = P.legR.rotation.z = 0;
+    if (P.kneeL) P.kneeL.rotation.x = 0; if (P.kneeR) P.kneeR.rotation.x = 0;
+    if (P.elbowL) P.elbowL.rotation.x = 0; if (P.elbowR) P.elbowR.rotation.x = 0;
+    if (P.head) P.head.rotation.set(0, 0, 0);
     const spSwim = performance.now() * .006 * (speed > .4 ? 1.5 : .8);
     const kMove = Math.min(1, speed / 2.2);
-    P.g.rotation.x = .15 + kMove * .65;
+    P.g.position.set(pos.x, pos.y, pos.z);
+    P.g.rotation.set(.15 + kMove * .65, facing, 0);
     P.armL.rotation.x = -1.7 + Math.sin(spSwim) * (.35 + kMove * .75);
     P.armR.rotation.x = -1.7 - Math.sin(spSwim) * (.35 + kMove * .75);
     P.armL.rotation.z = .35; P.armR.rotation.z = -.35;
     P.legL.rotation.x = Math.sin(spSwim * 1.4) * (.25 + kMove * .45);
     P.legR.rotation.x = -Math.sin(spSwim * 1.4) * (.25 + kMove * .45);
   }
-  if (sitting && speed < .5){ P.legL.rotation.x = P.legR.rotation.x = -1.45; P.armL.rotation.x = P.armR.rotation.x = -.5; P.g.position.y = pos.y - .36; }   // ronda de mate / truco
-  // piña: el brazo derecho sale derecho para adelante y vuelve
-  if (punchT < .32){ const k = Math.sin(Math.min(1, punchT / .32) * Math.PI); P.armR.rotation.x = -1.6 * k; P.armL.rotation.x = -.55 * k; }
+  if (sitting && speed < .5){
+    if (P.body) { P.body.position.set(0, 0, 0); P.body.rotation.set(0, 0, 0); P.body.scale.set(1, 1, 1); }
+    P.legL.rotation.set(-1.45, 0, 0); P.legR.rotation.set(-1.45, 0, 0);
+    P.armL.rotation.set(-.5, 0, 0); P.armR.rotation.set(-.5, 0, 0);
+    if (P.kneeL) P.kneeL.rotation.x = 0; if (P.kneeR) P.kneeR.rotation.x = 0;
+    if (P.elbowL) P.elbowL.rotation.x = 0; if (P.elbowR) P.elbowR.rotation.x = 0;
+    if (P.head) P.head.rotation.set(0, 0, 0);
+    P.g.position.set(pos.x, pos.y - .36, pos.z);
+    P.g.rotation.set(0, facing, 0);
+  }   // ronda de mate / truco
   // backflip: vuelta para atrás girando alrededor de la cintura; si sale mal, a mitad de la vuelta caés en ragdoll
   if (flip){
     flip.t += dt;
@@ -2385,11 +2789,15 @@ function updateFoot(dt){
     if (flip.fail && pr >= flip.failAt){ const fvx = vel.x, fvz = vel.y, fvy = vy; flip = null; triggerRagdoll(fvx, Math.max(1.5, fvy), fvz, 5, th); return; }
     if (pr >= 1 || (onGround && flip.t > .2)) flip = null;
     else {
+      if (P.body) { P.body.position.set(0, 0, 0); P.body.rotation.set(0, 0, 0); P.body.scale.set(1, 1, 1); }
+      if (P.kneeL) P.kneeL.rotation.x = 0; if (P.kneeR) P.kneeR.rotation.x = 0;
+      if (P.elbowL) P.elbowL.rotation.x = 0; if (P.elbowR) P.elbowR.rotation.x = 0;
+      if (P.head) P.head.rotation.set(0, 0, 0);
       const cy = .9, sn = Math.sin(th);
-      P.g.rotation.x = th;
-      P.g.position.x -= cy * sn * Math.sin(facing); P.g.position.z -= cy * sn * Math.cos(facing);
-      P.g.position.y += cy - cy * Math.cos(th);
-      P.armL.rotation.x = P.armR.rotation.x = -2.8; P.legL.rotation.x = P.legR.rotation.x = -.9;
+      P.g.rotation.set(th, facing, 0);
+      P.g.position.set(pos.x - cy * sn * Math.sin(facing), pos.y + cy - cy * Math.cos(th), pos.z - cy * sn * Math.cos(facing));
+      P.armL.rotation.set(-2.8, 0, 0); P.armR.rotation.set(-2.8, 0, 0);
+      P.legL.rotation.set(-.9, 0, 0); P.legR.rotation.set(-.9, 0, 0);
     }
   }
 
@@ -2429,6 +2837,8 @@ function update(dt){
   if (flying){ facing = heli.h; pos.set(heli.x, heli.y, heli.z); }
   // Actualizar red e interpolación ANTES de leer ridePeer para eliminar el desfase de 1 cuadro al ir de acompañante
   mp.update(dt, clock.elapsedTime);
+  const curVehUid = driving && cur ? cur.uid : flying ? heliUid() : riding ? riding.uid : '';
+  voice.update(dt, { pos, yaw, myVeh: curVehUid, peers: mp.getVoicePeers?.() || [] });
   races?.update(dt);
   pen?.update(dt);
   juegos?.update(dt);
@@ -2464,7 +2874,7 @@ function update(dt){
   social?.applyLocal(P, dt, !driving && !flying && !riding && !rag.active);
   // stamina (correr gasta, ~7.7 s a full; si llegás a 0 no corrés hasta recuperar un 35 %) y vida (se recupera sola si no te pegan por 6 s)
   if (ranNow && !ADMIN.on){ plSt = Math.max(0, plSt - (footCfg?.drain ?? 13) * dt); if (plSt <= 0) stTired = true; }
-  else { plSt = Math.min(100, plSt + (stTired ? 14 : footCfg?.regen ?? 24) * dt); if (stTired && plSt >= 35) stTired = false; }
+  else if (!diveAir && diveSlideT <= 0) { plSt = Math.min(100, plSt + (stTired ? 14 : footCfg?.regen ?? 24) * dt); if (stTired && plSt >= 35) stTired = false; }
   if (hpCalmT > 0) hpCalmT -= dt; else if (plHp > 0 && plHp < 100 && !rag.active) plHp = Math.min(100, plHp + 5 * dt);
   inv?.update(dt);
   updateFx(dt);
@@ -2583,7 +2993,9 @@ function update(dt){
   }
   audio.setHorn(!!(driving && cur && !car.broken && keys.KeyH), cur ? cur.key : 'kangoo');
   const mfx = monteFx.state, enMonte = mfx.aud > .95 && ctx.inPoly(pos.x, pos.z, monteFx.RAY_POLY), ham = ctx.monteHamaca;
-  const surf = enMonte ? (senderoY(pos.x, pos.z) > 0 ? 'gravel' : 'leaves') : pointOnRoad && pointOnRoad(pos.x, pos.z) ? 'asphalt' : (inTownBox(pos.x, pos.z, 15) && !inRailZone(pos.x, pos.z) ? 'gravel' : 'grass');
+  const gInfo = groundInfoAt(pos.x, pos.z, pos.y, enMonte);
+  const footSpd = (riding || rag.active) ? 0 : vel.length() * (1 - .55 * proneT);
+  const isFootRun = !!(ranNow || ((keys.ShiftLeft || keys.ShiftRight) && (ADMIN.on || !stTired) && !prone && !inv?.guarding && footSpd > 5.0));
   audio.update(dt, {
     driving: driving || (ridingCar && rHasDriver),
     flying: flying || ridingHeli,
@@ -2598,10 +3010,18 @@ function update(dt){
     heliDist: ridingHeli ? 0 : (heli.spawned ? Math.hypot(pos.x - heli.x, pos.z - heli.z) : 999),
     onGround: (riding || rag.active) ? false : onGround,
     adminFly: !!(ADMIN.on && ADMIN.fly),
-    footSpeed: (riding || rag.active) ? 0 : vel.length(),
-    running: !!(keys.ShiftLeft || keys.ShiftRight),
-    surface: surf,
+    footSpeed: footSpd,
+    running: isFootRun,
+    surface: gInfo.surface,
     insideComuna: isInsideInterior(),
+    onStep: (s, isR, side) => {
+      if (isR || s === 'water' || s === 'snow'){
+        const sp = vel.length();
+        const bx = sp > .2 ? -vel.x / sp : -Math.sin(facing);
+        const bz = sp > .2 ? -vel.y / sp : -Math.cos(facing);
+        emitFootFx(pos.x, pos.y, pos.z, bx, bz, sp, s, gInfo.color, isR, false, side);
+      }
+    },
     nightFactor: ctx.dayNight ? ctx.dayNight.state.nightFactor : 0,
     weather: ctx.weather ? ctx.weather.getAudioState(isInsideInterior()) : null,
     monte: {
@@ -2650,7 +3070,7 @@ function update(dt){
     hHpEl.style.width = ridePeer.hp + '%'; hHpEl.style.background = '#4cc94c';
   }
   const fov = (driving && car.turbo) || (ridingCar && ridePeer.turbo) ? OPT.fov + 14 : flying ? OPT.fov + Math.min(10, heli.speed * .18) : ridingHeli ? OPT.fov + Math.min(10, Math.abs(ridePeer.speed) * .18) : OPT.fov * (inv?.zoom || 1);
-  if (Math.abs(camera.fov - fov) > .05){ camera.fov += (fov - camera.fov) * (1 - Math.exp(-(inv?.aiming > .02 ? 16 : 5) * dt)); camera.updateProjectionMatrix(); }
+  if (Math.abs(camera.fov - fov) > .05){ camera.fov += (fov - camera.fov) * (1 - Math.exp(-((inv?.aiming > .02 || inv?.guard > .02) ? 16 : 5) * dt)); camera.updateProjectionMatrix(); }
   promptEl.style.display = promptEl.textContent ? 'block' : 'none';
   // cámara (primera persona automática al acercar el zoom por debajo de 1.35 m)
   const spec = specFn?.() || null;
@@ -2663,7 +3083,7 @@ function update(dt){
   if (driving && performance.now() / 1000 - lastMouse > 1.2 && car.speed > 1) yaw = lerpAngle(yaw, car.h + Math.PI, 1 - Math.exp(-2.5 * dt));
   if (flying && performance.now() / 1000 - lastMouse > 1.3 && heli.speed > 3) yaw = lerpAngle(yaw, heli.h + Math.PI, 1 - Math.exp(-2.2 * dt));
   if (ridePeer && performance.now() / 1000 - lastMouse > 1.2 && Math.abs(ridePeer.speed) > 1.5) yaw = lerpAngle(yaw, ridePeer.h + Math.PI, 1 - Math.exp(-2.4 * dt));
-  const tgt = spec ? new THREE.Vector3(spec.x, spec.y + 1.6, spec.z) : new THREE.Vector3(pos.x, pos.y + (rag.active ? .75 : (flying || ridingHeli) ? 1.85 : (driving || ridingCar) ? 1.3 : 1.6), pos.z);
+  const tgt = spec ? new THREE.Vector3(spec.x, spec.y + 1.6, spec.z) : new THREE.Vector3(pos.x, pos.y + (rag.active ? .75 : (flying || ridingHeli) ? 1.85 : (driving || ridingCar) ? 1.3 : (1.6 - 1.05 * proneT)), pos.z);
   const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
   if (fp){
     if (driving && cur){
@@ -2674,20 +3094,22 @@ function update(dt){
       camera.position.copy(eye);
     } else {
       const bob = onGround ? Math.abs(Math.cos(phase)) * Math.min(vel.length() / 5, 1) * .03 : 0;
-      camera.position.set(pos.x, pos.y + 1.60 + bob, pos.z);
+      camera.position.set(pos.x, pos.y + (1.60 - 1.18 * proneT) + bob * (1 - .6 * proneT), pos.z);
     }
     if (camShake > .01){ const k = camShake * .14; camera.position.x += (Math.random() - .5) * k; camera.position.y += (Math.random() - .5) * k; camera.position.z += (Math.random() - .5) * k; }
     camera.lookAt(camera.position.x - dir.x * 10, camera.position.y - dir.y * 10, camera.position.z - dir.z * 10);
   } else {
     // con un arma en la mano: cámara sobre el hombro derecho, más cerca, y todavía más cerca al apuntar (clic derecho)
     const armed = !driving && !flying && !riding && !rag.active && !!inv?.armed, ads = armed ? inv.aiming : 0;
-    camSide += ((armed ? .55 + ads * .1 : 0) - camSide) * (1 - Math.exp(-10 * dt));
-    tgt.y += armed ? .05 : 0;
+    const guardK = (!driving && !flying && !riding && !rag.active) ? (inv?.guard || 0) : 0;
+    camSide += ((armed ? .55 + ads * .1 : guardK * .48) - camSide) * (1 - Math.exp(-10 * dt));
+    tgt.y += armed ? .05 : guardK * .04;
     const modeMax = (flying || ridingHeli) ? 18 : (driving || ridingCar) ? 9.5 : 6.8;
     if (dist > modeMax) dist = modeMax;
     let cd = isInsideInterior() ? Math.min(dist, isInsideChurch() ? 5.5 : 5.2) : dist;
     if (camMax != null) cd = Math.min(cd, spec ? 8 : camMax);   // la cámara no se mete adentro de las paredes ni atraviesa el techo de la Comuna
     if (armed) cd = Math.min(cd, 3.6) + (1.6 - Math.min(cd, 3.6)) * ads;
+    else if (guardK > .01) cd = cd + (Math.min(cd, 2.85) - cd) * guardK;
     // interiores de bloques (ctx.interiors: p. ej. el galpón grande junto al comedor): cámara más cerca y techo escondido
     { let inn = null; for (const f of (ctx.interiors || [])){ const inside = !inn && f.test(pos.x, pos.z); if (inside) inn = f; if (f._in !== inside){ f._in = inside; f.setInside(inside); } } if (inn) cd = Math.min(cd, inn.cam); }
     const _church = isInsideChurch();
@@ -2699,8 +3121,8 @@ function update(dt){
     camera.position.copy(tgt).addScaledVector(dir, camDist);
     if (camSide > .005) camera.position.add(new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)).multiplyScalar(camSide));   // a la derecha: el personaje queda a la izquierda de la mira
     // mirar para arriba: si la cámara toca el piso se queda ahí, pero sigue girando hacia arriba (no se traba mirando al personaje)
-    const gy = groundY(camera.position.x, camera.position.z, camera.position.y + 1) + .35;
-    { const rvC = riverAt(camera.position.x, camera.position.z), plC = poolAt(camera.position.x, camera.position.z) || poolAt(pos.x, pos.z), baseY = ROAD_Y + ruralReliefY(camera.position.x, camera.position.z); const minY = plC ? (plC.floorY + .22) : rvC ? Math.max(gy, rvC.water + .3) : Math.max(baseY + .38, gy); if (camera.position.y < minY) camera.position.y = minY; }   // en el arroyo la cámara baja por la barranca; en la pileta se puede sumergir con el jugador
+    const gy = groundY(camera.position.x, camera.position.z, camera.position.y + 1) + (.35 - .10 * proneT);
+    { const rvC = riverAt(camera.position.x, camera.position.z), plC = poolAt(camera.position.x, camera.position.z) || poolAt(pos.x, pos.z), baseY = ROAD_Y + ruralReliefY(camera.position.x, camera.position.z); const minY = plC ? (plC.floorY + .22) : rvC ? Math.max(gy, rvC.water + .3) : Math.max(baseY + (.38 - .13 * proneT), gy); if (camera.position.y < minY) camera.position.y = minY; }   // en el arroyo la cámara baja por la barranca; en la pileta se puede sumergir con el jugador
     if (isInsideComuna() && camera.position.y > 4.25) camera.position.y = 4.25;
     if (_church) iglesiaInt.clampCam(camera.position, pos);
     if (camShake > .01){ const k = camShake * .22; camera.position.x += (Math.random() - .5) * k; camera.position.y += (Math.random() - .5) * k; camera.position.z += (Math.random() - .5) * k; }   // sacudón de cordones, choques y caídas
@@ -2719,7 +3141,7 @@ function update(dt){
       promptEl.style.display = 'block';
     }
   }
-  updateSun(pos.x, pos.z);
+  updateSun(pos.x, pos.z, yaw, shadowRadiusFor(OPT.shadows, shadowModeNow()));
 }
 
 /* =========================================================
@@ -3572,9 +3994,9 @@ let bigM = null, vehMenuOpen = false, openVehMenu = () => {}, closeVehMenu = () 
   };
   $('adCol').onchange = e => { colVis = e.target.checked; rebuildColVis(); pauseDirty = true; };
   $('adSpd').oninput = e => { ADMIN.speed = +e.target.value; sync(); };
-  $('adTime').oninput = e => { if (!dn) return; dn.applyHour(+e.target.value); dn.updateLamps(pos.x, pos.z); updateSun(pos.x, pos.z); mp.broadcastTime(dn.state.hour, dn.state.paused); syncTime(); pauseDirty = true; };
+  $('adTime').oninput = e => { if (!dn) return; dn.applyHour(+e.target.value); dn.updateLamps(pos.x, pos.z); updateSun(pos.x, pos.z, yaw); mp.broadcastTime(dn.state.hour, dn.state.paused); syncTime(); pauseDirty = true; };
   $('adPauseT').onchange = e => { if (!dn) return; dn.state.paused = e.target.checked; mp.broadcastTime(dn.state.hour, dn.state.paused); syncTime(); };
-  const setPreset = h => { if (!dn) return; dn.applyHour(h); dn.updateLamps(pos.x, pos.z); updateSun(pos.x, pos.z); mp.broadcastTime(dn.state.hour, dn.state.paused); syncTime(); pauseDirty = true; };
+  const setPreset = h => { if (!dn) return; dn.applyHour(h); dn.updateLamps(pos.x, pos.z); updateSun(pos.x, pos.z, yaw); mp.broadcastTime(dn.state.hour, dn.state.paused); syncTime(); pauseDirty = true; };
   $('adDay').onclick = () => setPreset(13.0);
   $('adDusk').onclick = () => setPreset(18.25);
   $('adNight').onclick = () => setPreset(22.5);
@@ -3962,9 +4384,9 @@ function renderRosterHtml(withCopy = false){
   const peers = mp.getPeers?.() || [];
   const total = 1 + peers.length;
   const myMode = flying ? 'heli' : driving || riding ? 'car' : rag.active ? 'rag' : 'foot';
-  const rows = [{ name: `${mp.playerName} (vos)`, color: mp.playerColor, mode: myMode }, ...peers];
+  const rows = [{ name: `${mp.playerName} (vos)`, color: mp.playerColor, mode: myMode, self: true, speaking: voice.isSelfSpeaking() }, ...peers];
   return `<div class="ro-head"><span>🟢 ${escHtml(mp.roomCode)}</span><small style="white-space:nowrap">${total} de ${mp.MAX_PLAYERS}</small>${withCopy ? '<button type="button" class="ro-copy" id="roReconn" style="white-space:nowrap;flex:none" title="Refrescar conexiones de la sala">🔄</button><button type="button" class="ro-copy" id="roCopy" style="white-space:nowrap;flex:none">🔗 Link</button>' : ''}</div>
-    <div class="ro-list">${rows.map(p => `<div class="ro-row"><span class="ro-dot" style="background:${p.color};color:${p.color}"></span><span class="ro-name">${escHtml(p.name)}</span><span class="ro-tag">${p.oc ? '🎮 Jugando' : modeLabel(p.mode)}${p.relayed ? ' · 🔗' : ''}${typeof p.ping === 'number' && p.ping >= 0 ? ` · ${p.ping}ms` : ''}</span></div>`).join('')}</div>`;
+    <div class="ro-list">${rows.map(p => `<div class="ro-row"><span class="ro-dot" style="background:${p.color};color:${p.color}"></span><span class="ro-name">${p.speaking ? '🎙️ ' : ''}${escHtml(p.name)}</span><span class="ro-tag">${p.oc ? '🎮 Jugando' : modeLabel(p.mode)}${p.relayed ? ' · 🔗' : ''}${typeof p.ping === 'number' && p.ping >= 0 ? ` · ${p.ping}ms` : ''}</span>${withCopy && !p.self && p.id ? `<button type="button" class="ro-copy ro-vmute" data-vmute="${escHtml(p.id)}" title="${p.voiceMuted ? 'Activar voz' : 'Silenciar jugador'}" style="margin-left:4px;padding:2px 6px;font-size:11px">${p.voiceMuted ? '🔇' : '🔊'}</button>` : ''}</div>`).join('')}</div>`;
 }
 let tabRosterOpen = false;
 function refreshRosters(){
@@ -3976,6 +4398,13 @@ function refreshRosters(){
     if (btn) btn.onclick = () => mp.copyInviteLink(btn);
     const rbtn = pauseRosterEl.querySelector('#roReconn');
     if (rbtn) rbtn.onclick = async () => { rbtn.disabled = true; rbtn.textContent = '⏳'; await mp.reconnect(); refreshRosters(); };
+    for (const vb of pauseRosterEl.querySelectorAll('[data-vmute]')) {
+      vb.onclick = () => {
+        const muted = voice.togglePeerMute(vb.dataset.vmute);
+        vb.textContent = muted ? '🔇' : '🔊';
+        vb.title = muted ? 'Activar voz' : 'Silenciar jugador';
+      };
+    }
   }
 }
 function setTabRoster(on){
@@ -3988,6 +4417,8 @@ function showMenu(mode){
   GS = mode;
   share.close();
   setTabRoster(false);
+  voice.setPtt(false);
+  inv?.setAim(false); guardCombo = 0;
   closeVehMenu();
   inv?.closeModal(false);
   mp.closeChat(false);
@@ -4012,6 +4443,7 @@ let pausedAt = 0;
 function openPause(){ if (GS === 'play'){ pausedAt = performance.now(); showMenu('pause'); } }
 function startPlay(){
   audio.unlock();
+  voice.unlock();
   audio.setPaused(false);
   menuEl.style.display = 'none'; capEl.style.opacity = 0; fadeEl.style.opacity = 0;
   document.body.classList.remove('nohud');
@@ -4032,14 +4464,14 @@ document.getElementById('mExit').onclick = () => {
 };
 document.getElementById('byeBack').onclick = () => { byeEl.style.display = 'none'; };
 // panel de OPCIONES (Gráficos, Sonido, Jugabilidad + restaurar por opción o por sección)
-let refreshOptsUi = null, keybinds = null;
+let refreshOptsUi = null;
 {
   const $ = id => document.getElementById(id);
   const TAB_KEYS = {
     gfx: ['fov', 'view', 'lod', 'res', 'shadows', 'street'],
     snd: ['vol', 'volVeh', 'volAmb', 'volRain', 'volThunder', 'mute'],
     play: ['sens', 'invY', 'mini', 'help', 'keyboard', 'gamepad'],
-    mp: ['chatCol', 'chatMute', 'chatNoBubbles'],
+    mp: ['chatCol', 'chatMute', 'chatNoBubbles', 'voiceOn', 'voiceMode', 'voiceVol', 'voiceMute'],
   };
   const defOf = k => (isTouchDevice() && k in OPT_MOBILE) ? OPT_MOBILE[k] : OPT_DEF[k];
   let activeTab = 'gfx';
@@ -4073,6 +4505,10 @@ let refreshOptsUi = null, keybinds = null;
     for (const sw of optsEl.querySelectorAll('.o-sw[data-col]')) sw.classList.toggle('sel', sw.dataset.col.toLowerCase() === cc);
     $('oChatMute').checked = !!OPT.chatMute;
     $('oChatNoBub').checked = !!OPT.chatNoBubbles;
+    $('oVoiceOn').checked = OPT.voiceOn !== false;
+    $('oVoiceMode').value = OPT.voiceMode === 'open' ? 'open' : 'ptt';
+    $('oVoiceVol').value = OPT.voiceVol ?? 100; $('oVoiceVolV').textContent = (OPT.voiceVol ?? 100) + '%';
+    $('oVoiceMute').checked = !!OPT.voiceMute;
     for (const r of optsEl.querySelectorAll('.o-rst[data-rst]')) {
       const k = r.dataset.rst;
       const isDef = k === 'gamepad' ? (!gamepad || gamepad.isDefault())
@@ -4094,6 +4530,10 @@ let refreshOptsUi = null, keybinds = null;
   bind('oChatCol', 'chatCol', t => String(t.value || OPT_DEF.chatCol).toLowerCase(), 'change');
   bind('oChatMute', 'chatMute', t => t.checked, 'change');
   bind('oChatNoBub', 'chatNoBubbles', t => t.checked, 'change');
+  bind('oVoiceOn', 'voiceOn', t => t.checked, 'change');
+  bind('oVoiceMode', 'voiceMode', t => t.value === 'open' ? 'open' : 'ptt', 'change');
+  bind('oVoiceVol', 'voiceVol', t => +t.value);
+  bind('oVoiceMute', 'voiceMute', t => t.checked, 'change');
   optsEl.addEventListener('click', e => {
     const tb = e.target.closest('.opt-tab[data-tab]');
     if (tb) { setTab(tb.dataset.tab); return; }
@@ -4260,6 +4700,7 @@ function toast(txt){ toastEl.textContent = txt; toastEl.style.display = 'block';
 // se baja de lo que esté usando (auto, helicóptero, de acompañante) y queda a pie
 function toFootNow(){
   closePaintMenu(false);
+  prone = false; proneT = 0; diveAir = false; diveSlideT = 0; proneSprintLock = false;
   if (rag.active) endRagdoll();
   if (riding) exitPassenger(true);
   if (flying) exitHeli(true);
@@ -4467,7 +4908,7 @@ pen = createPenales({
 for (const f of pen.FIELDS) mapLabels.push([f.cx, f.cz, 'Penales']);
 
 // ---------- minijuegos (mancha, escondidas, derby, fútbol con autos, carrera a pie, rescate) y la plaza social ----------
-const placeAt = (x, z, f, y) => { pos.set(x, y ?? groundY(x, z), z); facing = f; vel.set(0, 0); vy = 0; onGround = true; P.g.position.copy(pos); P.g.rotation.y = facing; };
+const placeAt = (x, z, f, y) => { prone = false; proneT = 0; diveAir = false; diveSlideT = 0; proneSprintLock = false; pos.set(x, y ?? groundY(x, z), z); facing = f; vel.set(0, 0); vy = 0; onGround = true; P.g.position.copy(pos); P.g.rotation.y = facing; };
 const gameSfx = k => {
   if (k === 'count') audio.playBeep([[0, 520]], .18);
   else if (k === 'go') audio.playBeep([[0, 1040]], .45, .16);
@@ -4580,6 +5021,7 @@ inv = createInventory({
     isAdmin: () => !!ADMIN.ok,
     openArmory: () => { setRule('arm', true); toast('🔓 Abriste la armería para toda la sala'); },
     isFirstPerson,
+    proneK: () => proneT,
     canOpenModal: () => !caceria?.playing && GS === 'play' && !vehMenuOpen && !paintOpen && !uiOpen() && !mp.chatOpen && !bigOpen && !juegos?.playing && !pen?.playing && !social?.busy,
     onModalOpen: () => { for (const k in keys) keys[k] = false; if (document.pointerLockElement) { skipPause = true; document.exitPointerLock?.(); } },
     onModalClose: () => { if (GS === 'play') lockMouse(); },
@@ -4630,7 +5072,7 @@ const touch = isTouchDevice() ? createTouch({
   zoom: f => { if (GS === 'play') dist = Math.min((flying || (riding && riding.mode === 'heli')) ? 26 : 15, Math.max(.8, dist * f)); },
   pause: openPause,
   toggleFP: () => { if (GS === 'play') dist = dist < 1.35 ? 5.2 : .8; },
-  state: () => ({ gs: GS, tow: canTow(), testing: !!races?.testing, driving, flying, riding: !!riding, bike: !!(driving ? cur?.def.bike : riding?.bike), game: !!(juegos?.playing || pen?.playing), pen: !!pen?.playing, social: !!social?.busy, racing: !!races?.racing, connected: !!mp.connected, map: bigOpen, menu: vehMenuOpen || paintOpen || uiOpen() || !!inv?.modalOpen || !!mp.chatOpen, hasRpg: !!inv?.hasRpg, armed: !!inv?.armed, holding: !!inv?.holding, wheel: !!emoWheel?.isOpen, rag: rag.active, fp: isFirstPerson() }),
+  state: () => ({ gs: GS, tow: canTow(), testing: !!races?.testing, driving, flying, riding: !!riding, bike: !!(driving ? cur?.def.bike : riding?.bike), game: !!(juegos?.playing || pen?.playing), pen: !!pen?.playing, social: !!social?.busy, racing: !!races?.racing, connected: !!mp.connected, voiceOn: OPT.voiceOn !== false, talking: voice.isTalking(), map: bigOpen, menu: vehMenuOpen || paintOpen || uiOpen() || !!inv?.modalOpen || !!mp.chatOpen, hasRpg: !!inv?.hasRpg, armed: !!inv?.armed, holding: !!inv?.holding, wheel: !!emoWheel?.isOpen, rag: rag.active, prone, fp: isFirstPerson() }),
 }) : null;
 
 // mando: los botones aprietan las mismas teclas; el stick derecho mueve la cámara como el mouse
@@ -4649,7 +5091,7 @@ const gamepad = createGamepad({
 keybinds = createKeybinds({
   optsEl,
   active: () => GS === 'play' && !mp.chatOpen && !creador?.isOpen,
-  onChange: () => refreshOptsUi?.(),
+  onChange: () => { applyOpts(false); refreshOptsUi?.(); },
 });
 
 /* =========================================================
@@ -4661,21 +5103,22 @@ renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.needsUpdate = true;
 let shPrev = [], shCur = [], shT = 0;
 function shadowTick(dt){
-  if (isInsideInterior()) return;
+  if (OPT.shadows <= 0 || !sun.castShadow || sun.intensity < 0.06 || isInsideInterior()) return;
   shCur.length = 0;
   const v = shCur;
   v.push(sun.position.x, sun.position.y, sun.position.z);
   const add = o => { v.push(o.position.x, o.position.y, o.position.z, o.quaternion.x, o.quaternion.y, o.quaternion.z, o.quaternion.w); };
-  if (P.g.visible){ add(P.g); v.push(phase, P.g.rotation.y); }
+  if (P.g.visible){ add(P.g); v.push(phase, P.g.rotation.y, proneT, punchT < .6 ? punchT : 0, plAnim.airW); }
   for (const c of cars) add(c.model.g);
   if (heli.spawned){ add(HELI.g); v.push(HELI.mainRotor ? HELI.mainRotor.rotation.y : 0); }
   for (const pt of rag.parts) add(pt.mesh);
   if (mp.connected) for (const rm of mp.getRemoteMarkers()) v.push(rm.x, rm.z);
-  let sunMoved = v.length !== shPrev.length || Math.abs(v[0] - shPrev[0]) > 1e-2 || Math.abs(v[1] - shPrev[1]) > 1e-2 || Math.abs(v[2] - shPrev[2]) > 1e-2;
-  let changed = sunMoved;
-  if (!changed) for (let i = 3; i < v.length; i++) if (Math.abs(v[i] - shPrev[i]) > 1e-3){ changed = true; break; }
+  const sunJumped = v.length !== shPrev.length || Math.abs(v[0] - shPrev[0]) > 0.8 || Math.abs(v[1] - shPrev[1]) > 0.8 || Math.abs(v[2] - shPrev[2]) > 0.8;
+  const sunMoved = sunJumped || Math.abs(v[0] - shPrev[0]) > 1e-2 || Math.abs(v[1] - shPrev[1]) > 1e-2 || Math.abs(v[2] - shPrev[2]) > 1e-2;
+  let actorsMoved = v.length !== shPrev.length;
+  if (!actorsMoved) for (let i = 3; i < v.length; i++) if (Math.abs(v[i] - shPrev[i]) > 1e-3){ actorsMoved = true; break; }
   shT += dt;
-  if (sunMoved || (changed && shT >= .032) || shT > .28){
+  if (sunJumped || (actorsMoved && shT >= .032) || (sunMoved && shT >= .085) || shT > .35){
     renderer.shadowMap.needsUpdate = true; shT = 0;
     const tmp = shPrev; shPrev = shCur; shCur = tmp;
   }
@@ -4703,6 +5146,7 @@ function cullMonteChunks(dt){
   const px = GS === 'play' ? pos.x : cx, pz = GS === 'play' ? pos.z : cz;
   const fogFar = scene.fog ? scene.fog.far : OPT.view;
   const shOn = OPT.shadows > 0 && (!ctx.dayNight || ctx.dayNight.state.nightFactor < .88);
+  const sxT = sun.target.position.x, szT = sun.target.position.z, shLim = (sun.shadow?.camera?.right || 52) * 1.45;
   for (const grp of MONTE_CHUNK_GROUPS){
     const lim = Math.min(fogFar + 26, grp.maxD);
     for (const m of grp.list){
@@ -4715,7 +5159,7 @@ function cullMonteChunks(dt){
       if (grp.sh){
         if (!vis || !shOn) m.castShadow = false;
         else {
-          const sx = bs.center.x - px, sz = bs.center.z - pz, sLim = 122 + bs.radius;
+          const sx = bs.center.x - sxT, sz = bs.center.z - szT, sLim = shLim + bs.radius;
           m.castShadow = (sx * sx + sz * sz) <= sLim * sLim;
         }
       }

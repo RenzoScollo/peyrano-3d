@@ -111,12 +111,20 @@ export function mountWeapon(THREE, lam, id) {
   else { g.position.set(0, -.64, .0); g.rotation.x = Math.PI / 2; }
   return g;
 }
-// pose de los brazos con el arma (a = ángulo de apuntado hacia arriba, en radianes)
-export function poseArms(av, hold, two, a) {
+// pose de los brazos con el arma (a = ángulo de apuntado hacia arriba, en radianes; proneK = 0..1 cuerpo a tierra)
+export function poseArms(av, hold, two, a, proneK = 0) {
   if (hold === 'hand') {
-    av.armR.rotation.set(-Math.PI / 2 - a, 0, 0);
-    if (two) av.armL.rotation.set(-Math.PI / 2 - a + .12, 0, -.55);   // la mano izquierda va hacia el centro, abajo del caño
-  } else if (hold === 'shoulder') av.armR.rotation.x = -1.42;
+    const ax = -Math.PI / 2 - a - (Math.PI / 2) * proneK;
+    av.armR.rotation.set(ax, 0, 0);
+    if (av.elbowR) av.elbowR.rotation.x = 0;
+    if (two) {
+      av.armL.rotation.set(ax + .12, 0, -.55);   // la mano izquierda va hacia el centro, abajo del caño
+      if (av.elbowL) av.elbowL.rotation.x = 0;
+    }
+  } else if (hold === 'shoulder') {
+    av.armR.rotation.x = -1.42 - (Math.PI / 2) * proneK;
+    if (av.elbowR) av.elbowR.rotation.x = 0;
+  }
 }
 
 // ---------- armería en el patio trasero de la Comisaría (espacio amplio detrás del edificio, z = -171.2) ----------

@@ -3,7 +3,7 @@
 import { createMonteAudio } from './monte_audio.js';
 export function createAudioEngine() {
   let ctx = null, master = null, vehBus = null, ambBus = null, comp = null;
-  let noiseBuf = null, brownBuf = null;
+  let noiseBuf = null, brownBuf = null, pinkBuf = null;
   let ready = false, vol = .7, volVeh = .8, volAmb = .7, volRain = 1, volThunder = 1, muted = false, paused = false;
 
   // Nodos continuos (se arman al primer gesto del usuario)
@@ -16,7 +16,7 @@ export function createAudioEngine() {
   let hornOsc1 = null, hornOsc2 = null, hornGain = null, hornActive = false;
 
   // Estado suavizado para evitar saltos bruscos
-  let curRpm = 0, prevBoost = 0, lastCarKey = '', birdTimer = 2.5, hailDropTimer = 0, stepDist = 0;
+  let curRpm = 0, prevBoost = 0, lastCarKey = '', birdTimer = 2.5, hailDropTimer = 0, stepDist = 0, stepAlt = 0;
 
   const CAR_PROFILES = {
     kangoo: { f0: 50, f1: 175, wave1: 'sawtooth', wave2: 'triangle', h2: .5, h3: 2.0, g3: .14, lp0: 360, lp1: 1150, gears: 5, turbo: 0, horn: [415, 520] },
@@ -30,15 +30,27 @@ export function createAudioEngine() {
     tornado: { f0: 52, f1: 215, wave1: 'square',   wave2: 'sawtooth', h2: .5, h3: 1.5, g3: .2, lp0: 480, lp1: 1650, gears: 5, turbo: 0, horn: [540, 600] },
   };
 
-  function makeNoiseBuffer(ac, brown = false) {
+  function makeNoiseBuffer(ac, mode = 'white') {
     const len = ac.sampleRate * 2;
     const buf = ac.createBuffer(1, len, ac.sampleRate);
     const d = buf.getChannelData(0);
-    let last = 0;
+    let last = 0, b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
     for (let i = 0; i < len; i++) {
       const w = Math.random() * 2 - 1;
-      if (brown) { last = (last + .06 * w) / 1.06; d[i] = last * 3.2; }
-      else d[i] = w;
+      if (mode === true || mode === 'brown') {
+        last = (last + .06 * w) / 1.06; d[i] = last * 3.2;
+      } else if (mode === 'pink') {
+        b0 = .99886 * b0 + w * .0555179;
+        b1 = .99332 * b1 + w * .0750759;
+        b2 = .96900 * b2 + w * .1538520;
+        b3 = .86650 * b3 + w * .3104856;
+        b4 = .55000 * b4 + w * .5329522;
+        b5 = -.7616 * b5 - w * .0168980;
+        d[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * .5362) * .11;
+        b6 = w * .115926;
+      } else {
+        d[i] = w;
+      }
     }
     return buf;
   }
@@ -80,8 +92,9 @@ export function createAudioEngine() {
     vehBus = ctx.createGain(); vehBus.gain.value = volVeh; vehBus.connect(master);
     ambBus = ctx.createGain(); ambBus.gain.value = volAmb; ambBus.connect(master);
 
-    noiseBuf = makeNoiseBuffer(ctx, false);
-    brownBuf = makeNoiseBuffer(ctx, true);
+    noiseBuf = makeNoiseBuffer(ctx, 'white');
+    brownBuf = makeNoiseBuffer(ctx, 'brown');
+    pinkBuf = makeNoiseBuffer(ctx, 'pink');
 
     // ---- 1) Motor de auto (3 osciladores + filtro paso-bajo dinámico) ----
     carGain = ctx.createGain(); carGain.gain.value = 0;
@@ -293,32 +306,139 @@ export function createAudioEngine() {
     osc.start(t); osc.stop(t + .14);
   }
 
-  function playFootstep(surface = 'asphalt', running = false) {
-    if (!ready || muted || paused) return;
-    if (surface === 'leaves') { playLeafStep(running); return; }
-    const t = ctx.currentTime;
-    const src = ctx.createBufferSource(); src.buffer = noiseBuf;
+  function noiseBurst(buf, t0, dur, type, f0, f1, q, amp, atk = .004) {
+    const src = ctx.createBufferSource();
+    src.buffer = buf || noiseBuf;
     const f = ctx.createBiquadFilter();
-    if (surface === 'gravel') { f.type = 'bandpass'; f.frequency.value = 2100 + Math.random() * 500; f.Q.value = 1.6; }
-    else if (surface === 'grass') { f.type = 'bandpass'; f.frequency.value = 700 + Math.random() * 200; f.Q.value = 1.2; }
-    else { f.type = 'bandpass'; f.frequency.value = 1150 + Math.random() * 300; f.Q.value = 2.0; }
+    f.type = type;
+    f.frequency.setValueAtTime(Math.max(30, f0), t0);
+    if (f1 && f1 !== f0) f.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t0 + dur);
+    f.Q.value = q;
     const g = ctx.createGain();
-    const amp = (running ? .075 : .045) * (surface === 'grass' ? .75 : 1);
-    g.gain.setValueAtTime(amp, t);
-    g.gain.exponentialRampToValueAtTime(.001, t + (surface === 'gravel' ? .075 : .055));
+    const peak = Math.max(.001, amp);
+    g.gain.setValueAtTime(.0004, t0);
+    g.gain.linearRampToValueAtTime(peak, t0 + Math.min(atk, dur * .4));
+    g.gain.exponentialRampToValueAtTime(.0004, t0 + dur);
     src.connect(f); f.connect(g); g.connect(ambBus);
-    src.start(t); src.stop(t + .085);
+    const off = Math.random() * Math.max(.1, src.buffer.duration - dur - .08);
+    src.start(t0, off);
+    src.stop(t0 + dur + .018);
   }
 
-  // hojarasca del Monte: pisada blanda con hojas y palitos que crujen
-  function playLeafStep(running) {
+  function toneThud(t0, f0, f1, dur, amp, wave = 'sine', atk = .003) {
+    const osc = ctx.createOscillator();
+    osc.type = wave;
+    osc.frequency.setValueAtTime(Math.max(25, f0), t0);
+    if (f1 && f1 !== f0) osc.frequency.exponentialRampToValueAtTime(Math.max(22, f1), t0 + dur);
+    const g = ctx.createGain();
+    const peak = Math.max(.001, amp);
+    g.gain.setValueAtTime(.0004, t0);
+    g.gain.linearRampToValueAtTime(peak, t0 + Math.min(atk, dur * .35));
+    g.gain.exponentialRampToValueAtTime(.0004, t0 + dur);
+    osc.connect(g); g.connect(ambBus);
+    osc.start(t0);
+    osc.stop(t0 + dur + .015);
+  }
+
+  function playFootstep(surface = 'asphalt', running = false, opts = null) {
+    stepAlt ^= 1;
+    if (!ready || muted || paused) return;
     const t = ctx.currentTime;
-    for (let k = 0; k < (running ? 6 : 4); k++) {
-      const t0 = t + Math.random() * .1, src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
-      src.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = 1400 + Math.random() * 3000; f.Q.value = 1.4;
-      g.gain.setValueAtTime((running ? .06 : .038) * (.5 + Math.random() * .7), t0); g.gain.exponentialRampToValueAtTime(.001, t0 + .03 + Math.random() * .04);
-      src.connect(f); f.connect(g); g.connect(ambBus); src.start(t0, Math.random() * 1.8); src.stop(t0 + .08);
+    const lr = stepAlt ? 1.045 : .955;
+    const rnd = .93 + Math.random() * .14;
+    const pitch = lr * rnd;
+    const isLand = !!(opts && opts.land);
+    const inside = !!(opts && opts.inside);
+    const mult = (opts && typeof opts.intensity === 'number' ? opts.intensity : 1) * (isLand ? 1.42 : running ? 1.0 : .62);
+
+    if (surface === 'leaves') {
+      toneThud(t, 82 * pitch, 36 * pitch, .05, .072 * mult, 'sine', .006);
+      const nCr = isLand ? 8 : running ? 6 : 4;
+      for (let k = 0; k < nCr; k++) {
+        const dt0 = Math.random() * (isLand ? .085 : .095);
+        noiseBurst(noiseBuf, t + dt0, .025 + Math.random() * .034, 'bandpass', 1450 + Math.random() * 3400, 1100 + Math.random() * 1600, 1.7 + Math.random() * 1.5, (.048 + Math.random() * .038) * mult, .0025);
+      }
+      return;
     }
+
+    if (surface === 'tile') {
+      // Mosaicos / baldosas / veredas: golpe seco y brillante de taco/suela con resonancia cerámica
+      toneThud(t, 225 * pitch, 96 * pitch, isLand ? .042 : .028, .12 * mult, 'triangle', .0015);
+      noiseBurst(noiseBuf, t, .026, 'bandpass', 1750 * pitch, 1450 * pitch, 4.2, .088 * mult, .0015);
+      noiseBurst(noiseBuf, t + .003, .022, 'bandpass', 3250 * pitch, 2600 * pitch, 4.6, .065 * mult, .0015);
+      noiseBurst(noiseBuf, t + (running ? .02 : .03), .022, 'bandpass', 3700 * pitch, 2800 * pitch, 2.2, (running ? .035 : .018) * mult, .003);
+      if (inside) {
+        noiseBurst(noiseBuf, t + .048, .042, 'lowpass', 1750 * pitch, 1100 * pitch, .8, .028 * mult, .004);
+        noiseBurst(noiseBuf, t + .096, .048, 'lowpass', 1350 * pitch, 850 * pitch, .7, .013 * mult, .005);
+      }
+      return;
+    }
+
+    if (surface === 'concrete') {
+      // Hormigón / cemento: impacto firme y seco más agudo que el asfalto
+      toneThud(t, 158 * pitch, 64 * pitch, isLand ? .05 : .036, .13 * mult, 'triangle', .002);
+      toneThud(t, 340 * pitch, 165 * pitch, .018, .046 * mult, 'sine', .0015);
+      noiseBurst(pinkBuf, t, .036, 'bandpass', 1950 * pitch, 1300 * pitch, 1.8, .092 * mult, .0025);
+      noiseBurst(noiseBuf, t + (running ? .02 : .032), .026, 'bandpass', 2950 * pitch, 2100 * pitch, 1.8, (running ? .04 : .02) * mult, .003);
+      return;
+    }
+
+    if (surface === 'dirt') {
+      // Tierra: golpe apagado + arrastre arenoso y polvo fino
+      toneThud(t, 92 * pitch, 38 * pitch, isLand ? .075 : .055, .112 * mult, 'sine', .005);
+      noiseBurst(brownBuf, t, .082, 'bandpass', 580 * pitch, 330 * pitch, .9, .108 * mult, .008);
+      noiseBurst(pinkBuf, t + .01, .072, 'bandpass', 1550 * pitch, 1050 * pitch, 1.15, .068 * mult, .008);
+      if (running || isLand) {
+        for (let k = 0; k < (isLand ? 3 : 2); k++) {
+          noiseBurst(noiseBuf, t + .022 + Math.random() * .042, .018 + Math.random() * .014, 'bandpass', 2100 + Math.random() * 1000, 1600, 2.2, .028 * mult, .002);
+        }
+      }
+      return;
+    }
+
+    if (surface === 'gravel') {
+      // Ripio: base terrosa + múltiples piedritas chocando y desplazándose
+      toneThud(t, 105 * pitch, 45 * pitch, .045, .092 * mult, 'sine', .004);
+      noiseBurst(pinkBuf, t, .075, 'bandpass', 1100 * pitch, 780 * pitch, 1.0, .082 * mult, .006);
+      const nGrains = isLand ? 8 : running ? 6 : 4;
+      for (let k = 0; k < nGrains; k++) {
+        const dt0 = Math.random() * (isLand ? .07 : .075);
+        noiseBurst(noiseBuf, t + dt0, .016 + Math.random() * .018, 'bandpass', 2300 + Math.random() * 3100, 1700 + Math.random() * 1400, 2.4 + Math.random() * 1.4, (.045 + Math.random() * .03) * mult, .002);
+      }
+      return;
+    }
+
+    if (surface === 'grass') {
+      // Pasto: pisada mullida con roce vegetal suave
+      toneThud(t, 78 * pitch, 34 * pitch, isLand ? .068 : .058, .08 * mult, 'sine', .007);
+      noiseBurst(pinkBuf, t, .092, 'bandpass', 520 * pitch, 860 * pitch, .85, .07 * mult, .012);
+      noiseBurst(noiseBuf, t + .014, .078, 'bandpass', 2450 * pitch, 1800 * pitch, 1.15, .04 * mult, .012);
+      return;
+    }
+
+    if (surface === 'water') {
+      // Agua poco profunda: chapoteo + gotitas
+      noiseBurst(pinkBuf, t, .12, 'bandpass', 650 * pitch, 2300 * pitch, 1.1, .108 * mult, .008);
+      noiseBurst(noiseBuf, t + .018, .10, 'bandpass', 3200 * pitch, 1900 * pitch, 1.0, .055 * mult, .01);
+      const nDrop = isLand ? 4 : running ? 3 : 2;
+      for (let k = 0; k < nDrop; k++) {
+        toneThud(t + .02 + k * .022, (420 + k * 190) * rnd, (780 + k * 240) * rnd, .026, .03 * mult, 'sine', .002);
+      }
+      return;
+    }
+
+    if (surface === 'snow') {
+      // Nieve: compresión apagada + crujido resonante clásico de nieve pisada
+      toneThud(t, 98 * pitch, 44 * pitch, .05, .078 * mult, 'sine', .006);
+      noiseBurst(pinkBuf, t + .005, .072, 'bandpass', 1550 * pitch, 2400 * pitch, 5.2, .082 * mult, .014);
+      noiseBurst(noiseBuf, t + .014, .064, 'bandpass', 3300 * pitch, 2200 * pitch, 1.9, .05 * mult, .008);
+      return;
+    }
+
+    // Asfalto / pavimento por defecto: suela de goma seca sobre grano fino
+    toneThud(t, 125 * pitch, 48 * pitch, isLand ? .062 : .042, .125 * mult, 'triangle', .0025);
+    noiseBurst(pinkBuf, t, .048, 'bandpass', 1450 * pitch, 920 * pitch, 1.35, .092 * mult, .003);
+    noiseBurst(noiseBuf, t + (running ? .022 : .036), .032, 'bandpass', 2500 * pitch, 1850 * pitch, 1.6, (running ? .044 : .021) * mult, .004);
   }
 
   function playJump() {
@@ -536,6 +656,20 @@ export function createAudioEngine() {
 
   // ---- Actualización continua por cuadro ----
   function update(dt, st) {
+    // Pasos a pie: acumulamos distancia incluso antes de desbloquear audio para sincronizar partículas de corrida
+    if (!st.driving && !st.flying && st.onGround && !st.adminFly && st.footSpeed > .6) {
+      const stride = st.running ? 1.85 : 1.75;
+      stepDist += st.footSpeed * dt;
+      if (stepDist >= stride) {
+        stepDist -= stride;
+        if (stepDist > stride) stepDist = 0;
+        const surf = st.surface || 'asphalt';
+        playFootstep(surf, !!st.running, { inside: !!st.insideComuna });
+        st.onStep?.(surf, !!st.running, stepAlt ? 1 : -1);
+      }
+    } else {
+      stepDist = 0;
+    }
     if (!ready || !ctx) return;
     const t = ctx.currentTime;
 
@@ -609,17 +743,7 @@ export function createAudioEngine() {
       heliChopGain.gain.setTargetAtTime(0, t, .08);
     }
 
-    // 5) Pasos a pie
-    if (!st.driving && !st.flying && st.onGround && !st.adminFly && st.footSpeed > .6) {
-      const stride = st.running ? 2.8 : 1.9;
-      stepDist += st.footSpeed * dt;
-      if (stepDist >= stride) {
-        stepDist = 0;
-        playFootstep(st.surface || 'asphalt', st.running);
-      }
-    } else {
-      stepDist = 0;
-    }
+    // (Pasos a pie ya actualizados al inicio de update para sincronizar efectos visuales)
 
     // 6) Ambiente del pueblo (viento suave + clima + pájaros de día)
     const inside = !!st.insideComuna;

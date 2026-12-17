@@ -21,9 +21,9 @@
 
 <canvas id="game"></canvas>
 <div id="hud">
-  <b>WASD</b> / flechas: moverse · <b>Shift</b>: correr · <b>Espacio</b>: saltar<br>
+  <b>WASD</b> / flechas: moverse · <b>Shift</b>: correr · <b>Espacio</b>: saltar · <b>C / Ctrl</b>: cuerpo a tierra<br>
   <b>Mouse</b>: cámara (click para capturar) · <b>Rueda</b>: zoom · <b>Esc</b>: pausa<br>
-  <b>M</b>: mapa grande · <b>Tab</b>: jugadores · <b>E</b>: subir / bajar (en autos con gente elegís el asiento; <b>1-4</b> te cambia de lugar) · <b>1-5</b>: inventario (<b>0</b> puños, <b>X</b> alternar) · <b>Click / F</b>: pegar / disparar · <b>Click der.</b>: apuntar · <b>R</b>: recargar · <b>G</b>: gestos · <b>I</b>: inventario · armería detrás de la Comisaría (la abre un admin) · arroyo con agua y puente de fierro detrás del Monte
+  <b>M</b>: mapa grande · <b>Tab</b>: jugadores · <b>K</b>: voz · <b>E</b>: subir / bajar (en autos con gente elegís el asiento; <b>1-4</b> te cambia de lugar) · <b>1-5</b>: inventario (<b>0</b> puños, <b>X</b> alternar) · <b>Click / F</b>: pegar / disparar · <b>Click der.</b>: apuntar · <b>R</b>: recargar · <b>G</b>: gestos · <b>I</b>: inventario · armería detrás de la Comisaría (la abre un admin) · arroyo con agua y puente de fierro detrás del Monte
 </div>
 <div id="prompt"></div>
 <div id="street"></div>
@@ -91,7 +91,7 @@
         <div class="row"><span>Distancia de vista</span><span class="o-ctrl"><input type="range" id="oView" min="400" max="2000" step="100"><span class="val" id="oViewV"></span><button type="button" class="o-rst" data-rst="view" title="Restaurar">↺</button></span></div>
         <div class="row"><span>Detalle a distancia</span><span class="o-ctrl"><select id="oLod"><option value="0.5">Bajo (más FPS)</option><option value="1">Medio</option><option value="2">Alto</option></select><button type="button" class="o-rst" data-rst="lod" title="Restaurar">↺</button></span></div>
         <div class="row"><span>Resolución</span><span class="o-ctrl"><select id="oRes"><option value="0.6">Baja (más FPS)</option><option value="1">Media</option><option value="1.5">Alta</option><option value="2">Máxima</option></select><button type="button" class="o-rst" data-rst="res" title="Restaurar">↺</button></span></div>
-        <div class="row"><span>Sombras</span><span class="o-ctrl"><select id="oSh"><option value="0">Apagadas (más FPS)</option><option value="1024">Bajas</option><option value="2048">Altas</option></select><button type="button" class="o-rst" data-rst="shadows" title="Restaurar">↺</button></span></div>
+        <div class="row"><span>Sombras</span><span class="o-ctrl"><select id="oSh"><option value="0">Apagadas (más FPS)</option><option value="1024">Bajas</option><option value="2048">Altas</option><option value="4096">Ultra (nítidas)</option></select><button type="button" class="o-rst" data-rst="shadows" title="Restaurar">↺</button></span></div>
         <div class="row"><span>Partículas</span><span class="o-ctrl"><input type="checkbox" id="oPart"><button type="button" class="o-rst" data-rst="particles" title="Restaurar">↺</button></span></div>
         <div class="row"><span>Cartel con el nombre de la calle</span><span class="o-ctrl"><input type="checkbox" id="oStreet"><button type="button" class="o-rst" data-rst="street" title="Restaurar">↺</button></span></div>
       </div>
@@ -128,6 +128,10 @@
         </div>
         <div class="row"><span>Mutear todos los mensajes</span><span class="o-ctrl"><input type="checkbox" id="oChatMute"><button type="button" class="o-rst" data-rst="chatMute" title="Restaurar">↺</button></span></div>
         <div class="row"><span>Deshabilitar burbujas de chat</span><span class="o-ctrl"><input type="checkbox" id="oChatNoBub"><button type="button" class="o-rst" data-rst="chatNoBubbles" title="Restaurar">↺</button></span></div>
+        <div class="row"><span>Chat de voz por proximidad</span><span class="o-ctrl"><input type="checkbox" id="oVoiceOn"><button type="button" class="o-rst" data-rst="voiceOn" title="Restaurar">↺</button></span></div>
+        <div class="row"><span>Modo de micrófono</span><span class="o-ctrl"><select id="oVoiceMode"><option value="ptt">Pulsar para hablar (K)</option><option value="open">Micrófono abierto</option></select><button type="button" class="o-rst" data-rst="voiceMode" title="Restaurar">↺</button></span></div>
+        <div class="row"><span>Volumen chat de voz</span><span class="o-ctrl"><input type="range" id="oVoiceVol" min="0" max="200" step="5" value="100"><span class="v" id="oVoiceVolV">100%</span><button type="button" class="o-rst" data-rst="voiceVol" title="Restaurar">↺</button></span></div>
+        <div class="row"><span>Silenciar chat de voz</span><span class="o-ctrl"><input type="checkbox" id="oVoiceMute"><button type="button" class="o-rst" data-rst="voiceMute" title="Restaurar">↺</button></span></div>
       </div>
     </div>
     <div class="btns"><button type="button" class="mb sm" id="oReset">RESTAURAR SECCIÓN</button><button type="button" class="mb sm" id="oBack">VOLVER</button></div>

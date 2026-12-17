@@ -15,7 +15,8 @@ const KB_ACTIONS = [
   ['emo', 'Rueda de gestos', 'KeyG'],
   ['map', 'Mapa grande', 'KeyM'],
   ['horn', 'Bocina', 'KeyH'],
-  ['paint', 'Pintura / Sumergirse', 'KeyC'],
+  ['paint', 'Cuerpo a tierra / Pintura / Sumergirse', 'KeyC'],
+  ['voice', 'Hablar por voz (proximidad)', 'KeyK'],
   ['chat', 'Chat multijugador', 'KeyT'],
   ['roster', 'Lista de jugadores', 'Tab'],
   ['quit', 'Salir de minijuego / carrera', 'KeyQ'],
@@ -193,5 +194,5 @@ export function createKeybinds({ optsEl, active, onChange }) {
     return Object.keys(d).every(k => map[k] === d[k]);
   }
 
-  return { show, close, reset, isDefault };
+  return { show, close, reset, isDefault, getKeyName: id => map[id] ? keyName(map[id]) : '—' };
 }

@@ -188,9 +188,9 @@ scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff1dc, 2.4);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -80, right: 80, top: 80, bottom: -80, near: 20, far: 260 });
-sun.shadow.bias = -0.00035;
-sun.shadow.normalBias = 0.045;
+Object.assign(sun.shadow.camera, { left: -52, right: 52, top: 52, bottom: -52, near: 15, far: 310 });
+sun.shadow.bias = -0.00022;
+sun.shadow.normalBias = 0.026;
 scene.add(sun, sun.target);
 // Anclado de la cámara de sombras a la grilla de téxeles en espacio de luz (evita el parpadeo/temblor de sombras al moverse)
 const SUN_OFF = new THREE.Vector3(70, 130, 45);
@@ -205,11 +205,46 @@ function setSunDir(x, y, z){
   SUN_U.normalize();
   SUN_V.copy(SUN_L).cross(SUN_U).normalize();
 }
-const _sunC = new THREE.Vector3(), _sunT = new THREE.Vector3();
-function updateSun(cx, cz){
+function updateShadowBias(){
   const sc = sun.shadow.camera;
   const texel = (sc.right - sc.left) / Math.max(1, sun.shadow.mapSize.x);
-  _sunC.set(cx, ruralReliefY(cx, cz), cz);
+  sun.shadow.normalBias = Math.max(0.014, Math.min(0.048, texel * 0.52));
+}
+function setShadowFrustum(radius){
+  const sc = sun.shadow.camera;
+  if (Math.abs(sc.right - radius) > 0.5){
+    sc.left = -radius; sc.right = radius; sc.top = radius; sc.bottom = -radius;
+    sc.updateProjectionMatrix();
+    updateShadowBias();
+    renderer.shadowMap.needsUpdate = true;
+  }
+}
+function configureShadows(size, radius = 52){
+  const maxSz = renderer.capabilities?.maxTextureSize || 2048;
+  const sz = size > 0 ? Math.min(size, maxSz) : 0;
+  sun.castShadow = sz > 0;
+  if (sz > 0){
+    if (sun.shadow.mapSize.x !== sz || sun.shadow.mapSize.y !== sz){
+      sun.shadow.mapSize.set(sz, sz);
+      if (sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map = null; }
+    }
+    setShadowFrustum(radius);
+    updateShadowBias();
+  }
+  renderer.shadowMap.needsUpdate = true;
+}
+const _sunC = new THREE.Vector3(), _sunT = new THREE.Vector3();
+function updateSun(cx, cz, lookYaw = null, radius = null){
+  if (typeof radius === 'number' && radius > 0) setShadowFrustum(radius);
+  const sc = sun.shadow.camera;
+  const texel = (sc.right - sc.left) / Math.max(1, sun.shadow.mapSize.x);
+  let fx = cx, fz = cz;
+  if (typeof lookYaw === 'number'){
+    const lead = sc.right * 0.34;
+    fx -= Math.sin(lookYaw) * lead;
+    fz -= Math.cos(lookYaw) * lead;
+  }
+  _sunC.set(fx, ruralReliefY(fx, fz), fz);
   const u = Math.round(_sunC.dot(SUN_U) / texel) * texel;
   const v = Math.round(_sunC.dot(SUN_V) / texel) * texel;
   const w = Math.round(_sunC.dot(SUN_L) / texel) * texel;
@@ -238,7 +273,7 @@ function classifyFlat(y, r, g, b){
   return 0;
 }
 class Flat {
-  constructor(){ this.p = []; this.c = []; this.col = new THREE.Color(); this._placed = []; this._cells = new Map(); this._big = []; this._stamp = []; this._q = 0; }
+  constructor(){ this.p = []; this.c = []; this.col = new THREE.Color(); this._placed = []; this._cells = new Map(); this._big = []; this._stamp = []; this._q = 0; this._qPos = null; this._qCol = null; this._qSurf = null; this._qGrid = null; this._qBig = null; this._sCol = new THREE.Color(); this._sOut = { surface: 'grass', color: 0x5c8a36, y: 0, surfId: 1 }; }
   _triRaw(a, b, c, y, col){
     if ((b[0]-a[0])*(c[1]-a[1]) - (b[1]-a[1])*(c[0]-a[0]) > 0) [b, c] = [c, b]; // siempre mirando hacia arriba
     this.col.set(col); for (const v of [a,b,c]){ this.p.push(v[0], y, v[1]); this.c.push(this.col.r, this.col.g, this.col.b); }
@@ -371,11 +406,79 @@ class Flat {
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
     g.setAttribute('aSurf', new THREE.Float32BufferAttribute(S, 1));
+    // Índice espacial XZ de triángulos para muestrear en O(1) el tipo de suelo y su color exacto bajo los pies
+    {
+      const qp = g.attributes.position.array, qc = g.attributes.color.array, qs = g.attributes.aSurf.array;
+      this._qPos = qp; this._qCol = qc; this._qSurf = qs;
+      const grid = new Map(), big = [], C = 24, nTri = (qp.length / 9) | 0;
+      for (let t = 0; t < nTri; t++){
+        const i = t * 9;
+        const ax = qp[i], az = qp[i + 2], bx = qp[i + 3], bz = qp[i + 5], cx = qp[i + 6], cz = qp[i + 8];
+        const minX = ax < bx ? (ax < cx ? ax : cx) : (bx < cx ? bx : cx);
+        const maxX = ax > bx ? (ax > cx ? ax : cx) : (bx > cx ? bx : cx);
+        const minZ = az < bz ? (az < cz ? az : cz) : (bz < cz ? bz : cz);
+        const maxZ = az > bz ? (az > cz ? az : cz) : (bz > cz ? bz : cz);
+        const cx0 = Math.floor(minX / C), cx1 = Math.floor(maxX / C), cz0 = Math.floor(minZ / C), cz1 = Math.floor(maxZ / C);
+        if ((cx1 - cx0 + 1) * (cz1 - cz0 + 1) > 36) big.push(t);
+        else for (let x = cx0; x <= cx1; x++) for (let z = cz0; z <= cz1; z++){
+          const k = x * 65536 + z; let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(t);
+        }
+      }
+      this._qGrid = grid; this._qBig = big;
+    }
     const nrm = new Float32Array(this.p.length); for (let i = 1; i < nrm.length; i += 3) nrm[i] = 1;
     for (const [i, n] of nrmL) nrm.set(n, i);
     g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
     const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }));
     m.receiveShadow = true; m.renderOrder = -9; m.userData.noRelief = true; return m;   // el piso se dibuja antes que la tapa del cauce del arroyo (world/arroyo.js)
+  }
+  sampleAt(x, z, refY = null){
+    const qp = this._qPos, qc = this._qCol, qs = this._qSurf;
+    if (!qp || !this._qGrid) return null;
+    const cell = this._qGrid.get(Math.floor(x / 24) * 65536 + Math.floor(z / 24));
+    const big = this._qBig;
+    let bestT = -1, bestY = -Infinity;
+    for (let pass = 0; pass < 2; pass++){
+      const list = pass === 0 ? cell : big;
+      if (!list) continue;
+      for (let k = 0; k < list.length; k++){
+        const t = list[k], i = t * 9;
+        const ax = qp[i], az = qp[i + 2], bx = qp[i + 3], bz = qp[i + 5], cx = qp[i + 6], cz = qp[i + 8];
+        if (x < (ax < bx ? (ax < cx ? ax : cx) : (bx < cx ? bx : cx)) - 1e-4) continue;
+        if (x > (ax > bx ? (ax > cx ? ax : cx) : (bx > cx ? bx : cx)) + 1e-4) continue;
+        if (z < (az < bz ? (az < cz ? az : cz) : (bz < cz ? bz : cz)) - 1e-4) continue;
+        if (z > (az > bz ? (az > cz ? az : cz) : (bz > cz ? bz : cz)) + 1e-4) continue;
+        const d1 = (x - bx) * (az - bz) - (ax - bx) * (z - bz);
+        const d2 = (x - cx) * (bz - cz) - (bx - cx) * (z - cz);
+        const d3 = (x - ax) * (cz - az) - (cx - ax) * (z - az);
+        if ((d1 < -1e-4 || d2 < -1e-4 || d3 < -1e-4) && (d1 > 1e-4 || d2 > 1e-4 || d3 > 1e-4)) continue;
+        const ty = (qp[i + 1] + qp[i + 4] + qp[i + 7]) / 3;
+        if (refY !== null && ty > refY + .65) continue;
+        if (ty >= bestY){ bestY = ty; bestT = t; }
+      }
+    }
+    if (bestT < 0) return null;
+    const ci = bestT * 9, r = qc[ci], g = qc[ci + 1], b = qc[ci + 2], surfId = qs[bestT * 3] | 0;
+    const hex = this._sCol.setRGB(r, g, b).getHex();
+    let surface = 'grass';
+    if (surfId === 1) surface = 'grass';
+    else if (surfId === 2) surface = 'asphalt';
+    else if (surfId === 3) surface = 'concrete';
+    else if (surfId === 4) surface = 'dirt';
+    else if (surfId === 5) surface = 'tile';
+    else if (surfId === 6) surface = 'gravel';
+    else {
+      const lum = r * .299 + g * .587 + b * .114;
+      if (bestY >= .18 && bestY <= .36) surface = 'tile';
+      else if (r > g * 1.08 && g > b * 1.15 && lum > .05) surface = 'dirt';
+      else if (g > r * 1.05 && g > b * 1.15 && g > .025) surface = 'grass';
+      else if (lum < .14) surface = 'asphalt';
+      else if (lum < .28) surface = 'gravel';
+      else surface = 'concrete';
+    }
+    const out = this._sOut;
+    out.surface = surface; out.color = hex; out.y = bestY; out.surfId = surfId;
+    return out;
   }
 }
 const flat = new Flat();
@@ -1479,8 +1582,10 @@ export const ctx = {
   SUN_V,
   _sunC,
   updateSun,
+  configureShadows,
   Flat,
   flat,
+  sampleGroundAt: (x, z, refY = null) => flat.sampleAt(x, z, refY),
   ROAD_Y,
   RoadLayer,
   roadLayer,

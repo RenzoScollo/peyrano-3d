@@ -81,7 +81,7 @@ export function randomLook(shirt) {
 export function buildAvatar(THREE, lam, look, shadows = true) {
   const g = new THREE.Group();
   g.rotation.order = 'YXZ';   // backflip: primero hacia dónde mira, después la vuelta
-  const av = { g, body: null, legL: null, legR: null, armL: null, armR: null, shirtMat: null, look: null };
+  const av = { g, body: null, head: null, legL: null, legR: null, armL: null, armR: null, shirtMat: null, look: null };
   applyLook(THREE, lam, av, look, shadows);
   return av;
 }

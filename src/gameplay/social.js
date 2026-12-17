@@ -1,7 +1,7 @@
 // La plaza para estar con amigos: gestos (teclas 1–5), cartel de récords, ronda de mate y truco (1 contra 1 o contra la compu).
 // Red: eventos 'so' por la misma vía que los minijuegos (mp.sendRace). El truco se juega con la misma secuencia de acciones en las
 // dos compus (mismo mazo mezclado con la misma semilla), así las dos llegan al mismo estado sin mandar las cartas.
-import { EMOTES, applyEmote, resetEmote, makeBubble } from './multiplayer.js';
+import { EMOTES, emoteDur, applyEmote, resetEmote, makeBubble } from './multiplayer.js';
 import { ruralReliefY } from '../world/terrain.js';
 
 const fmtMs = ms => { const t = Math.max(0, ms) / 1000, m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s < 10 ? '0' : ''}${s.toFixed(2)}`; };
@@ -17,16 +17,17 @@ export function createSocial(env) {
   // GESTOS: 1 saludar · 2 festejar · 3 señalar · 4 aplaudir · 5 reírse
   // =====================================================================
   const bubble = makeBubble(THREE, scene);
-  let emo = 0, emoT = 0;
+  let emo = 0, emoT = 0, lastEmo = 0;
   function emote(k){
     if (!EMOTES[k]) return;
     emo = k; emoT = 0; bubble.set(EMOTES[k][0]);
     mp.sendEmote?.(k);
   }
   function applyLocal(P, dt, onFoot){
+    if (emo !== lastEmo){ resetEmote(P); lastEmo = emo; }
     if (!emo) { bubble.sp.visible = false; return; }
     emoT += dt;
-    if (emoT > 2.6 || !onFoot){ emo = 0; resetEmote(P); bubble.sp.visible = false; return; }
+    if (emoT > emoteDur(emo) || !onFoot){ emo = 0; lastEmo = 0; resetEmote(P); bubble.sp.visible = false; return; }
     applyEmote(P, emo, emoT, P.g);
     bubble.sp.visible = true; bubble.sp.position.set(P.g.position.x, P.g.position.y + 2.95, P.g.position.z);
   }
