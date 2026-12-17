@@ -4,7 +4,7 @@ import { ruralReliefY } from './terrain.js';
 // Red vial, ferrocarril, pasos a nivel, campos rurales y Acceso a Peyrano
 export function buildRoads(ctx) {
   const {
-    ACC_PTS, ACC_RAMP_N, ACC_RAMP_S, AMAX, BMAX, BV_FC_NE, BV_FC_SO, CA, CAR_OPEN, CB, CHACABUCO_PTS, CINCO_ESQ, FIELD_COLS, G, IRIONDO_TIERRA, NA, NB, NUEVE_JULIO_N, OSM, PASO_OESTE, R, R18_PTS, RAIL_YARD_POLY, ROAD_Y, RP10S_E, RP20S_PTS, RP26S_PTS, S, ST, THREE, TX0, TX1, TZ0, TZ1, W, addBush, addCarCol, addCeibo, addCol, addPalm, addPine, addShrubTree, addTallPine, addTree, balls, box, bx, chacabucoB, cylIn, distToPolyline, flat, group, inPoly, inTownBox, lam, mapFields, mapLabels, mapRects, mapRoads, nameA, nameB, nearRail, nearRuralRoad, overlap, pick, poleIn, poles, railB, railDist, region, rnd, roadLayer, roofs, scene, signIn, sleepers, textTex, trims, trunks, walls
+    ACC_PTS, ACC_RAMP_N, ACC_RAMP_S, AMAX, BMAX, BV_FC_NE, BV_FC_SO, CA, CAR_OPEN, CB, CHACABUCO_PTS, CINCO_ESQ, FIELD_COLS, G, IRIONDO_TIERRA, NA, NB, NUEVE_JULIO_N, OSM, PASO_OESTE, R, R18_PTS, RAIL_YARD_POLY, ROAD_Y, RP10S_E, RP20S_PTS, RP26S_PTS, S, ST, THREE, TX0, TX1, TZ0, TZ1, W, addBush, addCarCol, addCeibo, addCol, addColOBB, addPalm, addPine, addShrubTree, addTallPine, addTree, balls, box, bx, chacabucoB, cylIn, distToPolyline, flat, group, inPoly, inTownBox, lam, ledHeads, mapFields, mapLabels, mapRects, mapRoads, nameA, nameB, nearRail, nearRuralRoad, overlap, pick, poleIn, poles, railB, railDist, region, rnd, roadLayer, roofs, scene, signIn, sleepers, textTex, trims, trunks, walls
   } = ctx;
 
 
@@ -651,28 +651,38 @@ for (const [a0, b0, a1, b1] of [[-1500,429,0,429],[0,BMAX,0,1500]]){   // (la sa
    ========================================================= */
 
 {
-  const trimPolyEnd = (pts, dist) => {
-    const out = pts.map(p => [p[0], p[1]]);
-    let rem = dist;
-    while (out.length > 1 && rem > 0){
-      const a = out[out.length - 2], b = out[out.length - 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      if (l <= rem){ out.pop(); rem -= l; }
-      else { const t = (l - rem) / l; out[out.length - 1] = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; rem = 0; }
+  // Dibuja una línea desplazada recortando automáticamente cualquier tramo que cruce la calzada de otra rama/ruta
+  const drawClippedLine = (pts, off, w, y, col, blockers, clear = 3.65) => {
+    const segsOut = [];
+    let cur = [];
+    const flush = () => { if (cur.length > 1) segsOut.push(cur); cur = []; };
+    for (let i = 1; i < pts.length; i++){
+      const [x0, z0] = pts[i - 1], [x1, z1] = pts[i], l = Math.hypot(x1 - x0, z1 - z0) || 1;
+      const tx = (x1 - x0) / l, tz = (z1 - z0) / l, nx = -tz, nz = tx;
+      // En tramos largos lejos del empalme (z > -2620 o z < -2800) usar paso grande, en el empalme 1.5 m para corte prolijo
+      const nearJunc = Math.min(z0, z1) < -2610 && Math.max(z0, z1) > -2810;
+      const step = nearJunc ? 1.5 : Math.max(25, l);
+      const n = Math.max(1, Math.ceil(l / step));
+      for (let k = 0; k <= n; k++){
+        if (i > 1 && k === 0) continue;
+        const u = (k / n) * l;
+        const px = x0 + tx * u + nx * off, pz = z0 + tz * u + nz * off;
+        const hit = blockers.some(b => distToPolyline(px, pz, b) < clear);
+        if (hit) flush(); else cur.push([px, pz]);
+      }
     }
-    return out;
+    flush();
+    for (const r of segsOut) flat.ribbon(r, w, y, col, 0);
   };
-  const trimPolyStart = (pts, dist) => trimPolyEnd(pts.slice().reverse(), dist).reverse();
-  const drawAsphalt = (pts, ramps = false) => {
+  const drawAsphalt = (pts, ramps = false, blockers = []) => {
     roadLayer.addRibbon(pts, 7.4, ramps ? 66 : 68, '#55575c');
-    let lPts = trimPolyEnd(pts, 4.2);
-    if (ramps) lPts = trimPolyStart(lPts, 8.5);
-    for (const o of [-3.45, 3.45]) flat.ribbon(lPts, .18, ROAD_Y + .022, '#e8e8e8', o);
-    if (!ramps) for (const o of [-.18, .18]) flat.ribbon(lPts, .15, ROAD_Y + .022, '#e3b52b', o);
+    for (const o of [-3.45, 3.45]) drawClippedLine(pts, o, .18, ROAD_Y + .022, '#e8e8e8', blockers, 3.65);
+    if (!ramps) for (const o of [-.18, .18]) drawClippedLine(pts, o, .15, ROAD_Y + .022, '#e3b52b', [R18_PTS], 3.9);
     mapRoads.push({ pts, w: 8, col: ST.main.map, y: .1 });
   };
-  drawAsphalt(ACC_PTS);
-  drawAsphalt(ACC_RAMP_S, true);
-  drawAsphalt(ACC_RAMP_N, true);
+  drawAsphalt(ACC_PTS, false, [ACC_RAMP_S, ACC_RAMP_N, R18_PTS]);
+  drawAsphalt(ACC_RAMP_S, true, [ACC_PTS, ACC_RAMP_N, R18_PTS]);
+  drawAsphalt(ACC_RAMP_N, true, [ACC_PTS, ACC_RAMP_S, R18_PTS]);
   // Pasto verde continuo entre alambrado y alambrado a lo largo del Acceso (±13.5 m) y en el empalme/Virgen hasta la Ruta 18
   roadLayer.addRibbon(ACC_PTS, 27, 8, '#638a3d');
   roadLayer.addPoly([[35.64, -2632.97], [62.55, -2630.75], [62.55, -2642.8], [33.67, -2642.8]], 8, '#638a3d');
@@ -693,8 +703,9 @@ for (const [a0, b0, a1, b1] of [[-1500,429,0,429],[0,BMAX,0,1500]]){   // (la sa
       if (d > 10 && d < totalLen - 65){
         const px = x0 + tx * acc, pz = z0 + tz * acc;
         for (const s of [-1, 1]) if (rnd() < .94){
-          // dejar despejadas en el lado SE las entradas a la Virgen de Luján y al camino de tierra de La Posta
+          // dejar despejadas en el lado SE las entradas a la Virgen de Luján y al camino de tierra de La Posta, y ambos lados en la alcantarilla de los guardrails
           if (s > 0 && ((pz > -1289 && pz < -1269) || (pz > -1337 && pz < -1319))) continue;
+          if (pz > -1350 && pz < -1334) continue;
           const off = s * R(6.3, 7.0), j = R(-1.1, 1.1);
           const wx = px + nx * off + tx * j, wz = pz + nz * off + tz * j;
           // +X local apunta hacia el eje de la ruta para arquear ramas y copa formando el túnel verde
@@ -766,6 +777,47 @@ for (const [a0, b0, a1, b1] of [[-1500,429,0,429],[0,BMAX,0,1500]]){   // (la sa
       m.userData.noRelief = true; m.userData.noMerge = true;
       scene.add(m);
     }
+  }
+  // Guardrails metálicos (perfil doble onda W-beam) y alcantarilla en el Acceso a Peyrano (justo al norte de la entrada a La Posta, z = -1335.8..-1349.2)
+  {
+    const gz0 = -1335.8, gz1 = -1349.2, gLen = gz0 - gz1, gzc = (gz0 + gz1) * .5;
+    const tC = (gzc - (-1327.2)) / (-2663.0 - (-1327.2));
+    const gxc = 53.2 + (49.0 - 53.2) * tC;
+    const gang = Math.atan2(4.2, 1335.8);
+    const gg = group(gxc, gzc, gang);
+    for (const s of [-1, 1]){
+      const rx = s * 4.18;
+      // Perfil W-beam de chapa galvanizada (2 crestas claras + canal central sombreado)
+      bx(gg, rx, .73, 0, .09, .085, gLen, '#cbd0d5');
+      bx(gg, rx + s * .018, .645, 0, .055, .085, gLen, '#939aa2');
+      bx(gg, rx, .56, 0, .09, .085, gLen, '#bec4ca');
+      // Punteras redondeadas levemente abiertas hacia afuera en ambos extremos
+      for (const ez of [-gLen / 2, gLen / 2]){
+        const sg = ez > 0 ? 1 : -1;
+        bx(gg, rx + s * .05, .56, ez + sg * .26, .085, .255, .52, '#b9c0c7');
+        cylIn(gg, rx + s * .10, .688, ez + sg * .52, .08, .255, '#aeb5bc');
+      }
+      // Postes metálicos cada 2 m + separador trasero
+      for (let lz = -gLen / 2 + .4; lz <= gLen / 2 - .3; lz += 2.0){
+        bx(gg, rx + s * .12, -.15, lz, .09, .96, .09, '#868d94');
+        bx(gg, rx + s * .06, .58, lz, .06, .20, .08, '#7a8188');
+      }
+      // Ojos de gato reflectivos sobre el riel (amarillos lado oeste, rojos/blancos lado este)
+      for (let lz = -gLen / 2 + 2.0; lz <= gLen / 2 - 1.5; lz += 4.0){
+        bx(gg, rx - s * .055, .64, lz, .02, .09, .09, s > 0 ? '#d8352e' : '#eab926');
+      }
+      // Cabezal de hormigón y boca de caño de la alcantarilla en la cuneta
+      bx(gg, s * 6.3, -.15, 0, .42, .62, 2.2, '#9c9990');
+      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(.36, .36, .9, 12), lam({ color: '#3b3d40' }));
+      pipe.rotation.z = Math.PI / 2;
+      pipe.position.set(s * 6.1, .14, 0);
+      gg.add(pipe);
+      // Colisión física del guardrail
+      addCol(gxc + rx - .18, gzc - gLen / 2 - .4, gxc + rx + .18, gzc + gLen / 2 + .4, .95);
+    }
+    // Pequeña zanja transversal oscura entre la alcantarilla y los alambrados
+    flat.rect(gxc - 13.2, gzc - 1.3, gxc - 6.3, gzc + 1.3, -.035, '#465434');
+    flat.rect(gxc + 6.3, gzc - 1.3, gxc + 13.2, gzc + 1.3, -.035, '#465434');
   }
   // portal de entrada (doble pilar de ladrillo + torre reticulada + panel verde traslúcido + letras 3D PEYRANO) justo en los últimos árboles antes de la Ruta 18
   const [px, pz, pang] = lastTree, g = group(px, pz, pang);
@@ -1025,39 +1077,281 @@ for (const [a0, b0, a1, b1] of [[-1500,429,0,429],[0,BMAX,0,1500]]){   // (la sa
     addCol(bwx - 1.12, bwz - .32, bwx + 1.12, bwz + .32);
     addCol(vwx - .48, vwz - .42, vwx + .48, vwz + .42);
   }
-  // cartel de velocidad máxima 20 (circular completo con centro blanco redondo, mirando hacia el pueblo)
+  // Carteles viales del Acceso (velocidad máxima 20, 40, 60 y curva y contracurva — todos sobre el pasto a ±5.2 m del eje)
   {
-    const sg = group(px + 5.6, pz + 30, 0);
-    poleIn(sg, [0, 0, 0], [0, 2.25, 0], .04, '#9aa0a6');
-    const backDisc = new THREE.Mesh(new THREE.CylinderGeometry(.43, .43, .035, 32), lam({ color: '#b4b9be' }));
-    backDisc.rotation.x = Math.PI / 2;
-    backDisc.position.set(0, 2.4, .02);
-    sg.add(backDisc);
-    const c = document.createElement('canvas'); c.width = c.height = 256;
-    const x = c.getContext('2d');
-    x.fillStyle = '#d8261f'; x.beginPath(); x.arc(128, 128, 126, 0, Math.PI * 2); x.fill();
-    x.fillStyle = '#ffffff'; x.beginPath(); x.arc(128, 128, 92, 0, Math.PI * 2); x.fill();
-    x.fillStyle = '#111111'; x.font = 'bold 116px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillText('20', 128, 134);
-    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-    const face = new THREE.Mesh(new THREE.CircleGeometry(.43, 32), lam({ map: tex }));
-    face.position.set(0, 2.4, .042);
-    sg.add(face);
+    const accXAt = z => 53.2 + (49.0 - 53.2) * ((z - (-1327.2)) / (-2663.0 - (-1327.2)));
+    const addSpeedSign = (sx, sz, srot, label) => {
+      const sg = group(sx, sz, srot);
+      poleIn(sg, [0, -.05, 0], [0, 2.25, 0], .04, '#9aa0a6');
+      const backDisc = new THREE.Mesh(new THREE.CylinderGeometry(.43, .43, .035, 32), lam({ color: '#b4b9be' }));
+      backDisc.rotation.x = Math.PI / 2;
+      backDisc.position.set(0, 2.4, .02);
+      sg.add(backDisc);
+      const c = document.createElement('canvas'); c.width = c.height = 256;
+      const x = c.getContext('2d');
+      x.fillStyle = '#d8261f'; x.beginPath(); x.arc(128, 128, 126, 0, Math.PI * 2); x.fill();
+      x.fillStyle = '#ffffff'; x.beginPath(); x.arc(128, 128, 92, 0, Math.PI * 2); x.fill();
+      x.fillStyle = '#111111'; x.font = 'bold 116px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillText(label, 128, 134);
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      const face = new THREE.Mesh(new THREE.CircleGeometry(.43, 32), lam({ map: tex }));
+      face.position.set(0, 2.4, .042);
+      sg.add(face);
+    };
+    const addSCurveSign = (sx, sz, srot) => {
+      const sg = group(sx, sz, srot);
+      poleIn(sg, [0, -.05, 0], [0, 2.25, 0], .04, '#9aa0a6');
+      const back = new THREE.Mesh(new THREE.BoxGeometry(.76, .76, .032), lam({ color: '#b4b9be' }));
+      back.position.set(0, 2.42, .016); back.rotation.z = Math.PI / 4; sg.add(back);
+      const c = document.createElement('canvas'); c.width = c.height = 256;
+      const x = c.getContext('2d');
+      x.fillStyle = '#f2be1a'; x.fillRect(0, 0, 256, 256);
+      x.strokeStyle = '#141414'; x.lineWidth = 10; x.strokeRect(14, 14, 228, 228);
+      // Dibujar flecha de curva y contracurva (en coordenadas del rombo rotado +45°: eje vertical apunta hacia arriba-derecha del canvas)
+      x.save();
+      x.translate(128, 128);
+      x.rotate(Math.PI / 4);
+      x.strokeStyle = '#141414'; x.lineWidth = 22; x.lineCap = 'round'; x.lineJoin = 'round';
+      x.beginPath();
+      x.moveTo(-26, 72);
+      x.lineTo(-26, 24);
+      x.quadraticCurveTo(-26, 0, 0, 0);
+      x.quadraticCurveTo(26, 0, 26, -24);
+      x.lineTo(26, -54);
+      x.stroke();
+      x.fillStyle = '#141414';
+      x.beginPath(); x.moveTo(26, -82); x.lineTo(2, -44); x.lineTo(50, -44); x.closePath(); x.fill();
+      x.restore();
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(.75, .75), lam({ map: tex }));
+      face.position.set(0, 2.42, .036); face.rotation.z = Math.PI / 4; sg.add(face);
+    };
+    addSpeedSign(px + 5.6, pz + 30, 0, '20');                             // Máx. 20 (saliendo cerca del pórtico)
+    addSpeedSign(accXAt(-2338.1) + 5.2, -2338.1, 0, '60');                // Máx. 60 saliendo hacia Ruta 18
+    addSpeedSign(accXAt(-2462.3) + 5.2, -2462.3, 0, '40');                // Máx. 40 saliendo hacia Ruta 18
+    addSpeedSign(accXAt(-2601.8) - 5.2, -2601.8, Math.PI, '60');          // Máx. 60 entrando al pueblo
+    addSCurveSign(accXAt(-1447.4) - 5.2, -1447.4, Math.PI);               // Curva y contracurva entrando al pueblo
   }
   mapLabels.push([px, pz, 'Acceso']);
   var ACC_PORTAL = [px, pz, pang];   // para la cinemática del menú (el cartel mira a lo largo del camino)
 }
-// Ruta 18 (traza real curva de OSM)
+// Ruta 18 (traza real curva de OSM) + iluminación del empalme (torre central 4 brazos + columnas curvas grises) + parada de colectivos
 {
   // Pasto verde continuo entre ambos alambrados (±17.5 m)
   roadLayer.addRibbon(R18_PTS, 35, 8, '#638a3d');
   roadLayer.addRibbon(R18_PTS, 7.8, 75, '#4d4f54');
-  for (const o of [-3.6, 3.6]) flat.ribbon(R18_PTS, .2, ROAD_Y + .025, '#e8e8e8', o);
+  // Borde NE continuo; borde SO recortado limpiamente frente a las 3 ramas del empalme del Acceso
+  flat.ribbon(R18_PTS, .2, ROAD_Y + .025, '#e8e8e8', 3.6);
+  {
+    const blockers = [ACC_PTS, ACC_RAMP_S, ACC_RAMP_N];
+    let cur = [];
+    const flush = () => { if (cur.length > 1) flat.ribbon(cur, .2, ROAD_Y + .025, '#e8e8e8', 0); cur = []; };
+    for (let i = 1; i < R18_PTS.length; i++){
+      const [x0, z0] = R18_PTS[i - 1], [x1, z1] = R18_PTS[i], l = Math.hypot(x1 - x0, z1 - z0) || 1;
+      const tx = (x1 - x0) / l, tz = (z1 - z0) / l, nx = -tz, nz = tx;
+      const nearJunc = Math.min(z0, z1) < -2630 && Math.max(z0, z1) > -2790;
+      const step = nearJunc ? 1.5 : Math.max(40, l);
+      const n = Math.max(1, Math.ceil(l / step));
+      for (let k = 0; k <= n; k++){
+        if (i > 1 && k === 0) continue;
+        const u = (k / n) * l;
+        const px = x0 + tx * u - nx * 3.6, pz = z0 + tz * u - nz * 3.6;
+        if (blockers.some(b => distToPolyline(px, pz, b) < 3.65)) flush(); else cur.push([px, pz]);
+      }
+    }
+    flush();
+  }
   for (let i = 1; i < R18_PTS.length; i++){
     const [x0, z0] = R18_PTS[i-1], [x1, z1] = R18_PTS[i], l = Math.hypot(x1-x0, z1-z0) || 1;
     const tx = (x1 - x0) / l, tz = (z1 - z0) / l;
     for (let t = 0; t + 4.5 < l; t += 12) flat.ribbon([[x0 + tx * t, z0 + tz * t], [x0 + tx * (t + 4.5), z0 + tz * (t + 4.5)]], .18, ROAD_Y + .025, '#e3b52b');
   }
+
+  // --- 1) Torre de iluminación central de 4 brazos en el triángulo verde del empalme (sv_ent2 / sv_ent3) ---
+  {
+    const tx = 53.5, tz = -2701.0, tg = group(tx, tz, 0);
+    // Mástil galvanizado alto (12.2 m) + escalerilla lateral
+    cylIn(tg, 0, 6.0, 0, .095, 12.2, '#a8b4be');
+    bx(tg, 0, 0, 0, .36, .18, .36, '#b8bec4');
+    poleIn(tg, [.15, 1.4, -.12], [.15, 10.6, -.12], .018, '#95a0aa');
+    poleIn(tg, [.15, 1.4,  .12], [.15, 10.6,  .12], .018, '#95a0aa');
+    for (let y = 1.6; y <= 10.5; y += .42) poleIn(tg, [.15, y, -.12], [.15, y, .12], .012, '#95a0aa');
+    // Canastilla / jaula de mantenimiento arriba (y = 10.6..11.8 m)
+    const cgR = .52;
+    for (const [cx, cz] of [[-cgR, -cgR], [cgR, -cgR], [cgR, cgR], [-cgR, cgR]]) poleIn(tg, [cx, 10.6, cz], [cx, 11.8, cz], .022, '#98a4ae');
+    for (const cy of [10.6, 11.2, 11.8]){
+      poleIn(tg, [-cgR, cy, -cgR], [ cgR, cy, -cgR], .02, '#98a4ae');
+      poleIn(tg, [ cgR, cy, -cgR], [ cgR, cy,  cgR], .02, '#98a4ae');
+      poleIn(tg, [ cgR, cy,  cgR], [-cgR, cy,  cgR], .02, '#98a4ae');
+      poleIn(tg, [-cgR, cy,  cgR], [-cgR, cy, -cgR], .02, '#98a4ae');
+    }
+    // 4 brazos con luminarias LED en cruz
+    for (let k = 0; k < 4; k++){
+      const a = k * Math.PI / 2 + Math.PI / 4, dx = Math.cos(a), dz = Math.sin(a);
+      poleIn(tg, [dx * .35, 11.75, dz * .35], [dx * 1.65, 12.45, dz * 1.65], .032, '#a8b4be');
+      const lx = tx + dx * 1.65, lz = tz + dz * 1.65, d = ruralReliefY(tx, tz) - ruralReliefY(lx, lz);
+      trims.add(lx, 12.48 + d, lz, .76, .09, .28, -a, '#565d66');
+      ledHeads.add(lx, 12.42 + d, lz, .64, .05, .22, -a, '#f0f8ff');
+    }
+    // Baranda protectora blanca/roja en la base
+    const br = .88;
+    for (const [cx, cz] of [[-br, -br], [br, -br], [br, br], [-br, br]]) poleIn(tg, [cx, -.05, cz], [cx, .62, cz], .032, '#eef2f5');
+    for (const [a, b] of [[[-br, -br], [br, -br]], [[br, -br], [br, br]], [[br, br], [-br, br]], [[-br, br], [-br, -br]]]){
+      poleIn(tg, [a[0], .58, a[1]], [b[0], .58, b[1]], .032, '#eef2f5');
+      bx(tg, (a[0] + b[0]) * .5, .54, (a[1] + b[1]) * .5, Math.abs(b[0] - a[0]) > .1 ? .36 : .07, .08, Math.abs(b[1] - a[1]) > .1 ? .36 : .07, '#d4342d');
+    }
+    lampSpots.push([tx, tz, 1, 1, 0]);
+    addCol(tx - .95, tz - .95, tx + .95, tz + .95, 12.5);
+  }
+
+  // --- 2) Columnas curvas metálicas grises/celestes del empalme (con cable aéreo) ---
+  {
+    const addCurvedCol = (cx, cz, aimX, aimZ) => {
+      const ang = Math.atan2(aimZ, aimX), ry = -ang;
+      const dx = Math.cos(ang), dz = Math.sin(ang);
+      const cg = group(cx, cz, ry);
+      // Mástil metálico celeste-gris (base pintada celeste claro como en Street View)
+      cylIn(cg, 0, 1.1, 0, .09, 2.4, '#8db0c4');
+      cylIn(cg, 0, 5.05, 0, .072, 5.5, '#b2bcc4');
+      // Codo curvo + brazo inclinado hacia la calzada (+X local)
+      poleIn(cg, [0, 7.75, 0], [.22, 8.20, 0], .055, '#b2bcc4');
+      poleIn(cg, [.22, 8.20, 0], [.62, 8.50, 0], .050, '#b2bcc4');
+      poleIn(cg, [.62, 8.50, 0], [2.45, 9.20, 0], .042, '#b2bcc4');
+      // Luminaria LED en la punta
+      const lx = cx + dx * 2.45, lz = cz + dz * 2.45, d = ruralReliefY(cx, cz) - ruralReliefY(lx, lz);
+      trims.add(lx, 9.22 + d, lz, .78, .08, .26, ry, '#565d66');
+      ledHeads.add(lx, 9.16 + d, lz, .66, .05, .20, ry, '#f0f8ff');
+      lampSpots.push([lx, lz, 0, dx, dz]);
+      addCol(cx - .18, cz - .18, cx + .18, cz + .18, 8.0);
+      return [cx, ruralReliefY(cx, cz) + 7.15, cz];
+    };
+    const wireChain = pts => {
+      const wg = group(0, 0, 0);
+      wg.userData.noRelief = true;
+      for (let i = 1; i < pts.length; i++){
+        const a = pts[i - 1], b = pts[i];
+        const mid = [(a[0] + b[0]) * .5, Math.min(a[1], b[1]) - .42, (a[2] + b[2]) * .5];
+        poleIn(wg, a, mid, .022, '#22262a');
+        poleIn(wg, mid, b, .022, '#22262a');
+      }
+    };
+    // Tramo SE (alrededor de ACC_RAMP_S entre el pórtico y la Ruta 18)
+    wireChain([
+      addCurvedCol(56.0, -2656.0, -1, 0),
+      addCurvedCol(66.0, -2670.0, -.3, -1),
+      addCurvedCol(79.0, -2673.0, -.6, -.8),
+    ]);
+    // Tramo NO (alrededor de ACC_RAMP_N)
+    wireChain([
+      addCurvedCol(42.0, -2673.0, 1, -.1),
+      addCurvedCol(39.0, -2704.0, 1, -.2),
+      addCurvedCol(28.0, -2731.0, .8, -.6),
+    ]);
+    // Tramo NE sobre el lado opuesto de la Ruta 18 frente al empalme
+    const p13 = R18_PTS[13], p14 = R18_PTS[14];
+    const rdx = p14[0] - p13[0], rdz = p14[1] - p13[1], rL = Math.hypot(rdx, rdz) || 1;
+    const rtx = rdx / rL, rtz = rdz / rL, rnx = -rtz, rnz = rtx; // rtx,rtz = NO; rnx,rnz = NE
+    const neChain = [];
+    for (const dNW of [-18, 16, 50, 84]){
+      const bx0 = p14[0] + rtx * dNW + rnx * 6.8, bz0 = p14[1] + rtz * dNW + rnz * 6.8;
+      neChain.push(addCurvedCol(bx0, bz0, -rnx, -rnz));
+    }
+    wireChain(neChain);
+
+    // Carteles viales del empalme ("CONTRAMANO" y "CEDA EL PASO")
+    const addContramano = (sx, sz, srot) => {
+      const sg = group(sx, sz, srot);
+      poleIn(sg, [0, -.05, 0], [0, 2.05, 0], .038, '#959ca3');
+      bx(sg, 0, 1.48, -.02, .68, .82, .035, '#adb4ba');
+      const c = document.createElement('canvas'); c.width = 256; c.height = 300;
+      const x = c.getContext('2d');
+      x.fillStyle = '#f2f3f0'; x.fillRect(0, 0, 256, 300);
+      x.strokeStyle = '#333'; x.lineWidth = 6; x.strokeRect(8, 8, 240, 284);
+      x.fillStyle = '#d42620'; x.beginPath(); x.arc(128, 122, 84, 0, Math.PI * 2); x.fill();
+      x.fillStyle = '#ffffff'; x.fillRect(62, 104, 132, 36);
+      x.fillStyle = '#181818'; x.font = 'bold 34px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillText('CONTRAMANO', 128, 254);
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      const f = new THREE.Mesh(new THREE.PlaneGeometry(.66, .80), lam({ map: tex }));
+      f.position.set(0, 1.89, .02); sg.add(f);
+    };
+    addContramano(74.5, -2674.5, Math.atan2(rnx, rnz));
+    addContramano(52.5, -2696.0, 0);
+    // Ceda el paso en la curva SE
+    {
+      const sg = group(69.5, -2672.5, Math.atan2(-1, -.5));
+      poleIn(sg, [0, -.05, 0], [0, 2.15, 0], .035, '#959ca3');
+      const sh = new THREE.Shape();
+      sh.moveTo(0, -.38); sh.lineTo(.42, .34); sh.lineTo(-.42, .34); sh.closePath();
+      const tri = new THREE.Mesh(new THREE.ShapeGeometry(sh), lam({ color: '#d42620', side: THREE.DoubleSide }));
+      tri.position.set(0, 1.98, .02); sg.add(tri);
+      const sh2 = new THREE.Shape();
+      sh2.moveTo(0, -.23); sh2.lineTo(.26, .22); sh2.lineTo(-.26, .22); sh2.closePath();
+      const tri2 = new THREE.Mesh(new THREE.ShapeGeometry(sh2), lam({ color: '#f4f4f0', side: THREE.DoubleSide }));
+      tri2.position.set(0, 1.98, .028); sg.add(tri2);
+    }
+
+    // --- 3) Parada de colectivos (garita blanca de hormigón con paredes caladas, lado NE de Ruta 18, sv_ent5) ---
+    {
+      const dSE = 30;
+      const rx0 = p14[0] - rtx * dSE, rz0 = p14[1] - rtz * dSE;
+      const bsx = rx0 + rnx * 6.4, bsz = rz0 + rnz * 6.4;
+      // +Z local mira al SO (-rnx, -rnz) hacia la Ruta 18; -X local mira al NO (hacia el empalme)
+      const bsRot = Math.atan2(-rnx, -rnz);
+      const bg = group(bsx, bsz, bsRot);
+      // Dársena de ripio/asfalto frente a la garita conectada a la Ruta 18
+      const padPts = [
+        [rx0 - rtx * 4.2 + rnx * 3.5, rz0 - rtz * 4.2 + rnz * 3.5],
+        [rx0 + rtx * 4.2 + rnx * 3.5, rz0 + rtz * 4.2 + rnz * 3.5],
+        [rx0 + rtx * 3.2 + rnx * 7.8, rz0 + rtz * 3.2 + rnz * 7.8],
+        [rx0 - rtx * 3.2 + rnx * 7.8, rz0 - rtz * 3.2 + rnz * 7.8],
+      ];
+      roadLayer.addPoly(padPts, 14, '#7d7a74');
+      // Base de hormigón
+      bx(bg, 0, -.06, 0, 3.55, .18, 1.95, '#b6b8b3');
+      // Pared trasera blanca + banco interno de hormigón + leves manchas/grafitis
+      bx(bg, 0, .12, -.84, 3.44, 2.18, .16, '#eceee9');
+      bx(bg, 0, .12, -.52, 3.16, .38, .44, '#d3d5cf');
+      bx(bg, 0, .48, -.50, 3.20, .06, .48, '#dfe1dc');
+      bx(bg, -.45, 1.25, -.755, 1.15, .55, .01, '#cfd2cc');
+      bx(bg,  .65, .85, -.755, .95, .38, .01, '#c6c9c2');
+      // Paredes laterales blancas: zócalo sólido abajo (0.12..1.14) + bloques calados (grilla 4x3) arriba + dintel
+      for (const sx of [-1.64, 1.64]){
+        bx(bg, sx, .12, .02, .16, 1.02, 1.84, '#eceee9');
+        bx(bg, sx, 2.02, .02, .16, .28, 1.84, '#eceee9');
+        bx(bg, sx, 1.14, .86, .16, .88, .16, '#eceee9');
+        bx(bg, sx, 1.14, -.82, .16, .88, .16, '#eceee9');
+        for (const mz of [-.42, 0, .42]) bx(bg, sx, 1.14, mz, .14, .88, .08, '#e4e6e0');
+        for (const my of [1.41, 1.71]) bx(bg, sx, my, .02, .14, .08, 1.68, '#e4e6e0');
+      }
+      // Techo metálico/hormigón levemente inclinado hacia atrás con voladizo
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(3.82, .10, 2.28), lam({ color: '#cfd4d8' }));
+      roof.position.set(0, 2.34, .06);
+      roof.rotation.x = -.05;
+      bg.add(roof);
+      bx(bg, 0, 2.24, .96, 3.56, .12, .08, '#e5e7e2');
+      // Cartel rojo/blanco en la cenefa lateral izquierda (cara -X mirando al tráfico que llega desde el NO, sv_ent5)
+      {
+        const c = document.createElement('canvas'); c.width = 256; c.height = 80;
+        const x = c.getContext('2d');
+        x.fillStyle = '#f4f4f0'; x.fillRect(0, 0, 256, 80);
+        x.strokeStyle = '#d03028'; x.lineWidth = 4; x.strokeRect(3, 3, 250, 74);
+        x.fillStyle = '#d03028'; x.font = 'bold 20px Arial'; x.textAlign = 'center';
+        x.fillText('COMUNA DE PEYRANO', 128, 30);
+        x.font = 'bold 26px Arial';
+        x.fillText('03460-470400', 128, 62);
+        const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+        const sm = new THREE.Mesh(new THREE.PlaneGeometry(1.78, .30), lam({ map: tex }));
+        sm.position.set(-1.73, 2.15, .02);
+        sm.rotation.y = -Math.PI / 2;
+        bg.add(sm);
+      }
+      // Colisiones de la pared trasera y laterales
+      addColOBB(bsx, bsz, 1.78, .96, bsRot, 2.4);
+      mapLabels.push([bsx, bsz, 'Parada Ruta 18']);
+    }
+  }
+
   mapRoads.push({ pts: R18_PTS, w: 9, col: '#8a8a8a', y: .11 });
   mapLabels.push([68.4, -2710, 'Ruta 18']);
 }
