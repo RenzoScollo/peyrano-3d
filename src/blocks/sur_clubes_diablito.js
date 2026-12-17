@@ -822,19 +822,8 @@ export function buildSurClubesDiablito(ctx) {
   // Vereda de cemento frente al gimnasio sobre Entre Ríos
   flat.rect(x1 - .2, z0, x1 + 2.6, z0 + 23.0, .205, '#bdb6a8');
 
-  // ---- 5) Edificio blanco con franjas celestes/azules contiguo sobre La Rioja (x = -9.4..-19.0, Foto 2 derecha) ----
-  const BLUE = '#2878c4';
-  bx(g, -14.2, 0, 5.5, 9.6, 5.1, 11.0, '#f5f6f8');
-  bx(g, -14.2, 3.05, -.05, 9.7, .26, .16, BLUE);                  // cornisa azul horizontal a media altura
-  bx(g, -14.2, 4.95, -.04, 9.7, .18, .14, BLUE);                  // borde superior azul
-  for (const lx of [-9.55, -13.3, -15.8, -18.85]) bx(g, lx, 0, -.05, .36, 3.1, .14, BLUE);   // pilastras azules planta baja
-  for (const lx of [-10.8, -14.8, -18.85]) bx(g, lx, 3.3, -.04, .18, 1.7, .1, BLUE);         // franjas finas azules planta alta
-  // Puerta doble de madera verde oliva a la derecha (x = -14.55)
-  bx(g, -14.55, 0, -.06, 1.75, 2.55, .12, '#586c4b');
-  bx(g, -14.55, 1.15, -.1, 1.5, 1.15, .05, '#2b3830');
-  bx(g, -14.55, 0, -.12, .06, 2.55, .04, '#3f5036');
-
-  colLocal(g, -19.2, 0, .3, 23.0, '#e2a38e');
+  // (el edificio blanco con franjas celestes contiguo sobre La Rioja ahora está detallado junto a la cuadra completa de La Rioja sur en el bloque CENT_E_RIOJA_CAT)
+  colLocal(g, -9.5, 0, .3, 23.0, '#e2a38e');
   mapLabels.push([x1 - 5, z0 + 12, 'Pilates Gym']);
 }
 
@@ -3146,7 +3135,7 @@ diffuseColor.rgb = mix(vec3(.14, .64, .88), vec3(.52, .88, .98), caus * .55);`);
 // =========================================================================
 {
   const g = group(0, 0), XF = 13.5, ZN = 58.0, ZS = 139.5;
-  plazaRects.push([XF, ZN, 45.0, 82.0], [XF, 82.0, 50.0, ZS]);
+  plazaRects.push([XF, ZN, 80.5, 82.0], [XF, 82.0, 50.0, ZS]);
   const hsh = k => { const s = Math.sin(k * 91.7 + 47.3) * 43758.5453; return s - Math.floor(s); };
   const arbolVereda = (x, z, s, cols, k) => {
     const th = 3.4 * s, cr = 1.85 * s * (.9 + hsh(k) * .2);
@@ -3253,8 +3242,8 @@ diffuseColor.rgb = mix(vec3(.14, .64, .88), vec3(.52, .88, .98), caus * .55);`);
   const texSalpicre      = makeTex('#eceae2', ['#f7f6f2', '#d7d4ca', '#e3e0d6', '#c6c3b8'], 'salpicre');
   const texPremoldeado   = makeTex('#9ea09b', ['#c6c7c1', '#bdbeb8', '#cecfc9', '#b2b4ae'], 'precast');
 
-  // ---- Pastos de lote y veredas fieles a las 11 fotos (con umbrales extendidos bajo aberturas para cero pasto asomando!) ----
-  flat.rect(14.8, ZN, 45.0, 82.0, .065, '#6b9442');
+  // ---- Pastos de lote y veredas fieles a las fotos (con umbrales extendidos bajo aberturas para cero pasto asomando!) ----
+  flat.rect(14.8, ZN, 80.5, 82.0, .065, '#6b9442');
   flat.rect(14.8, 82.0, 50.0, ZS, .065, '#6b9442');
   flat.rect(13.5, 72.5, 14.8, 93.5, .065, '#6b9442');
   flat.rect(13.5, 125.5, 14.8, ZS, .065, '#6b9442');
@@ -3276,10 +3265,16 @@ diffuseColor.rgb = mix(vec3(.14, .64, .88), vec3(.52, .88, .98), caus * .55);`);
   flat.rect(9.22, 125.5, 11.4, 142.86, .2062, '#6f9a47');
   flat.rect(11.4, 125.5, 12.5, 140.2, .2072, '#c8c4b8');
   flat.rect(12.5, 125.5, 13.6, 140.2, .2062, '#6f9a47');
-  // Vereda La Rioja sur (x = 16.5..44.0, z = 54.6..58.6)
+  // Vereda La Rioja sur completa hasta Pilates Gym (x = 16.5..80.2, z = 54.6..58.6)
   flat.rect(16.5, 54.6, 31.5, 58.6, .2062, '#6f9a47');
-  flat.rect(16.5, 57.6, 31.5, 58.6, .2072, '#cfc9bc');       // umbral limpio bajo aberturas sobre La Rioja
-  flat.rect(31.5, 54.6, 44.0, 58.6, .2072, '#d2cabd');       // vereda frente a Cotillón El Ciclón
+  flat.rect(16.5, 57.6, 31.5, 58.6, .2072, '#cfc9bc');
+  flat.rect(31.5, 56.6, 80.2, 58.6, .2072, '#d5cec0');         // vereda de baldosas claras continua frente a los locales
+  // Franja de pasto pegada al cordón (z = 54.6..56.6) con cortes de hormigón en entradas vehiculares y accesos
+  for (const [xa, xb, isCem] of [
+    [31.5, 34.8, true], [34.8, 38.4, false], [38.4, 40.2, true], [40.2, 42.6, false],
+    [42.6, 45.2, true], [45.2, 53.5, false], [53.5, 57.2, true], [57.2, 60.4, false],
+    [60.4, 62.2, true], [62.2, 67.6, false], [67.6, 69.5, true], [69.5, 76.8, false], [76.8, 80.2, true],
+  ]) flat.rect(xa, 54.6, xb, 56.6, isCem ? .2072 : .2062, isCem ? '#cfc8ba' : '#6f9a47');
   // Vereda Catamarca norte (x = 11.4..50.0, z = 139.5..142.86, libre del cordón en 142.88..143.0)
   flat.rect(11.4, 140.2, 13.6, 142.86, .2062, '#6f9a47');
   flat.rect(13.6, 139.5, 50.0, 142.86, .2062, '#6f9a47');
@@ -3408,19 +3403,180 @@ diffuseColor.rgb = mix(vec3(.14, .64, .88), vec3(.52, .88, .98), caus * .55);`);
     poleIn(g, [24.5, 6.8, 55.5], [24.5, 7.3, 53.6], .045, '#9c8e82');
     bx(g, 24.5, 7.26, 53.3, .22, .08, .55, '#d4d6d8');
 
-    // Cotillón "El Ciclón" contiguo sobre La Rioja (x = 31.5 .. 42.5, z = 58.0 .. 69.0, foto 1 izquierda!)
-    const CWH = '#f4f2ec', CORG = '#d9693b';
-    bx(g, 37.0, 0, 63.73, 11.0, 3.25, 10.54, CWH);
-    frontBandZ(58.0, .45, -1, 0, 3.25, 31.5, 42.5, [[32.4, 35.1, .21, 2.38], [36.0, 38.0, .62, 2.38], [38.9, 41.0, .21, 2.38]], CWH);
-    bx(g, 37.0, 2.96, 57.95, 11.04, .29, .14, CORG);           // faja superior naranja-terracota
-    for (const [xa, xb] of [[31.5, 32.4], [35.1, 38.9], [41.0, 42.5]]) bx(g, (xa + xb) / 2, 0, 57.97, xb - xa, .52, .06, '#d6856c');
-    bx(g, 33.75, .21, 58.40, 2.66, 2.16, .08, '#f5f5f2');      // portón blanco
-    bx(g, 37.0, .62, 58.40, 1.96, 1.74, .08, '#323a42');       // vidriera
-    bx(g, 39.95, .21, 58.40, 2.06, 2.16, .08, '#f5f5f2');      // puerta doble blanca vidriada
-    bx(g, 39.95, .65, 58.35, 1.65, 1.55, .04, '#36424a');
-    for (const kx of [39.4, 39.95, 40.5]) bx(g, kx, .65, 58.32, .05, 1.55, .04, '#f5f5f2');
-    addCol(13.8, 58.0, 31.5, 69.0); addCol(31.5, 58.0, 42.5, 69.0);
-    mapRects.push([13.8, 58.0, 31.5, 69.0, BRK], [31.5, 58.0, 42.5, 69.0, CORG]);
+    // Cotillón "El Ciclón" contiguo sobre La Rioja (x = 31.5 .. 42.5, z = 58.0 .. 69.5, sur_q_1)
+    const CWH = '#f5e39e', CORG = '#eb8454';
+    bx(g, 37.0, 0, 63.95, 11.0, 4.15, 11.0, CWH);
+    frontBandZ(58.0, .45, -1, 0, 2.86, 31.5, 42.5, [
+      [32.0, 34.8, .21, 2.48], [35.5, 37.6, .62, 2.48], [38.2, 40.3, .21, 2.52], [40.8, 42.2, .62, 2.48]
+    ], CWH);
+    // Cenefa saliente naranja-coral + parapeto superior pintado en 4 paños alternados celeste/rosa-salmón con 2 ventiluces
+    bx(g, 37.0, 2.86, 57.86, 11.12, .22, .32, CORG);
+    for (const [xa, xb, col] of [[31.5, 34.2, '#b9d1e0'], [34.2, 36.9, '#eec0bf'], [36.9, 39.7, '#b5cfe0'], [39.7, 42.5, '#e8a6a4']]) {
+      bx(g, (xa + xb) / 2, 3.08, 57.96, xb - xa, 1.07, .08, col);
+    }
+    for (const vx of [35.9, 40.4]) bx(g, vx, 3.44, 57.90, .68, .26, .06, '#343c44');
+    // Zócalo salmón-terracota abajo
+    for (const [xa, xb] of [[31.5, 32.0], [34.8, 38.2], [40.3, 42.5]]) bx(g, (xa + xb) / 2, 0, 57.97, xb - xa, .52, .06, '#d98c72');
+    // Portón blanco (izq x=32..34.8), vidrieras con cortinas rosadas y puerta doble blanca con rejas trabajadas
+    bx(g, 33.4, .21, 58.38, 2.76, 2.26, .08, '#f5f5f2');
+    for (let kx = 32.2; kx <= 34.6; kx += .28) bx(g, kx, 2.16, 58.32, .04, .28, .04, '#8d9298');
+    for (const [vx, vw] of [[36.55, 2.06], [41.5, 1.36]]) {
+      bx(g, vx, .62, 58.40, vw, 1.84, .08, '#38383c');
+      bx(g, vx - vw * .36, .64, 58.34, vw * .24, 1.78, .04, '#dd887a');
+      bx(g, vx + vw * .36, .64, 58.34, vw * .24, 1.78, .04, '#dd887a');
+      bx(g, vx, 2.38, 58.32, vw + .04, .10, .06, '#f4f2ec');
+    }
+    bx(g, 39.25, .21, 58.36, 2.06, 2.28, .08, '#f5f5f2');
+    for (const kx of [38.55, 39.02, 39.48, 39.95]) bx(g, kx, .72, 58.30, .30, 1.56, .04, '#444a50');
+    rejaZ(38.38, 40.12, 58.27, .74, 1.52, '#e8e8e4', .22);
+    addCol(13.8, 58.0, 31.5, 69.0); addCol(31.5, 58.0, 42.5, 69.5);
+    mapRects.push([13.8, 58.0, 31.5, 69.0, BRK], [31.5, 58.0, 42.5, 69.5, CORG]);
+
+    // ---- 1B) Cuadra sur de La Rioja: Patio con portón verde agua + Casa antigua de ladrillo + Edificio 2 plantas amarillito-crema + Heladería + Local celeste y blanco (x = 42.5 .. 80.1, sur_q_2..sur_q_5) ----
+    // A) Portón doble con media sombra verde agua (x = 42.5..45.2) + patio con murete blanco y baranda (x = 45.2..49.5) + casa antigua de ladrillo visto (x = 49.5..53.5) (sur_q_2)
+    {
+      // Medianera gris lateral de El Ciclón hacia el patio (x = 42.5)
+      bx(g, 42.6, 0, 64.0, .24, 3.6, 11.5, '#686a6c');
+      // Portón doble con tejido y media sombra verde agua (x = 42.6..45.2)
+      bx(g, 43.9, .18, 58.12, 2.52, 1.85, .06, '#36a87d');
+      rejaZ(42.65, 45.15, 58.08, .18, 1.86, '#5c4e3e', .42);
+      for (const px of [42.65, 45.18]) bx(g, px, 0, 58.12, .14, 2.08, .14, '#5a4c3d');
+      // Murete bajo blanco + baranda horizontal abierta + puertita de reja (x = 45.2..49.5)
+      bx(g, 47.05, 0, 58.12, 3.65, .96, .24, '#f2f1ec');
+      for (const ry of [1.18, 1.48]) bx(g, 47.05, ry, 58.12, 3.55, .04, .04, '#8d8274');
+      for (const rx of [45.35, 46.5, 47.65, 48.8]) bx(g, rx, .96, 58.12, .05, .60, .05, '#8d8274');
+      rejaZ(48.88, 49.50, 58.12, .20, 1.38, '#55585c', .14);
+      // Jardín interior con arbustos, pérgola y palmera baja (sur_q_2)
+      crowns.add(45.8, 1.2, 64.2, 1.6, 1.1, 1.6, 1.1, '#4c7a30');
+      crowns.add(47.4, 2.2, 67.5, 2.2, 1.5, 2.2, 2.4, '#5e8838');
+      crowns.add(45.5, 2.8, 72.0, 2.8, 2.2, 2.8, 3.2, '#3d6928');
+      addCol(42.5, 58.0, 49.5, 58.35);
+
+      // Casa angosta antigua de ladrillo visto (x = 49.5..53.5, z = 58.0..73.5, h = 4.25 m)
+      bx(g, 51.5, 0, 65.8, 4.0, 4.22, 15.2, BRK);
+      bx(g, 49.48, 0, 65.8, .08, 4.15, 15.2, '#d4cfc5');       // lateral oeste revocado gris-beige
+      frontBandZ(58.0, .38, -1, 0, 4.22, 49.5, 53.5, [[50.15, 51.25, .21, 2.68], [51.95, 53.05, .72, 2.62]], BRK);
+      addTexPlane(g, 4.0, 1.54, 51.5, 3.45, 57.975, Math.PI, texLadrilloViejo, 2.0, 2.0, 0, 0);
+      addTexPlane(g, .65, 2.7, 49.825, 1.35, 57.975, Math.PI, texLadrilloViejo, 2.0, 2.0, 0, 0);
+      addTexPlane(g, .70, 2.7, 51.60, 1.35, 57.975, Math.PI, texLadrilloViejo, 2.0, 2.0, 0, 0);
+      addTexPlane(g, .45, 2.7, 53.275, 1.35, 57.975, Math.PI, texLadrilloViejo, 2.0, 2.0, 0, 0);
+      // Cornisa y molduras escalonadas de ladrillo arriba + zócalo y marcos blancos salientes
+      bx(g, 51.5, 3.55, 57.92, 4.08, .12, .12, COR);
+      bx(g, 51.5, 3.85, 57.90, 4.10, .14, .14, BRK);
+      bx(g, 51.5, 4.18, 57.93, 4.06, .10, .10, COR);
+      bx(g, 51.5, 0, 57.96, 4.02, .45, .06, ZOC);
+      // Marco blanco + puerta alta de madera vieja (x = 50.7) y ventana con postigo oscuro (x = 52.5)
+      bx(g, 50.06, .21, 57.95, .18, 2.60, .06, ZOC); bx(g, 51.34, .21, 57.95, .18, 2.60, .06, ZOC); bx(g, 50.70, 2.68, 57.95, 1.46, .18, .06, ZOC);
+      bx(g, 50.70, .21, 58.32, 1.06, 2.15, .08, '#927962');    // puerta doble madera vieja
+      bx(g, 50.70, 2.36, 58.30, 1.06, .32, .06, '#32363a');    // banderola con reja
+      bx(g, 51.86, .68, 57.95, .18, 2.06, .06, ZOC); bx(g, 53.14, .68, 57.95, .18, 2.06, .06, ZOC); bx(g, 52.50, 2.62, 57.95, 1.46, .18, .06, ZOC);
+      bx(g, 52.50, .72, 58.32, 1.06, 1.88, .08, '#6e6c56');
+      addCol(49.5, 58.0, 53.5, 73.5);
+      mapRects.push([49.5, 58.0, 53.5, 73.5, BRK]);
+    }
+
+    // B) Edificio moderno de dos plantas AMARILLITO-CREMA (x = 53.5..64.8, z = 58.0..75.5, h = 5.45 m, sur_q_3)
+    {
+      const YEL = '#f4e4ae', YEL2 = '#e8d493', OCH = '#cca152', DARKZ = '#383c40';
+      // Núcleo general de 2 plantas
+      bx(g, 59.15, 0, 67.4, 11.3, 5.45, 15.8, YEL);
+      // Tramo derecho (oeste, x = 53.5..57.1): garaje con portón blanco cuadriculado abajo + 4 ventanas oscuras arriba
+      frontBandZ(58.0, .42, -1, 0, 5.45, 53.5, 57.1, [[54.0, 56.75, .21, 2.52], [53.85, 56.85, 3.45, 4.72]], YEL);
+      bx(g, 55.3, 2.66, 57.88, 3.65, .22, .28, YEL2);
+      bx(g, 55.38, .21, 58.36, 2.72, 2.30, .08, '#f5f5f2');    // portón blanco
+      for (let yy = .48; yy <= 2.30; yy += .28) bx(g, 55.38, yy, 58.32, 2.56, .14, .04, '#88939c');
+      for (const kx of [54.68, 55.38, 56.08]) bx(g, kx, .21, 58.30, .08, 2.30, .04, '#f5f5f2');
+      bx(g, 55.35, 3.45, 58.34, 2.98, 1.25, .08, '#46525c');   // ventanales oscuros planta alta
+      for (const mx of [54.55, 55.35, 56.15]) bx(g, mx, 3.45, 58.26, .16, 1.28, .12, YEL);
+
+      // Tramo central (x = 57.1..60.1): hall remetido con columna redonda, macetero verde y ventanal espejado arriba
+      bx(g, 58.6, 2.72, 58.85, 3.0, 2.73, 1.7, YEL);           // volumen superior volado sobre el hall
+      bx(g, 58.6, 3.48, 57.98, 2.86, 1.24, .08, '#9eb7c9');    // ventanal corrido espejado celeste arriba
+      for (const mx of [57.8, 58.6, 59.4]) bx(g, mx, 3.48, 57.93, .06, 1.24, .04, '#d8dde2');
+      bx(g, 58.6, 2.66, 57.86, 3.06, .22, .32, YEL2);
+      cylIn(g, 59.88, 1.44, 58.22, .11, 2.52, '#f2e4b6');      // columna redonda del hall
+      bx(g, 58.6, .21, 59.85, 2.9, 2.50, .08, '#3d4a54');      // fondo vidriado del hall
+      for (let yy = .52; yy <= 2.45; yy += .32) bx(g, 58.6, yy, 59.80, 2.84, .05, .04, '#f4f3ee');
+      bx(g, 58.55, .21, 58.75, 1.05, .68, .92, YEL2);          // macetero amarillo-crema en el centro del hall
+      crowns.add(58.55, 1.22, 58.75, .72, .56, .68, .8, '#3f6e2a');
+
+      // Tramo izquierdo (este, x = 60.1..64.8): fachada ciega arriba + alero ocre + puerta vidriada blanca + ventana ancha remetida + plaquita
+      frontBandZ(58.0, .42, -1, 0, 5.45, 60.1, 64.8, [[60.45, 61.65, .21, 2.50], [62.55, 64.25, .75, 2.38]], YEL);
+      bx(g, 62.45, 2.66, 57.84, 4.74, .22, .36, OCH);          // alero/cenefa ocre-dorada
+      bx(g, 62.45, 0, 57.96, 4.72, .30, .06, DARKZ);           // zócalo oscuro fino
+      bx(g, 61.05, .21, 58.36, 1.18, 2.28, .08, '#f4f4f0');    // puerta blanca vidriada
+      for (let yy = .48; yy <= 2.25; yy += .28) bx(g, 61.05, yy, 58.32, 1.02, .14, .04, '#58646e');
+      bx(g, 63.40, .75, 58.36, 1.68, 1.62, .08, '#ebe0b8');    // ventana ancha con cortina/tapa clara
+      bx(g, 63.40, .68, 57.90, 1.84, .10, .18, DARKZ);         // alféizar oscuro
+      bx(g, 64.52, 1.75, 57.94, .48, .36, .04, '#b8a074');     // plaquita lateral
+      // Canasto de basura metálico en la vereda (x = 54.6, sur_q_3)
+      bx(g, 54.6, .62, 55.6, .95, .52, .55, '#7e8488');
+      poleIn(g, [54.25, .20, 55.6], [54.25, .64, 55.6], .03, '#4c5054');
+      poleIn(g, [54.95, .20, 55.6], [54.95, .64, 55.6], .03, '#4c5054');
+      addCol(53.5, 58.0, 64.8, 75.5);
+      mapRects.push([53.5, 58.0, 64.8, 75.5, YEL]);
+    }
+
+    // C) "HELADERÍA" (x = 64.8..72.3, z = 58.0..73.5, h = 4.65 m, sur_q_4)
+    {
+      const HWH = '#f5f4f0', HSTR = '#d49a4c';
+      bx(g, 68.55, 0, 66.0, 7.5, 4.65, 15.2, HWH);
+      frontBandZ(58.0, .40, -1, 0, 2.95, 64.8, 72.3, [
+        [65.35, 67.35, .75, 2.52], [68.05, 69.20, .21, 2.52], [69.95, 71.95, .75, 2.52]
+      ], HWH);
+      bx(g, 68.55, 2.92, 57.82, 7.56, .20, .38, '#ebe9e2');    // alero horizontal blanco
+      // Parapeto alto blanco con franjas verticales ocre/amarillas (sur_q_4)
+      bx(g, 68.55, 3.12, 57.98, 7.5, 1.53, .12, HWH);
+      for (const sx of [65.4, 66.9, 68.4, 69.9, 71.4]) bx(g, sx, 3.12, 57.90, .12, 1.52, .04, HSTR);
+      // 2 vidrieras con persianas enrollables claras + puerta doble blanca central
+      for (const wx of [66.35, 70.95]) {
+        bx(g, wx, .75, 58.34, 1.96, 1.76, .08, '#e8e7e2');
+        for (let yy = .85; yy <= 2.40; yy += .14) bx(g, wx, yy, 58.29, 1.92, .03, .02, '#c8c8c2');
+      }
+      bx(g, 68.62, .21, 58.34, 1.12, 2.30, .08, '#f6f6f3');
+      for (const kx of [68.38, 68.86]) bx(g, kx, .85, 58.28, .24, 1.45, .04, '#56626c');
+      // Cartel "HELADERIA" en letras naranja-marrón sobre la vidriera izquierda (este, x = 70.95, sur_q_4 / sur_q_5)
+      {
+        const cv = document.createElement('canvas'); cv.width = 320; cv.height = 64;
+        const c = cv.getContext('2d');
+        c.fillStyle = HWH; c.fillRect(0, 0, 320, 64);
+        c.fillStyle = '#c45a18'; c.font = 'bold 42px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText('HELADERIA', 160, 34);
+        const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
+        const sm = new THREE.Mesh(new THREE.PlaneGeometry(1.98, .36), lam({ map: tx }));
+        sm.position.set(70.95, 2.74, 57.92); sm.rotation.y = Math.PI; g.add(sm);
+      }
+      addCol(64.8, 58.0, 72.3, 73.5);
+      mapRects.push([64.8, 58.0, 72.3, 73.5, HWH]);
+    }
+
+    // D) Local blanco con franjas celestes/azules contiguo a Pilates Gym (x = 72.3..80.1, z = 58.0..73.5, h = 4.65 m, sur_q_5)
+    {
+      const BWH = '#f5f6f8', BSKY = '#3f92dc';
+      bx(g, 76.2, 0, 66.0, 7.8, 4.65, 15.2, BWH);
+      frontBandZ(58.0, .40, -1, 0, 2.95, 72.3, 80.1, [
+        [73.35, 75.55, .78, 2.52], [77.55, 79.10, .21, 2.52]
+      ], BWH);
+      bx(g, 76.2, 2.92, 57.82, 7.86, .22, .38, BSKY);          // cornisa celeste horizontal
+      bx(g, 76.2, 3.14, 57.98, 7.8, 1.51, .12, BWH);           // parapeto alto blanco
+      for (const sx of [72.5, 74.1, 75.7, 77.3, 78.9, 79.95]) bx(g, sx, 3.14, 57.90, .11, 1.50, .04, BSKY);
+      for (const px of [72.5, 77.45, 79.95]) bx(g, px, 0, 57.94, .32, 2.94, .12, BSKY);   // pilastras celestes PB
+      // Ventanal ancho con cortina azul/celeste adentro (x = 74.45) + puerta verde oliva con ventanita al lado (x = 78.3)
+      bx(g, 74.45, .78, 58.34, 2.16, 1.72, .08, '#2f7db8');
+      bx(g, 74.45, 2.15, 58.30, 2.16, .35, .05, '#7e8a62');    // persiana arriba del vidrio
+      bx(g, 78.65, .21, 58.34, .88, 2.28, .08, '#536c48');     // puerta verde oliva
+      bx(g, 78.65, 1.25, 58.29, .62, .95, .04, '#27352c');
+      bx(g, 77.88, .95, 58.34, .62, 1.48, .08, '#d4d8d2');     // paño vidriado junto a la puerta
+      bx(g, 77.88, 1.35, 58.29, .62, .22, .04, '#5a8254');
+      addCol(72.3, 58.0, 80.1, 73.5);
+      mapRects.push([72.3, 58.0, 80.1, 73.5, BWH]);
+    }
+
+    // Árboles de vereda con hojas verdes sobre toda la cuadra de La Rioja sur (sur_q_1..sur_q_5)
+    for (const [tx, s, k] of [
+      [35.2, .72, 11], [41.8, 1.15, 12], [45.0, .92, 13], [53.2, .95, 14],
+      [57.5, 1.12, 15], [63.2, 1.08, 16], [66.6, .82, 17], [71.2, 1.05, 18], [74.2, .84, 19], [78.4, 1.12, 20]
+    ]) arbolVereda(tx, 55.6, s, ['#3d6b28', '#4b7a30', '#548236'], k);
   }
 
   // ---- 2) Terreno baldío verde densamente vegetado con matorrales y 3 cipreses altos atrás (z = 72.5 .. 93.5, fotos 4, 5 y 6) ----

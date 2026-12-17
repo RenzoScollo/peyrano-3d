@@ -102,7 +102,7 @@ const MAP_B = [
   'RRRRPPPPPP', // 2: Monguillot
   'TTRPPPRTTT', // 3: Bv. Lavalle
   'RPPPPPPPPP', // 4: San Luis
-  'PPPPPPPPPP', // 5: Jujuy
+  'RPPPPPPPPP', // 5: Jujuy
   'PPPPPPPPPP', // 6: Dr. Brunet
   'PPPPPPPPRR', // 7: La Rioja
   'XPPPPPPPPP', // 8: Catamarca (i=0 no existe; i=8..9 asfalto)
