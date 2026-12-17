@@ -816,10 +816,11 @@ export function buildManzanas25MayoOeste(ctx) {
       CL(FN, x0, zf, bay0, zb, '#c9c9c4'); CL(FN, bay0, zb + 3.8, x1, zb, '#c9c9c4'); CL(FN, x1 - .2, zf, x1, zb + 3.8); CL(FN, 11.2, -4.4, 12.5, -12.9);
       RC(FN, 10.8, 3, 15.4, -3.6, L3, CEM2);
       for (let k = 0; k < 4; k++) B(FN, 16.4, 17.8, -1.2 - k * .02, -1.6 - k * .02, k * .2, k * .2 + .2, '#b9b8b2');   // bloques apilados
-      PO(FN, 5.4, .9, .2, 7.5, '#c96e5c');                                             // poste colorado del frente
-      // ventanas del lado de Buenos Aires (pared del galpón en z = -6.6 del marco FE)
-      for (const x of [66, 70, 74]) win(FE, x, 1.4, 1.6, .9, -6.6, '#2f3a44', '#e0e2e2', '#333');
-      RC(FE, 63, -.2, 78.4, -6.5, L1, PASTO2);
+      { const [X, Z] = FN.W(5.4, .9), [X2, Z2] = FN.W(5.4, 2.0); ctx.addStreetLamp(X, Z, Math.atan2(Z2 - Z, X2 - X), 7.5, '#c96e5c'); }
+      // lado de Buenos Aires (pared del galpón en z = -6.6 del marco FE, m2n_4/m2n_5): cortina metálica gris + 3 ventanas enrejadas
+      B(FE, 63.4, 67.6, -6.50, -6.60, 0, 3.65, '#bfc4c8');
+      for (let yy = .14; yy < 3.60; yy += .16) B(FE, 63.45, 67.55, -6.48, -6.52, yy, yy + .035, '#9ca2a8');
+      for (const x of [70.0, 73.8, 77.0]) win(FE, x, 1.22, 1.65, .86, -6.56, '#2f3a44', '#e0e2e2', '#333');
     }
     // ---- terreno de tierra con muro blanco al fondo y palmeras; detrás, construcción blanca en L y pileta chica
     RC(FN, 15.4, -.2, 28.8, -17.9, L2, '#8b7d5c');
@@ -1052,53 +1053,166 @@ export function buildManzanas25MayoOeste(ctx) {
       PO(FS, 38.4, 2.0, .16, 7.6, '#7a6550', .11);
     }
 
-    // 5) Gran terreno baldío verde abierto hasta la esquina de Buenos Aires (x = 45.4..82.0, m2_7..m2_8)
-    for (let k = 0; k < 16; k++) GRASS(FS, rr(47.5, 79.0), rr(-1.5, -34.0), rr(.75, 1.1));
-    { const [X, Z] = FS.W(63.5, 1.7); trunks.add(X, .11, Z, .06, 2.8, .06, 0, '#6a5642'); crowns.add(X, 3.6, Z, .95, 1.1, .95, 2, '#4d7e2e'); addCol(X - .1, Z - .1, X + .1, Z + .1); }
-    { const [X, Z] = FS.W(73.5, 1.7); trunks.add(X, .11, Z, .055, 2.4, .055, 0, '#6a5642'); crowns.add(X, 3.1, Z, .82, .95, .82, 3, '#49782c'); addCol(X - .1, Z - .1, X + .1, Z + .1); }
+    // 5) Gran terreno baldío verde abierto (x = 45.4..65.8, m2_7..m2_8) y casa de la esquina Jujuy y Buenos Aires (x = 65.8..78.5, m2e_1..m2e_4)
+    for (let k = 0; k < 12; k++) GRASS(FS, rr(47.5, 64.8), rr(-1.5, -34.0), rr(.75, 1.1));
+    { const [X, Z] = FS.W(62.5, 1.7); trunks.add(X, .11, Z, .06, 2.8, .06, 0, '#6a5642'); crowns.add(X, 3.6, Z, .95, 1.1, .95, 2, '#4d7e2e'); addCol(X - .1, Z - .1, X + .1, Z + .1); }
     PO(FS, 58.0, 2.1, .16, 7.6, '#7a6550', .11);
-    PO(FS, 79.0, 2.2, .16, 7.6, '#7a6550', .11);
 
-    // ---- Buenos Aires (de Jujuy a San Luis)
-    swGrass(FE, 5, 77, [[9.6, 10.6], [48, 50.5], [54, 55], [58, 61]]);
-    // casa blanca cuadrada de techo oscuro con anexo gris; caminito de lajas y canil
-    house(FE, { x0: 6.2, w: 7.6, sb: 7, d: 7, h: 2.8, wall: '#eeece6', roof: 'flat', rc: '#2e3646', parapet: .2, pcol: '#e9e7e1' });
-    win(FE, 7.8, .95, 1.1, 1.0, -7); door(FE, 10.1, .85, 2.0, -7, '#7a6a55'); win(FE, 12.4, .95, 1.1, 1.0, -7);
-    chimney(FE, 12.6, -12.4, 3.0, 1.6, '#ece4d2');
-    house(FE, { x0: 7.4, w: 4.8, sb: 13.9, d: 2.6, h: 2.4, wall: '#c5c8c8', roof: 'flat', rc: '#b9bcbc' });
-    for (let k = 0; k < 8; k++) RC(FE, 9.65, -k * .82 - .1, 10.55, -k * .82 - .62, L3, '#bdb9ae');
-    { const x0 = 14, x1 = 19.5, z0 = -4, z1 = -7; for (let x = x0; x <= x1; x += 1.1) PO(FE, x, z0, .06, 1.1, '#3c4246'); for (let x = x0; x <= x1; x += 1.1) PO(FE, x, z1, .06, 1.1, '#3c4246'); B(FE, x0, x1, z0 + .02, z1 - .02, 1.06, 1.12, '#3c4246'); for (const z of [z0, z1]) { const g = sub(FE, (x0 + x1) / 2, z, 0); boxIn(g, 0, .55, 0, x1 - x0, 1.0, .01, '#7d8487'); } CL(FE, x0, z0, x1, z1); }   // canil
-    { const g = sub(FE, 11.2, -.8, 0); PO(FE, 11.2, -.8, .07, .9, '#444'); boxIn(g, 0, 1.05, 0, .6, .4, .4, '#3a6b4b'); }   // cesto de residuos
-    // tapial trasero del lote baldío de la esquina (el costado oeste lo cierra el tapial de ladrillo de la casa en x=45.2)
-    wallZ(FE, 39, -.5, -32.79, 1.9, '#e7e5df', .22);
-    // gran terreno baldío
-    RC(FE, 20.4, -.2, 39, -30, L1, '#6f9142');
-    for (let k = 0; k < 6; k++) GRASS(FE, rr(22, 37), rr(-3, -26), rr(.8, 1.1));
-    // lote con pileta oscura y galponcito blanco; pilares de ladrillo con tejido
-    for (let x = 39; x <= 48.1; x += 3.03) B(FE, x - .2, x + .2, 0, -.4, 0, 1.6, '#a1593f');
-    for (let x = 39; x < 47.9; x += 3.03) for (const y of [.4, .8, 1.2]) TR(FE, x + 1.515, y, -.2, 2.63, .014, .014, '#9aa0a4');
-    CL(FE, 39, -.02, 48, -.4);
-    B(FE, 41.2, 45.6, -3.7, -8.3, -.05, .12, '#b9b5ab'); addFloor(...FE.W(41.2, -3.7), ...FE.W(45.6, -8.3), .12);
-    B(FE, 41.5, 45.3, -4, -8, .1, .14, '#24485a');
-    house(FE, { x0: 41.2, w: 3.6, sb: 10, d: 3, h: 2.4, wall: '#efeeea', roof: 'flat', rc: '#d9d9d5' });
-    RC(FE, 39, -.4, 48, -15.5, L1, '#5f8a3a');
-    // construcciones del fondo (blanca con parte gris y galpón oxidado)
-    house(FE, { x0: 39.5, w: 7.5, sb: 17.6, d: 8.4, h: 3.0, wall: '#ecebe6', roof: 'flat', rc: '#dcdcd8', parapet: .2 });
-    house(FE, { x0: 47, w: 2.2, sb: 19, d: 6, h: 2.6, wall: '#b8bcbc', roof: 'flat', rc: '#a9adad' });
+    // 6) Casa de la esquina Jujuy y Buenos Aires (proporciones reales según m2e_1..m2e_5: cuerpo compacto con gran patio cercado al norte)
+    {
+      const CR = '#e2d8c5', x0 = 69.8, x1 = 77.6, zf = -6.0, zb = -11.8, hF = 2.68, dh = .82;
+      // cochera/portón de chapa marrón oscura a la izquierda (FS x = 66.2..69.8, m2e_1)
+      TB(FS, 66.2, 69.8, zf - .4, zb + .2, 0, 2.55, TEX.chapa, .8, 3, '#4c4239');
+      roofFlat(FS, 66.2, 69.8, zf - .4, zb + .2, 2.55, '#68625b', .05);
+      CL(FS, 66.2, zf - .4, 69.8, zb + .2, '#5a5046');
+      RC(FS, 66.6, 2.6, 69.5, zf - .4, SWP, '#8b7b60');                               // huellas de entrada
+      // cuerpo principal compacto (5.8 m de profundidad): frente de ladrillo visto hacia Jujuy, costados revocados crema (m2e_1..m2e_5)
+      B(FS, x0, x1, zf - .16, zb, 0, hF, CR);
+      TB(FS, x0, x1, zf, zf - .18, 0, hF, TEX.brickOld, 1, .5);
+      wedge(FS, x0, x1, zf, zb, hF, dh, CR);
+      roofShed(FS, x0, x1, zf, zb, hF, hF + dh, '#adb2b6', .22);                       // techo chapa a un agua subiendo al norte
+      // porche izquierdo + ventana madera + puerta entrada (m2e_1)
+      B(FS, 70.3, 73.1, zf + .03, zf - .52, 0, 2.34, '#2a2725');
+      B(FS, 70.5, 72.15, zf - .40, zf - .53, .92, 2.08, '#efeee9');
+      B(FS, 70.6, 72.05, zf - .38, zf - .48, 1.00, 2.00, '#7c4c2f');
+      B(FS, 72.4, 73.02, zf - .42, zf - .53, .02, 2.12, '#dedbd4');
+      // lado derecho del frente: ventana con postigos madera, AC blanco arriba y ventanita vertical angosta (m2e_1)
+      B(FS, 73.9, 75.4, zf + .05, zf - .02, .92, 2.08, '#efeee9');
+      B(FS, 74.0, 75.3, zf + .07, zf + .02, 1.00, 2.00, '#7c4c2f');
+      ac(FS, 75.95, 2.12, zf);
+      B(FS, 76.45, 77.15, zf + .05, zf - .02, .90, 2.14, '#f1f0ec');
+      B(FS, 76.54, 77.06, zf + .07, zf + .02, .98, 2.06, '#7c4c2f');
+      // ala trasera más baja y retirada hacia adentro (deja patio amplio hacia Buenos Aires, m2e_5)
+      B(FS, 70.2, 75.4, zb, -15.0, 0, 2.55, CR);
+      roofShed(FS, 70.2, 75.4, zb, -15.0, 2.88, 2.50, '#aeb3b7', .15);
+      B(FS, 72.6, 74.0, -14.98, -15.06, 1.02, 1.98, '#f0eee8');
+      B(FS, 72.7, 73.9, -15.00, -15.08, 1.09, 1.91, '#7c4c2f');
+      // torre crema de tanque/chimenea en esquina NE con puerta trasera, rejilla y tanque claro arriba (m2e_2/m2e_5)
+      B(FS, 75.7, x1 + .05, -10.8, -12.6, 0, 4.05, '#ebe5d8');
+      B(FS, x1 + .03, x1 + .09, -11.3, -12.0, 1.95, 2.42, '#6b5542');
+      tank(FS, 76.65, -11.7, 4.05, .42, '#d9d7d0');
+      CL(FS, x0, zf, x1, -15.0, CR);
+      // pilar de luz de ladrillo + caminito de cemento y lajas a Jujuy + luminaria colorada (m2e_1)
+      TB(FS, 73.65, 74.11, -1.6, -2.06, 0, 1.88, TEX.brickOld, 1, .5);
+      B(FS, 73.75, 74.01, -1.56, -1.62, 1.08, 1.45, '#efeee9');
+      PO(FS, 73.88, -1.88, .035, 5.2, '#d5d7d6', .11);
+      CL(FS, 73.63, -1.58, 74.13, -2.08);
+      RC(FS, 72.2, -2.2, 73.4, zf, SWP, '#c4c0b6');
+      for (let k = 0; k < 4; k++) RC(FS, 72.35, .1 - k * .62, 73.25, -.38 - k * .62, SWP, '#c0bcb2');
+      { const [X, Z] = FS.W(77.8, 1.7), [X2, Z2] = FS.W(77.8, 2.7); ctx.addStreetLamp(X, Z, Math.atan2(Z2 - Z, X2 - X), 7.2, '#c96e5c'); }
+    }
+
+    // ---- Buenos Aires (de Jujuy x=0 a San Luis x=82) — nivelado a y = 0.11 ----
+    FE.g.position.y = .11;
+    swGrass(FE, 0, 81.5, [[4.5, 5.3], [45.2, 49.4, 'tierra'], [57.9, 59.0], [60.2, 63.8, 'auto']]);
+    RC(FE, 0, .05, 81.5, -37.0, SWG, PASTO2);
+    // gran patio cercado de la casa de la esquina (x = 5.4..24.2, ~9 m de césped libre al norte de la casa, m2e_2..m2e_5)
+    for (let k = 0; k < 10; k++) RC(FE, 4.55, 2.4 - k * .62, 5.25, 1.92 - k * .62, SWP, '#c2beb4');   // lajas vereda (m2e_2)
+    { const cx = 7.6, cz = .75;
+      PO(FE, cx, cz, .04, .75, '#1f2226', .11);
+      B(FE, cx - .34, cx + .34, cz + .24, cz - .24, .56, .98, '#26292d');
+      B(FE, cx - .14, cx + .14, cz + .14, cz - .14, .58, .86, '#2a8a56'); }            // cesto negro con balde verde (m2e_2)
+    wireMesh(FE, 5.4, -2.3, 24.2, -2.3, 1.45, '#7a7e82', false, .11);                  // tejido frente a Buenos Aires
+    wireMesh(FE, 5.4, -2.3, 5.4, -4.4, 1.45, '#7a7e82', false, .11);                   // cierre sur hacia la esquina de la casa
+    wireMesh(FE, 24.2, -2.3, 24.2, -16.8, 1.45, '#7a7e82', false, .11);                // tejido lateral norte del patio
+    wireMesh(FE, 15.0, -16.8, 24.2, -16.8, 1.45, '#7a7e82', false, .11);               // cierre trasero del patio
+    B(FE, 24.14, 24.26, -2.4, -9.8, .08, 1.38, '#8d6b54');                             // media sombra marrón en extremo norte (m2e_3..m2e_5)
+    BUSH(FE, 23.4, -3.1, .8);
+    PO(FE, 20.4, -4.4, .05, 1.65, '#ecebe6', .11);                                     // palo blanco tendedero en el patio (m2e_5)
+    // pérgola de madera libre en el fondo del patio (m2e_3..m2e_5)
+    for (const [px, pz] of [[18.8, -11.5], [22.6, -11.5], [18.8, -15.2], [22.6, -15.2]]) PO(FE, px, pz, .09, 2.35, '#5a4636', .11);
+    B(FE, 18.6, 22.8, -11.3, -15.4, 2.32, 2.42, '#6b5340');
+    // gran baldío verde (x = 24.2..39.0) + ligustro con alambrada al fondo (reemplaza el tapial blanco, m2e_4 + foto real)
+    for (let k = 0; k < 10; k++) GRASS(FE, rr(25.2, 38.0), rr(-2.5, -34.0), rr(.75, 1.1));
+    wireMesh(FE, 24.2, -36.6, 39.0, -36.6, 1.50, '#7a7e82', false, .11);
+    hedge(FE, 24.2, 39.2, -37.0, -38.2, 1.95, '#355f24');                              // ligustro al fondo con alambrada
+    for (const [tx, tz] of [[26.5, -39.2], [31.5, -39.5], [36.5, -39.2]]) TREE(FE, tx, tz, rr(1.2, 1.45), LEAFY, '#4d3f30');
+    // lote con pilares de ladrillo, tejido continuo, portón de madera con marco bordó, pileta con deck, pérgola y casa de ladrillo con AC (foto real + m2n_1/m2n_2)
+    for (const px of [39.0, 42.2, 45.2, 49.4]) TB(FE, px - .22, px + .22, .0, -.44, 0, 1.82, TEX.brickOld, 1, .5);
+    wireMesh(FE, 39.0, -.22, 45.2, -.22, 1.55, '#7a7e82', false, .11);
+    wireMesh(FE, 49.4, -.22, 51.3, -.22, 1.55, '#7a7e82', false, .11);
+    // portón doble de tablas verticales de madera con marco rojo/bordó entre los pilares x=45.2..49.4 (m2n_1/m2n_2)
+    B(FE, 45.42, 49.18, -.12, -.30, .06, .14, '#7d2a2a');
+    B(FE, 45.42, 49.18, -.12, -.30, 1.66, 1.74, '#7d2a2a');
+    for (const bx2 of [45.46, 47.30, 49.14]) B(FE, bx2 - .04, bx2 + .04, -.12, -.30, .06, 1.74, '#7d2a2a');
+    for (let sx = 45.58; sx < 49.06; sx += .18) B(FE, sx - .06, sx + .06, -.15, -.25, .12, 1.68, '#8a6240');
+    RC(FE, 45.4, 2.8, 49.2, -13.0, SWP, '#8a7a60');                                    // entrada de tierra/pasto al garaje
+    for (const pz of [-4.2, -8.4, -12.6, -16.8]) TB(FE, 38.82, 39.22, pz + .20, pz - .20, 0, 1.75, TEX.brickOld, 1, .5);
+    wireMesh(FE, 39.02, -.4, 39.02, -23.8, 1.55, '#7a7e82', false, .11);               // alambrado continuo por el costado sur hasta pasar la casa (m2e_6)
+    TB(FE, 38.90, 39.14, -23.8, -36.6, 0, 2.05, TEX.brickOld, 1, .5);                  // continuación del tapial de ladrillo detrás de la casa hasta el fondo (m2e_6)
+    CL(FE, 38.86, -23.8, 39.18, -36.6);
+    CL(FE, 38.8, .02, 51.3, -.46);
+    // pileta celeste sobre deck de madera al frente (m2n_1/m2n_2) + pérgola oscura detrás de la pileta
+    B(FE, 40.4, 44.8, -3.5, -8.2, -.05, .20, '#8d6546'); addFloor(...FE.W(40.4, -3.5), ...FE.W(44.8, -8.2), .31);
+    B(FE, 41.0, 44.2, -4.1, -7.6, .18, .22, '#2490d8');
+    for (const [px, pz] of [[40.5, -8.6], [44.7, -8.6], [40.5, -12.4], [44.7, -12.4]]) PO(FE, px, pz, .12, 2.48, '#4c3222', .11);
+    B(FE, 40.3, 44.9, -8.4, -12.6, 2.45, 2.58, '#5a3a26');
+    // casa de ladrillo visto con techo a dos aguas (mojinete mirando al baldío), AC blanco en pared sur y cochera abierta al costado (m2n_1/m2n_2)
+    house(FE, { x0: 40.2, w: 7.4, sb: 14.2, d: 10.6, h: 2.95, tex: TEX.brickOld, roof: 'x', rc: '#b4babd', deg: 14, gableCol: '#917464' });
+    B(FE, 40.12, 40.20, -16.4, -17.3, .02, 2.15, '#e8e6df');
+    B(FE, 39.92, 40.22, -18.8, -19.65, 2.38, 2.90, '#f2f2ee');                         // AC blanco pared sur
+    B(FE, 39.90, 39.94, -18.95, -19.38, 2.46, 2.82, '#2d3136');
+    roofShed(FE, 47.6, 50.8, -14.2, -21.5, 2.55, 2.75, '#7a7e82', .1);                 // galería/cochera al costado derecho (m2n_1/m2n_2)
+    PO(FE, 50.5, -14.5, .12, 2.55, '#555', .11);
+    // galpón trasero del fondo
     galpon(FE, { x0: 40.3, x1: 46.3, zf: -28.3, zb: -37.6, h: 3.0, wall: '#a3aaae', rc: '#8b5b3d', deg: 8, axis: 'z' });
-    // portón de madera
-    B(FE, 48, 50.5, .04, -.06, 0, 1.8, '#8b5e3c'); for (let x = 48.15; x < 50.4; x += .2) B(FE, x - .03, x + .03, .07, .04, .02, 1.78, '#76502f');
-    // casa moderna beige de techo plano con reja negra, cochera y caminito
-    house(FE, { x0: 52, w: 10.5, sb: 2.8, d: 8.6, h: 3.1, wall: '#d8cbb2', roof: 'flat', rc: '#cfc2a8', parapet: .3, pcol: '#d2c4aa' });
-    win(FE, 53.2, .9, 1.4, 1.2, -2.8, '#2b3640', '#3a3c3e'); door(FE, 54.5, .95, 2.2, -2.8, '#35383b'); win(FE, 56.2, .9, .9, 1.2, -2.8, '#2b3640', '#3a3c3e');
-    garage(FE, 59.5, 2.4, 2.2, -2.8, '#3a3d40'); ac(FE, 61.6, 2.0, -2.8);
-    reja(FE, 51.6, 63, -.1, .3, 1.3, '#d2c4aa', '#1b1d1f', [[54, 55], [58, 61]]);
-    RC(FE, 54, 0, 55, -2.8, L3, CEM); RC(FE, 58, 0, 61, -2.8, L3, CEM);
-    ballTree(FE, 56.6, -1.4, .6);
-    { const g = sub(FE, 52.6, -1.6, 0); for (let k = 0; k < 3; k++) boxIn(g, k * .5, .2, 0, .4, .4, .4, '#c7c3b9'); }   // bloques sueltos
-    for (const x of [8, 18, 29, 37, 44, 57, 70]) TREE(FE, x, 1.6, rr(1.0, 1.2), BARE, '#5e5144');
-    pole(FE, 12, 3.0); pole(FE, 38.8, 3.0); pole(FE, 64, 3.0);
-    dog(FE, 79, 1.2, 2.2, '#b77d44');
+    // tapial premoldeado gris separando el lote de la pileta de la casa moderna (m2n_1/m2n_2)
+    TB(FE, 51.25, 51.45, -.4, -18.0, 0, 2.05, TEX.premold, 1, 1);
+    CL(FE, 51.22, -.4, 51.48, -18.0);
+    { const [X, Z] = FE.W(41.2, 2.0), [X2, Z2] = FE.W(41.2, 3.0); ctx.addStreetLamp(X, Z, Math.atan2(Z2 - Z, X2 - X), 7.2, '#c96e5c'); }
+
+    // --- CASA MODERNA GRIS-TAUPE DE TECHO PLANO Y REJA NEGRA DE MALLA (FE x = 51.4..63.8, m2n_3..m2n_5) ---
+    {
+      const TP = '#a3998e', DK = '#24272b';
+      // cuerpo principal más alto (x = 51.6..60.3, z = -3.4..-12.0, h = 3.25) con cenefa oscura arriba
+      B(FE, 51.6, 60.3, -3.4, -12.0, 0, 3.25, TP);
+      B(FE, 51.54, 60.36, -3.34, -12.06, 3.16, 3.32, DK);
+      // dos ventanas negras corredizas con cortinas claras (m2n_3/m2n_4)
+      for (const wx of [54.1, 56.8]) {
+        B(FE, wx - .86, wx + .86, -3.34, -3.42, 1.02, 2.26, DK);
+        B(FE, wx - .78, wx + .78, -3.32, -3.38, 1.09, 2.19, '#d8dad8');
+        B(FE, wx - .03, wx + .03, -3.30, -3.35, 1.09, 2.19, DK);
+      }
+      // porche de entrada hundido + alero oscuro + ventanal en esquina (x = 58.1..60.3, m2n_3/m2n_4)
+      B(FE, 58.1, 59.1, -3.36, -4.3, 0, 2.38, '#1f2226');
+      B(FE, 58.0, 60.38, -2.95, -3.45, 2.36, 2.48, DK);                                // alero horizontal
+      B(FE, 59.25, 60.25, -3.34, -3.42, 1.32, 2.22, DK);
+      B(FE, 59.32, 60.18, -3.32, -3.38, 1.38, 2.16, '#cfd4d6');
+      // volumen derecho más bajo del garaje (x = 60.3..63.8, h = 2.92) con portón oscuro y AC blanco en el escalón (m2n_4/m2n_5)
+      B(FE, 60.3, 63.8, -3.4, -12.0, 0, 2.92, TP);
+      B(FE, 60.26, 63.86, -3.34, -12.06, 2.84, 2.98, DK);
+      B(FE, 60.65, 63.45, -3.34, -3.44, .02, 2.34, '#25282c');                         // portón oscuro
+      B(FE, 60.32, 60.62, -3.10, -3.75, 2.35, 2.88, '#f0f0ec');                        // unidad exterior AC en el escalón
+      // AC en pared sur mirando al lote de la pileta (visible en m2n_1)
+      B(FE, 51.34, 51.62, -4.2, -5.0, 2.22, 2.74, '#f0f0ec');
+      // chimenea metálica plateada + tanque en el techo (m2n_4/m2n_5)
+      PO(FE, 60.9, -9.8, .12, 5.2, '#cfd3d6', .11);
+      tank(FE, 61.4, -10.5, 3.15, .40, '#8d9296');
+      CL(FE, 51.6, -3.4, 63.8, -12.0, TP);
+
+      // pilar de ladrillo izquierdo con medidor + reja moderna negra con 3 franjas horizontales y malla (x = 51.4..63.8, m2n_3..m2n_5)
+      TB(FE, 51.35, 51.85, -.12, -.62, 0, 1.72, TEX.brickOld, 1, .5);
+      B(FE, 51.46, 51.74, -.08, -.14, .95, 1.32, '#efeee9');
+      const rSec = [[51.85, 57.9], [59.0, 60.2], [60.2, 63.8]];
+      for (const [a, b] of rSec) {
+        B(FE, a, b, -.30, -.38, .08, .15, DK);
+        B(FE, a, b, -.30, -.38, .78, .85, DK);
+        B(FE, a, b, -.30, -.38, 1.48, 1.56, DK);
+        B(FE, a, b, -.32, -.36, .15, 1.48, '#3f444a');                                 // panel malla oscura semiopaca
+        for (let px = a; px <= b + .05; px += (b - a > 3 ? 2.0 : (b - a))) B(FE, px - .05, px + .05, -.28, -.40, 0, 1.60, DK);
+      }
+      CL(FE, 51.35, -.12, 57.9, -.62); CL(FE, 59.0, -.25, 63.8, -.42);
+      // vereda peatonal + ancha rampa de cemento del garaje + cesto negro + arbolito joven (m2n_3/m2n_4)
+      RC(FE, 57.9, 2.9, 59.0, -3.4, SWP, '#ccc8be');
+      RC(FE, 60.2, 2.9, 63.8, -3.4, SWP, '#ccc8be');
+      { const cx = 56.6, cz = 1.15;
+        PO(FE, cx, cz, .04, .75, DK, .11);
+        B(FE, cx - .34, cx + .34, cz + .24, cz - .24, .52, .96, DK); }
+      { const [X, Z] = FE.W(59.6, 1.45); trunks.add(X, .11, Z, .04, 1.55, .04, 0, '#6a5642'); crowns.add(X, 2.05, Z, .52, .58, .52, 2, '#4d7e2e'); }
+    }
+    for (const x of [11.5, 24.5, 36.5, 49.8, 53.0, 57.6, 75.5]) TREE(FE, x, 1.6, rr(.95, 1.15), LEAFY, '#524436');
+    PO(FE, 32.5, 1.7, .18, 7.8, '#d4d3cc', .11);
+    PO(FE, 51.4, 1.6, .18, 7.8, '#d4d3cc', .11);
     // cercos de fondo entre lotes
     wire(FE, 50.6, -12, 50.6, -40, 1.2, '#6a533c', false);
 
