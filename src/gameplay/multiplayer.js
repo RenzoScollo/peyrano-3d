@@ -622,6 +622,7 @@ export function createMultiplayer(env) {
     p.avatar.g.visible = false;
     p.tag.sp.visible = false;
     peers.set(id, p);
+    voice?.onPeerJoin?.(id);
     refreshHud();
     return p;
   }
