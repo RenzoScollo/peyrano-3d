@@ -91,6 +91,7 @@ const {
   SF_LAV_CORD_SL_POLY,
   LAV_SF_MONG_IND_POLY,
   IND_LAV_SF_SL_POLY,
+  CEC_POLY,
   CAR_OPEN
 } = POLYS;
 
@@ -1535,6 +1536,7 @@ export const ctx = {
   SF_LAV_CORD_SL_POLY,
   LAV_SF_MONG_IND_POLY,
   IND_LAV_SF_SL_POLY,
+  CEC_POLY,
   CAR_OPEN,
   rnd,
   R,

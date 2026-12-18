@@ -703,8 +703,9 @@ for (const [a0, b0, a1, b1] of [[-1500,429,0,429],[0,BMAX,0,1500]]){   // (la sa
       if (d > 10 && d < totalLen - 65){
         const px = x0 + tx * acc, pz = z0 + tz * acc;
         for (const s of [-1, 1]) if (rnd() < .94){
-          // dejar despejadas en el lado SE las entradas a la Virgen de Luján y al camino de tierra de La Posta, y ambos lados en la alcantarilla de los guardrails
+          // dejar despejadas en el lado SE las entradas a la Virgen de Luján y al camino de tierra de La Posta, en el lado O el acceso al CEC, y ambos lados en la alcantarilla de los guardrails
           if (s > 0 && ((pz > -1289 && pz < -1269) || (pz > -1337 && pz < -1319))) continue;
+          if (s < 0 && pz > -1216 && pz < -1196) continue;
           if (pz > -1350 && pz < -1334) continue;
           const off = s * R(6.3, 7.0), j = R(-1.1, 1.1);
           const wx = px + nx * off + tx * j, wz = pz + nz * off + tz * j;

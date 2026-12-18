@@ -138,8 +138,9 @@ export function createVoiceChat({ toast } = {}) {
     hud.id = 'vcHud';
     hud.style.cssText = [
       'position:fixed',
-      'left:14px',
-      'bottom:14px',
+      'left:50%',
+      'top:50px',
+      'transform:translateX(-50%)',
       'z-index:26',
       'display:none',
       'align-items:center',

@@ -45,7 +45,7 @@
   #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:48;transition:opacity .7s}
   #bye{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#0d151f;color:#fff;z-index:60;font-size:22px}
   #bye button{padding:10px 22px;font-size:16px;border-radius:8px;border:1px solid #fff;background:none;color:#fff;cursor:pointer}
-  body.nohud #hud,body.nohud #street,body.nohud #mini,body.nohud #prompt,body.nohud #carhud,body.nohud #helihud,body.nohud #mpHud,body.nohud #mpChat{display:none !important}
+  body.nohud #hud,body.nohud #street,body.nohud #mini,body.nohud #prompt,body.nohud #carhud,body.nohud #helihud,body.nohud #mpHud,body.nohud #mpChat,body.nohud #vcHud{display:none !important}
   body.nomini #mini,body.nohelp #hud,body.nostreet #street{display:none !important}
   #prompt{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);color:#fff;background:rgba(0,0,0,.55);padding:8px 16px;border-radius:20px;font-size:16px;display:none;pointer-events:none}
   #street{position:fixed;left:50%;top:12px;transform:translateX(-50%);color:#fff;background:rgba(29,79,145,.85);padding:6px 16px;border-radius:6px;font-size:16px;font-weight:600;pointer-events:none;white-space:nowrap}

@@ -14,6 +14,7 @@ import { buildSemilleroMaipu } from './semillero_maipu.js';
 import { buildParqueEstacion } from './parque_estacion.js';
 import { buildMonteEucaliptus } from './monte_eucaliptus.js';
 import { buildAccesoPosta } from './acceso_posta.js';
+import { buildAccesoCec } from './acceso_cec.js';
 import { buildCorrientes25Mayo } from './corrientes_25mayo.js';
 import { buildCordobaLavalleSfMong } from './cordoba_lavalle_sf_mong.js';
 import { buildBrunetEntreRiosRioja } from './brunet_entrerios_rioja.js';
@@ -38,6 +39,7 @@ export function buildAllBlocks(ctx) {
   buildParqueEstacion(ctx);
   buildMonteEucaliptus(ctx);
   buildAccesoPosta(ctx);
+  buildAccesoCec(ctx);
   buildCorrientes25Mayo(ctx);
   buildCordobaLavalleSfMong(ctx);
   buildBrunetEntreRiosRioja(ctx);

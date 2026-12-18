@@ -88,6 +88,7 @@ const BRUNET_ER_RIOJA_POLY = [[32.0, -40.5], [90.5, -40.5], [90.5, 43.0], [44.0,
 const SF_LAV_CORD_SL_POLY = [[-188.0, -330.5], [-104.5, -330.5], [-104.5, -249.5], [-188.0, -249.5]];   // manzana completa Santa Fe / Bv. Lavalle / Córdoba / San Luis (armada a mano)
 const LAV_SF_MONG_IND_POLY = [[-283.5, -431.0], [-202.0, -431.0], [-202.0, -349.0], [-283.5, -349.0]];   // manzana completa Bv. Lavalle / Santa Fe / Monguillot / Bv. Independencia (armada a mano)
 const IND_LAV_SF_SL_POLY = [[-283.0, -330.5], [-202.0, -330.5], [-202.0, -249.5], [-283.0, -249.5]];   // manzana completa Santa Fe / Bv. Lavalle / Bv. Independencia / San Luis (plaza SE + sector en L armado a mano)
+const CEC_POLY = [[-17, -1125], [-14, -1160], [6, -1208], [16, -1236], [-85, -1248], [-102, -1140]];   // Centro Empleados de Comercio de Peyrano (Acceso a Peyrano, lado oeste)
 
 // rebajes de cordón: zonas [x0, z0, x1, z1] donde la vereda no frena al auto (entrada a la Shell)
 const CAR_OPEN = [[8.8, -630.0, 13.7, -586],
@@ -239,5 +240,6 @@ export {
   SF_LAV_CORD_SL_POLY,
   LAV_SF_MONG_IND_POLY,
   IND_LAV_SF_SL_POLY,
+  CEC_POLY,
   CAR_OPEN
 };
