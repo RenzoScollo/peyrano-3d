@@ -10,7 +10,7 @@
 
 export function buildAccesoCec(ctx) {
   const {
-    THREE, group, bx, cylIn, gableIn, fillPoly, roadLayer, lam, signIn,
+    THREE, group, bx, cylIn, gableIn, hipIn, fillPoly, roadLayer, lam, signIn,
     addColOBB, addFloorOBB, addTree, addPine, addPalm, addBush,
     mapRoads, mapLabels, mapRects, ruralExcl,
   } = ctx;
@@ -542,5 +542,430 @@ export function buildAccesoCec(ctx) {
   // Arbustos cerca del cartel y portón
   for (const [bx0, bz0] of [[-6, -1196], [-12, -1192], [-4, -1222], [-16, -1224]]) {
     addBush(bx0, bz0, r(0.8, 1.25), rng);
+  }
+
+  // =========================================================================
+  // 13) CRIADERO DE POLLOS Y DIVISIÓN DE LOTES SOBRE EL ACCESO (z = -1244..-925, x = -212..-15.5)
+  // =========================================================================
+  ruralExcl.push([-225, -1245, -15, -915]);
+
+  // División de lotes y colores según foto satelital (sin solapamientos para cero Z-fighting)
+  const LOTS = [
+    // 1) Potrero verde natural entre el Acceso y los 3 galpones
+    { poly: [[-15.8, -1126.0], [-111.0, -1126.0], [-111.0, -1019.5], [-15.5, -1019.5]], col: '#628c3a', rect: [-111, -1126, -15.5, -1019.5] },
+    // 2) Predio de tierra/pasto seco donde están los 3 galpones de pollos
+    { poly: [[-111.0, -1126.0], [-212.0, -1126.0], [-212.0, -1014.0], [-111.0, -1014.0]], col: '#a38766', rect: [-212, -1126, -111, -1014] },
+    // 3) Potrero verde oliva al norte de los galpones y oeste del CEC
+    { poly: [[-72.0, -1244.0], [-212.0, -1244.0], [-212.0, -1126.0], [-82.0, -1134.0]], col: '#6e8c44', rect: [-212, -1244, -82, -1126] },
+    // 4) Campo rastrojo marrón-oliva al sur del camino (lado oeste)
+    { poly: [[-105.0, -1008.5], [-212.0, -1008.5], [-212.0, -920.0], [-105.0, -920.0]], col: '#8e7d52', rect: [-212, -1008.5, -105, -920] },
+    // 5) Sector norte de la Planta de Acopio (pasto seco/tierra con silobolsa)
+    { poly: [[-15.5, -1008.5], [-105.0, -1008.5], [-105.0, -975.0], [-15.5, -975.0]], col: '#b5a278', rect: [-105, -1008.5, -15.5, -975] },
+    // 6) Playón de ripio principal de la Planta de Acopio (galpón, silos y balanza)
+    { poly: [[-15.5, -975.0], [-105.0, -975.0], [-105.0, -924.0], [-15.5, -924.0]], col: '#b8ac98', rect: [-105, -975, -15.5, -924] },
+  ];
+  for (const lot of LOTS) {
+    fillPoly(lot.poly, -0.058, lot.col);
+    mapRects.push([...lot.rect, lot.col]);
+  }
+
+  // Camino de ripio/tierra desde el Acceso hacia el oeste hasta los galpones
+  const POLLO_DRIVE = [[-2.0, -1014.0], [-16.0, -1014.0], [-110.0, -1014.0], [-194.0, -1014.0]];
+  roadLayer.addRibbon(POLLO_DRIVE, 4.6, 7, '#a59a88');
+  mapRoads.push({ pts: POLLO_DRIVE, w: 4.4, col: '#a59a88', y: 0.06 });
+  mapLabels.push([-145, -1065, 'Criadero de Pollos']);
+
+  // Alambrados divisorios de lotes (en z = -1008.5 desde -15.5 a -105 va el tejido olímpico del acopio)
+  addFenceRun(-15.5, -1019.5, -111.0, -1019.5, false); // norte del camino
+  addFenceRun(-105.0, -1008.5, -212.0, -1008.5, false); // sur del camino (tramo oeste, el este lleva tejido)
+  addFenceRun(-111.0, -1019.5, -111.0, -1126.0, false); // división potrero verde / galpones
+  addFenceRun(-82.0, -1134.0, -111.0, -1126.0, false);  // cierre esquina SO del CEC
+  addFenceRun(-111.0, -1126.0, -212.0, -1126.0, false); // división galpones / potrero oliva norte
+  addFenceRun(-212.0, -1014.0, -212.0, -1126.0, false); // fondo oeste de los galpones
+  addFenceRun(-105.0, -1008.5, -105.0, -924.0, false);  // fondo oeste de la Planta de Acopio
+
+  // Cortina de árboles verdes bordeando el lado sur del camino (foto pollos_2)
+  for (let tx = -24; tx >= -180; tx -= 12.5) {
+    addTree(tx, -1006.8, r(1.05, 1.28), false);
+  }
+  // Monte/isleta de árboles verdes en el potrero entre el Acceso y los galpones (foto satelital)
+  for (const [tx, tz, sc] of [
+    [-36, -1086, 1.18], [-44, -1080, 1.25], [-52, -1086, 1.12],
+    [-40, -1072, 1.15], [-30, -1078, 1.08],
+  ]) addTree(tx, tz, sc, false);
+
+  // Silobolsa blanco en el lote beige al sur del camino (visible en pollos_2 y satelital)
+  {
+    const g = group(-56.0, -982.0, 0.05);
+    const sb = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.25, 22.0, 10), lam('#ecece8', 0.72));
+    sb.rotation.z = Math.PI / 2;
+    sb.position.set(0, 0.78, 0);
+    g.add(sb);
+    addColOBB(-56.0, -982.0, 11.2, 1.3, 0.05, 1.9);
+  }
+
+  // 3 galpones avícolas largos en sus footprints exactos de Overture + silo de alimento en cada uno
+  const BARNS = [
+    { cx: -119.4, cz: -1063.9, w: 8.4, l: 80.0, rustHalf: false },
+    { cx: -145.2, cz: -1073.6, w: 9.4, l: 66.4, rustHalf: true },
+    { cx: -174.9, cz: -1055.6, w: 10.5, l: 63.7, rustHalf: false },
+  ];
+  const barnRoofMat = lam('#cfd5d8', 0.55);
+  const barnRustMat = lam('#9e5638', 0.72);
+  const siloConGeo = new THREE.CylinderGeometry(0.18, 1.15, 1.05, 10);
+  const siloMat = lam('#b4bcc2', 0.45);
+  for (const b of BARNS) {
+    const g = group(b.cx, b.cz, 0);
+    const H = 2.55, RH = 0.85;
+    bx(g, 0, 0, 0, b.w, H, b.l, '#e3e0c8');
+    bx(g, 0, 0, 0, b.w + 0.05, 0.42, b.l + 0.05, '#a8aca8');
+    gableIn(g, 0, H, -b.l / 2, b.w, RH, 0.20, '#d8d6c2');
+    gableIn(g, 0, H, b.l / 2, b.w, RH, 0.20, '#d8d6c2');
+
+    // Techo de chapa gris a dos aguas suave (mitad sur oxidada en el galpón central, como en la foto satelital)
+    const halfSpan = b.w / 2 + 0.35;
+    const sLen = Math.hypot(halfSpan, RH + 0.08);
+    const sAng = Math.atan2(RH + 0.08, halfSpan);
+    for (const s of [-1, 1]) {
+      if (b.rustHalf) {
+        const halfL = (b.l + 0.6) / 2;
+        const pN = new THREE.Mesh(new THREE.BoxGeometry(sLen, 0.08, halfL), barnRoofMat);
+        pN.position.set(s * halfSpan / 2, H + (RH + 0.08) / 2 + 0.04, -halfL / 2);
+        pN.rotation.z = -s * sAng;
+        g.add(pN);
+        const pS = new THREE.Mesh(new THREE.BoxGeometry(sLen, 0.08, halfL), barnRustMat);
+        pS.position.set(s * halfSpan / 2, H + (RH + 0.08) / 2 + 0.04, halfL / 2);
+        pS.rotation.z = -s * sAng;
+        g.add(pS);
+      } else {
+        const p = new THREE.Mesh(new THREE.BoxGeometry(sLen, 0.08, b.l + 0.6), barnRoofMat);
+        p.position.set(s * halfSpan / 2, H + (RH + 0.08) / 2 + 0.04, 0);
+        p.rotation.z = -s * sAng;
+        g.add(p);
+      }
+    }
+    for (let ez = -b.l / 2 + 8; ez <= b.l / 2 - 8; ez += 12) {
+      bx(g, 0, H + RH + 0.06, ez, 0.65, 0.42, 0.65, '#687076');
+    }
+    const szSilo = b.l / 2 + 2.2;
+    cylIn(g, 0, 3.0, szSilo, 1.12, 3.4, '#bcc4ca');
+    const topCone = new THREE.Mesh(siloConGeo, siloMat);
+    topCone.position.set(0, 5.22, szSilo);
+    g.add(topCone);
+    for (const lx of [-0.75, 0.75]) for (const lz of [-0.75, 0.75]) {
+      cylIn(g, lx, 0.75, szSilo + lz, 0.06, 1.5, '#7a8288');
+    }
+
+    addColOBB(b.cx, b.cz, b.w / 2 + 0.1, b.l / 2 + 0.1, 0, H + RH);
+    mapRects.push([b.cx - b.w / 2, b.cz - b.l / 2, b.cx + b.w / 2, b.cz + b.l / 2, b.rustHalf ? '#b89684' : '#d2d6d4']);
+  }
+
+  // Casita/galpón de servicio detrás ([-192, -1036])
+  {
+    const g = group(-192.0, -1036.0, 0);
+    bx(g, 0, 0, 0, 6.2, 2.9, 10.5, '#dedbd0');
+    bx(g, 0, 2.9, 0, 6.7, 0.18, 11.0, '#aeb6bc');
+    addColOBB(-192.0, -1036.0, 3.2, 5.3, 0, 3.1);
+    mapRects.push([-195, -1041, -189, -1031, '#c8c4b8']);
+  }
+
+  // =========================================================================
+  // 14) PLANTA DE ACOPIO SOBRE EL ACCESO (x = -105..-15.5, z = -1008.5..-924)
+  //     · Tejido olímpico con postes de hormigón con brazo inclinado + zócalo de cemento y 2 portones
+  //     · Galpón parabólico grande (36.3 x 12.7 m), 6 silos con patas/tolvas + noria alta con caños,
+  //       oficina/casilla blanca de balanza + báscula, casilla NE, árboles al sur y cartel de curva en S
+  // =========================================================================
+  mapLabels.push([-45, -952, 'Planta de Acopio']);
+
+  // Textura procedural de tejido romboidal semitransparente
+  const meshTex = (() => {
+    const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+    const x = c.getContext('2d');
+    x.clearRect(0, 0, 64, 64);
+    x.strokeStyle = 'rgba(130,138,142,0.72)';
+    x.lineWidth = 2.2;
+    for (let i = -64; i <= 128; i += 16) {
+      x.beginPath(); x.moveTo(i, 0); x.lineTo(i + 64, 64); x.stroke();
+      x.beginPath(); x.moveTo(i, 64); x.lineTo(i + 64, 0); x.stroke();
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    return t;
+  })();
+
+  // Helper de tejido olímpico con zócalo de hormigón, postes olímpicos con codo a 45°, malla y 3 hilos de púas
+  const addTejidoRun = (ax, az, bx2, bz2, outwardSign = 1) => {
+    const dx = bx2 - ax, dz = bz2 - az, L = Math.hypot(dx, dz);
+    if (L < 1) return;
+    const ry = Math.atan2(-dz, dx);
+    const g = group((ax + bx2) / 2, (az + bz2) / 2, ry);
+
+    // Zócalo bajo de hormigón premoldeado
+    bx(g, 0, 0, 0, L, 0.26, 0.16, '#8f8d85');
+
+    // Malla romboidal semitransparente (0.26 .. 2.02 m)
+    const tClone = meshTex.clone();
+    tClone.needsUpdate = true;
+    tClone.repeat.set(Math.max(1, Math.round(L * 1.4)), 2.5);
+    const mMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(L, 1.76),
+      new THREE.MeshLambertMaterial({ map: tClone, transparent: true, side: THREE.DoubleSide, depthWrite: false })
+    );
+    mMesh.position.set(0, 0.26 + 0.88, 0);
+    g.add(mMesh);
+
+    // 3 hilos de alambre de púas en la parte inclinada superior + alambre de tensión superior
+    bx(g, 0, 2.02, 0, L, 0.025, 0.025, '#8c949a');
+    for (const k of [0.14, 0.28, 0.42]) {
+      bx(g, 0, 2.02 + k * 0.72, outwardSign * k * 0.72, L, 0.018, 0.018, '#7a8288');
+    }
+
+    // Postes olímpicos de hormigón cada 3.6 m (tronco vertical + brazo a 45° hacia afuera)
+    const postMat = lam('#bab8b0', 0.9);
+    const armGeo = new THREE.BoxGeometry(0.10, 0.52, 0.10);
+    const step = 3.6;
+    const nPosts = Math.max(2, Math.round(L / step) + 1);
+    for (let i = 0; i < nPosts; i++) {
+      const u = -L / 2 + (L * i) / (nPosts - 1);
+      bx(g, u, 0, 0, 0.12, 2.05, 0.12, '#bab8b0');
+      const arm = new THREE.Mesh(armGeo, postMat);
+      arm.position.set(u, 2.04 + 0.18, outwardSign * 0.18);
+      arm.rotation.x = outwardSign * 0.78;
+      g.add(arm);
+    }
+
+    addColOBB((ax + bx2) / 2, (az + bz2) / 2, L / 2, 0.16, ry, 2.35);
+  };
+
+  // Helper de portón metálico con marco de caño y malla
+  const addTejidoGate = (gx, gz, width, openAngle = 0) => {
+    const g = group(gx, gz, 0);
+    const hw = width / 2;
+    for (const s of [-1, 1]) {
+      bx(g, 0, 0, s * hw, 0.16, 2.15, 0.16, '#bab8b0'); // pilar de sostén
+      const leaf = new THREE.Group();
+      leaf.position.set(0, 0, s * (hw - 0.08));
+      leaf.rotation.y = s * openAngle;
+      g.add(leaf);
+      const lw = hw - 0.12;
+      const cz = -s * lw / 2;
+      bx(leaf, 0, 0.18, cz, 0.05, 0.05, lw, '#8f8474');
+      bx(leaf, 0, 1.98, cz, 0.05, 0.05, lw, '#8f8474');
+      bx(leaf, 0, 1.08, cz, 0.04, 0.04, lw, '#8f8474');
+      bx(leaf, 0, 0.18, -s * 0.03, 0.05, 1.85, 0.05, '#8f8474');
+      bx(leaf, 0, 0.18, -s * (lw - 0.03), 0.05, 1.85, 0.05, '#8f8474');
+      const gt = meshTex.clone(); gt.needsUpdate = true; gt.repeat.set(Math.max(1, Math.round(lw * 1.4)), 2.4);
+      const pm = new THREE.Mesh(
+        new THREE.PlaneGeometry(lw, 1.76),
+        new THREE.MeshLambertMaterial({ map: gt, transparent: true, side: THREE.DoubleSide, depthWrite: false })
+      );
+      pm.position.set(0, 1.08, cz);
+      pm.rotation.y = Math.PI / 2;
+      leaf.add(pm);
+    }
+  };
+
+  // Tejido olímpico perimetral del frente sobre el Acceso (con 2 portones: z = -972.5 abierto y z = -936 semiabierto)
+  addTejidoRun(-15.5, -1008.5, -15.5, -976.2, 1);   // tramo norte del frente
+  addTejidoRun(-15.5, -968.8, -15.5, -939.8, 1);    // tramo medio del frente
+  addTejidoRun(-15.5, -932.2, -15.5, -924.0, 1);    // tramo sur del frente
+  addTejidoRun(-15.5, -1008.5, -105.0, -1008.5, -1); // lado norte (junto al camino del criadero)
+  addTejidoRun(-15.5, -924.0, -105.0, -924.0, 1);   // lado sur (junto a la cortina de árboles)
+
+  addTejidoGate(-15.5, -972.5, 7.4, 1.45); // entrada principal de camiones (abierta hacia adentro)
+  addTejidoGate(-15.5, -936.0, 7.6, 0.12); // entrada al galpón parabólico
+
+  // Entradas de ripio desde el Acceso hacia los 2 portones de la planta
+  const ACOPIO_ENT_1 = [[-2.0, -972.5], [-16.0, -972.5], [-55.0, -972.0]];
+  const ACOPIO_ENT_2 = [[-2.0, -936.0], [-16.0, -936.0], [-24.0, -936.0]];
+  roadLayer.addRibbon(ACOPIO_ENT_1, 6.2, 7, '#aea28e');
+  roadLayer.addRibbon(ACOPIO_ENT_2, 6.2, 7, '#aea28e');
+  mapRoads.push({ pts: ACOPIO_ENT_1, w: 5.5, col: '#aea28e', y: 0.06 });
+  mapRoads.push({ pts: ACOPIO_ENT_2, w: 5.5, col: '#aea28e', y: 0.06 });
+
+  // A) Galpón parabólico grande (footprint exacto Overture: [-39.6, -936.1], 36.3 x 12.7 m, acopio_3.jpg)
+  {
+    const GX = -39.6, GZ = -936.1, L = 36.3, W = 12.7, H = 3.75, AH = 2.05;
+    const g = group(GX, GZ, 0);
+    bx(g, 0, 0, 0, L, H, W, '#d8d8d2');
+    bx(g, 0, 0, 0, L + 0.06, 0.35, W + 0.06, '#b0b2ac');
+    // Portón corredizo doble gris oscuro en la cara este (+x, mirando al Acceso)
+    bx(g, L / 2 + 0.04, 0, 0, 0.08, 3.55, 4.8, '#465059');
+    bx(g, L / 2 + 0.09, 1.25, 0.85, 0.04, 0.95, 0.90, '#c6c9c8'); // parche claro en hoja derecha (foto acopio_3)
+    bx(g, L / 2 + 0.06, 3.60, 0, 0.10, 0.12, 9.6, '#363d44'); // riel superior
+    // Techo parabólico / abovedado de chapa gris con mancha de óxido
+    const archShape = new THREE.Shape();
+    archShape.moveTo(-W / 2 - 0.25, 0);
+    for (let i = 0; i <= 14; i++) {
+      const t = -1 + (2 * i) / 14;
+      archShape.lineTo(t * (W / 2 + 0.25), AH * (1 - t * t));
+    }
+    archShape.lineTo(-W / 2 - 0.25, 0);
+    const archGeo = new THREE.ExtrudeGeometry(archShape, { depth: L + 0.5, bevelEnabled: false });
+    archGeo.rotateY(Math.PI / 2);
+    archGeo.translate(-(L + 0.5) / 2, H - 0.04, 0);
+    const archMesh = new THREE.Mesh(archGeo, lam('#6c747a', 0.62));
+    g.add(archMesh);
+    // Franja oxidada en la zona alta del techo (foto acopio_2 / sat_acopio_s)
+    bx(g, 4.0, H + AH - 0.14, 0, 14.0, 0.18, 4.2, '#8b573c');
+
+    addColOBB(GX, GZ, L / 2 + 0.1, W / 2 + 0.1, 0, H + AH);
+    mapRects.push([GX - L / 2, GZ - W / 2, GX + L / 2, GZ + W / 2, '#9fa6aa']);
+  }
+
+  // B) Batería de 6 silos metálicos con tolvas y patas + Noria elevadora alta + caños de bajada (acopio_2/3/4)
+  {
+    const NX = -41.5, NZ = -954.5, NH = 19.2;
+    const ng = group(NX, NZ, 0);
+    // Torre de noria (tubo elevador central + estructura reticulada + cabezal superior)
+    bx(ng, 0, 0, 0, 0.72, NH, 0.72, '#8e8474');
+    for (const sx of [-0.65, 0.65]) for (const sz of [-0.65, 0.65]) {
+      bx(ng, sx, 0, sz, 0.08, NH - 1.2, 0.08, '#7a7266');
+    }
+    for (let y = 2.0; y < NH - 1.5; y += 2.2) {
+      bx(ng, 0, y, -0.65, 1.35, 0.06, 0.06, '#7a7266');
+      bx(ng, 0, y, 0.65, 1.35, 0.06, 0.06, '#7a7266');
+      bx(ng, -0.65, y, 0, 0.06, 0.06, 1.35, '#7a7266');
+      bx(ng, 0.65, y, 0, 0.06, 0.06, 1.35, '#7a7266');
+    }
+    bx(ng, 0, NH - 0.8, 0, 2.2, 0.14, 2.2, '#62686e'); // plataforma superior
+    bx(ng, 0, NH, 0, 1.2, 1.1, 1.2, '#7d7568'); // cabezal motor
+    addColOBB(NX, NZ, 0.9, 0.9, 0, NH);
+
+    const SILOS = [
+      { x: -33.5, z: -950.4, r: 2.35, h: 5.4, base: 1.9 },
+      { x: -38.2, z: -953.0, r: 2.75, h: 6.2, base: 1.9 },
+      { x: -44.1, z: -949.3, r: 2.85, h: 6.0, base: 1.9 },
+      { x: -50.6, z: -950.5, r: 2.35, h: 5.2, base: 1.9 },
+      { x: -37.2, z: -960.4, r: 2.85, h: 7.4, base: 0.4 }, // silo más alto al frente-norte (foto acopio_2)
+      { x: -43.8, z: -958.5, r: 2.65, h: 6.0, base: 1.9 },
+    ];
+    const roofSiloMat = lam('#8c6750', 0.7);
+    const pipeMat = lam('#7a8288', 0.6);
+    for (const s of SILOS) {
+      const sg = group(s.x, s.z, 0);
+      // Cuerpo cilíndrico chapa galvanizada azul-gris
+      cylIn(sg, 0, s.base + s.h / 2, 0, s.r, s.h, '#88939d');
+      // Techo cónico levemente oxidado
+      const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.22, s.r + 0.12, 1.55, 14), roofSiloMat);
+      cone.position.set(0, s.base + s.h + 0.77, 0);
+      sg.add(cone);
+      // Si es silo aéreo sobre patas: tolva cónica inferior + 6 patas metálicas amarillo-gris
+      if (s.base > 1.0) {
+        const hop = new THREE.Mesh(new THREE.CylinderGeometry(s.r, 0.35, 1.35, 12), lam('#6f7982', 0.65));
+        hop.position.set(0, s.base - 0.68, 0);
+        sg.add(hop);
+        for (let k = 0; k < 6; k++) {
+          const a = (k * Math.PI * 2) / 6;
+          cylIn(sg, Math.cos(a) * (s.r - 0.18), s.base / 2, Math.sin(a) * (s.r - 0.18), 0.08, s.base, '#9c9258');
+        }
+      }
+      // Caño de bajada inclinado desde la cima de la noria hasta la cúspide del silo
+      const dx = s.x - NX, dz = s.z - NZ;
+      const topY = s.base + s.h + 1.45;
+      const dy = topY - (NH - 0.4);
+      const len = Math.hypot(dx, dy, dz);
+      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, len, 6), pipeMat);
+      pipe.position.set(dx / 2, (NH - 0.4 + topY) / 2, dz / 2);
+      pipe.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(dx, dy, dz).normalize());
+      ng.add(pipe);
+
+      addColOBB(s.x, s.z, s.r, s.r, 0, s.base + s.h + 1.5);
+      mapRects.push([s.x - s.r, s.z - s.r, s.x + s.r, s.z + s.r, '#8d969e']);
+    }
+    // Chimango / tornillo inclinado frente a los silos (foto acopio_2)
+    {
+      const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 7.5, 8), lam('#d2d6d8', 0.5));
+      ch.position.set(8.8, 2.2, -3.5);
+      ch.rotation.z = -0.92;
+      ng.add(ch);
+    }
+  }
+
+  // C) Oficina / Casilla de Balanza blanca + Báscula de camiones ([-43.8, -966.3], 14.3 x 4.6 m, acopio_1/2)
+  {
+    const OX = -43.8, OZ = -966.3, L = 14.3, W = 4.6, H = 2.85;
+    const g = group(OX, OZ, 0);
+    bx(g, 0, 0, 0, L + 0.5, 0.18, W + 0.5, CONC);
+    bx(g, -1.1, 0.18, 0, L - 2.2, H, W, WHT);
+    // Galería/porche frontal en el extremo este (+x) con 2 columnitas blancas (foto acopio_2)
+    bx(g, L / 2 - 0.2, 0.18, -W / 2 + 0.22, 0.16, H, 0.16, WHT);
+    bx(g, L / 2 - 0.2, 0.18, W / 2 - 0.22, 0.16, H, 0.16, WHT);
+    bx(g, L / 2 - 2.22, 0.18, 0, 0.06, 2.05, 0.95, '#6d5846'); // puerta
+    // Ventanas en fachada norte (-z, foto acopio_1)
+    for (const wx of [-4.6, -1.8, 1.2]) {
+      bx(g, wx, 1.25, -W / 2 - 0.03, 1.35, 1.05, 0.06, '#dfe2e4');
+      bx(g, wx, 1.32, -W / 2 - 0.05, 1.20, 0.90, 0.04, '#2c3d4d');
+    }
+    // Techo a cuatro aguas de chapa gris
+    hipIn(g, 0, 0.18 + H, 0, L + 0.65, W + 0.65, 1.25, '#b2bac0');
+    // Plataforma de báscula / balanza de camiones al norte de la oficina (z = -971.5)
+    bx(g, 0, 0, -5.2, 16.0, 0.10, 3.6, '#929699');
+    bx(g, 0, 0.08, -5.2, 15.2, 0.04, 3.0, '#787d82');
+
+    addColOBB(OX, OZ, L / 2 + 0.1, W / 2 + 0.1, 0, H + 1.2);
+    mapRects.push([OX - L / 2, OZ - W / 2, OX + L / 2, OZ + W / 2, '#e6e6e2']);
+  }
+
+  // D) Casilla metálica gris de bombeo en esquina NE + tambores (acopio_1/4)
+  {
+    const g = group(-19.5, -1005.5, 0);
+    bx(g, 0, 0, 0, 2.4, 1.65, 1.8, '#8a9298');
+    cylIn(g, -1.6, 0.45, 0.2, 0.28, 0.90, '#9e432e'); // tambor oxidado
+    cylIn(g, 0.8, 0.45, 39.5, 0.28, 0.90, '#2a62a8'); // tambor azul junto al tejido
+  }
+
+  // E) Fila de árboles verdes separando el acopio del campo sembrado al sur (sat_acopio_s / acopio_3)
+  for (let tx = -24; tx >= -100; tx -= 12.5) {
+    addTree(tx, -921.5, r(1.05, 1.30), false);
+  }
+
+  // F) Cartel vial amarillo rombo de contracurva / curva en S sobre la banquina este del Acceso (foto acopio_5)
+  {
+    const signCanvas = document.createElement('canvas');
+    signCanvas.width = 256; signCanvas.height = 256;
+    const sc = signCanvas.getContext('2d');
+    sc.fillStyle = '#f2c21b';
+    sc.fillRect(0, 0, 256, 256);
+    sc.strokeStyle = '#181818';
+    sc.lineWidth = 14;
+    sc.strokeRect(14, 14, 228, 228);
+    // Flecha negra de curva en S (contracurva hacia la derecha y luego izquierda)
+    sc.save();
+    sc.translate(128, 128);
+    sc.rotate(-Math.PI / 4); // compensa la rotación de 45° del rombo!
+    sc.strokeStyle = '#181818';
+    sc.fillStyle = '#181818';
+    sc.lineWidth = 22;
+    sc.lineCap = 'round';
+    sc.lineJoin = 'round';
+    sc.beginPath();
+    sc.moveTo(-26, 72);
+    sc.lineTo(-26, 18);
+    sc.lineTo(26, -18);
+    sc.lineTo(26, -54);
+    sc.stroke();
+    sc.beginPath();
+    sc.moveTo(26, -84);
+    sc.lineTo(-2, -46);
+    sc.lineTo(54, -46);
+    sc.closePath();
+    sc.fill();
+    sc.restore();
+
+    const sTex = new THREE.CanvasTexture(signCanvas);
+    const sg = group(5.6, -1020.0, 0); // banquina este (+X), bien fuera del asfalto
+    cylIn(sg, 0, 1.35, 0, 0.045, 2.70, '#787e84');
+    const plate = new THREE.Mesh(
+      new THREE.BoxGeometry(0.82, 0.82, 0.04),
+      [
+        lam('#222', 0.8), lam('#222', 0.8), lam('#222', 0.8), lam('#222', 0.8),
+        new THREE.MeshLambertMaterial({ map: sTex }), // cara +Z (mira a los que salen de Peyrano hacia la curva S)
+        lam('#9ba2a8', 0.7),
+      ]
+    );
+    plate.position.set(0, 2.55, 0.05);
+    plate.rotation.z = Math.PI / 4;
+    sg.add(plate);
   }
 }

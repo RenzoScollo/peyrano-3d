@@ -4,7 +4,7 @@ import { ruralReliefY, reliefNormal, drapePoly } from './terrain.js';
 // Edificios Overture (REAL_BUILDINGS) con detección frente/medianera y kits de fachada santafesinos, Cooperativa, patios/medianeras, arbolado real Meta/WRI y optimizador anti z-fighting
 export function buildAutofill(ctx) {
   const {
-    AB, ACC_PTS, ACOPIO_POLY, AGUA_POLY, AMFAC_INT_POLY, ARIGA_POLY, AVC_O_POLY, BOMB_N_POLY, BRUNET_ER_RIOJA_POLY, MZ25_OESTE_POLY, SF_LAV_CORD_SL_POLY, LAV_SF_MONG_IND_POLY, IND_LAV_SF_SL_POLY, CEC_POLY, BRUNET_IND_POLY, BRUNET_N_POLY, BRUNET_S_POLY, BV_FC_CAT_POLY, BV_FC_NE, BV_FC_SO, CAR_OPEN, CASA1070_POLY, CASA_IRI_POLY, CASITAS_COOP_POLY, CATAMARCA_CONN, CENT_BOL_POLY, CENT_EAST_POLY, CENT_O_BOL_POLY, CENT_O_BRUNET_RIOJA_POLY, CENT_E_BRUNET_RIOJA_POLY, CENT_E_RIOJA_CAT_POLY, CENT_O_RIOJA_CAT_POLY, CENT_O_MONG_BOL_POLY, CENT_E_MONG_BOL_POLY, CHACABUCO_EXT, CHACABUCO_PTS, COMISARIA_POLY, COOP_FP, COOP_POLY, CORDOBA_E_POLY, CORDOBA_LAVALLE_SF_MONG_POLY, CORD_BOMB_POLY, CORRIENTES_25MAYO_POLY, POLIDEPORTIVO_POLY, CORREO_N_POLY, DIABLITO_S_POLY, ENTRERIOS_O_POLY, ESC186_POLY, ESCEN_E_POLY, ESCEN_N_POLY, ESC_BRUNET_POLY, ESQ_AGUA_POLY, G, GALP26_POLY, CHACRA26_POLY, HOGAR_POLY, HOGAR_SUR_POLY, JUJUY_N_POLY, JUJUY_SO_POLY, JUJUY_S_POLY, LA_RIOJA_ESTACION_POLY, MANZANA_BRUNET_RIOJA_POLY, LAV25_E_POLY, LAV25_POLY, LAV_ER_MONG_POLY, MALV_POLY, MANZANA_BRUNET_POLY, MAP_LAMPS, MONG_POLY, MONG_S_POLY, MUSEO_POLY, NA, NB, PASO_OESTE, PLAZA_INM, TRI_SEMILLERO_POLY, PLAZA_SAGRADA_POLY, PLAZA_SE_SUR_POLY, QUINTA_POLY, R, R18_PTS, REAL_BUILDINGS, RP10S_E, RP26S_PTS, S, SAGARDUY_POLY, SANLUIS_E_POLY, SANLUIS_SO_POLY, SHELL_POLY, TERM_POLY, THREE, W, addBush, addCol, addColOBB, addTree, anims, bboxOf, box, boxGeo, boxIn, bx, camera, colLocal, crowns, cylIn, darks, distToPolyline, extrudePoly, fillPoly, flat, gableIn, ground, group, hipIn, inOsmPark, inPlaza, inPoly, inRailZone, inTownBox, inYard, inner, isPlaza, lam, lampSpots, ledHeads, mapFields, mapLabels, mapRects, nearRail, nearRuralRoad, obb, overlap, pick, plazaRects, poleIn, poles, polyArea, polyCenter, railDist, region, regionRect, renderer, rnd, roofs, ruralExcl, ruralTreeSpots, scene, segs, shA, shB, signIn, streetReg, streetTreeSpots, treeSpots, trims, walls, xs
+    AB, ACC_PTS, ACOPIO_POLY, AGUA_POLY, AMFAC_INT_POLY, ARIGA_POLY, AVC_O_POLY, BOMB_N_POLY, BRUNET_ER_RIOJA_POLY, MZ25_OESTE_POLY, SF_LAV_CORD_SL_POLY, LAV_SF_MONG_IND_POLY, IND_LAV_SF_SL_POLY, CEC_POLY, POLLOS_POLY, ACOPIO_ACC_POLY, BRUNET_IND_POLY, BRUNET_N_POLY, BRUNET_S_POLY, BV_FC_CAT_POLY, BV_FC_NE, BV_FC_SO, CAR_OPEN, CASA1070_POLY, CASA_IRI_POLY, CASITAS_COOP_POLY, CATAMARCA_CONN, CENT_BOL_POLY, CENT_EAST_POLY, CENT_O_BOL_POLY, CENT_O_BRUNET_RIOJA_POLY, CENT_E_BRUNET_RIOJA_POLY, CENT_E_RIOJA_CAT_POLY, CENT_O_RIOJA_CAT_POLY, CENT_O_MONG_BOL_POLY, CENT_E_MONG_BOL_POLY, CHACABUCO_EXT, CHACABUCO_PTS, COMISARIA_POLY, COOP_FP, COOP_POLY, CORDOBA_E_POLY, CORDOBA_LAVALLE_SF_MONG_POLY, CORD_BOMB_POLY, CORRIENTES_25MAYO_POLY, POLIDEPORTIVO_POLY, CORREO_N_POLY, DIABLITO_S_POLY, ENTRERIOS_O_POLY, ESC186_POLY, ESCEN_E_POLY, ESCEN_N_POLY, ESC_BRUNET_POLY, ESQ_AGUA_POLY, G, GALP26_POLY, CHACRA26_POLY, HOGAR_POLY, HOGAR_SUR_POLY, JUJUY_N_POLY, JUJUY_SO_POLY, JUJUY_S_POLY, LA_RIOJA_ESTACION_POLY, MANZANA_BRUNET_RIOJA_POLY, LAV25_E_POLY, LAV25_POLY, LAV_ER_MONG_POLY, MALV_POLY, MANZANA_BRUNET_POLY, MAP_LAMPS, MONG_POLY, MONG_S_POLY, MUSEO_POLY, NA, NB, PASO_OESTE, PLAZA_INM, TRI_SEMILLERO_POLY, PLAZA_SAGRADA_POLY, PLAZA_SE_SUR_POLY, QUINTA_POLY, R, R18_PTS, REAL_BUILDINGS, RP10S_E, RP26S_PTS, S, SAGARDUY_POLY, SANLUIS_E_POLY, SANLUIS_SO_POLY, SHELL_POLY, TERM_POLY, THREE, W, addBush, addCol, addColOBB, addTree, anims, bboxOf, box, boxGeo, boxIn, bx, camera, colLocal, crowns, cylIn, darks, distToPolyline, extrudePoly, fillPoly, flat, gableIn, ground, group, hipIn, inOsmPark, inPlaza, inPoly, inRailZone, inTownBox, inYard, inner, isPlaza, lam, lampSpots, ledHeads, mapFields, mapLabels, mapRects, nearRail, nearRuralRoad, obb, overlap, pick, plazaRects, poleIn, poles, polyArea, polyCenter, railDist, region, regionRect, renderer, rnd, roofs, ruralExcl, ruralTreeSpots, scene, segs, shA, shB, signIn, streetReg, streetTreeSpots, treeSpots, trims, walls, xs
   } = ctx;
 
 function pointOnRoad(x, z){
@@ -45,7 +45,7 @@ const USE_REAL_BUILDINGS = REAL_BUILDINGS.length > 0;
     if (pts.length < 3) continue;
     { const [qx, qz] = polyCenter(pts);   // la Cooperativa y las manzanas modeladas a mano se arman aparte
       if (inPoly(qx, qz, COOP_POLY)){ COOP_FP.push(pts); continue; }
-      if (inPoly(qx, qz, PLAZA_INM) || inPoly(qx, qz, TRI_SEMILLERO_POLY) || inPoly(qx, qz, CHACRA26_POLY) || inPoly(qx, qz, PLAZA_SAGRADA_POLY) || inPoly(qx, qz, AGUA_POLY) || inPoly(qx, qz, ESQ_AGUA_POLY) || inPoly(qx, qz, PLAZA_SE_SUR_POLY) || inPoly(qx, qz, CENT_EAST_POLY) || inPoly(qx, qz, AMFAC_INT_POLY) || inPoly(qx, qz, ESC186_POLY) || inPoly(qx, qz, MALV_POLY) || inPoly(qx, qz, TERM_POLY) || inPoly(qx, qz, QUINTA_POLY) || inPoly(qx, qz, GALP26_POLY) || inPoly(qx, qz, SANLUIS_E_POLY) || inPoly(qx, qz, SANLUIS_SO_POLY) || inPoly(qx, qz, ENTRERIOS_O_POLY) || inPoly(qx, qz, JUJUY_S_POLY) || inPoly(qx, qz, CASITAS_COOP_POLY) || inPoly(qx, qz, CASA1070_POLY) || inPoly(qx, qz, CORREO_N_POLY) || inPoly(qx, qz, DIABLITO_S_POLY) || inPoly(qx, qz, COMISARIA_POLY) || inPoly(qx, qz, JUJUY_SO_POLY) || inPoly(qx, qz, JUJUY_N_POLY) || inPoly(qx, qz, AVC_O_POLY) || inPoly(qx, qz, BRUNET_N_POLY) || inPoly(qx, qz, MANZANA_BRUNET_POLY) || inPoly(qx, qz, ARIGA_POLY) || inPoly(qx, qz, CENT_O_BRUNET_RIOJA_POLY) || inPoly(qx, qz, CENT_E_BRUNET_RIOJA_POLY) || inPoly(qx, qz, CENT_E_RIOJA_CAT_POLY) || inPoly(qx, qz, CENT_O_RIOJA_CAT_POLY) || inPoly(qx, qz, BV_FC_CAT_POLY) || inPoly(qx, qz, LA_RIOJA_ESTACION_POLY) || inPoly(qx, qz, MANZANA_BRUNET_RIOJA_POLY) || inPoly(qx, qz, BRUNET_S_POLY) || inPoly(qx, qz, CORDOBA_E_POLY) || inPoly(qx, qz, ESCEN_N_POLY) || inPoly(qx, qz, ESCEN_E_POLY) || inPoly(qx, qz, LAV_ER_MONG_POLY) || inPoly(qx, qz, MONG_POLY) || inPoly(qx, qz, MONG_S_POLY) || inPoly(qx, qz, CORD_BOMB_POLY) || inPoly(qx, qz, MUSEO_POLY) || inPoly(qx, qz, BOMB_N_POLY) || inPoly(qx, qz, SAGARDUY_POLY) || inPoly(qx, qz, LAV25_POLY) || inPoly(qx, qz, LAV25_E_POLY) || inPoly(qx, qz, ACOPIO_POLY) || inPoly(qx, qz, HOGAR_POLY) || inPoly(qx, qz, HOGAR_SUR_POLY) || inPoly(qx, qz, SHELL_POLY) || inPoly(qx, qz, CENT_BOL_POLY) || inPoly(qx, qz, ESC_BRUNET_POLY) || inPoly(qx, qz, BRUNET_IND_POLY) || inPoly(qx, qz, CASA_IRI_POLY) || inPoly(qx, qz, CENT_O_BOL_POLY) || inPoly(qx, qz, CENT_O_MONG_BOL_POLY) || inPoly(qx, qz, CENT_E_MONG_BOL_POLY) || inPoly(qx, qz, CORRIENTES_25MAYO_POLY) || inPoly(qx, qz, POLIDEPORTIVO_POLY) || inPoly(qx, qz, CORDOBA_LAVALLE_SF_MONG_POLY) || inPoly(qx, qz, BRUNET_ER_RIOJA_POLY) || inPoly(qx, qz, MZ25_OESTE_POLY) || inPoly(qx, qz, SF_LAV_CORD_SL_POLY) || inPoly(qx, qz, LAV_SF_MONG_IND_POLY) || inPoly(qx, qz, IND_LAV_SF_SL_POLY) || inPoly(qx, qz, CEC_POLY)){ skipped++; continue; } }
+      if (inPoly(qx, qz, PLAZA_INM) || inPoly(qx, qz, TRI_SEMILLERO_POLY) || inPoly(qx, qz, CHACRA26_POLY) || inPoly(qx, qz, PLAZA_SAGRADA_POLY) || inPoly(qx, qz, AGUA_POLY) || inPoly(qx, qz, ESQ_AGUA_POLY) || inPoly(qx, qz, PLAZA_SE_SUR_POLY) || inPoly(qx, qz, CENT_EAST_POLY) || inPoly(qx, qz, AMFAC_INT_POLY) || inPoly(qx, qz, ESC186_POLY) || inPoly(qx, qz, MALV_POLY) || inPoly(qx, qz, TERM_POLY) || inPoly(qx, qz, QUINTA_POLY) || inPoly(qx, qz, GALP26_POLY) || inPoly(qx, qz, SANLUIS_E_POLY) || inPoly(qx, qz, SANLUIS_SO_POLY) || inPoly(qx, qz, ENTRERIOS_O_POLY) || inPoly(qx, qz, JUJUY_S_POLY) || inPoly(qx, qz, CASITAS_COOP_POLY) || inPoly(qx, qz, CASA1070_POLY) || inPoly(qx, qz, CORREO_N_POLY) || inPoly(qx, qz, DIABLITO_S_POLY) || inPoly(qx, qz, COMISARIA_POLY) || inPoly(qx, qz, JUJUY_SO_POLY) || inPoly(qx, qz, JUJUY_N_POLY) || inPoly(qx, qz, AVC_O_POLY) || inPoly(qx, qz, BRUNET_N_POLY) || inPoly(qx, qz, MANZANA_BRUNET_POLY) || inPoly(qx, qz, ARIGA_POLY) || inPoly(qx, qz, CENT_O_BRUNET_RIOJA_POLY) || inPoly(qx, qz, CENT_E_BRUNET_RIOJA_POLY) || inPoly(qx, qz, CENT_E_RIOJA_CAT_POLY) || inPoly(qx, qz, CENT_O_RIOJA_CAT_POLY) || inPoly(qx, qz, BV_FC_CAT_POLY) || inPoly(qx, qz, LA_RIOJA_ESTACION_POLY) || inPoly(qx, qz, MANZANA_BRUNET_RIOJA_POLY) || inPoly(qx, qz, BRUNET_S_POLY) || inPoly(qx, qz, CORDOBA_E_POLY) || inPoly(qx, qz, ESCEN_N_POLY) || inPoly(qx, qz, ESCEN_E_POLY) || inPoly(qx, qz, LAV_ER_MONG_POLY) || inPoly(qx, qz, MONG_POLY) || inPoly(qx, qz, MONG_S_POLY) || inPoly(qx, qz, CORD_BOMB_POLY) || inPoly(qx, qz, MUSEO_POLY) || inPoly(qx, qz, BOMB_N_POLY) || inPoly(qx, qz, SAGARDUY_POLY) || inPoly(qx, qz, LAV25_POLY) || inPoly(qx, qz, LAV25_E_POLY) || inPoly(qx, qz, ACOPIO_POLY) || inPoly(qx, qz, HOGAR_POLY) || inPoly(qx, qz, HOGAR_SUR_POLY) || inPoly(qx, qz, SHELL_POLY) || inPoly(qx, qz, CENT_BOL_POLY) || inPoly(qx, qz, ESC_BRUNET_POLY) || inPoly(qx, qz, BRUNET_IND_POLY) || inPoly(qx, qz, CASA_IRI_POLY) || inPoly(qx, qz, CENT_O_BOL_POLY) || inPoly(qx, qz, CENT_O_MONG_BOL_POLY) || inPoly(qx, qz, CENT_E_MONG_BOL_POLY) || inPoly(qx, qz, CORRIENTES_25MAYO_POLY) || inPoly(qx, qz, POLIDEPORTIVO_POLY) || inPoly(qx, qz, CORDOBA_LAVALLE_SF_MONG_POLY) || inPoly(qx, qz, BRUNET_ER_RIOJA_POLY) || inPoly(qx, qz, MZ25_OESTE_POLY) || inPoly(qx, qz, SF_LAV_CORD_SL_POLY) || inPoly(qx, qz, LAV_SF_MONG_IND_POLY) || inPoly(qx, qz, IND_LAV_SF_SL_POLY) || inPoly(qx, qz, CEC_POLY) || inPoly(qx, qz, POLLOS_POLY) || inPoly(qx, qz, ACOPIO_ACC_POLY)){ skipped++; continue; } }
     const area = Math.abs(polyArea(pts));
     let bo = obb(pts);
     if (!cls && (area < 28 || !bo || Math.min(bo.len, bo.wid) < 3.4)){ skipped++; continue; }
@@ -1097,8 +1097,8 @@ for (const [x, z, s] of ruralTreeSpots){
       }
       let bayIdx = 0;
       const idOff = side < 0 ? 90001 : 95001;
-      // En el lado SE (side === 1) dejar pasos para Virgen de Luján (-1288..-1270) y La Posta (-1336..-1319); en el lado O (side === -1) entrada al Centro Empleados de Comercio (-1220..-1198)
-      const accGap = (x, z) => (side > 0 && ((z > -1288 && z < -1270) || (z > -1336 && z < -1319))) || (side < 0 && z > -1220 && z < -1198);
+      // En el lado SE (side === 1) dejar pasos para Virgen de Luján (-1288..-1270) y La Posta (-1336..-1319); en el lado O (side === -1) entradas al CEC (-1220..-1198), Criadero de Pollos (-1021..-1007) y frente con tejido olímpico de la Planta de Acopio (-1008..-923)
+      const accGap = (x, z) => (side > 0 && ((z > -1288 && z < -1270) || (z > -1336 && z < -1319))) || (side < 0 && ((z > -1220 && z < -1198) || (z > -1021 && z < -923)));
       for (let i = 0; i < pts.length - 1; i++) {
         const [ax, az] = pts[i], [bx2, bz2] = pts[i + 1];
         const dx = bx2 - ax, dz = bz2 - az, L = Math.hypot(dx, dz);
@@ -1322,19 +1322,27 @@ for (const [x, z, s] of ruralTreeSpots){
       const tx = (x1 - x0) / l, tz = (z1 - z0) / l, nx = -tz, nz = tx;
       while (nextD <= passed + l && nextD <= dEnd) {
         const u = nextD - passed;
-        const px = x0 + tx * u - nx * 8.0, pz = z0 + tz * u - nz * 8.0;
+        const cx0 = x0 + tx * u, cz0 = z0 + tz * u;
+        // Hasta la entrada del CEC (z > -1210) las columnas van ADELANTE de los árboles (-5.6 m) y más altas; después van detrás (-8.0 m) por debajo del túnel verde
+        const frontZone = cz0 > -1210;
+        const colOff = frontZone ? 5.6 : 8.0;
+        const poleH = frontZone ? 7.1 : 5.6;
+        const armY = frontZone ? 7.40 : 5.90;
+        const headY = frontZone ? 8.02 : 6.52;
+        const wireY = frontZone ? 6.70 : 5.20;
+        const px = cx0 - nx * colOff, pz = cz0 - nz * colOff;
         const by = ruralReliefY(px, pz), ang = Math.atan2(nz, nx), ry = -ang;
         const dyAt = (qx, qz) => by - ruralReliefY(qx, qz);
         ctx.lampBases.push([px, pz]);
-        // Mástil fino color óxido/terracota (por debajo del techo de copas del acceso)
+        // Mástil fino color óxido/terracota
         trims.add(px, 0, pz, .18, .15, .18, ry, '#a84723');
-        poles.add(px, 0, pz, .11, 5.6, .11, 0, '#c85c32');
-        // Luminaria LED en la punta del brazo inclinado (por debajo del túnel verde)
+        poles.add(px, 0, pz, .11, poleH, .11, 0, '#c85c32');
+        // Luminaria LED en la punta del brazo inclinado
         const lx = px + nx * 2.45, lz = pz + nz * 2.45, d = dyAt(lx, lz);
-        trims.add(lx, 6.57 + d, lz, .76, .08, .26, ry, '#5a6068');
-        ledHeads.add(lx, 6.52 + d, lz, .64, .05, .20, ry, '#f0f8ff');
+        trims.add(lx, headY + .05 + d, lz, .76, .08, .26, ry, '#5a6068');
+        ledHeads.add(lx, headY + d, lz, .64, .05, .20, ry, '#f0f8ff');
         lampSpots.push([lx, lz, 0, nx, nz]);
-        accCols.push({ px, pz, by, nx, nz, ry });
+        accCols.push({ px, pz, by, nx, nz, ry, armY, wireY, frontZone });
         nSng++;
         nextD += 30;
       }
@@ -1350,7 +1358,7 @@ for (const [x, z, s] of ruralTreeSpots){
       tmp.rotation.order = 'YXZ';
       for (let i = 0; i < accCols.length; i++) {
         const c = accCols[i];
-        tmp.position.set(c.px + c.nx * 1.10, c.by + 5.90, c.pz + c.nz * 1.10);
+        tmp.position.set(c.px + c.nx * 1.10, c.by + c.armY, c.pz + c.nz * 1.10);
         tmp.rotation.set(0, c.ry, armSlope);
         tmp.scale.set(1, 1, 1);
         tmp.updateMatrix();
@@ -1366,9 +1374,9 @@ for (const [x, z, s] of ruralTreeSpots){
         const wireMesh = new THREE.InstancedMesh(wireGeo, lam({ color: '#22262a' }), accCols.length - 1);
         for (let i = 0; i < accCols.length - 1; i++) {
           const a = accCols[i], b = accCols[i + 1];
-          const dx = b.px - a.px, dz = b.pz - a.pz, dy = b.by - a.by;
+          const dx = b.px - a.px, dz = b.pz - a.pz, dy = (b.by + b.wireY) - (a.by + a.wireY);
           const hLen = Math.hypot(dx, dz) || 1, len = Math.hypot(hLen, dy);
-          tmp.position.set((a.px + b.px) * .5, (a.by + b.by) * .5 + 5.20, (a.pz + b.pz) * .5);
+          tmp.position.set((a.px + b.px) * .5, (a.by + a.wireY + b.by + b.wireY) * .5, (a.pz + b.pz) * .5);
           tmp.rotation.set(0, Math.atan2(-dz, dx), Math.atan2(dy, hLen));
           tmp.scale.set(len, 1, 1);
           tmp.updateMatrix();
@@ -1377,6 +1385,46 @@ for (const [x, z, s] of ruralTreeSpots){
         wireMesh.instanceMatrix.needsUpdate = true;
         wireMesh.frustumCulled = false;
         scene.add(wireMesh);
+
+        // 2 palos delineadores marrón-óxido con 2 franjas blancas reflectivas entre cada par de columnas hasta la entrada del CEC
+        const bollPts = [];
+        for (let i = 0; i < accCols.length - 1; i++) {
+          const a = accCols[i], b = accCols[i + 1];
+          if (!a.frontZone || !b.frontZone) continue;
+          for (const t of [1 / 3, 2 / 3]) {
+            const bx0 = a.px + (b.px - a.px) * t, bz0 = a.pz + (b.pz - a.pz) * t;
+            // no poner palos en los cruces de entradas vehiculares (Acopio, Criadero, CEC)
+            if ((bz0 > -1216 && bz0 < -1196) || (bz0 > -1020 && bz0 < -1008) || (bz0 > -978 && bz0 < -967) || (bz0 > -941 && bz0 < -931)) continue;
+            bollPts.push([bx0, ruralReliefY(bx0, bz0), bz0]);
+          }
+        }
+        if (bollPts.length) {
+          const bPostGeo = new THREE.CylinderGeometry(.065, .072, 1.55, 8);
+          const bBandGeo = new THREE.CylinderGeometry(.070, .070, .095, 8);
+          const bPostMesh = new THREE.InstancedMesh(bPostGeo, lam({ color: '#943c28' }), bollPts.length);
+          const bBandMesh = new THREE.InstancedMesh(bBandGeo, lam({ color: '#f2f4f6' }), bollPts.length * 2);
+          for (let i = 0; i < bollPts.length; i++) {
+            const [bx0, by0, bz0] = bollPts[i];
+            tmp.position.set(bx0, by0 + .775, bz0);
+            tmp.rotation.set(0, 0, 0);
+            tmp.scale.set(1, 1, 1);
+            tmp.updateMatrix();
+            bPostMesh.setMatrixAt(i, tmp.matrix);
+            tmp.position.set(bx0, by0 + 1.43, bz0);
+            tmp.updateMatrix();
+            bBandMesh.setMatrixAt(i * 2, tmp.matrix);
+            tmp.position.set(bx0, by0 + .80, bz0);
+            tmp.updateMatrix();
+            bBandMesh.setMatrixAt(i * 2 + 1, tmp.matrix);
+            addCol(bx0 - .10, bz0 - .10, bx0 + .10, bz0 + .10, 1.55);
+          }
+          for (const m of [bPostMesh, bBandMesh]) {
+            m.instanceMatrix.needsUpdate = true;
+            m.frustumCulled = false;
+            m.userData.noRelief = true; m.userData.noMerge = true;
+            scene.add(m);
+          }
+        }
       }
     }
   }
