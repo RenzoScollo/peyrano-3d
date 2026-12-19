@@ -576,6 +576,7 @@ export function buildAccesoCec(ctx) {
   mapLabels.push([-145, -1065, 'Criadero de Pollos']);
 
   // Alambrados divisorios de lotes (en z = -1008.5 desde -15.5 a -105 va el tejido olímpico del acopio)
+  addFenceRun(-15.5, -1019.5, -15.5, -1028.0, false);  // cierre norte de la entrada contra el alambrado del Acceso
   addFenceRun(-15.5, -1019.5, -111.0, -1019.5, false); // norte del camino
   addFenceRun(-105.0, -1008.5, -212.0, -1008.5, false); // sur del camino (tramo oeste, el este lleva tejido)
   addFenceRun(-111.0, -1019.5, -111.0, -1126.0, false); // división potrero verde / galpones
@@ -584,9 +585,9 @@ export function buildAccesoCec(ctx) {
   addFenceRun(-212.0, -1014.0, -212.0, -1126.0, false); // fondo oeste de los galpones
   addFenceRun(-105.0, -1008.5, -105.0, -924.0, false);  // fondo oeste de la Planta de Acopio
 
-  // Cortina de árboles verdes bordeando el lado sur del camino (foto pollos_2)
-  for (let tx = -24; tx >= -180; tx -= 12.5) {
-    addTree(tx, -1006.8, r(1.05, 1.28), false);
+  // Cortina tupida y frondosa de árboles verdes sobre el lado del camino (del lado norte del tejido, foto pollos_2)
+  for (let tx = -22; tx >= -184; tx -= 7.5) {
+    addTree(tx, -1010.2, r(1.38, 1.65), false);
   }
   // Monte/isleta de árboles verdes en el potrero entre el Acceso y los galpones (foto satelital)
   for (const [tx, tz, sc] of [
@@ -954,7 +955,7 @@ export function buildAccesoCec(ctx) {
     sc.restore();
 
     const sTex = new THREE.CanvasTexture(signCanvas);
-    const sg = group(5.6, -1020.0, 0); // banquina este (+X), bien fuera del asfalto
+    const sg = group(2.6, -1020.0, 0); // banquina este (+X), delante de los árboles y fuera del asfalto
     cylIn(sg, 0, 1.35, 0, 0.045, 2.70, '#787e84');
     const plate = new THREE.Mesh(
       new THREE.BoxGeometry(0.82, 0.82, 0.04),
@@ -967,5 +968,284 @@ export function buildAccesoCec(ctx) {
     plate.position.set(0, 2.55, 0.05);
     plate.rotation.z = Math.PI / 4;
     sg.add(plate);
+  }
+
+  // =========================================================================
+  // 15) ESQUINA NO DE ACCESO A PEYRANO E IRIONDO (x = -76..-10, z = -692..-636)
+  //     · Casa moderna gris hormigón con ochava, torre tanque, porche y vereda a Iriondo (iri_3/4/5)
+  //     · Portón beige, tapial premoldeado de placas, cactus cardón gigante, palmera fénix y árboles (iri_1/2/3)
+  //     · Carteles viales de "lomo de burro" (amarillo) y "¡ATENCIÓN! DESVÍO" (iri_2/4)
+  //     · Terreno verde lindero y quinta/construcción de bloques sin revocar con tingladito y entrada de tierra (iri_6/7)
+  // =========================================================================
+  ruralExcl.push([-78, -694, -10, -634]);
+  fillPoly([[-76, -692], [-10, -692], [-10, -636], [-76, -636]], -0.058, '#658c3c');
+
+  // A) Casa moderna gris hormigón en esquina NO (x = -29.0..-13.5, z = -656.5..-642.5)
+  {
+    const g = group(-21.2, -649.5, 0);
+    const CONC_W = '#bab9b2';
+    const CONC_D = '#a6a59e';
+    const FRM = '#262a2e';
+    const GLS = '#2a3b48';
+
+    // Cuerpo principal (dejando esquina SE para la ochava y el centro sur para el porche remetido)
+    bx(g, -2.5, 0, 0, 10.6, 3.45, 13.8, CONC_W);        // ala oeste + centro
+    bx(g, 4.9, 0, -1.6, 5.2, 3.55, 10.6, CONC_W);       // ala este principal (hasta z = +3.7)
+    bx(g, 3.6, 0, 5.1, 2.6, 3.55, 3.6, CONC_W);         // tramo sur-este antes de la ochava
+    // Ochava en esquina SE (45° mirando a Acceso x Iriondo, iri_4 y iri_5)
+    {
+      const och = new THREE.Group();
+      och.position.set(6.05, 0, 5.05);
+      och.rotation.y = Math.PI / 4;
+      g.add(och);
+      bx(och, 0, 0, 0, 3.7, 3.55, 1.4, CONC_W);
+      // 2 ventanas verticales angostas en la ochava
+      for (const ox of [-0.62, 0.58]) {
+        bx(och, ox, 1.05, 0.72, 0.36, 1.72, 0.06, FRM);
+        bx(och, ox, 1.11, 0.75, 0.26, 1.60, 0.04, GLS);
+      }
+    }
+    // Ala trasera norte más baja (z = -6.9 .. -8.8) + torre alta de escalera/tanque (iri_3/4)
+    bx(g, 4.5, 0, -8.2, 6.0, 2.65, 3.0, CONC_W);
+    bx(g, 5.3, 0, -3.5, 3.0, 5.45, 2.9, CONC_D);        // torre alta rectangular
+    bx(g, 2.2, 3.45, -2.4, 2.4, 0.95, 2.4, CONC_D);     // caja tanque baja al lado
+
+    // Frente Sur (hacia calle Iriondo, +z = +6.9, iri_5)
+    // Porche remetido con alero fino de hormigón + puerta de madera
+    bx(g, -0.3, 2.68, 7.15, 7.2, 0.14, 0.85, '#c8c7c0'); // alero horizontal
+    bx(g, -0.3, 0.06, 6.94, 1.15, 2.22, 0.08, '#7d5336'); // puerta madera
+    // Ventana grande 3 paños a la derecha de la puerta
+    bx(g, 2.25, 0.92, 6.94, 2.55, 1.62, 0.07, FRM);
+    bx(g, 2.25, 0.98, 6.97, 2.40, 1.50, 0.04, GLS);
+    for (const mx of [1.45, 3.05]) bx(g, mx, 0.98, 6.99, 0.05, 1.50, 0.04, FRM);
+    // Ventana mediana 2 paños a la izquierda + 2 ventanitas cuadradas altas
+    bx(g, -2.55, 1.48, 6.94, 1.55, 0.98, 0.07, FRM);
+    bx(g, -2.55, 1.53, 6.97, 1.42, 0.86, 0.04, GLS);
+    bx(g, -2.55, 1.53, 6.99, 0.05, 0.86, 0.04, FRM);
+    for (const sx of [-5.2, -6.6]) {
+      bx(g, sx, 1.95, 6.94, 0.56, 0.52, 0.07, FRM);
+      bx(g, sx, 1.99, 6.97, 0.44, 0.40, 0.04, GLS);
+    }
+    // Vereda recta de hormigón desde la puerta hasta el cordón de Iriondo (z = -636)
+    bx(g, -0.3, 0.02, 10.2, 1.45, 0.08, 6.6, '#c2c4be');
+
+    // Fachada Este (hacia el Acceso, +x = +7.5, iri_3 y iri_4)
+    bx(g, 7.55, 2.45, 2.0, 0.36, 0.58, 0.82, '#eceee8'); // aire acondicionado split
+    bx(g, 7.54, 1.15, 0.5, 0.07, 0.48, 2.05, FRM);       // ventana horizontal baja
+    bx(g, 7.57, 1.19, 0.5, 0.04, 0.38, 1.93, GLS);
+    for (const wz of [-2.2, -4.6]) {
+      bx(g, 7.54, 1.95, wz, 0.07, 0.34, 1.05, FRM);      // 2 ventanitas horizontales altas
+      bx(g, 7.57, 1.98, wz, 0.04, 0.25, 0.95, GLS);
+    }
+
+    addColOBB(-21.2, -649.5, 7.8, 7.2, 0, 3.6);
+    mapRects.push([-29.0, -657.0, -13.5, -642.5, '#bab9b2']);
+  }
+
+  // B) Portón beige-rosado + camino de tierra + tapial premoldeado de placas cerrando todo el patio de la casa moderna
+  {
+    const g = group(-13.5, -666.0, 0);
+    // Portón doble beige (z = -659.5 .. -665.5)
+    bx(g, 0, 0, 3.5, 0.22, 1.95, 6.0, '#cdbba4');
+    bx(g, 0.04, 0, 3.5, 0.24, 2.05, 0.08, '#5a544c');
+    // Tapial premoldeado gris frente este (z = -665.5 .. -674.5)
+    bx(g, 0, 0, -4.0, 0.16, 2.15, 9.0, '#c2c4be');
+    for (let y = 0.42; y < 2.1; y += 0.42) bx(g, 0, y, -4.0, 0.20, 0.03, 9.0, '#9fa29c');
+    for (let pz = 0.5; pz >= -8.5; pz -= 2.25) bx(g, 0, 0, pz, 0.26, 2.22, 0.22, '#b4b6b0');
+    // Tapial premoldeado fondo norte del patio (z = -674.5, x = -13.5 .. -29.5)
+    bx(g, -8.0, 0, -8.5, 16.0, 2.15, 0.16, '#c2c4be');
+    for (let y = 0.42; y < 2.1; y += 0.42) bx(g, -8.0, y, -8.5, 16.0, 0.03, 0.20, '#9fa29c');
+    for (let px = -2.0; px >= -16.0; px -= 2.33) bx(g, px, 0, -8.5, 0.22, 2.22, 0.26, '#b4b6b0');
+    // Tapial premoldeado cierre oeste del patio (x = -29.5, z = -674.5 .. -656.5, conecta con la casa)
+    bx(g, -16.0, 0, 0.5, 0.16, 2.15, 18.0, '#c2c4be');
+    for (let y = 0.42; y < 2.1; y += 0.42) bx(g, -16.0, y, 0.5, 0.20, 0.03, 18.0, '#9fa29c');
+    for (let pz = -8.5; pz <= 9.5; pz += 2.25) bx(g, -16.0, 0, pz, 0.26, 2.22, 0.22, '#b4b6b0');
+
+    addColOBB(-13.5, -666.5, 0.3, 8.0, 0, 2.2);
+    addColOBB(-21.5, -674.5, 8.0, 0.25, 0, 2.2);
+    addColOBB(-29.5, -665.5, 0.25, 9.0, 0, 2.2);
+  }
+  // Entrada de tierra desde el Acceso hacia el portón beige (iri_3)
+  roadLayer.addRibbon([[-2.0, -662.5], [-13.5, -662.5]], 4.0, 7, '#a89678');
+
+  // C) Árboles grandes altos + tranquera de madera + palmera fénix al norte del tapial (iri_8)
+  addBush(-13.2, -676.0, 1.15, rng);
+  addTree(-11.2, -680.5, 2.00, false);
+  addTree(-13.5, -684.8, 1.90, false);
+  addPalm(-13.2, -688.2, 0.85, rng);
+  addTree(-11.8, -691.5, 1.85, false);
+  // Alambrado perimetral completo cerrando la quinta (este con tranquera + norte + oeste hasta Iriondo)
+  addFenceRun(-13.5, -674.5, -13.5, -692.0, true);
+  addFenceRun(-13.5, -692.0, -76.0, -692.0, false);
+  addFenceRun(-76.0, -692.0, -76.0, -639.0, false);
+
+  // D) Pilar eléctrico de ladrillo + poste en esquina SE + carteles viales (lomo de burro y DESVÍO, iri_2/4/5)
+  {
+    const pg = group(-11.5, -640.5, 0);
+    bx(pg, 0, 0, 0, 0.68, 2.15, 0.68, '#98634a');
+    cylIn(pg, -0.8, 4.4, 0.1, 0.11, 8.8, '#6a5844');
+    bx(pg, -0.8, 8.2, 0.1, 1.8, 0.10, 0.12, '#5a4938');
+    addColOBB(-11.5, -640.5, 0.45, 0.45, 0, 2.2);
+  }
+  // Cartel amarillo rombo "Lomo de burro" (iri_4, banquina oeste mirando al norte -Z)
+  {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+    const x = c.getContext('2d');
+    x.fillStyle = '#f2c21b'; x.fillRect(0, 0, 256, 256);
+    x.strokeStyle = '#181818'; x.lineWidth = 14; x.strokeRect(14, 14, 228, 228);
+    x.save(); x.translate(128, 128); x.rotate(-Math.PI / 4);
+    x.fillStyle = '#181818';
+    x.fillRect(-74, 16, 148, 16);
+    x.beginPath(); x.arc(0, 18, 42, Math.PI, 0, false); x.closePath(); x.fill();
+    x.restore();
+    const t = new THREE.CanvasTexture(c);
+    const sg = group(-5.8, -644.5, 0);
+    cylIn(sg, 0, 1.20, 0, 0.045, 2.40, '#6a6258');
+    const pl = new THREE.Mesh(
+      new THREE.BoxGeometry(0.80, 0.80, 0.04),
+      [lam('#222'), lam('#222'), lam('#222'), lam('#222'), lam('#9ba2a8'), new THREE.MeshLambertMaterial({ map: t })]
+    );
+    pl.position.set(0, 2.30, -0.05);
+    pl.rotation.z = Math.PI / 4;
+    sg.add(pl);
+  }
+  // Cartel "¡ATENCIÓN! DESVÍO" (iri_2, banquina oeste mirando al norte -Z hacia los que entran al pueblo)
+  {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 320;
+    const x = c.getContext('2d');
+    x.fillStyle = '#eceee8'; x.fillRect(0, 0, 512, 320);
+    x.strokeStyle = '#9aa0a6'; x.lineWidth = 8; x.strokeRect(4, 4, 504, 312);
+    x.fillStyle = '#c82a2a'; x.fillRect(16, 16, 480, 56);
+    x.fillStyle = '#ffffff'; x.font = 'bold 34px sans-serif'; x.textAlign = 'center';
+    x.fillText('¡ATENCIÓN!  DESVÍO', 256, 56);
+    x.fillStyle = '#1e242b'; x.font = 'bold 20px sans-serif';
+    x.fillText('CIRCULACIÓN OBLIGATORIA DE CAMIONES', 256, 108);
+    x.font = 'bold 22px sans-serif'; x.textAlign = 'left';
+    x.fillText('Por calles:', 44, 152);
+    x.fillStyle = '#c82a2a';
+    x.fillText('→ IRIONDO', 44, 188);
+    x.fillText('→ 25 DE MAYO', 44, 222);
+    x.fillText('→ AV. 3 DE FEBRERO', 44, 256);
+    x.fillStyle = '#1f7a38'; x.beginPath(); x.arc(420, 210, 44, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#f2c21b'; x.beginPath(); x.arc(420, 210, 28, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#c82a2a'; x.font = 'bold 32px sans-serif'; x.textAlign = 'center';
+    x.fillText('→   →   →', 256, 302);
+    const t = new THREE.CanvasTexture(c);
+    const sg = group(-5.6, -666.0, 0);
+    for (const sx of [-0.72, 0.72]) cylIn(sg, sx, 1.35, 0, 0.04, 2.70, '#787e84');
+    const pl = new THREE.Mesh(
+      new THREE.BoxGeometry(2.15, 1.35, 0.05),
+      [lam('#777'), lam('#777'), lam('#777'), lam('#777'), lam('#b0b5ba'), new THREE.MeshLambertMaterial({ map: t })]
+    );
+    pl.position.set(0, 2.05, -0.04);
+    sg.add(pl);
+  }
+
+  // E) Casa/quinta rústica de bloques y ladrillo bien detallada, galpón con tinglado y patio (iri_6/7/9)
+  roadLayer.addRibbon([[-59.0, -636.0], [-59.0, -660.0]], 3.6, 7, '#9e8e72');
+  {
+    const BLCK = '#8d887e';
+    const BLCK2 = '#7a756c';
+    const BRK_R = '#9b5c46';
+    const FRM_D = '#353a40';
+    const GLS_D = '#263440';
+
+    // Galponcito de bloques delantero ([-56.0, -653.0]) + anexo bajo de chapa + tinglado abierto al oeste
+    const g1 = group(-56.0, -653.0, 0);
+    bx(g1, 0, 0, 0, 4.3, 2.85, 11.2, BLCK);
+    bx(g1, 0, 0, 0, 4.36, 0.38, 11.26, '#6e6a62');          // zócalo oscuro
+    bx(g1, 0, 2.85, 0, 4.65, 0.14, 11.5, '#9ea4a8');        // losa/chapa techo
+    // Portón corredizo gris hacia el sur (+z) y puerta de chapa + 2 ventanitas con reja al este (+x)
+    bx(g1, 0, 0, 5.63, 2.6, 2.35, 0.08, '#5a6168');
+    bx(g1, 0, 2.38, 5.65, 3.8, 0.08, 0.08, '#383d42');
+    for (const wz of [-2.4, 2.2]) {
+      bx(g1, 2.18, 1.55, wz, 0.06, 0.82, 1.10, FRM_D);
+      bx(g1, 2.21, 1.60, wz, 0.04, 0.70, 0.98, GLS_D);
+      bx(g1, 2.23, 1.55, wz, 0.03, 0.06, 1.18, '#b4b2aa');  // antepecho
+    }
+    // Anexo bajo de chapa inclinada al costado este (foto iri_9)
+    bx(g1, 3.0, 0, -3.2, 1.8, 2.05, 3.2, BRK_R);
+    bx(g1, 3.1, 2.05, -3.2, 2.1, 0.10, 3.5, '#8f969c');
+    // Tinglado abierto de caños para auto al costado oeste (-x)
+    bx(g1, -4.4, 2.48, 1.5, 4.5, 0.08, 5.2, '#7d848a');
+    for (const px of [-6.4, -2.5]) for (const pz of [-0.9, 3.9]) {
+      cylIn(g1, px, 1.24, pz, 0.045, 2.48, '#4e5459');
+    }
+    addColOBB(-56.0, -653.0, 2.2, 5.6, 0, 2.9);
+    mapRects.push([-58.2, -658.6, -53.8, -647.4, BLCK]);
+
+    // Casilla baja de bloques con enredadera/arbusto y farolito de patio ([-51.5, -652.0], iri_9)
+    const g2 = group(-51.5, -652.0, 0);
+    bx(g2, 0, 0, 0, 2.3, 1.90, 2.3, BLCK2);
+    bx(g2, 0, 1.90, 0, 2.45, 0.10, 2.45, '#a8a69e');
+    bx(g2, 0, 0.25, 1.17, 0.85, 1.35, 0.06, '#5e5042');     // puertita de servicio
+    cylIn(g2, -2.0, 1.65, -2.5, 0.04, 3.3, '#52585e');      // farolito de patio
+    bx(g2, -2.0, 3.32, -2.5, 0.38, 0.10, 0.24, '#e6e8e0');
+    addBush(-51.5, -650.2, 0.95, rng);
+    addColOBB(-51.5, -652.0, 1.2, 1.2, 0, 1.95);
+
+    // Casa trasera detallada de bloques/ladrillo con galería, ventanas con reja, tanque y parrilla ([-47.2, -678.0])
+    const g3 = group(-47.2, -678.0, 0);
+    // Cuerpo principal + ala oeste en L + ala baja este (foto iri_9)
+    bx(g3, 0, 0, 0, 13.2, 3.25, 6.4, BLCK);
+    bx(g3, 0, 0, 0, 13.28, 0.42, 6.48, '#6e6a62');          // zócalo
+    bx(g3, 0, 3.22, 0, 13.35, 0.16, 6.55, '#a8a69e');       // carga/cornisa techo
+    bx(g3, -5.8, 0, 7.0, 4.4, 2.95, 8.4, '#968f84');        // ala oeste hacia el sur
+    bx(g3, -5.8, 2.92, 7.0, 4.55, 0.14, 8.55, '#a8a69e');
+    bx(g3, 8.6, 0, 0.4, 4.2, 2.55, 5.2, BRK_R);             // galponcito/anexo ladrillo al este (iri_9)
+    bx(g3, 8.6, 2.55, 0.4, 4.5, 0.12, 5.5, '#92989e');
+    // Galería semi-cubierta frontal (cara sur +z) con piso de cemento, 3 columnas y techo de chapa
+    bx(g3, 1.2, 0, 4.4, 9.6, 0.14, 2.4, '#b8b6ae');
+    bx(g3, 1.2, 2.68, 4.4, 9.8, 0.10, 2.6, '#848c92');
+    for (const cx of [-3.2, 1.2, 5.6]) bx(g3, cx, 0.14, 5.45, 0.16, 2.54, 0.16, '#c4c2ba');
+    // Puerta principal madera + 3 ventanas con marco, vidrio y barrotes de reja en el frente sur
+    bx(g3, -0.8, 0.14, 3.23, 1.05, 2.12, 0.08, '#6e4930');
+    bx(g3, -0.8, 1.15, 3.29, 0.08, 0.16, 0.05, '#c8b478');  // picaporte
+    for (const wx of [1.8, 4.4, -3.6]) {
+      const wz = wx < -3 ? 6.8 : 3.23;
+      const isSide = wx < -3;
+      if (!isSide) {
+        bx(g3, wx, 1.12, wz, 1.55, 1.18, 0.07, FRM_D);
+        bx(g3, wx, 1.18, wz + 0.03, 1.40, 1.04, 0.04, GLS_D);
+        for (const bar of [-0.45, 0, 0.45]) bx(g3, wx + bar, 1.18, wz + 0.06, 0.03, 1.06, 0.03, '#22262a');
+        bx(g3, wx, 1.08, wz + 0.04, 1.65, 0.06, 0.12, '#b4b2aa');
+      } else {
+        // Ventanas del ala oeste mirando al patio (+x)
+        for (const swz of [5.5, 8.8]) {
+          bx(g3, -3.57, 1.15, swz, 0.07, 1.10, 1.35, FRM_D);
+          bx(g3, -3.54, 1.20, swz, 0.04, 0.98, 1.22, GLS_D);
+        }
+      }
+    }
+    // Aire acondicionado exterior + 2 chimeneas de ladrillo con sombrerete + tanque de agua + antena TV
+    bx(g3, 3.1, 2.15, 3.36, 0.78, 0.52, 0.30, '#e8eae4');
+    bx(g3, -1.8, 3.35, 0.4, 0.56, 1.05, 0.56, BRK_R);
+    bx(g3, -1.8, 4.40, 0.4, 0.70, 0.08, 0.70, '#787e84');
+    bx(g3, 0.6, 3.35, -0.5, 0.68, 1.25, 0.58, BRK_R);
+    bx(g3, 0.6, 4.60, -0.5, 0.82, 0.08, 0.72, '#787e84');
+    bx(g3, -5.8, 3.05, 3.8, 1.35, 0.85, 1.35, BLCK2);       // base tanque
+    cylIn(g3, -5.8, 4.45, 3.8, 0.62, 1.15, '#3b4248');      // tanque de agua
+    cylIn(g3, 4.5, 4.6, -1.2, 0.025, 2.6, '#7a8086');       // mástil antena
+    bx(g3, 4.5, 5.75, -1.2, 1.1, 0.03, 0.03, '#7a8086');
+    // Parrilla de ladrillo en el patio junto al anexo este
+    bx(g3, 8.6, 0, 4.8, 1.65, 1.05, 0.95, BRK_R);
+    bx(g3, 8.6, 1.05, 4.45, 1.65, 1.05, 0.22, BRK_R);
+    bx(g3, 8.6, 2.10, 4.55, 0.55, 0.85, 0.55, BRK_R);
+
+    addColOBB(-47.2, -678.0, 6.7, 3.3, 0, 3.4);
+    addColOBB(-53.0, -671.0, 2.3, 4.3, 0, 3.1);
+    addColOBB(-38.6, -677.6, 2.2, 2.7, 0, 2.6);
+    mapRects.push([-53.8, -681.2, -36.5, -674.8, BLCK]);
+
+    // Pilar de ladrillo + poste sobre Iriondo ([-58.0, -640.5]) + alambrado oeste
+    const p2 = group(-58.0, -640.5, 0);
+    bx(p2, 0, 0, 0, 0.65, 2.05, 0.65, '#98634a');
+    cylIn(p2, -0.75, 3.8, 0, 0.09, 7.6, '#6a5844');
+    addFenceRun(-61.5, -639.0, -76.0, -639.0, false);
+
+    // Árboles en el terreno verde sobre Iriondo y detrás de la quinta (iri_6/7/9)
+    for (const [tx, tz, sc] of [
+      [-31, -639, 1.25], [-63, -647, 1.25], [-66, -655, 1.18], [-38, -670, 1.05], [-65, -675, 1.15], [-26, -686, 1.20],
+    ]) addTree(tx, tz, sc, false);
   }
 }

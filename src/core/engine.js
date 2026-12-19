@@ -94,6 +94,7 @@ const {
   CEC_POLY,
   POLLOS_POLY,
   ACOPIO_ACC_POLY,
+  IRI_NO_POLY,
   CAR_OPEN
 } = POLYS;
 
@@ -1541,6 +1542,7 @@ export const ctx = {
   CEC_POLY,
   POLLOS_POLY,
   ACOPIO_ACC_POLY,
+  IRI_NO_POLY,
   CAR_OPEN,
   rnd,
   R,

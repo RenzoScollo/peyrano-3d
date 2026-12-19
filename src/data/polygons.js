@@ -91,6 +91,7 @@ const IND_LAV_SF_SL_POLY = [[-283.0, -330.5], [-202.0, -330.5], [-202.0, -249.5]
 const CEC_POLY = [[-17, -1125], [-14, -1160], [6, -1208], [16, -1236], [-85, -1248], [-102, -1140]];   // Centro Empleados de Comercio de Peyrano (Acceso a Peyrano, lado oeste)
 const POLLOS_POLY = [[-105, -1115], [-225, -1115], [-225, -1018], [-105, -1018]];   // Criadero de pollos sobre el Acceso (3 galpones avícolas + casita)
 const ACOPIO_ACC_POLY = [[-14, -1010], [-120, -1010], [-120, -920], [-14, -920]];   // Planta de acopio sobre el Acceso (silos, noria, galpón parabólico, balanza y tejido)
+const IRI_NO_POLY = [[-76, -692], [-10, -692], [-10, -634], [-76, -634]];   // Esquina NO de Acceso a Peyrano e Iriondo (casa gris moderna con ochava, tapial premoldeado, cactus y quinta trasera)
 
 // rebajes de cordón: zonas [x0, z0, x1, z1] donde la vereda no frena al auto (entrada a la Shell)
 const CAR_OPEN = [[8.8, -630.0, 13.7, -586],
@@ -245,5 +246,6 @@ export {
   CEC_POLY,
   POLLOS_POLY,
   ACOPIO_ACC_POLY,
+  IRI_NO_POLY,
   CAR_OPEN
 };

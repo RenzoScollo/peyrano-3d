@@ -705,10 +705,11 @@ for (const [a0, b0, a1, b1] of [[-1500,429,0,429],[0,BMAX,0,1500]]){   // (la sa
         for (const s of [-1, 1]) if (rnd() < .94){
           // dejar despejadas en el lado SE las entradas a la Virgen de Luján y al camino de tierra de La Posta, en el lado O el acceso al CEC, y ambos lados en la alcantarilla de los guardrails
           if (s > 0 && ((pz > -1289 && pz < -1269) || (pz > -1337 && pz < -1319))) continue;
-          if (s < 0 && ((pz > -1216 && pz < -1196) || (pz > -1020 && pz < -1008) || (pz > -978 && pz < -967) || (pz > -941 && pz < -931))) continue;
+          if (s < 0 && ((pz > -1216 && pz < -1196) || (pz > -1020 && pz < -1008) || (pz > -978 && pz < -967) || (pz > -941 && pz < -931) || (pz > -672 && pz < -636))) continue;
           if (pz > -1350 && pz < -1334) continue;
           const beforeCecWest = s < 0 && pz > -1210;
-          const off = beforeCecWest ? -R(8.3, 9.0) : s * R(6.3, 7.0), j = R(-1.1, 1.1);
+          const curveEast = s > 0 && pz < -1135 && pz > -1272;
+          const off = beforeCecWest ? -R(8.3, 9.0) : curveEast ? R(9.8, 10.6) : s * R(6.3, 7.0), j = R(-1.1, 1.1);
           const wx = px + nx * off + tx * j, wz = pz + nz * off + tz * j;
           // +X local apunta hacia el eje de la ruta para arquear ramas y copa formando el túnel verde
           const inX = -s * nx, inZ = -s * nz;
