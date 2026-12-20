@@ -15,22 +15,132 @@ export function buildManzanaAmfacMalvinas(ctx) {
   const reja = (g, x, y, w, h, col = '#ffffff', step = .14) => { for (let k = 0; k <= Math.round(w / step); k++) bx(g, x - w / 2 + k * step, y, .15, .035, h, .035, col); };
   const lampPost = (x, z) => { poles.add(x, 0, z, .1, 3.6, .1, 0, '#e9e9e6'); const l = new THREE.Mesh(new THREE.SphereGeometry(.22, 10, 8), lam({ color: 0xf4f2e6, emissive: 0x2a2a20 })); l.position.set(x, 3.75, z); scene.add(l); addCol(x - .12, z - .12, x + .12, z + .12); };
 
-  // ---- AMFAC (876) — frente blanco enmarcado por un marco gris oscuro grueso, logos verdes y vidrieras con gráfica verde ----
+  // Helper para texturas canvas locales de alta nitidez (carteles, gráficas de vidriera, damero y piedra)
+  const mkTex = (w, h, draw, repX = 1, repY = 1) => {
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    draw(cv.getContext('2d'), w, h);
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    if (repX > 1 || repY > 1) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repX, repY); }
+    return t;
+  };
+  const addPlane = (g, w, h, x, y, z, tex, ry = 0, rx = 0) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide }));
+    m.position.set(x, y, z); m.rotation.set(rx, ry, 0); g.add(m); return m;
+  };
+
+  // ---- AMFAC (876) — frente blanco enmarcado por marco gris oscuro con pilastras inclinadas, logos verdes 3D y vidrieras gráficas (ed_1) ----
   {
-    const L = lot(51, 63.5, .4, 13), g = L.g, GR = '#5f6468', GN = '#3db34a';
-    bx(g, 0, 0, -L.d / 2, L.w, 5.6, L.d, '#f4f4f2');
-    bx(g, 0, 4.4, -.1, L.w + .3, 1.4, .5, GR);
-    for (const x of [-L.w / 2, L.w / 2]) bx(g, x, 0, -.1, .6, 5.8, .55, GR);
-    bx(g, 1.6, 0, -.05, .9, 4.4, .4, GR);
-    bx(g, -3.3, 4.55, .2, 1.1, 1.1, .06, GN); signIn(g, 'a', -3.3, 5.1, .24, .9, .9, GN, '#ffffff');
-    signIn(g, 'amfac', -1.3, 5.1, .2, 2.8, .8, '#f4f4f2', GN);
-    bx(g, 2.6, 4.55, .2, .9, .9, .06, GN); signIn(g, 'a', 2.6, 5, .24, .75, .75, GN, '#ffffff');
-    for (const [x, w] of [[-3.9, 2.9], [-.8, 2.9], [4.2, 2.9]]){ bx(g, x, .75, .06, w + .2, 2.5, .08, '#e2e2de'); bx(g, x, .8, .11, w, 2.4, .05, '#9cc9a3'); bx(g, x, .8, .14, w, 1.1, .04, GN); }
-    bx(g, 2.6, 0, .08, 1, 2.8, .06, '#cfd5d8'); bx(g, 2.6, .2, .12, .45, 2.4, .04, GN);
-    { const fg = group(L.x - .3, L.zc + 3.3); poleIn(fg, [0, 3.4, 0], [-.9, 5.6, 0], .03, '#cccccc'); const cv = document.createElement('canvas'); cv.width = 60; cv.height = 36; const c = cv.getContext('2d'); ['#e40303','#ff8c00','#ffed00','#008026','#004dff','#750787'].forEach((col, i) => { c.fillStyle = col; c.fillRect(0, i * 6, 60, 6); }); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; const f = new THREE.Mesh(new THREE.PlaneGeometry(.9, .55), new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide })); f.position.set(-.8, 5.2, .2); f.rotation.y = Math.PI / 2; fg.add(f); }
-    // tapial bajo blanco con portón gris del lado de San Luis
+    const L = lot(51, 63.5, .4, 13), g = L.g, GR = '#555a5e', GR2 = '#43484c', GN = '#4ac236', GN2 = '#2e8b38';
+    bx(g, 0, 0, -L.d / 2, L.w, 5.4, L.d, '#f4f4f1');
+    // Cenefa superior gris oscuro volada + pilastras laterales gruesas + portal vertical de entrada (x = 1.65)
+    bx(g, 0, 4.18, .06, L.w + .34, 1.38, .62, GR);
+    bx(g, 0, 5.52, .08, L.w + .38, .10, .68, GR2);
+    for (const sx of [-1, 1]) {
+      const px = sx * (L.w / 2 - .12);
+      bx(g, px, 0, .02, .68, 4.22, .56, GR);
+      // Biselado interior sutil simulando la pilastra en trapecio de la foto
+      bx(g, px - sx * .26, 2.1, .02, .26, 2.12, .52, GR);
+    }
+    bx(g, 1.65, 0, -.04, 1.95, 4.22, .36, GR);
+    // Zócalo blanco fino + umbral oscuro
+    bx(g, 0, 0, .02, L.w - 1.0, .14, .06, '#e2e2dd');
+
+    // Cartel principal "a amfac" sobre placa blanca saliente a la izquierda
+    bx(g, -2.15, 3.22, .12, 3.85, .98, .16, '#f6f6f3');
+    const amfacLogoTex = mkTex(512, 140, (c, w, h) => {
+      c.fillStyle = '#f6f6f3'; c.fillRect(0, 0, w, h);
+      // Cuadrado verde redondeado con "a" blanca
+      c.fillStyle = GN; c.beginPath(); c.roundRect(14, 18, 104, 104, 18); c.fill();
+      c.fillStyle = '#ffffff'; c.font = 'bold 88px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText('a', 66, 74);
+      // Texto "amfac" gris oscuro con relieve
+      c.fillStyle = '#34393e'; c.font = 'bold 92px sans-serif'; c.textAlign = 'left';
+      c.fillText('amfac', 132, 76);
+    });
+    addPlane(g, 3.76, .92, -2.15, 3.71, .215, amfacLogoTex);
+
+    // Logo cuadrado verde "a" sobre la puerta de entrada
+    const aBadgeTex = mkTex(128, 128, (c, w, h) => {
+      c.fillStyle = GN; c.fillRect(0, 0, w, h);
+      c.fillStyle = '#ffffff'; c.font = 'bold 96px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText('a', 64, 68);
+    });
+    bx(g, 1.65, 3.36, .16, .74, .74, .10, GN);
+    addPlane(g, .70, .70, 1.65, 3.73, .225, aBadgeTex);
+
+    // 3 vidrieras amplias con marcos de aluminio blanco, travesaño superior y gráficas verdes reales (ed_1)
+    const mkWinGfx = (mode) => mkTex(320, 240, (c, w, h) => {
+      c.fillStyle = '#253138'; c.fillRect(0, 0, w, h);
+      if (mode === 0) {
+        c.fillStyle = '#79be4a'; c.fillRect(0, 0, w, h);
+        c.fillStyle = '#4e9b38'; c.beginPath(); c.moveTo(0, 0); c.lineTo(w * .55, 0); c.lineTo(w * .35, h); c.lineTo(0, h); c.closePath(); c.fill();
+        c.fillStyle = '#ffffff'; c.font = 'bold 20px sans-serif'; c.fillText('BILLETERA', 18, 62); c.fillText('VIRTUAL', 18, 86);
+        c.fillText('PRÉSTAMOS', 18, 134); c.fillText('SEGUROS', 176, 86);
+        c.fillStyle = '#d9f2b8'; c.font = 'bold 34px sans-serif'; c.fillText('$$', 38, 196);
+      } else if (mode === 1) {
+        c.fillStyle = '#2f3d44'; c.fillRect(0, 0, w, h);
+        c.fillStyle = '#92d05a'; c.beginPath(); c.moveTo(0, h * .55); c.quadraticCurveTo(w * .5, h * .95, w, h * .52); c.lineTo(w, h); c.lineTo(0, h); c.closePath(); c.fill();
+        c.fillStyle = '#3f6e44'; c.fillRect(28, 30, w - 56, 70);
+      } else {
+        c.fillStyle = '#26333c'; c.fillRect(0, 0, w, h);
+        c.fillStyle = '#47a838'; c.beginPath(); c.moveTo(0, 0); c.lineTo(w, 0); c.lineTo(w, 68); c.quadraticCurveTo(w * .5, 24, 0, 68); c.closePath(); c.fill();
+        c.fillStyle = '#ffffff'; c.font = 'bold 17px sans-serif'; c.textAlign = 'center'; c.fillText('ELECTRODOMÉSTICOS', w / 2, 34);
+        c.fillStyle = '#d6dde2'; for (let k = 0; k < 4; k++) c.fillRect(26 + k * 70, 145, 52, 68);
+      }
+    });
+    const winSpecs = [[-4.15, 2.75, 0], [-1.05, 2.75, 1], [4.15, 2.75, 2]];
+    for (const [wx, ww, mode] of winSpecs) {
+      bx(g, wx, .74, .03, ww + .18, 2.25, .10, '#e6e8e6');   // marco aluminio exterior
+      addPlane(g, ww, 2.08, wx, 1.86, .095, mkWinGfx(mode));
+      bx(g, wx, 2.48, .11, ww + .04, .06, .04, '#eceee9');    // travesaño superior aluminio
+      bx(g, wx, 2.72, .11, .05, .44, .04, '#eceee9');         // parteluz superior
+      bx(g, wx, .72, .11, ww + .24, .08, .14, '#dcded9');     // alféizar
+    }
+
+    // Puerta vidriada de entrada con gráfica verde vertical "amfac" y banderola "a" (ed_1)
+    bx(g, 1.65, 0, .14, 1.02, 2.95, .08, '#e2e5e6');
+    const doorTex = mkTex(128, 320, (c, w, h) => {
+      c.fillStyle = '#dce2e4'; c.fillRect(0, 0, w, h);
+      c.fillStyle = '#539e42'; c.fillRect(10, 10, w - 20, 72);
+      c.fillStyle = '#ffffff'; c.font = 'bold 46px sans-serif'; c.textAlign = 'center'; c.fillText('a', 64, 62);
+      c.fillStyle = '#7ec248'; c.fillRect(14, 96, w - 28, h - 112);
+      c.save(); c.translate(64, 210); c.rotate(-Math.PI / 2);
+      c.fillStyle = '#ffffff'; c.font = 'bold 44px sans-serif'; c.fillText('amfac', 0, 14);
+      c.restore();
+    });
+    addPlane(g, .88, 2.78, 1.65, 1.44, .195, doorTex);
+
+    // Bandera del Mutualismo Argentino (7 franjas con celeste y azul + emblema mutualista) colgando bien pegada al mástil inclinado
+    {
+      const fg = group(L.x - .20, L.zc + 2.85);
+      // Mástil inclinado hacia la avenida (-x) y ligeramente al sur (+z)
+      poleIn(fg, [0, 2.95, 0], [-1.05, 4.15, .15], .028, '#cccccc');
+      const flagTex = mkTex(168, 112, (c, w, h) => {
+        // 7 franjas del Mutualismo: rojo, naranja, amarillo, verde, celeste, azul marino, violeta
+        const cols = ['#d92b2b', '#f28c1b', '#f5d927', '#2b9e43', '#3db7e8', '#1d3f8f', '#73329c'];
+        const sh = h / cols.length;
+        cols.forEach((col, i) => { c.fillStyle = col; c.fillRect(0, i * sh, w, sh + 1); });
+        // Emblema circular blanco del Mutualismo al centro
+        c.fillStyle = '#ffffff';
+        c.beginPath(); c.arc(w / 2, h / 2, 22, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = '#1d3f8f'; c.lineWidth = 3;
+        c.beginPath(); c.arc(w / 2, h / 2, 16, 0, Math.PI * 2); c.stroke();
+        c.fillStyle = '#2b9e43'; c.fillRect(w / 2 - 10, h / 2 - 3, 20, 6);
+      });
+      // Paño de la bandera sujeto a lo largo del tramo superior del mástil, cayendo natural hacia abajo
+      const f = new THREE.Mesh(
+        new THREE.PlaneGeometry(.92, .62),
+        new THREE.MeshLambertMaterial({ map: flagTex, side: THREE.DoubleSide })
+      );
+      // Centro a lo largo del mástil (t ≈ 0.62) y colgando debajo de la vara
+      f.position.set(-.64, 3.42, .09);
+      f.rotation.set(0, -0.14, 0.78);
+      fg.add(f);
+    }
+    // Tapial bajo blanco con portón gris del lado de San Luis
     box(FX + .2, 0, L.z0 - 3.5, .4, 2.1, 7, '#e9e6df'); box(FX + .15, 0, L.z0 - 1.2, .2, 2.2, 1.6, '#8f969c'); addCol(FX, L.z0 - 7, FX + .4, L.z0);
-    done(L, '#f4f4f2', 'AMFAC');
+    done(L, '#f4f4f1', 'AMFAC');
   }
   // ---- Esquina San Luis y Av. Centenario (a la izquierda de AMFAC) — fotos de Street View del usuario ----
   // sin vereda (pasto y tierra), tapia de ladrillo encalada y descascarada, ochava con mural "EEMPA 1044",
@@ -433,58 +543,241 @@ export function buildManzanaAmfacMalvinas(ctx) {
       addTree(cx - 6.5, ZJ - 12, 1.5, false, ['#2c4a26', '#34552b']);
     }
   }
-  // ---- Heladería PEGHI (860) — casa baja antigua, pérgola verde abierta sobre la vereda, bancos rojos y cartel "PeGhi" ----
+  // ---- Heladería PEGHI (860) — casa baja con zócalo de piedra blanca, portón blanco, pérgola reticulada verde, 4 bancos rojos y cartel "PeGhi" (ed_2) ----
   {
-    const L = lot(40.5, 51, .4, 16), g = L.g, GV = '#3e7a55';
-    bx(g, 0, 0, -L.d / 2, L.w, 4, L.d, '#eeeae1');
-    bx(g, 0, 3.2, .1, L.w + .2, .8, .3, '#d9d3c4'); bx(g, 0, 0, .06, L.w, .5, .08, '#d3cdbf');
-    for (const x of [-3, 2.3]){ win(g, x, .9, 1.9, 1.9, '#eeeae1', '#c9cdd0'); reja(g, x, .9, 1.9, 1.9, '#a7adb1', .16); }
-    bx(g, -.4, 0, .1, 1.4, 2.6, .07, '#8b8d8a'); reja(g, -.4, .1, 1.3, 2.4, '#b8bcbf', .2);
-    bx(g, 4.5, .5, .1, .8, 2, .05, '#cfd3d6');
-    bx(g, -.3, 3.9, .25, 4.2, 1.3, .1, '#f6f6f3'); signIn(g, 'PeGhi', -.3, 4.75, .32, 3.6, .75, '#f6f6f3', '#1f4fa8'); signIn(g, 'Helado artesanal', -.3, 4.2, .32, 3.2, .3, '#f6f6f3', '#1f4fa8');
-    for (const x of [-2.4, 1.8]) poleIn(g, [x, 3.9, .25], [x, 3.5, .25], .03, GV);
-    const PZ = 3.4;
-    for (const x of [-L.w / 2 + .3, -2.1, 1.6, L.w / 2 - .3]) bx(g, x, 0, PZ, .1, 2.9, .1, GV);
-    bx(g, 0, 2.85, PZ, L.w, .1, .1, GV); bx(g, 0, 2.85, .3, L.w, .1, .1, GV);
-    for (let x = -L.w / 2 + .3; x <= L.w / 2; x += .9) bx(g, x, 2.95, PZ / 2 + .15, .06, .06, PZ, GV);
-    for (const x of [-2.9, 2.2]){ bx(g, x, .42, 2.6, 3, .07, .45, '#c8322a'); bx(g, x, .72, 2.85, 3, .35, .05, '#c8322a'); for (const sx of [-1.3, 1.3]) bx(g, x + sx, 0, 2.6, .07, .42, .42, '#7a1f1a'); }
-    // faroles en los extremos de la pérgola (sobre la vereda)
-    lampPost(L.x - PZ, L.z0 + .3); lampPost(L.x - PZ, L.z1 - .3);
-    done(L, '#eeeae1', 'Heladería PEGHI');
+    const L = lot(40.5, 51, .4, 16), g = L.g, GV = '#2e6b46';
+    bx(g, 0, 0, -L.d / 2, L.w, 3.85, L.d, '#ebe4d8');
+    // Carga/cenefa superior marrón-gris gastada + zócalo inferior de piedra rústica crema
+    bx(g, 0, 3.12, .06, L.w + .2, .76, .28, '#a89c8a');
+    const stoneZocTex = mkTex(128, 64, (c, w, h) => {
+      c.fillStyle = '#cfc7b8'; c.fillRect(0, 0, w, h);
+      const cols = ['#e6dfd2', '#d7cfc0', '#ece6da', '#c4bbb0'];
+      for (let row = 0; row < 4; row++) {
+        for (let col = 0; col < 6; col++) {
+          c.fillStyle = cols[(row * 3 + col) % cols.length];
+          c.fillRect(col * 22 + (row % 2 ? 9 : 0), row * 16 + 1, 20, 14);
+        }
+      }
+    }, 6, 1);
+    addPlane(g, L.w, .86, 0, .43, .05, stoneZocTex);
+
+    // Portón blanco seccional a la izquierda (-x = -3.75) con 3 ventanitas arriba (ed_2)
+    bx(g, -3.75, 0, .06, 2.15, 2.38, .08, '#f0f0ec');
+    for (const gx of [-4.35, -3.75, -3.15]) bx(g, gx, 1.88, .11, .42, .26, .03, '#4c545c');
+    for (const gy of [.6, 1.15, 1.65]) bx(g, -3.75, gy, .11, 2.05, .025, .02, '#d5d5d0');
+
+    // 2 ventanas con persianas y rejas verticales + puerta vidriada central + acceso derecho "PeGhi" (ed_2)
+    for (const x of [-1.25, 1.85]) {
+      win(g, x, .92, 2.05, 1.75, '#e8e4da', '#9aa6ae');
+      reja(g, x, .92, 2.05, 1.75, '#c2c8cc', .16);
+      bx(g, x, 1.78, .16, 2.05, .035, .03, '#b8bec2');
+    }
+    bx(g, .30, 0, .08, 1.05, 2.55, .06, '#76827c');
+    reja(g, .30, .1, .95, 2.42, '#cfd4d6', .18);
+    // Puerta vidriada derecha con gráfica PeGhi y caja medidor blanca al lado
+    bx(g, 3.85, 0, .08, 1.15, 2.55, .07, '#dcdad2');
+    const peghiDoorTex = mkTex(128, 256, (c, w, h) => {
+      c.fillStyle = '#e8dfd0'; c.fillRect(0, 0, w, h);
+      c.fillStyle = '#254a8a'; c.font = 'bold 34px sans-serif'; c.textAlign = 'center'; c.fillText('PeGhi', 64, 52);
+      c.fillStyle = '#c84a3a'; c.fillRect(22, 84, 24, 150);
+      c.fillStyle = '#e5a838'; c.fillRect(52, 84, 24, 150);
+      c.fillStyle = '#5c9a4e'; c.fillRect(82, 84, 24, 150);
+    });
+    addPlane(g, 1.02, 2.40, 3.85, 1.24, .125, peghiDoorTex);
+    bx(g, 4.78, 1.15, .08, .38, .48, .10, '#e8e8e4');
+
+    // Cartel superior "PeGhi Helados Artesanales" con marco metálico sobre el techo (ed_2)
+    const peghiSignTex = mkTex(512, 160, (c, w, h) => {
+      c.fillStyle = '#f2f5f8'; c.fillRect(0, 0, w, h);
+      c.strokeStyle = '#1b3e82'; c.lineWidth = 10; c.strokeRect(5, 5, w - 10, h - 10);
+      c.fillStyle = '#7ea6e0'; c.font = 'bold 88px sans-serif'; c.textAlign = 'center'; c.fillText('PeGhi', w / 2 + 4, 96);
+      c.fillStyle = '#193b7a'; c.fillText('PeGhi', w / 2, 92);
+      c.fillStyle = '#234c96'; c.font = 'italic bold 26px sans-serif'; c.fillText('Helados Artesanales', w / 2, 134);
+    });
+    bx(g, -1.1, 3.82, .22, 3.75, 1.24, .12, '#3a4248');
+    addPlane(g, 3.65, 1.14, -1.1, 4.44, .295, peghiSignTex);
+    for (const x of [-2.8, .6]) poleIn(g, [x, 3.15, .22], [x, 3.85, .22], .04, GV);
+
+    // Pérgola verde abierta sobre toda la vereda con frente reticulado y 4 bancos rojos (ed_2)
+    const PZ = 3.55;
+    for (const x of [-L.w / 2 + .2, -2.2, 1.5, L.w / 2 - .2]) bx(g, x, 0, PZ, .09, 2.95, .09, GV);
+    bx(g, 0, 2.92, PZ, L.w + .2, .08, .08, GV);
+    bx(g, 0, 2.66, PZ, L.w + .2, .06, .06, GV);               // viga reticulada frontal
+    for (let x = -L.w / 2 + .2; x <= L.w / 2 - .1; x += .55) bx(g, x, 2.68, PZ, .035, .26, .035, GV);
+    bx(g, 0, 2.92, .35, L.w + .2, .08, .08, GV);
+    for (let x = -L.w / 2 + .2; x <= L.w / 2; x += .85) bx(g, x, 2.98, PZ / 2 + .18, .05, .05, PZ, GV);
+
+    // 4 bancos rojos de plaza en dos pares sobre la vereda embaldosada terracota
+    flat.rect(13.45, L.z0, L.x + .15, L.z1, .207, '#c7a488');
+    for (const x of [-3.6, -1.5, 1.1, 3.2]) {
+      bx(g, x, .42, 2.85, 1.85, .06, .42, '#c82d26');
+      bx(g, x, .70, 3.08, 1.85, .32, .05, '#c82d26');
+      for (const sx of [-.78, .78]) {
+        bx(g, x + sx, 0, 2.85, .06, .42, .42, '#3a2220');
+        bx(g, x + sx, .42, 3.08, .05, .58, .05, '#3a2220');
+      }
+    }
+    // 2 faroles verdes con tulipas en el frente de la pérgola
+    for (const fz of [L.z0 + 1.1, L.z1 - 1.8]) {
+      poles.add(L.x - PZ + .25, 0, fz, .08, 3.2, .08, 0, GV);
+      const l = new THREE.Mesh(new THREE.CylinderGeometry(.22, .12, .34, 6), lam({ color: 0xf4f2e6, emissive: 0x2a2a20 }));
+      l.position.set(L.x - PZ + .25, 3.36, fz); scene.add(l);
+      addCol(L.x - PZ + .15, fz - .1, L.x - PZ + .35, fz + .1);
+    }
+    done(L, '#ebe4d8', 'Heladería PEGHI');
   }
-  // ---- Sociedad Italiana (840) — art déco blanco de 2 pisos, retirado con patio de baldosas, ala con portón marrón ----
+
+  // ---- Sociedad Italiana (840) — art déco blanco escalonado de 2 pisos con 3 nervaduras centrales, alero con franja azul y patio damero (ed_3/4) ----
   {
-    const L = lot(28, 37.5, 5, 33), g = L.g, WH = '#efebe2', MAD = '#6b4630';
-    bx(g, 0, 0, -L.d / 2, L.w, 7.2, L.d, WH);
-    bx(g, 0, 0, -5, 3.4, 9.4, 10, WH);                                       // cuerpo central más alto (adelante)
-    for (const x of [-1.3, -.45, .45, 1.3]) bx(g, x, 2.9, .12, .16, 6.5, .2, '#f6f3ec');
-    bx(g, 0, 9.4, -5, 3.6, .25, 10.2, '#e2ddd2'); bx(g, 0, 7.2, -L.d / 2, L.w + .2, .25, L.d + .2, '#e2ddd2');
-    for (const x of [-2.6, 2.6]) bx(g, x, 5, .06, .8, 1.4, .06, '#3b4650');
-    for (const x of [-3.9, 3.9]){ win(g, x, 4.6, 1.1, 1, '#e6e2d8', '#d6d2c8'); win(g, x, 1.3, 1.2, 1.2, '#e6e2d8', '#d6d2c8'); for (let y = 1.4; y < 2.4; y += .2) bx(g, x, y, .14, 1.2, .04, .03, '#cfcac0'); }
-    bx(g, 0, 2.9, .9, 4, .15, 1.8, '#d9d4c9');
-    bx(g, 0, 0, .08, 1.9, 2.8, .08, MAD); for (const x of [-.45, .45]) bx(g, x, 1, .14, .55, 1.3, .03, '#3a2a20');
-    signIn(g, 'SOCIEDAD ITALIANA', 0, 8.1, .2, 3, .4, WH, '#5a5348');
-    // ala baja hacia San Luis con portón de madera
+    const L = lot(28, 37.5, 5, 33), g = L.g, WH = '#f2efe8', WH2 = '#e4dfd4', MAD = '#6b432b', AZ = '#224a96';
+    // Patio delantero elevado (+0.13 m) con escalón de hormigón y baldosas damero rojo/crema EN DIAGONAL (soc_1/2)
+    const dameroTex = mkTex(128, 128, (c) => {
+      c.fillStyle = '#e6dccb'; c.fillRect(0, 0, 128, 128);
+      c.fillStyle = '#b45a4a';
+      // Rombo diagonal repetible (damero a 45°)
+      c.beginPath(); c.moveTo(64, 0); c.lineTo(128, 64); c.lineTo(64, 128); c.lineTo(0, 64); c.closePath(); c.fill();
+    }, 9, 20);
+    const patioLen = 12.6, patioZc = (L.z0 + L.z1) / 2 - 1.5;
+    // Escalón/base de hormigón del patio elevado (x = 13.55..18.75)
+    box(13.55 + 2.6, .20, patioZc, 5.2, .13, patioLen, '#bcb6aa');
+    const patioMesh = new THREE.Mesh(new THREE.PlaneGeometry(5.12, patioLen - .08), new THREE.MeshLambertMaterial({ map: dameroTex }));
+    patioMesh.rotation.x = -Math.PI / 2;
+    patioMesh.position.set(13.55 + 2.6, .336, patioZc);
+    scene.add(patioMesh);
+    // Vereda ancha embaldosada crema-beige delante de la Sociedad Italiana y Los Bolita con rampas hacia el cordón (soc_1/2)
+    const veredaSocTex = mkTex(128, 128, (c) => {
+      c.fillStyle = '#d5cdbe'; c.fillRect(0, 0, 128, 128);
+      c.strokeStyle = '#b7afa0'; c.lineWidth = 2;
+      for (let i = 0; i <= 128; i += 32) {
+        c.beginPath(); c.moveTo(i, 0); c.lineTo(i, 128); c.stroke();
+        c.beginPath(); c.moveTo(0, i); c.lineTo(128, i); c.stroke();
+      }
+    }, 6, 26);
+    const verMesh = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 18.8), new THREE.MeshLambertMaterial({ map: veredaSocTex }));
+    verMesh.rotation.x = -Math.PI / 2;
+    verMesh.position.set(11.75, .211, -184.5);
+    scene.add(verMesh);
+
+    // Cuerpo principal 2 pisos + cuerpo central escalonado Art Déco más alto (h = 8.45 m)
+    bx(g, 0, 0, -L.d / 2, L.w, 6.85, L.d, WH);
+    bx(g, 0, 6.85, -L.d / 2, L.w + .16, .22, L.d + .16, WH2);
+    bx(g, 0, 0, -4.5, 4.3, 8.35, 9.2, WH);
+    bx(g, 0, 8.35, -4.5, 4.45, .22, 9.35, WH2);
+    // 3 nervaduras verticales Art Déco centrales con remate superior verde-gris (ed_4)
+    for (const [rx, rh] of [[-.38, 5.55], [0, 5.85], [.38, 5.55]]) {
+      bx(g, rx, 2.95, .14, .18, rh, .24, '#f8f6f0');
+      bx(g, rx, 2.95 + rh, .14, .20, .14, .26, '#58826b');
+    }
+    // 2 ventanas verticales angostas flanqueando las nervaduras centrales (ed_3/4)
+    for (const x of [-1.05, 1.05]) {
+      bx(g, x, 4.45, .10, .54, 2.45, .08, '#d8d4ca');
+      bx(g, x, 4.52, .14, .42, 2.30, .05, '#2b343c');
+    }
+    // Ventanas laterales con postigos blancos en planta baja y planta alta
+    for (const x of [-3.35, 3.35]) {
+      for (const y of [1.15, 4.55]) {
+        win(g, x, y, 1.55, 1.35, '#e8e4da', '#d8d4ca');
+        for (let ly = y + .12; ly < y + 1.25; ly += .18) bx(g, x, ly, .14, 1.50, .035, .03, '#c4bfb4');
+        bx(g, x, y - .10, .12, 1.72, .08, .12, '#dcd7cc');
+      }
+    }
+    // Gran puerta doble tallada de madera con vidrios y reja artística + alero fino con franja azul Francia (ed_3/4)
+    bx(g, 0, 2.92, .72, 4.35, .14, 1.55, WH);
+    bx(g, 0, 2.94, 1.51, 4.38, .11, .05, AZ);                 // franja azul en el borde del alero
+    bx(g, 0, 0, .06, 2.25, 2.82, .10, MAD);
+    for (const x of [-.52, .52]) {
+      bx(g, x, 1.15, .12, .68, 1.32, .04, '#36271e');
+      bx(g, x, 1.80, .15, .64, .035, .02, '#c6b48a');
+    }
+    bx(g, 0, 0, .12, .06, 2.82, .04, '#4e2f1e');
+    // 2 mástiles delgados en la azotea (ed_4)
+    for (const mx of [-4.2, 4.2]) poleIn(g, [mx, 7.0, -.5], [mx, 9.4, -.5], .028, '#9fa6ac');
+
+    // Ala norte baja hacia PeGhi con portón doble de madera, alero y ventana superior (ed_3)
     const W2 = lot(37.5, 40.5, 5, 16), g2 = W2.g;
-    bx(g2, 0, 0, -W2.d / 2, W2.w, 4.2, W2.d, '#ebe7de'); bx(g2, 0, 0, .06, 2.6, 3.4, .08, MAD); for (let x = -1.2; x <= 1.2; x += .4) bx(g2, x, 0, .12, .04, 3.4, .03, '#563724');
-    bx(g2, 0, 3.5, .5, W2.w, .12, 1, '#dcd7cc');
-    colLocal(g2, -W2.w / 2, -W2.d, W2.w / 2, 0, '#ebe7de');
-    lampPost(FX + 1.5, L.zc - 2.6); lampPost(FX + 1.5, L.zc + 2.6);
+    bx(g2, 0, 0, -W2.d / 2, W2.w, 6.25, W2.d, '#eeebe3');
+    bx(g2, 0, 0, .06, 2.35, 3.05, .08, MAD);
+    for (let x = -1.0; x <= 1.0; x += .45) bx(g2, x, 0, .12, .04, 3.05, .03, '#4c2d1c');
+    bx(g2, 0, 3.10, .48, W2.w, .12, .96, WH2);
+    win(g2, 0, 4.55, 1.55, 1.15, '#e8e4da', '#d4d0c6');
+    // Medianera blanca inclinada separando el patio de Heladería PeGhi (ed_3)
+    bx(g2, -W2.w / 2 + .12, 0, 2.5, .24, 3.6, 5.0, '#f0ece4');
+    colLocal(g2, -W2.w / 2, -W2.d, W2.w / 2, 0, '#eeebe3');
+
+    // 2 columnitas luminosas Art Déco blancas con base escalonada, fuste afinado, capitel en T con franja azul y 3 bochas (soc_1/2)
+    for (const lz of [L.zc - 3.05, L.zc + 3.05]) {
+      const lp = group(FX + .32, lz);
+      // Base escalonada blanca con ligero musgo abajo
+      bx(lp, 0, .12, 0, .54, .22, .54, '#d6d4cc');
+      bx(lp, 0, .34, 0, .38, .38, .38, '#eceae3');
+      bx(lp, 0, .72, 0, .42, .07, .42, '#dedbd2');
+      // Fuste Art Déco esbelto con 2 resaltos verticales laterales
+      bx(lp, 0, .79, 0, .25, 2.15, .25, '#f5f3ed');
+      bx(lp, 0, .79, 0, .29, 2.05, .11, '#eceae3');
+      bx(lp, 0, .79, 0, .11, 2.05, .29, '#eceae3');
+      // Capitel horizontal en T (brazos hacia N y S) con franja azul Francia y 3 luminarias Art Déco arriba
+      bx(lp, 0, 2.86, 0, .24, .18, 1.24, '#f5f3ed');
+      bx(lp, 0, 2.91, 0, .27, .065, 1.27, AZ);
+      bx(lp, 0, 3.04, 0, .20, .14, .34, '#f5f3ed');
+      for (const [sz, sy, sr] of [[-.50, 3.12, .12], [0, 3.26, .14], [.50, 3.12, .12]]) {
+        const b = new THREE.Mesh(new THREE.SphereGeometry(sr, 10, 8), lam({ color: 0xf8f6ea, emissive: 0x303024 }));
+        b.position.set(0, sy, sz); lp.add(b);
+      }
+      addCol(FX + .05, lz - .28, FX + .60, lz + .28);
+    }
     done(L, WH, 'Soc. Italiana');
   }
-  // ---- "Los Bolita" — local rojo contra la vereda, con la esquina curva del lado de la Sociedad Italiana ----
+
+  // ---- "Los Bolita" — local rojo coral curvo Art Déco contra la vereda, con alero curvo gris oscuro y rejas blancas (ed_3/4) ----
   {
-    const L = lot(21.8, 28, 0, 15), g = L.g, RJ = '#d94b46';
-    bx(g, .9, 0, -L.d / 2, L.w - 1.8, 4.4, L.d, RJ);
-    const curve = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.8, 4.4, 20, 1, false, Math.PI * 1.5, Math.PI / 2).translate(0, 2.2, 0), lam({ color: 0xd94b46 }));
-    curve.position.set(-L.w / 2 + 1.8, 0, -1.8); g.add(curve); bx(g, -L.w / 2 + .9, 0, -L.d / 2 - .9, 1.8, 4.4, L.d - 1.8, RJ);
-    const capa = new THREE.Mesh(new THREE.CylinderGeometry(2.05, 2.05, .3, 20, 1, false, Math.PI * 1.5, Math.PI / 2).translate(0, .15, 0), lam({ color: 0x55595d })); capa.position.set(-L.w / 2 + 1.8, 4.4, -1.8); g.add(capa);
-    bx(g, .9, 4.4, -L.d / 2 + .1, L.w - 1.6, .3, L.d + .2, '#55595d');
-    bx(g, .9, 2.75, .55, L.w - 1.4, .12, 1.1, '#55595d');
-    bx(g, -.5, .5, .06, 1.6, 2.2, .06, '#f4f2ee'); reja(g, -.5, .5, 1.6, 2.2, '#ffffff', .18);
-    bx(g, 1.3, 0, .08, 1, 2.6, .06, '#f4f2ee'); reja(g, 1.3, 0, 1, 2.6, '#e8e6e2', .22);
-    bx(g, 2.55, .9, .06, .8, 1.6, .06, '#f4f2ee'); reja(g, 2.55, .9, .8, 1.6, '#ffffff', .18);
-    signIn(g, '"LOS BOLITA"', .9, 3.55, .1, 2.6, .42, RJ, '#fff3c4');
+    const L = lot(21.8, 28, 0, 15), g = L.g, RJ = '#e64950', GR = '#3e4348';
+    const R_CURV = 1.9;
+    // Cuerpo recto principal + esquina curva norte (lado Sociedad Italiana)
+    bx(g, R_CURV / 2, 0, -L.d / 2, L.w - R_CURV, 4.35, L.d, RJ);
+    bx(g, -L.w / 2 + R_CURV / 2, 0, -L.d / 2 - R_CURV / 2, R_CURV, 4.35, L.d - R_CURV, RJ);
+    const curve = new THREE.Mesh(
+      new THREE.CylinderGeometry(R_CURV, R_CURV, 4.35, 24, 1, false, Math.PI * 1.5, Math.PI / 2).translate(0, 2.175, 0),
+      lam({ color: RJ })
+    );
+    curve.position.set(-L.w / 2 + R_CURV, 0, -R_CURV); g.add(curve);
+
+    // 2 molduras horizontales sutiles de relieve streamline en la parte superior roja
+    for (const my of [3.25, 3.65]) {
+      bx(g, R_CURV / 2, my, .02, L.w - R_CURV, .06, .04, '#d93d44');
+    }
+    bx(g, -L.w / 2 + 1.55, 3.62, .05, .36, .28, .05, '#32363a'); // rejilla ventilación alta en la curva
+
+    // Cornisa superior gris oscuro continua (recta + curva)
+    bx(g, R_CURV / 2, 4.35, -L.d / 2 + .08, L.w - R_CURV + .25, .28, L.d + .22, GR);
+    const capa = new THREE.Mesh(
+      new THREE.CylinderGeometry(R_CURV + .18, R_CURV + .18, .28, 24, 1, false, Math.PI * 1.5, Math.PI / 2).translate(0, .14, 0),
+      lam({ color: GR })
+    );
+    capa.position.set(-L.w / 2 + R_CURV, 4.35, -R_CURV); g.add(capa);
+
+    // Alero volado gris oscuro envolviendo TODO el frente y la esquina curva (y = 2.68 m, ed_3/4)
+    bx(g, R_CURV / 2, 2.68, .38, L.w - R_CURV + .15, .18, .92, GR);
+    const aleroCurvo = new THREE.Mesh(
+      new THREE.CylinderGeometry(R_CURV + .82, R_CURV + .82, .18, 24, 1, false, Math.PI * 1.5, Math.PI / 2).translate(0, .09, 0),
+      lam({ color: GR })
+    );
+    aleroCurvo.position.set(-L.w / 2 + R_CURV, 2.68, -R_CURV); g.add(aleroCurvo);
+
+    // Ventanal curvo/izquierdo + ventanal central ancho con repartición y rejas blancas (ed_3/4)
+    win(g, -1.65, .75, 1.55, 1.75, '#f2f2ee', '#505c66');
+    reja(g, -1.65, .75, 1.55, 1.75, '#f6f6f3', .15);
+    for (const ry of [1.15, 1.65, 2.15]) bx(g, -1.65, ry, .16, 1.58, .035, .03, '#f6f6f3');
+
+    win(g, .25, .75, 2.05, 1.75, '#f2f2ee', '#505c66');
+    reja(g, .25, .75, 2.05, 1.75, '#f6f6f3', .15);
+    for (const ry of [1.15, 1.65, 2.15]) bx(g, .25, ry, .16, 2.08, .035, .03, '#f6f6f3');
+
+    // Puerta vidriada de aluminio a la derecha con portón reja blanco batiente adelante (ed_4)
+    bx(g, 2.15, 0, .06, 1.25, 2.55, .06, '#cfd4d6');
+    bx(g, 2.15, .12, .11, 1.05, 2.32, .03, '#6e7b84');
+    reja(g, 1.52, 0, .82, 2.48, '#f6f6f3', .14);
+    for (const ry of [.65, 1.35, 2.05]) bx(g, 1.52, ry, .16, .84, .035, .03, '#f6f6f3');
+
     done(L, RJ, '"Los Bolita"');
   }
   // ---- Aberturas — angosto, retirado, blanco con franja azul abajo y cartel azul arriba ----
