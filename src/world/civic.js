@@ -768,12 +768,14 @@ export function buildCivic(ctx) {
     cylIn(f, 0, 1.9, 0, .14, .8, '#f2f0ea'); const h = new THREE.Mesh(new THREE.SphereGeometry(.13, 8, 6), lam({ color: 0xf2f0ea })); h.position.set(0, 2.4, 0); f.add(h);
     for (const [x0, z0, x1, z1] of [[-1.5, -1.5, 1.5, -1.5], [-1.5, 1.5, 1.5, 1.5], [-1.5, -1.5, -1.5, 1.5], [1.5, -1.5, 1.5, 1.5]]) { poleIn(f, [x0, .9, z0], [x1, .9, z1], .025, '#2f5a3a'); for (let t = 0; t <= 1; t += .2) poleIn(f, [x0 + (x1 - x0) * t, 0, z0 + (z1 - z0) * t], [x0 + (x1 - x0) * t, .9, z0 + (z1 - z0) * t], .02, '#2f5a3a'); }
     addCol(fx - 1.6, fz - 1.6, fx + 1.6, fz + 1.6); for (let k = 0; k < 3; k++) addBush(fx + R(-1.1, 1.1), fz + R(-1.1, 1.1), .4, 0); }
-  // tanque de agua rojo sobre patas de hierro rojas, con el caño hacia el museo
-  { const tx = -81, tz = -353.2, t = group(tx, tz), RT = '#a8423a';
+  // tanque de agua rojo sobre patas de hierro rojas, con el desagüe y pico hacia Bv. Lavalle
+  { const tx = -81, tz = -353.2, t = group(tx, tz, -Math.PI / 2), RT = '#a8423a';
     for (const [x, z] of [[-1.3, -1.3], [1.3, -1.3], [-1.3, 1.3], [1.3, 1.3]]) poleIn(t, [x, 0, z], [x, 3.4, z], .08, RT);
     for (const [a, b] of [[[-1.3, 0, -1.3], [1.3, 3.2, -1.3]], [[1.3, 0, -1.3], [-1.3, 3.2, -1.3]], [[-1.3, 0, 1.3], [1.3, 3.2, 1.3]], [[1.3, 0, 1.3], [-1.3, 3.2, 1.3]], [[-1.3, 0, -1.3], [-1.3, 3.2, 1.3]], [[1.3, 0, -1.3], [1.3, 3.2, 1.3]]]) poleIn(t, a, b, .04, RT);
     bx(t, 0, 3.4, 0, 3.0, .12, 3.0, '#8a3a32'); bx(t, 0, 3.5, 0, 3.0, 2.9, 3.0, '#b0473d'); for (const x of [-.75, .75]) bx(t, x, 3.5, 1.52, .04, 2.9, .03, '#8a3a32');
-    poleIn(t, [1.3, 4.0, 0], [4.2, 4.0, 0], .09, '#8a3a32'); poleIn(t, [-1.3, 2.6, 0], [-3.6, 2.6, 0], .09, '#8a3a32'); poleIn(t, [-3.6, 2.6, 0], [-3.6, 0, 0], .09, '#8a3a32');
+    poleIn(t, [1.45, 4.0, 0], [3.2, 4.0, 0], .09, '#8a3a32');
+    poleIn(t, [3.2, 4.05, 0], [3.2, 3.1, 0], .085, '#8a3a32');
+    cylIn(t, 3.2, 3.08, 0, .12, .12, '#6f2e28');
     addCol(tx - 1.5, tz - 1.5, tx + 1.5, tz + 1.5); }
   // atrás (hacia Córdoba): anexo moderno gris con la puerta vidriada (pintura de sandías) entre dos estatuas blancas,
   // pared blanca con puerta y aire acondicionado, volumen bajo gris con un cartelito; maquinaria agrícola vieja en el patio junto a los bomberos
