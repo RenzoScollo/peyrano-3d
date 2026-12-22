@@ -92,6 +92,7 @@ const CEC_POLY = [[-17, -1125], [-14, -1160], [6, -1208], [16, -1236], [-85, -12
 const POLLOS_POLY = [[-105, -1115], [-225, -1115], [-225, -1018], [-105, -1018]];   // Criadero de pollos sobre el Acceso (3 galpones avícolas + casita)
 const ACOPIO_ACC_POLY = [[-14, -1010], [-120, -1010], [-120, -920], [-14, -920]];   // Planta de acopio sobre el Acceso (silos, noria, galpón parabólico, balanza y tejido)
 const IRI_NO_POLY = [[-76, -692], [-10, -692], [-10, -634], [-76, -634]];   // Esquina NO de Acceso a Peyrano e Iriondo (casa gris moderna con ochava, tapial premoldeado, cactus y quinta trasera)
+const LA_IMPERIAL_POLY = [[-187.5, -40.0], [-105.0, -40.0], [-105.0, -26.3], [-176.0, -26.3], [-176.0, -23.8], [-187.5, -23.8]];   // Manzana (3,6) Dr. Brunet sur completa: La Imperial hasta esquina Santa Fe
 
 // rebajes de cordón: zonas [x0, z0, x1, z1] donde la vereda no frena al auto (entrada a la Shell)
 const CAR_OPEN = [[8.8, -630.0, 13.7, -586],
@@ -155,7 +156,9 @@ const CAR_OPEN = [[8.8, -630.0, 13.7, -586],
   [-256.2, -434.0, -249.8, -428.5], [-240.0, -352.0, -231.5, -347.5],   // quinta Monguillot y acceso abierto al potrero en Bv. Lavalle
   // entradas vehiculares de manzana Santa Fe / Bv. Lavalle / Bv. Independencia / San Luis
   [-203.5, -321.5, -198.5, -318.2], [-203.5, -301.5, -198.5, -298.0], [-203.5, -291.5, -198.5, -288.2], [-203.5, -280.5, -198.5, -274.0], [-203.5, -263.5, -198.5, -259.5],   // Santa Fe oeste
-  [-219.0, -251.0, -215.2, -246.5], [-232.0, -251.0, -228.5, -246.5], [-249.5, -251.0, -245.5, -246.5], [-281.5, -251.0, -277.8, -246.5]];   // San Luis sur
+  [-219.0, -251.0, -215.2, -246.5], [-232.0, -251.0, -228.5, -246.5], [-249.5, -251.0, -245.5, -246.5], [-281.5, -251.0, -277.8, -246.5],   // San Luis sur
+  // entradas vehiculares de manzana Santa Fe / Dr. Brunet / Córdoba / La Rioja (Dr. Brunet sur)
+  [-135.2, -43.5, -131.8, -39.5], [-147.6, -43.5, -143.8, -39.5], [-158.8, -43.5, -156.5, -39.5], [-168.6, -43.5, -164.4, -39.5], [-176.5, -43.5, -173.4, -39.5]];
 
 export {
   ACC_PTS,
@@ -247,5 +250,6 @@ export {
   POLLOS_POLY,
   ACOPIO_ACC_POLY,
   IRI_NO_POLY,
+  LA_IMPERIAL_POLY,
   CAR_OPEN
 };
