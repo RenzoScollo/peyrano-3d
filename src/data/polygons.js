@@ -93,6 +93,7 @@ const POLLOS_POLY = [[-105, -1115], [-225, -1115], [-225, -1018], [-105, -1018]]
 const ACOPIO_ACC_POLY = [[-14, -1010], [-120, -1010], [-120, -920], [-14, -920]];   // Planta de acopio sobre el Acceso (silos, noria, galpón parabólico, balanza y tejido)
 const IRI_NO_POLY = [[-76, -692], [-10, -692], [-10, -634], [-76, -634]];   // Esquina NO de Acceso a Peyrano e Iriondo (casa gris moderna con ochava, tapial premoldeado, cactus y quinta trasera)
 const LA_IMPERIAL_POLY = [[-187.5, -40.0], [-105.0, -40.0], [-105.0, 42.5], [-187.5, 42.5]];   // Manzana (3,6) completa: Dr. Brunet, Santa Fe, La Rioja y Córdoba (armada a mano)
+const IND_BRUNET_SF_POLY = [[-220.0, -40.0], [-202.5, -40.0], [-202.5, 36.0], [-220.0, 36.0]];   // Manzana (2,6) frente este sobre Santa Fe (Dr. Brunet -> Bv. Ferrocarril NE)
 
 // rebajes de cordón: zonas [x0, z0, x1, z1] donde la vereda no frena al auto (entrada a la Shell)
 const CAR_OPEN = [[8.8, -630.0, 13.7, -586],
@@ -161,7 +162,9 @@ const CAR_OPEN = [[8.8, -630.0, 13.7, -586],
   [-135.2, -43.5, -131.8, -39.5], [-147.6, -43.5, -143.8, -39.5], [-158.8, -43.5, -156.5, -39.5], [-168.6, -43.5, -164.4, -39.5], [-176.5, -43.5, -173.4, -39.5],
   [-191.0, -10.0, -187.0, -6.5], [-191.0, -5.4, -187.0, -2.0], [-191.0, 17.8, -187.0, 21.8], [-191.0, 24.4, -187.0, 27.6],
   [-171.6, 42.0, -168.6, 46.0], [-158.8, 42.0, -155.4, 46.0], [-154.2, 42.0, -151.2, 46.0], [-141.3, 42.0, -138.3, 46.0], [-128.4, 42.0, -125.6, 46.0],
-  [-105.5, 11.6, -101.5, 14.5], [-105.5, -3.5, -101.5, 0.3], [-105.5, -18.2, -101.5, -14.8], [-105.5, -21.8, -101.5, -18.2]];
+  [-105.5, 11.6, -101.5, 14.5], [-105.5, -3.5, -101.5, 0.3], [-105.5, -18.2, -101.5, -14.8], [-105.5, -21.8, -101.5, -18.2],
+  // entradas vehiculares Manzana (2,6) Santa Fe oeste (garajes SW2, taller SW3, cochera SW4, cochera SW6, garaje SW7)
+  [-203.0, -26.2, -199.0, -23.6], [-203.0, -22.9, -199.0, -20.0], [-203.0, -20.0, -199.0, -14.2], [-203.0, -7.2, -199.0, -3.5], [-203.0, 13.8, -199.0, 17.2], [-203.0, 23.0, -199.0, 27.5]];
 
 export {
   ACC_PTS,
@@ -254,5 +257,6 @@ export {
   ACOPIO_ACC_POLY,
   IRI_NO_POLY,
   LA_IMPERIAL_POLY,
+  IND_BRUNET_SF_POLY,
   CAR_OPEN
 };

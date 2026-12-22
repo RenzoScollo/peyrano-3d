@@ -23,6 +23,7 @@ import { buildSantaFeLavalleCordobaSanLuis } from './santafe_lavalle_cordoba_san
 import { buildLavalleSfMongInd } from './lavalle_sf_mong_ind.js';
 import { buildIndLavalleSfSanLuis } from './ind_lavalle_sf_sanluis.js';
 import { buildSantaFeBrunetCordobaRioja } from './santafe_brunet_cordoba_rioja.js';
+import { buildIndBrunetSantaFeFc } from './ind_brunet_santafe_fc.js';
 
 export function buildAllBlocks(ctx) {
   buildNorteIriondoShell(ctx);
@@ -49,4 +50,5 @@ export function buildAllBlocks(ctx) {
   buildLavalleSfMongInd(ctx);
   buildIndLavalleSfSanLuis(ctx);
   buildSantaFeBrunetCordobaRioja(ctx);
+  buildIndBrunetSantaFeFc(ctx);
 }
