@@ -115,15 +115,16 @@ const realism = initRealism(ctx, flatMesh);
       for (let i = 0; i < n; i++) parts.push({ g: new THREE.PlaneGeometry(1.15, len).rotateX(-Math.PI / 2).translate(0, 0, len / 2).rotateX(tilt).rotateY(i / n * Math.PI * 2 + off), m });
     return lod.join(parts, false);
   })();
-  lod.inst(trunks.meshes, [[90, cyl(.5, .6, 4)]]);
-  lod.inst(poles.meshes, [[90, cyl(.5, .5, 3)]]);
-  lod.inst(palmTrunks.meshes, [[90, cyl(.42, .55, 4)]]);
-  lod.inst(crowns.meshes, [[85, blob(0, [[0, 0, 0, 1.08, 1.08, 1.08]])]]);
-  lod.inst(balls.meshes, [[40, new THREE.SphereGeometry(1, 8, 5)], [150, new THREE.OctahedronGeometry(1.05, 0)]]);
-  lod.inst(palmCrowns.meshes, [[80, palmFar]]);
-  lod.inst(pineCrowns.meshes, [[110, cones([[.95, .42, .21], [.74, .42, .5], [.42, .4, .8]])]]);
-  lod.inst(bikeWheels.meshes, [[30, new THREE.TorusGeometry(.33, .04, 3, 9)]]);
-  lod.inst(eucCrowns.meshes, [[120, blob(0, [[.06, .92, -.04, .82, .5, .78], [-.52, .6, .34, .78, .5, .74], [.54, .55, -.28, .78, .49, .74], [-.12, .37, -.46, .72, .46, .7]])]]);
+  lod.inst(trunks.meshes, [[55, cyl(.5, .6, 4)]]);
+  lod.inst(poles.meshes, [[55, cyl(.5, .5, 3)]]);
+  lod.inst(palmTrunks.meshes, [[60, cyl(.42, .55, 4)]]);
+  lod.inst(crowns.meshes, [[55, blob(0, [[0, 0, 0, 1.08, 1.08, 1.08]])]]);
+  lod.inst(balls.meshes, [[35, new THREE.SphereGeometry(1, 8, 5)], [120, new THREE.OctahedronGeometry(1.05, 0)]]);
+  lod.inst(palmCrowns.meshes, [[55, palmFar], [170, blob(0, [[0, .6, 0, 3.6, 1.3, 3.6]])]]);
+  lod.inst(pineCrowns.meshes, [[70, cones([[.95, .42, .21], [.74, .42, .5], [.42, .4, .8]])], [180, cones([[.95, .92, .46]])]]);
+  lod.inst(bikeWheels.meshes, [[25, new THREE.TorusGeometry(.33, .04, 3, 9)]]);
+  lod.inst(eucTrunks.meshes, [[80, cyl(.15, .36, 4)]]);
+  lod.inst(eucCrowns.meshes, [[75, blob(0, [[.06, .92, -.04, .82, .5, .78], [-.52, .6, .34, .78, .5, .74], [.54, .55, -.28, .78, .49, .74], [-.12, .37, -.46, .72, .46, .7]])], [185, blob(0, [[0, .66, 0, 1.25, .62, 1.18]])]]);
   for (const q of ctx.lodInst || []) lod.inst(q.meshes, q.levels);
 }
 
@@ -4159,7 +4160,7 @@ function mergeStaticMeshes(){
     // versiones de lejos de la zona (mallas sin textura)
     if (!b.uv){
       const lv = []; let prev = n / 3;
-      for (const [d, thin, small] of [[150, .15, .45], [420, .45, 1.3]]){
+      for (const [d, thin, small] of [[95, .15, .45], [240, .45, 1.3]]){
         const parts = b.list.filter(o => !lod.tiny(o.geometry, o.matrixWorld, thin, small)).map(o => ({ g: lod.simple(o.geometry) || o.geometry, m: o.matrixWorld, c: o.material.color }));
         const t = parts.reduce((s, p) => s + (p.g.index ? p.g.index.count : p.g.attributes.position.count) / 3, 0);
         if (t > prev * .8) continue;
@@ -5195,11 +5196,11 @@ const clock = new THREE.Clock();
 let monteCullT = 99;
 const MONTE_CHUNK_GROUPS = [
   { list: eucTrunks.meshes || [], maxD: 9999, sh: true },
-  { list: eucCrowns.meshes || [], maxD: 9999, sh: true },
-  { list: eucLogs.meshes || [],   maxD: 170,  sh: false },
-  { list: cacti.meshes || [],     maxD: 165,  sh: false },
-  { list: tunaCacti.meshes || [], maxD: 165,  sh: false },
-  { list: tallGrass.meshes || [], maxD: 115,  sh: false },
+  { list: eucCrowns.meshes || [], maxD: 9999, sh: true, shScale: 0.85 },
+  { list: eucLogs.meshes || [],   maxD: 120,  sh: false },
+  { list: cacti.meshes || [],     maxD: 110,  sh: false },
+  { list: tunaCacti.meshes || [], maxD: 110,  sh: false },
+  { list: tallGrass.meshes || [], maxD: 75,   sh: false },
   ...(ctx.monteMaleza ? ctx.monteMaleza.groups : []),
   ...(ctx.monteHuellas || []),
 ];
@@ -5212,7 +5213,8 @@ function cullMonteChunks(dt){
   const shOn = OPT.shadows > 0 && (!ctx.dayNight || ctx.dayNight.state.nightFactor < .88);
   const sxT = sun.target.position.x, szT = sun.target.position.z, shLim = (sun.shadow?.camera?.right || 52) * 1.45;
   for (const grp of MONTE_CHUNK_GROUPS){
-    const lim = Math.min(fogFar + 26, grp.maxD);
+    const lim = Math.min(fogFar + 22, grp.maxD);
+    const gShLim = shLim * (grp.shScale || 1);
     for (const m of grp.list){
       const bs = m.boundingSphere;
       if (!bs) continue;
@@ -5223,7 +5225,7 @@ function cullMonteChunks(dt){
       if (grp.sh){
         if (!vis || !shOn) m.castShadow = false;
         else {
-          const sx = bs.center.x - sxT, sz = bs.center.z - szT, sLim = shLim + bs.radius;
+          const sx = bs.center.x - sxT, sz = bs.center.z - szT, sLim = gShLim + bs.radius;
           m.castShadow = (sx * sx + sz * sz) <= sLim * sLim;
         }
       }

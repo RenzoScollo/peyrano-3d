@@ -388,5 +388,5 @@ export function buildMonteEucaliptus(ctx) {
     drop(mal.helecho, 2.5 * Math.max(.35, dens > 1.1 ? 1.1 : dens), .35, (m, x, z) => { const w = r(.6, 1.25); m.add(x, -.06, z, w, r(.5, 1.15), w, r(0, 6.28), pk(HEL_COLS)); });
   }
   ctx.monteMaleza = { U: mal.U, groups: mal.build() };
-  console.log(`[monte] maleza: ${mal.matorral.list.length} matorrales, ${mal.renoval.list.length} renovales, ${mal.helecho.list.length} helechos`);
+  console.log(`[monte] maleza: ${mal.matorral.total} matorrales, ${mal.renoval.total} renovales, ${mal.helecho.total} helechos`);
 }

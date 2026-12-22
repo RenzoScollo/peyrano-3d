@@ -5,8 +5,8 @@
 export function createMaleza(ctx){
   const { THREE, Inst } = ctx;
   const U = { uT: { value: 0 }, uGust: { value: .3 }, uPl: { value: new THREE.Vector3(0, -999, 0) } };
-  const mat = (r0, r1, sway) => {
-    const m = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide, flatShading: true });
+  const mat = (r0, r1, sway, dbl = false) => {
+    const m = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, side: dbl ? THREE.DoubleSide : THREE.FrontSide, flatShading: true });
     m.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, U);
       sh.vertexShader = 'uniform float uT; uniform float uGust; uniform vec3 uPl;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -40,30 +40,34 @@ export function createMaleza(ctx){
   const done = () => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P.splice(0), 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C.splice(0), 3)); g.computeVertexNormals(); return g; };
   const ICO = new THREE.IcosahedronGeometry(1, 0), OCT = new THREE.OctahedronGeometry(1, 0);
 
-  // matorral: masa de hojas irregular con puntas que salen para todos lados (alto 1, ancho ~1.2)
-  blob(ICO, 0, .30, 0, .56, .34, .52, .3); blob(ICO, .20, .62, .12, .36, .30, .38, .3); blob(ICO, -.24, .52, -.16, .34, .27, .32, .3);
-  for (let k = 0; k < 12; k++){
-    const a = k / 12 * 6.283 + r(-.2, .2), y = r(.25, .75), w = r(.07, .12), o = .3, l = r(.6, .82), c = Math.cos(a), s = Math.sin(a);
+  // matorral: masa de hojas irregular con puntas que salen para todos lados (alto 1, ancho ~1.2; ~32 tris, FrontSide)
+  blob(OCT, 0, .30, 0, .60, .36, .56, .28); blob(OCT, .20, .62, .12, .38, .32, .40, .28); blob(OCT, -.24, .52, -.16, .36, .29, .34, .28);
+  for (let k = 0; k < 8; k++){
+    const a = k / 8 * 6.283 + r(-.2, .2), y = r(.25, .75), w = r(.09, .14), o = .3, l = r(.62, .84), c = Math.cos(a), s = Math.sin(a);
     tri([c * o - s * w, y, s * o + c * w], [c * o + s * w, y, s * o - c * w], [c * l, y + r(.12, .34), s * l]);
   }
-  const matorral = new Inst(done(), mat(47, 61, .05));
+  const matorral = new Inst(done(), mat(44, 58, .05, false));
 
-  // renoval: eucalipto joven finito con ramitas de hojas desde abajo (tapa la vista entre los yuyos y las copas)
+  // renoval: eucalipto joven finito con ramitas de hojas desde abajo (~35 tris, FrontSide)
   { const w = .022; for (let k = 0; k < 3; k++){ const a = k * 2.094, b = a + 2.094, A = [Math.cos(a) * w, 0, Math.sin(a) * w], B = [Math.cos(b) * w, 0, Math.sin(b) * w]; tri(A, B, [.03, .95, 0]); } }
-  for (const [a, y, o, s] of [[.4, .24, .17, .17], [2.6, .37, .17, .19], [4.6, .52, .15, .18], [1.3, .66, .12, .16], [3.5, .80, .07, .14], [0, .93, .02, .10]]) blob(OCT, Math.cos(a) * o, y, Math.sin(a) * o, s, s * .62, s, .25);
-  const renoval = new Inst(done(), mat(50, 64, .03));
+  for (const [a, y, o, s] of [[.4, .26, .17, .20], [2.5, .44, .17, .22], [4.6, .64, .14, .20], [1.4, .84, .06, .15]]) blob(OCT, Math.cos(a) * o, y, Math.sin(a) * o, s, s * .65, s, .25);
+  const renoval = new Inst(done(), mat(46, 60, .03, false));
 
-  // helecho / yuyo ancho: hojas arqueadas que salen del centro
-  for (let k = 0; k < 8; k++){
-    const a = k / 8 * 6.283 + r(-.25, .25), c = Math.cos(a), s = Math.sin(a), w = r(.10, .15), h = r(.6, 1), l = r(.75, 1.05);
+  // helecho / yuyo ancho: hojas arqueadas que salen del centro (12 tris, DoubleSide)
+  for (let k = 0; k < 6; k++){
+    const a = k / 6 * 6.283 + r(-.25, .25), c = Math.cos(a), s = Math.sin(a), w = r(.13, .19), h = r(.6, 1), l = r(.78, 1.08);
     const A = [-s * .03, 0, c * .03], B = [s * .03, 0, -c * .03], M1 = [c * l * .5 - s * w, h * .85, s * l * .5 + c * w], M2 = [c * l * .5 + s * w, h * .85, s * l * .5 - c * w];
-    tri(A, B, M1); tri(B, M2, M1); tri(M1, M2, [c * l, h * .5, s * l]);
+    tri(A, B, M1); tri(M1, M2, [c * l, h * .5, s * l]);
   }
-  const helecho = new Inst(done(), mat(30, 42, .06));
+  const helecho = new Inst(done(), mat(26, 38, .06, true));
 
   const build = () => {
     const out = [];
-    for (const [inst, maxD] of [[matorral, 61], [renoval, 64], [helecho, 42]]){ inst.build(false, 50, 1, false); out.push({ list: inst.meshes, maxD, sh: false }); }
+    for (const [inst, maxD] of [[matorral, 58], [renoval, 60], [helecho, 38]]){
+      inst.build(false, 50, 1, false);
+      inst.list.length = 0;
+      out.push({ list: inst.meshes, maxD, sh: false });
+    }
     return out;
   };
   return { U, matorral, renoval, helecho, build };

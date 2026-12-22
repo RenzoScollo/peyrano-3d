@@ -161,7 +161,7 @@ export function createLod({ THREE, scene, camera, renderer }) {
   // Detrás de la niebla todo tiene el mismo color que ella, pero la placa lo dibujaba igual: desde adentro del Monte se dibujaba el pueblo
   // entero sin que se viera nada. Tampoco se dibujan los carteles y piezas sueltas que de lejos no llegan a 4 pixeles.
   // Se apagan con las capas (layers) y no con visible, así no se pisa con lo que prende y apaga cada cosa por su cuenta.
-  const far = [], FOG_M = 24, SMALL = .002;
+  const far = [], FOG_M = 24, SMALL = .0035;
   let farAcc = 99, lastFarLim = -1, lastFarZ = -1; const farP = new THREE.Vector3(1e9, 0, 0);
   function addFar(skip) {   // todo lo que ya está armado en el mapa, menos lo de skip
     scene.updateMatrixWorld(true);
