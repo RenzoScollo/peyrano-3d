@@ -3471,14 +3471,16 @@ function drawSinSenal(q){   // q: 0 = señal completa, 1 = sin señal
   }
   mc.restore();
 }
-let miniT = 99;
+let miniT = 99, miniDirtyT = 99, miniPX = 1e9, miniPZ = 1e9, miniF = 1e9, miniQ = -1;
 function drawMini(dt = .05){
   if (!OPT.mini) return;
-  miniT += dt;
+  miniT += dt; miniDirtyT += dt;
   if (miniT < .042) return;
   miniT = 0;
   const q = 1 - monteFx.state.signal;
   if (q >= .98){ const n = performance.now(); if (senalOk || n - senalT > 70){ senalT = n; senalOk = false; mc.clearRect(0, 0, 200, 200); drawSinSenal(1); } return; }   // cortado: ni se dibuja el mapa
+  if (q <= .01 && miniDirtyT < .45 && Math.abs(pos.x - miniPX) < .15 && Math.abs(pos.z - miniPZ) < .15 && Math.abs(facing - miniF) < .01 && Math.abs(q - miniQ) < .01 && !mp.connected) return;
+  miniDirtyT = 0; miniPX = pos.x; miniPZ = pos.z; miniF = facing; miniQ = q;
   senalOk = true;
   drawMiniMapa();
   if (q > .01) drawSinSenal(q);
@@ -4065,48 +4067,70 @@ function mergeStaticMeshes(){
   const t0 = performance.now(), EMPTY_GEO = new THREE.BufferGeometry(); EMPTY_GEO.setAttribute('position', new THREE.Float32BufferAttribute([], 3)); EMPTY_GEO.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 0);
   scene.updateMatrixWorld(true);
   const skip = new Set();
-  for (const root of [P.g, HELI.g, bayVisuals, ...cars.map(c => c.model.g)]) root.traverse(o => skip.add(o));
+  for (const root of [P.g, HELI.g, bayVisuals, ctx.dayNight?.skyGroup, ctx.weather?.group, ...cars.map(c => c.model.g)]) if (root) root.traverse(o => skip.add(o));
   if (ctx.ground) skip.add(ctx.ground);
   const cands = [];
   scene.traverse(o => {
     if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || skip.has(o) || o.children.length || o.userData.noMerge) return;
     const m = o.material;
-    if (!m || Array.isArray(m) || !m.isMeshLambertMaterial || m.map || m.transparent || m.vertexColors || m.alphaTest > 0 || m.opacity < 1) return;
+    if (!m || Array.isArray(m) || (!m.isMeshLambertMaterial && !m.isMeshBasicMaterial) || m.transparent || m.vertexColors || m.opacity < 1) return;
+    if (m.alphaTest > 0 && !m.map) return;
     const g = o.geometry;
     if (!g || !g.attributes.position || g.attributes.position.isInterleavedBufferAttribute || (g.morphAttributes && g.morphAttributes.position)) return;
+    if (m.map && (!g.attributes.uv || g.attributes.uv.isInterleavedBufferAttribute)) return;
     cands.push(o);
   });
-  // detectar lo animado: correr las animaciones dos veces y ver qué se movió, cambió de forma o se prendió/apagó
+  // detectar lo animado sin alocar decenas de miles de arrays temporales
   const effVis = o => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
-  const snap = () => cands.map(o => [o.matrixWorld.elements.slice(), effVis(o), o.geometry.attributes.position.version]);
-  const base = snap(), moving = new Set();
+  const nc = cands.length, baseMat = new Float64Array(nc * 16), baseVis = new Uint8Array(nc), baseVer = new Int32Array(nc);
+  for (let i = 0; i < nc; i++){
+    const o = cands[i];
+    baseMat.set(o.matrixWorld.elements, i * 16);
+    baseVis[i] = effVis(o) ? 1 : 0;
+    baseVer[i] = o.geometry.attributes.position.version;
+  }
+  const moving = new Set();
   for (const t of [1.234, 2.871]){
     for (const a of anims) a(t, .4);
     scene.updateMatrixWorld(true);
-    snap().forEach((s, i) => { const b = base[i]; if (s[1] !== b[1] || s[2] !== b[2] || s[0].some((v, k) => Math.abs(v - b[0][k]) > 1e-6)) moving.add(cands[i]); });
+    for (let i = 0; i < nc; i++){
+      const o = cands[i];
+      if (moving.has(o)) continue;
+      if ((effVis(o) ? 1 : 0) !== baseVis[i] || o.geometry.attributes.position.version !== baseVer[i]) { moving.add(o); continue; }
+      const me = o.matrixWorld.elements, bOff = i * 16;
+      for (let k = 0; k < 16; k++) if (Math.abs(me[k] - baseMat[bOff + k]) > 1e-6) { moving.add(o); break; }
+    }
   }
-  // agrupar por zona y por tipo de material. El color va en cada vértice, así todas las piezas de una zona con el mismo tipo
-  // de material salen en UNA sola malla (menos llamadas de dibujo, sobre todo en el pase de sombras).
-  // Los materiales que cambian solos (brillo de noche, focos) quedan agrupados por material, como antes, para que sigan cambiando.
+  // agrupar por zona y por tipo de material (también mallas texturadas que comparten el mismo material/textura).
   const CH = 150, buckets = new Map(), v = new THREE.Vector3();
   const liveMats = new Set(ctx.warmBulbMats || []);
   const vcMats = new Map();
-  const vcMat = (m, key) => { let mm = vcMats.get(key); if (!mm){ mm = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, side: m.side, flatShading: m.flatShading, depthWrite: m.depthWrite,
-    polygonOffset: m.polygonOffset, polygonOffsetFactor: m.polygonOffsetFactor, polygonOffsetUnits: m.polygonOffsetUnits }); vcMats.set(key, mm); } return mm; };
+  const vcMat = (m, key) => { let mm = vcMats.get(key); if (!mm){ mm = m.isMeshBasicMaterial
+    ? new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, side: m.side, depthWrite: m.depthWrite, fog: m.fog, polygonOffset: m.polygonOffset, polygonOffsetFactor: m.polygonOffsetFactor, polygonOffsetUnits: m.polygonOffsetUnits })
+    : new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, side: m.side, flatShading: m.flatShading, depthWrite: m.depthWrite, polygonOffset: m.polygonOffset, polygonOffsetFactor: m.polygonOffsetFactor, polygonOffsetUnits: m.polygonOffsetUnits });
+    vcMats.set(key, mm); } return mm; };
   for (const o of cands){
     if (moving.has(o) || !effVis(o) || o.matrixWorld.determinant() <= 0) continue;
     const m = o.material;
     v.setFromMatrixPosition(o.matrixWorld);
-    const live = liveMats.has(m) || m.emissive.getHex() !== 0;
-    const kind = [m.side, m.flatShading ? 1 : 0, m.depthWrite ? 1 : 0, m.polygonOffset ? m.polygonOffsetFactor + ',' + m.polygonOffsetUnits : 0].join('|');
-    const key = [live ? 'M' + m.uuid : 'V' + kind, o.castShadow ? 1 : 0, o.receiveShadow ? 1 : 0, Math.floor(v.x / CH), Math.floor(v.z / CH)].join('|');
-    let b = buckets.get(key); if (!b) buckets.set(key, b = { mat: live ? m : vcMat(m, kind), vc: !live, cast: o.castShadow, recv: o.receiveShadow, list: [] });
+    const hasMap = !!m.map, isB = !!m.isMeshBasicMaterial, emHex = m.emissive ? m.emissive.getHex() : 0;
+    const live = hasMap || liveMats.has(m) || emHex !== 0;
+    const kind = [isB ? 'B' : 'L', m.side, m.flatShading ? 1 : 0, m.depthWrite ? 1 : 0, m.fog === false ? 0 : 1, m.alphaTest || 0, m.polygonOffset ? m.polygonOffsetFactor + ',' + m.polygonOffsetUnits : 0].join('|');
+    const key = [hasMap ? 'T' + m.map.uuid + '|' + m.color.getHex() + '|' + emHex + '|' + kind : live ? 'M' + m.uuid : 'V' + kind, o.castShadow ? 1 : 0, o.receiveShadow ? 1 : 0, Math.floor(v.x / CH), Math.floor(v.z / CH)].join('|');
+    let b = buckets.get(key); if (!b) buckets.set(key, b = { mat: live ? m : vcMat(m, kind), vc: !live, uv: hasMap, cast: o.castShadow, recv: o.receiveShadow, list: [] });
     b.list.push(o);
   }
-  let before = 0, after = 0;
+  // Contar usos de cada geometría en la escena para liberar con .dispose() las que queden sin dueño tras fusionar
+  const geoUses = new Map();
+  scene.traverse(o => { if (o.geometry) geoUses.set(o.geometry, (geoUses.get(o.geometry) || 0) + 1); });
+  let before = 0, after = 0, disposed = 0;
   for (const b of buckets.values()){
-    if (b.list.length < 2 && !b.vc) continue;
-    const geos = [], gcols = []; let n = 0;   // colores aparte: los clones de una geometría compartida comparten userData
+    if (b.list.length < 2 && !b.vc) {
+      // Congelar matriz de mallas estáticas sueltas (carteles, etc.) para ahorrar updateMatrixWorld por cuadro
+      for (const o of b.list) o.matrixAutoUpdate = false;
+      continue;
+    }
+    const geos = [], gcols = []; let n = 0;
     for (const o of b.list){
       const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
       if (!g.attributes.normal) g.computeVertexNormals();
@@ -4114,21 +4138,26 @@ function mergeStaticMeshes(){
       gcols.push(o.material.color);
       geos.push(g); n += g.attributes.position.count;
     }
-    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = b.vc ? new Float32Array(n * 3) : null; let off = 0;
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3);
+    const col = b.vc ? new Float32Array(n * 3) : null;
+    const uvs = b.uv ? new Float32Array(n * 2) : null;
+    let off = 0, uoff = 0;
     for (let gi = 0; gi < geos.length; gi++){ const g = geos[gi];
       const cnt = g.attributes.position.count;
       pos.set(g.attributes.position.array, off); nor.set(g.attributes.normal.array, off);
+      if (uvs) uvs.set(g.attributes.uv.array, uoff);
       if (col){ const c = gcols[gi]; for (let i = 0; i < cnt; i++){ col[off + i * 3] = c.r; col[off + i * 3 + 1] = c.g; col[off + i * 3 + 2] = c.b; } }
-      off += cnt * 3; g.dispose();
+      off += cnt * 3; uoff += cnt * 2; g.dispose();
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    if (uvs) geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
     if (col) geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     geo.computeBoundingBox(); geo.computeBoundingSphere();
     const mm = new THREE.Mesh(geo, b.mat);
-    // versiones de lejos de la zona: sin lo que no llega a un pixel (varillas, manijas, molduras) y con las curvas más simples
-    {
+    // versiones de lejos de la zona (mallas sin textura)
+    if (!b.uv){
       const lv = []; let prev = n / 3;
       for (const [d, thin, small] of [[150, .15, .45], [420, .45, 1.3]]){
         const parts = b.list.filter(o => !lod.tiny(o.geometry, o.matrixWorld, thin, small)).map(o => ({ g: lod.simple(o.geometry) || o.geometry, m: o.matrixWorld, c: o.material.color }));
@@ -4138,13 +4167,48 @@ function mergeStaticMeshes(){
       }
       if (lv.length) lod.swap(mm, lv);
     }
-    mm.castShadow = b.cast; mm.receiveShadow = b.recv; mm.matrixAutoUpdate = false;
+    mm.castShadow = b.cast; mm.receiveShadow = b.recv; mm.matrixAutoUpdate = false; mm.userData.merged = true;
     scene.add(mm);
-    for (const o of b.list) o.parent.remove(o);
+    for (const o of b.list) {
+      o.parent.remove(o);
+      const u = (geoUses.get(o.geometry) || 0) - 1;
+      geoUses.set(o.geometry, u);
+      if (u === 0) { o.geometry.dispose(); disposed++; }
+    }
     before += b.list.length; after++;
   }
-  MERGE_INFO = { before, after, moving: moving.size, ms: performance.now() - t0 };
-  console.log(`[optimización] ${before} objetos fijos fusionados en ${after} mallas (${moving.size} animados quedaron sueltos) en ${(performance.now() - t0).toFixed(0)} ms`);
+  // Podar Groups vacíos y congelar matrixAutoUpdate en jerarquía estática (ahorra updateMatrixWorld de miles de nodos por cuadro)
+  let pruned = 0, frozen = 0;
+  for (let pass = 0; pass < 4; pass++){
+    const empty = [];
+    scene.traverse(o => {
+      if (o !== scene && o.isGroup && !o.children.length && !skip.has(o) && !o.userData.keepEmpty) empty.push(o);
+    });
+    if (!empty.length) break;
+    for (const g of empty){ g.parent?.remove(g); pruned++; }
+  }
+  const dynAnc = new Set();
+  const markDyn = o => { for (let p = o; p; p = p.parent) dynAnc.add(p); };
+  for (const o of skip) markDyn(o);
+  for (const o of moving) markDyn(o);
+  scene.traverse(o => {
+    if (o.isLight || o.isCamera || o.isSkinnedMesh || o.userData.dynamic || !effVis(o)) markDyn(o);
+  });
+  scene.updateMatrixWorld(true);
+  scene.traverse(o => {
+    if (o !== scene && !dynAnc.has(o) && o.matrixAutoUpdate && (o.isMesh || o.isLine)) { o.matrixAutoUpdate = false; frozen++; }
+  });
+  for (let pass = 0; pass < 4; pass++){
+    let changed = 0;
+    scene.traverse(o => {
+      if (o !== scene && o.isGroup && o.matrixAutoUpdate && !dynAnc.has(o) && o.children.length && o.children.every(c => !c.matrixAutoUpdate)) {
+        o.matrixAutoUpdate = false; frozen++; changed++;
+      }
+    });
+    if (!changed) break;
+  }
+  MERGE_INFO = { before, after, moving: moving.size, pruned, disposed, frozen, ms: performance.now() - t0 };
+  console.log(`[optimización] ${before} objetos fijos fusionados en ${after} mallas, ${disposed} geometrías liberadas, ${pruned} grupos vacíos podados, ${frozen} nodos estáticos congelados (${moving.size} animados sueltos) en ${(performance.now() - t0).toFixed(0)} ms`);
 }
 if (MERGE_STATIC) mergeStaticMeshes();
 
@@ -4227,7 +4291,7 @@ const DBG = (() => {
       `Colisiones: ${col.col.toLocaleString('es-AR')} cajas  ·  veredas/canteros (auto): ${col.car.toLocaleString('es-AR')}`,
       '',
       `Edificios reales (Overture): ${REAL_BUILDINGS.length.toLocaleString('es-AR')}`,
-      `Casas: ${walls.list.length.toLocaleString('es-AR')}  ·  Árboles: ${trunks.list.length.toLocaleString('es-AR')}  ·  Palmeras: ${palmTrunks.list.length}`,
+      `Casas: ${(walls.total ?? walls.list.length).toLocaleString('es-AR')}  ·  Árboles: ${(trunks.total ?? trunks.list.length).toLocaleString('es-AR')}  ·  Palmeras: ${palmTrunks.total ?? palmTrunks.list.length}`,
       `Tramos de calle: ${segs.length}  ·  Lugares en el mapa: ${mapLabels.length}  ·  Animaciones: ${anims.length}`,
       '',
       `Sombras: ${sun.shadow.mapSize.x}×${sun.shadow.mapSize.y}  ·  Niebla: ${scene.fog.near}–${scene.fog.far} m  ·  Vista: ${camera.far} m`,
@@ -5118,7 +5182,7 @@ function shadowTick(dt){
   let actorsMoved = v.length !== shPrev.length;
   if (!actorsMoved) for (let i = 3; i < v.length; i++) if (Math.abs(v[i] - shPrev[i]) > 1e-3){ actorsMoved = true; break; }
   shT += dt;
-  if (sunJumped || (actorsMoved && shT >= .032) || (sunMoved && shT >= .085) || shT > .35){
+  if (sunJumped || (actorsMoved && shT >= .05) || (sunMoved && shT >= .15) || shT > .5){
     renderer.shadowMap.needsUpdate = true; shT = 0;
     const tmp = shPrev; shPrev = shCur; shCur = tmp;
   }
@@ -5245,8 +5309,12 @@ function loop(){
 { // el piso grande, los personajes y los vehículos no entran: se mueven o hacen de horizonte
   const skip = new Set(); for (const r of [P.g, HELI.g, ctx.ground, ctx.dayNight?.skyGroup, ctx.weather?.group, ...cars.map(c => c.model.g)]) r?.traverse(o => skip.add(o));
   lod.addFar(skip);
+  // Liberar listas temporales de InstancedMesh ya construidos (ahorra decenas de MB de heap JS)
+  for (const inst of [walls, roofs, trims, darks, trunks, crowns, poles, sleepers, balls, ledHeads, palmTrunks, palmCrowns, bikeWheels, eucTrunks, eucCrowns, eucLogs, tallGrass, cacti, tunaCacti, pineCrowns]) {
+    if (inst?.list) inst.list.length = 0;
+  }
 }
 showMenu('menu');
 loop();
-window.__game = { pos, get car(){ return car; }, damageCar, repairCar, enterCar, get cur(){ return cur; }, get chassis(){ return chassis; }, get vehicle(){ return vehicle; }, cars, SHELL_BAYS, getOrSpawnCar, clearAllVehicles, setCurrent, placeCar, CAR_DEFS, heli, placeHeli, despawnHeli, heliBody, repairHeli, openVehMenu, audio, mp, races, get pen(){ return pen; }, get juegos(){ return juegos; }, get caceria(){ return caceria; }, get social(){ return social; }, get inv(){ return inv; }, weather: ctx.weather, insideCol, groundY, mapRoads, mapLabels, streetAt, pointOnRoad, TUNE, segs, houses: walls.list.length, trees: trunks.list.length, view: (p, d, y) => { pitch = p; dist = d; yaw = y; } };
+window.__game = { pos, get car(){ return car; }, damageCar, repairCar, enterCar, get cur(){ return cur; }, get chassis(){ return chassis; }, get vehicle(){ return vehicle; }, cars, SHELL_BAYS, getOrSpawnCar, clearAllVehicles, setCurrent, placeCar, CAR_DEFS, heli, placeHeli, despawnHeli, heliBody, repairHeli, openVehMenu, audio, mp, races, get pen(){ return pen; }, get juegos(){ return juegos; }, get caceria(){ return caceria; }, get social(){ return social; }, get inv(){ return inv; }, weather: ctx.weather, insideCol, groundY, mapRoads, mapLabels, streetAt, pointOnRoad, TUNE, segs, houses: walls.total ?? walls.list.length, trees: trunks.total ?? trunks.list.length, view: (p, d, y) => { pitch = p; dist = d; yaw = y; } };
 }

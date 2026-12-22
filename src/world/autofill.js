@@ -1248,6 +1248,8 @@ for (const [x, z, s] of ruralTreeSpots){
       m.computeBoundingSphere();
       m.castShadow = false;
       m.receiveShadow = true;
+      m.matrixAutoUpdate = false;
+      m.updateMatrix();
       scene.add(m);
       fenceChunks.push({ mesh: m, bay: !hasColor, cx: (ci + .5) * CHUNK, cz: (cj + .5) * CHUNK });
     }

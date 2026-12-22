@@ -405,11 +405,11 @@ class Flat {
         S.push(surf);
       }
     }
-    this.p = P; this.c = C;
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
     g.setAttribute('aSurf', new THREE.Float32BufferAttribute(S, 1));
+    this.p = []; this.c = [];   // ya copiados a Float32Array: liberar memoria JS
     // Índice espacial XZ de triángulos para muestrear en O(1) el tipo de suelo y su color exacto bajo los pies
     {
       const qp = g.attributes.position.array, qc = g.attributes.color.array, qs = g.attributes.aSurf.array;
@@ -430,11 +430,11 @@ class Flat {
       }
       this._qGrid = grid; this._qBig = big;
     }
-    const nrm = new Float32Array(this.p.length); for (let i = 1; i < nrm.length; i += 3) nrm[i] = 1;
+    const nrm = new Float32Array(P.length); for (let i = 1; i < nrm.length; i += 3) nrm[i] = 1;
     for (const [i, n] of nrmL) nrm.set(n, i);
     g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
     const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }));
-    m.receiveShadow = true; m.renderOrder = -9; m.userData.noRelief = true; return m;   // el piso se dibuja antes que la tapa del cauce del arroyo (world/arroyo.js)
+    m.receiveShadow = true; m.renderOrder = -9; m.matrixAutoUpdate = false; m.userData.noRelief = true; return m;   // el piso se dibuja antes que la tapa del cauce del arroyo (world/arroyo.js)
   }
   sampleAt(x, z, refY = null){
     const qp = this._qPos, qc = this._qCol, qs = this._qSurf;
@@ -715,8 +715,9 @@ class Inst {
         m.setMatrixAt(i, d.matrix); m.setColorAt(i, c.set(e[7]));
       });
       if (list.length) m.computeBoundingSphere();   // esfera de la zona (para descartar lo que no se ve)
-      m.castShadow = cast; m.receiveShadow = recv; m.userData.noRelief = true; scene.add(m); out.push(m);
+      m.castShadow = cast; m.receiveShadow = recv; m.matrixAutoUpdate = false; m.updateMatrix(); m.userData.noRelief = true; scene.add(m); out.push(m);
     }
+    this.total = this.list.length;
     this.meshes = out;
     return out[0];
   }
@@ -730,7 +731,7 @@ function gableGeo(){
      .5,0,-.5,  .5,0,.5,  .5,1,0 ];
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v,3)); g.computeVertexNormals(); return g;
 }
-const lam = (o = {}) => new THREE.MeshLambertMaterial({ color: 0xffffff, ...o });
+const lam = (o = {}) => new THREE.MeshLambertMaterial({ color: 0xffffff, ...(typeof o === 'string' || typeof o === 'number' ? { color: o } : o) });
 const walls  = new Inst(boxGeo, lam());
 const roofs  = new Inst(gableGeo(), lam({ side: THREE.DoubleSide }));
 const trims  = new Inst(boxGeo, lam());

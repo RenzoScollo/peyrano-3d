@@ -115,7 +115,7 @@ export function initDayNight(ctx) {
     sunVis: true,
     moonVis: false,
   };
-  let lastLampUpdate = 0, lastSunHQ = NaN, lastLampFactor = NaN, prevAppliedLightFactor = NaN;
+  let lastLampUpdate = 0, lastHourUpdate = 0, lastSunHQ = NaN, lastLampFactor = NaN, prevAppliedLightFactor = NaN;
 
   function applyLampVisuals(lf) {
     // Encender las luminarias LED y bochas al anochecer o en tormenta oscura
@@ -315,10 +315,15 @@ export function initDayNight(ctx) {
 
   function update(dt, cx, cz) {
     if (!state.paused && dt > 0) {
-      // de 3:33 a 5:00 el reloj va más lento (~3 min reales): es la hora de La Llorona
-      applyHour(state.hour + dt * state.speed * (horaLlorona(state.hour) ? .4 : 1));
+      lastHourUpdate += dt;
+      if (lastHourUpdate >= 0.25) {
+        // de 3:33 a 5:00 el reloj va más lento (~3 min reales): es la hora de La Llorona
+        applyHour(state.hour + lastHourUpdate * state.speed * (horaLlorona(state.hour) ? .4 : 1));
+        lastHourUpdate = 0;
+      }
+    } else {
+      syncLampFactor();
     }
-    syncLampFactor();
     skyGroup.position.set(cx, 0, cz);
     lastLampUpdate += dt;
     if (lastLampUpdate > 0.25 || isNaN(prevAppliedLightFactor) || Math.abs(state.lampFactor - prevAppliedLightFactor) > 0.05) {

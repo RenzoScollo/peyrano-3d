@@ -111,7 +111,7 @@ export function buildAccesoCec(ctx) {
     };
 
     const pyrGeo = new THREE.CylinderGeometry(0.06, 0.68, 0.78, 4);
-    const pyrMat = lam(BRK2, 0.92);
+    const pyrMat = lam({ color: BRK2 });
 
     for (const s of [-1, 1]) {
       const zp = s * 2.95;
@@ -195,9 +195,9 @@ export function buildAccesoCec(ctx) {
   {
     // Poste en A de madera (2 postes inclinados unidos arriba)
     const g = group(-11.5, -1182.0, 0.32);
-    const p1 = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 7.6, 7), lam('#6a5844', 0.92));
+    const p1 = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 7.6, 7), lam({ color: '#6a5844' }));
     p1.position.set(0, 3.7, -0.75); p1.rotation.x = 0.15; g.add(p1);
-    const p2 = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 7.6, 7), lam('#6a5844', 0.92));
+    const p2 = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 7.6, 7), lam({ color: '#6a5844' }));
     p2.position.set(0, 3.7, 0.75); p2.rotation.x = -0.15; g.add(p2);
     bx(g, 0, 5.4, 0, 0.10, 0.12, 1.15, '#594937');
   }
@@ -228,7 +228,7 @@ export function buildAccesoCec(ctx) {
     const halfSpan = W / 2 + 0.42;
     const slopeLen = Math.hypot(halfSpan, RH + 0.14);
     const slopeAng = Math.atan2(RH + 0.14, halfSpan);
-    const roofMat = lam(GRN, 0.62);
+    const roofMat = lam({ color: GRN });
     for (const s of [-1, 1]) {
       const panel = new THREE.Mesh(new THREE.BoxGeometry(slopeLen, 0.10, L + 0.85), roofMat);
       panel.position.set(s * halfSpan / 2, 0.18 + H + (RH + 0.14) / 2 + 0.05, 0);
@@ -338,7 +338,7 @@ export function buildAccesoCec(ctx) {
     const dy = (frontH + 0.08) - (wallH + 0.04);
     const rLen = Math.hypot(roofSpan, dy);
     const rAng = Math.atan2(dy, roofSpan);
-    const roofMesh = new THREE.Mesh(new THREE.BoxGeometry(rLen, 0.10, W + 0.7), lam(ROOF, 0.55));
+    const roofMesh = new THREE.Mesh(new THREE.BoxGeometry(rLen, 0.10, W + 0.7), lam({ color: ROOF }));
     roofMesh.position.set(0, (frontH + wallH) / 2 + 0.08, 0);
     roofMesh.rotation.z = -rAng;
     g.add(roofMesh);
@@ -351,7 +351,7 @@ export function buildAccesoCec(ctx) {
       const [wx, wz] = toWorld(-1.8, szStep);
       addFloorOBB(wx, wz, 0.68, 0.18, ANG, sy);
     }
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 2.05), lam(GRN2, 0.6));
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 2.05), lam({ color: GRN2 }));
     rail.position.set(-2.45, SH / 2 + 0.72, -W / 2 - 0.9);
     rail.rotation.x = -0.52;
     g.add(rail);
@@ -367,7 +367,7 @@ export function buildAccesoCec(ctx) {
     const g = group(TX, TZ, 0.25);
     const TH = 8.2;
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, TH + 0.3, 6), lam('#7a5b4a', 0.8));
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, TH + 0.3, 6), lam({ color: '#7a5b4a' }));
       leg.position.set(sx * 0.82, TH / 2, sz * 0.82);
       leg.rotation.z = sx * 0.055;
       leg.rotation.x = -sz * 0.055;
@@ -402,7 +402,7 @@ export function buildAccesoCec(ctx) {
       bx(g, tx, 1.35, tz, 1.45, 0.10, 1.45, '#b8834a');
       bx(g, tx, 2.0, tz - 0.65, 1.4, 0.07, 0.06, '#e5b82e');
       bx(g, tx, 2.0, tz + 0.65, 1.4, 0.07, 0.06, '#e5b82e');
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 1.22, 0.85, 4), lam(roofCol, 0.7));
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 1.22, 0.85, 4), lam({ color: roofCol }));
       cap.position.set(tx, 2.55 + 0.42, tz);
       cap.rotation.y = Math.PI / 4;
       g.add(cap);
@@ -426,7 +426,7 @@ export function buildAccesoCec(ctx) {
       const sx = 2.2 + Math.sin(t * 1.15) * 1.35;
       const sy = 1.45 - t * 1.12;
       const sz = 0.85 + t * 2.75;
-      const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.62, 10), lam(segCols[k], 0.55));
+      const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.62, 10), lam({ color: segCols[k] }));
       seg.position.set(sx, sy, sz);
       seg.rotation.x = 1.12;
       seg.rotation.z = -0.25 * Math.cos(t * 1.15);
@@ -436,7 +436,7 @@ export function buildAccesoCec(ctx) {
     bx(g, -5.6, 2.45, 1.8, 2.8, 0.08, 0.08, '#d63b32');
     for (const sx of [-1.3, 1.3]) {
       for (const sz of [-0.6, 0.6]) {
-        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 2.65, 6), lam('#2a6ec4', 0.7));
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 2.65, 6), lam({ color: '#2a6ec4' }));
         leg.position.set(-5.6 + sx, 1.25, 1.8 + sz * 0.5);
         leg.rotation.x = -sz * 0.42;
         g.add(leg);
@@ -598,7 +598,7 @@ export function buildAccesoCec(ctx) {
   // Silobolsa blanco en el lote beige al sur del camino (visible en pollos_2 y satelital)
   {
     const g = group(-56.0, -982.0, 0.05);
-    const sb = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.25, 22.0, 10), lam('#ecece8', 0.72));
+    const sb = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.25, 22.0, 10), lam({ color: '#ecece8' }));
     sb.rotation.z = Math.PI / 2;
     sb.position.set(0, 0.78, 0);
     g.add(sb);
@@ -611,10 +611,10 @@ export function buildAccesoCec(ctx) {
     { cx: -145.2, cz: -1073.6, w: 9.4, l: 66.4, rustHalf: true },
     { cx: -174.9, cz: -1055.6, w: 10.5, l: 63.7, rustHalf: false },
   ];
-  const barnRoofMat = lam('#cfd5d8', 0.55);
-  const barnRustMat = lam('#9e5638', 0.72);
+  const barnRoofMat = lam({ color: '#cfd5d8' });
+  const barnRustMat = lam({ color: '#9e5638' });
   const siloConGeo = new THREE.CylinderGeometry(0.18, 1.15, 1.05, 10);
-  const siloMat = lam('#b4bcc2', 0.45);
+  const siloMat = lam({ color: '#b4bcc2' });
   for (const b of BARNS) {
     const g = group(b.cx, b.cz, 0);
     const H = 2.55, RH = 0.85;
@@ -722,7 +722,7 @@ export function buildAccesoCec(ctx) {
     }
 
     // Postes olímpicos de hormigón cada 3.6 m (tronco vertical + brazo a 45° hacia afuera)
-    const postMat = lam('#bab8b0', 0.9);
+    const postMat = lam({ color: '#bab8b0' });
     const armGeo = new THREE.BoxGeometry(0.10, 0.52, 0.10);
     const step = 3.6;
     const nPosts = Math.max(2, Math.round(L / step) + 1);
@@ -805,7 +805,7 @@ export function buildAccesoCec(ctx) {
     const archGeo = new THREE.ExtrudeGeometry(archShape, { depth: L + 0.5, bevelEnabled: false });
     archGeo.rotateY(Math.PI / 2);
     archGeo.translate(-(L + 0.5) / 2, H - 0.04, 0);
-    const archMesh = new THREE.Mesh(archGeo, lam('#6c747a', 0.62));
+    const archMesh = new THREE.Mesh(archGeo, lam({ color: '#6c747a' }));
     g.add(archMesh);
     // Franja oxidada en la zona alta del techo (foto acopio_2 / sat_acopio_s)
     bx(g, 4.0, H + AH - 0.14, 0, 14.0, 0.18, 4.2, '#8b573c');
@@ -841,8 +841,8 @@ export function buildAccesoCec(ctx) {
       { x: -37.2, z: -960.4, r: 2.85, h: 7.4, base: 0.4 }, // silo más alto al frente-norte (foto acopio_2)
       { x: -43.8, z: -958.5, r: 2.65, h: 6.0, base: 1.9 },
     ];
-    const roofSiloMat = lam('#8c6750', 0.7);
-    const pipeMat = lam('#7a8288', 0.6);
+    const roofSiloMat = lam({ color: '#8c6750' });
+    const pipeMat = lam({ color: '#7a8288' });
     for (const s of SILOS) {
       const sg = group(s.x, s.z, 0);
       // Cuerpo cilíndrico chapa galvanizada azul-gris
@@ -853,7 +853,7 @@ export function buildAccesoCec(ctx) {
       sg.add(cone);
       // Si es silo aéreo sobre patas: tolva cónica inferior + 6 patas metálicas amarillo-gris
       if (s.base > 1.0) {
-        const hop = new THREE.Mesh(new THREE.CylinderGeometry(s.r, 0.35, 1.35, 12), lam('#6f7982', 0.65));
+        const hop = new THREE.Mesh(new THREE.CylinderGeometry(s.r, 0.35, 1.35, 12), lam({ color: '#6f7982' }));
         hop.position.set(0, s.base - 0.68, 0);
         sg.add(hop);
         for (let k = 0; k < 6; k++) {
@@ -876,7 +876,7 @@ export function buildAccesoCec(ctx) {
     }
     // Chimango / tornillo inclinado frente a los silos (foto acopio_2)
     {
-      const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 7.5, 8), lam('#d2d6d8', 0.5));
+      const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 7.5, 8), lam({ color: '#d2d6d8' }));
       ch.position.set(8.8, 2.2, -3.5);
       ch.rotation.z = -0.92;
       ng.add(ch);
@@ -960,9 +960,9 @@ export function buildAccesoCec(ctx) {
     const plate = new THREE.Mesh(
       new THREE.BoxGeometry(0.82, 0.82, 0.04),
       [
-        lam('#222', 0.8), lam('#222', 0.8), lam('#222', 0.8), lam('#222', 0.8),
+        lam({ color: '#222' }), lam({ color: '#222' }), lam({ color: '#222' }), lam({ color: '#222' }),
         new THREE.MeshLambertMaterial({ map: sTex }), // cara +Z (mira a los que salen de Peyrano hacia la curva S)
-        lam('#9ba2a8', 0.7),
+        lam({ color: '#9ba2a8' }),
       ]
     );
     plate.position.set(0, 2.55, 0.05);
@@ -1103,7 +1103,7 @@ export function buildAccesoCec(ctx) {
     cylIn(sg, 0, 1.20, 0, 0.045, 2.40, '#6a6258');
     const pl = new THREE.Mesh(
       new THREE.BoxGeometry(0.80, 0.80, 0.04),
-      [lam('#222'), lam('#222'), lam('#222'), lam('#222'), lam('#9ba2a8'), new THREE.MeshLambertMaterial({ map: t })]
+      [lam({ color: '#222' }), lam({ color: '#222' }), lam({ color: '#222' }), lam({ color: '#222' }), lam({ color: '#9ba2a8' }), new THREE.MeshLambertMaterial({ map: t })]
     );
     pl.position.set(0, 2.30, -0.05);
     pl.rotation.z = Math.PI / 4;
@@ -1135,7 +1135,7 @@ export function buildAccesoCec(ctx) {
     for (const sx of [-0.72, 0.72]) cylIn(sg, sx, 1.35, 0, 0.04, 2.70, '#787e84');
     const pl = new THREE.Mesh(
       new THREE.BoxGeometry(2.15, 1.35, 0.05),
-      [lam('#777'), lam('#777'), lam('#777'), lam('#777'), lam('#b0b5ba'), new THREE.MeshLambertMaterial({ map: t })]
+      [lam({ color: '#777' }), lam({ color: '#777' }), lam({ color: '#777' }), lam({ color: '#777' }), lam({ color: '#b0b5ba' }), new THREE.MeshLambertMaterial({ map: t })]
     );
     pl.position.set(0, 2.05, -0.04);
     sg.add(pl);

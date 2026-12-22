@@ -162,7 +162,7 @@ export function createLod({ THREE, scene, camera, renderer }) {
   // entero sin que se viera nada. Tampoco se dibujan los carteles y piezas sueltas que de lejos no llegan a 4 pixeles.
   // Se apagan con las capas (layers) y no con visible, así no se pisa con lo que prende y apaga cada cosa por su cuenta.
   const far = [], FOG_M = 24, SMALL = .002;
-  let farAcc = 99; const farP = new THREE.Vector3(1e9, 0, 0);
+  let farAcc = 99, lastFarLim = -1, lastFarZ = -1; const farP = new THREE.Vector3(1e9, 0, 0);
   function addFar(skip) {   // todo lo que ya está armado en el mapa, menos lo de skip
     scene.updateMatrixWorld(true);
     scene.traverse(o => {
@@ -184,10 +184,16 @@ export function createLod({ THREE, scene, camera, renderer }) {
     });
   }
   function cullFar(dt) {
-    if ((farAcc += dt) < .1 && farP.distanceToSquared(camera.position) < 144) return;   // si saltaste a otro lugar se revisa en el momento
-    farAcc = 0; farP.copy(camera.position);
-    const p = camera.position, px = p.x, py = p.y, pz = p.z;
+    farAcc += dt;
     const lim = (scene.fog ? scene.fog.far : 1e9) + FOG_M, z = Math.tan(camera.fov * Math.PI / 360) / .577 / k;
+    const moved2 = farP.distanceToSquared(camera.position);
+    if (moved2 < 144) {
+      if (farAcc < .1) return;
+      if (moved2 < 2.25 && Math.abs(lim - lastFarLim) < .5 && Math.abs(z - lastFarZ) < 1e-4 && farAcc < .45) return;
+    }
+    farAcc = 0; farP.copy(camera.position); lastFarLim = lim; lastFarZ = z;
+    const p = camera.position, px = p.x, py = p.y, pz = p.z;
+    const zSmall = z * SMALL;
     let n = 0;
     for (let i = 0; i < far.length; i++) {
       const e = far[i];
@@ -196,13 +202,21 @@ export function createLod({ THREE, scene, camera, renderer }) {
         dx = e.wx - px; dy = e.wy - py; dz = e.wz - pz; r = e.wr;
       } else {
         const m = e.o.matrixWorld.elements, c = e.c;
-        r = e.r * Math.max(Math.hypot(m[0], m[1], m[2]), Math.hypot(m[4], m[5], m[6]), Math.hypot(m[8], m[9], m[10]));
+        const sx = Math.sqrt(m[0] * m[0] + m[1] * m[1] + m[2] * m[2]);
+        const sy = Math.sqrt(m[4] * m[4] + m[5] * m[5] + m[6] * m[6]);
+        const sz = Math.sqrt(m[8] * m[8] + m[9] * m[9] + m[10] * m[10]);
+        r = e.r * (sx > sy ? (sx > sz ? sx : sz) : (sy > sz ? sy : sz));
         dx = m[0] * c.x + m[4] * c.y + m[8] * c.z + m[12] - px;
         dy = m[1] * c.x + m[5] * c.y + m[9] * c.z + m[13] - py;
         dz = m[2] * c.x + m[6] * c.y + m[10] * c.z + m[14] - pz;
       }
-      const d = Math.hypot(dx, dy, dz);
-      const off = d - r > lim - (e.off ? 8 : 0) || (e.small && r < d * z * SMALL * (e.off ? 1.12 : 1) && e.small.every(m => m.emissive.getHex() === 0));   // los focos prendidos se ven de lejos aunque sean chiquitos
+      const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      let off = d - r > lim - (e.off ? 8 : 0);
+      if (!off && e.small && r < d * zSmall * (e.off ? 1.12 : 1)) {
+        const sm = e.small; let lit = false;
+        for (let j = 0; j < sm.length; j++) if (sm[j].emissive.getHex() !== 0) { lit = true; break; }
+        if (!lit) off = true;   // los focos prendidos se ven de lejos aunque sean chiquitos
+      }
       if (off) n++;
       if (off !== e.off) { e.off = off; e.o.layers.mask = off ? 0 : e.mask; }
     }
@@ -219,17 +233,19 @@ export function createLod({ THREE, scene, camera, renderer }) {
     if ((texAcc += dt) > 30) { texAcc = 0; mipmaps(); }
     if ((acc += dt) < .15) return;
     acc = 0;
-    const p = camera.position, z = Math.tan(camera.fov * Math.PI / 360) / .577 / k;   // k: opción "Detalle a distancia"
+    const p = camera.position, px = p.x, py = p.y, pz = p.z, z = Math.tan(camera.fov * Math.PI / 360) / .577 / k;   // k: opción "Detalle a distancia"
     let low = 0;
-    for (const it of items) {
-      const d = Math.max(0, Math.hypot(it.x - p.x, it.y - p.y, it.z - p.z) - it.r) * z, lv = level(it.levels, d, it.lv);
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i], dx = it.x - px, dy = it.y - py, dz = it.z - pz;
+      const d = Math.max(0, Math.sqrt(dx * dx + dy * dy + dz * dz) - it.r) * z, lv = level(it.levels, d, it.lv);
       if (lv) low++;
       if (lv === it.lv) continue;
       it.lv = lv;
       it.mesh.geometry = lv ? it.levels[lv - 1][1] : it.base;
     }
     for (const e of cars.values()) {
-      const q = e.g.position, d = Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z) * z, far = d > (e.far ? 60 : 67);
+      const q = e.g.position, dx = q.x - px, dy = q.y - py, dz = q.z - pz;
+      const d = Math.sqrt(dx * dx + dy * dy + dz * dz) * z, far = d > (e.far ? 60 : 67);
       if (far) low++;
       if (far === e.far) continue;
       e.far = far;
