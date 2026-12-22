@@ -1483,9 +1483,18 @@ const RP26_F = (d, t) => { const [x, z, ux, uz] = RP26_AT(d); return [x + uz * t
 
 // Plazoleta de la Sagrada Familia (triángulo La Rioja / Córdoba / Bv. Ferrocarril NE — fotos Street View)
 {
-  const P = [[-146.50, 54.64], [-102.14, 54.64], [-102.14, 68.88]];
+  // Polígono de césped con esquina NE (Córdoba × La Rioja) redondeada (R = 3.35 m) para no sobresalir del cordón amarillo
+  const arcNE = (r, n = 6) => {
+    const cx = -102.14 - r, cz = 54.64 + r, out = [];
+    for (let i = 0; i <= n; i++) {
+      const a = -Math.PI / 2 + (i / n) * (Math.PI / 2);
+      out.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r]);
+    }
+    return out;
+  };
+  const P = [[-146.50, 54.64], ...arcNE(3.35, 7), [-102.14, 67.60], [-103.60, 68.40]];
   plazaRects.push(bboxOf(PLAZA_SAGRADA_POLY));
-  // Césped triangular recortado 2 cm adentro de los cordones de La Rioja (54.62), Córdoba (-102.12) y Bv. Ferrocarril (cero Z-fighting)
+  // Césped triangular recortado adentro de los cordones curvos de La Rioja (54.62), Córdoba (-102.12) y Bv. Ferrocarril
   fillPoly(P, .2055, '#68933e');
 
   // Cordón 3D propio sobre la hipotenusa de Bv. Ferrocarril NE ([-102.14, 68.88] -> [-146.50, 54.64]) + cordones amarillos en las esquinas
@@ -1502,7 +1511,8 @@ const RP26_F = (d, t) => { const [x, z, ux, uz] = RP26_AT(d); return [x + uz * t
 
   // Veredas de hormigón claro (#d4cfc3) y explanada trapezoidal del monumento (contiguas sin solapes)
   const HC = '#d4cfc3', JNT = '#b8b2a5';
-  flat.rect(-110.35, 54.64, -102.14, 56.45, .2072, HC);                                      // vereda norte (La Rioja) pegada al cordón sin astillas
+  // Vereda norte (La Rioja) respetando la curva del cordón amarillo en la esquina NE
+  fillPoly([[-110.35, 54.64], ...arcNE(3.35, 7).filter(q => q[1] <= 56.55), [-102.35, 56.45], [-110.35, 56.45]], .2072, HC);
   flat.quad([-117.4, 54.64], [-110.0, 54.64], [-110.6, 60.45], [-116.4, 60.45], .2072, HC); // explanada trapezoidal del monumento (sf5)
   flat.rect(-105.55, 56.45, -103.80, 66.65, .2072, HC);                                     // vereda paralela a Córdoba (deja franja verde junto al cordón, sf1/sf4)
   flat.quad([-105.55, 66.65], [-103.80, 66.65], [-102.40, 68.68], [-105.75, 67.62], .2072, HC); // remate en esquina Córdoba y Bv. Ferrocarril (sf1)

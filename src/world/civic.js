@@ -1024,25 +1024,6 @@ export function buildCivic(ctx) {
       acc = (acc - L) % 9; if (acc < 0) acc += 9;
     }
   }
-  // acoplado de camión (lona verde) estacionado sobre Maipú, frente al galpón blanco
-  if (whiteGalpon){
-    let best = null;
-    for (let i = 0; i < BV_FC_NE.length - 1; i++){
-      const [ax, az] = BV_FC_NE[i], [bx2, bz] = BV_FC_NE[i + 1], dx = bx2 - ax, dz = bz - az, L2 = dx * dx + dz * dz;
-      const t = Math.max(0, Math.min(1, ((whiteGalpon.cx - ax) * dx + (whiteGalpon.cz - az) * dz) / L2)), qx = ax + dx * t, qz = az + dz * t;
-      const d = Math.hypot(whiteGalpon.cx - qx, whiteGalpon.cz - qz); if (!best || d < best.d) best = { d, qx, qz, dx, dz };
-    }
-    const L = Math.hypot(best.dx, best.dz), tx = best.dx / L, tz = best.dz / L, nx = -tz, nz = tx;
-    const s = ((whiteGalpon.cx - best.qx) * nx + (whiteGalpon.cz - best.qz) * nz) > 0 ? 1 : -1;
-    const g = group(best.qx + nx * s * 3.2, best.qz + nz * s * 3.2, Math.atan2(tx, tz));
-    bx(g, 0, .9, 0, 2.5, .35, 12, '#2b2d30');
-    bx(g, 0, 1.25, 0, 2.5, 1.1, 12, '#3a7a4c');
-    const tarp = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.25, 12, 18, 1, false, Math.PI / 2, Math.PI), lam({ color: 0x2f7a4a, side: THREE.DoubleSide }));
-    tarp.rotation.x = Math.PI / 2; tarp.position.y = 2.35; tarp.castShadow = true; g.add(tarp);
-    for (const zz of [-4.2, -3, -1.8]) for (const sx of [-1, 1]) cylIn(g, sx * 1.05, .5, zz, .5, .4, '#1b1b1b', Math.PI / 2);
-    for (const sx of [-1, 1]) poleIn(g, [sx * .9, .9, 4.6], [sx * .9, 0, 4.6], .06, '#555b60');
-    colLocal(g, -1.3, -6, 1.3, 6, null);
-  }
   // otros edificios mapeados
   for (const w of OSM.building){ const pts = osmPts(w.p); if (pts.length < 3) continue; extrudePoly(pts, 0, 4.2, '#e8dcc4'); extrudePoly(pts, 4.2, .4, '#cfc6b5'); addCol(...bboxOf(pts)); mapRects.push([...bboxOf(pts)]); }
 }

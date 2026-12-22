@@ -4996,6 +4996,7 @@ juegos = createJuegos({
     prepare: () => { sitting = false; toFootNow(); },
     place: placeAt,
     takeCar: takeCarAt,
+    removeCar: c => { if (!c) return; removeCar(c); mp.sendStateNow?.(); },
     repairCar: c => repairCar(c),
     setTempPaint: (c, hex) => { c.raceColor = hex || null; refreshCarPaint(c); },
     placeCar: (c, x, z, h) => { placeCar(x, Math.max(ROAD_Y + ruralReliefY(x, z), groundY(x, z)), z, h, c); c.state.flip = 0; if (c === cur){ yaw = h + Math.PI; lastMouse = -10; } mp.sendStateNow?.(); },

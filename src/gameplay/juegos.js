@@ -141,6 +141,7 @@ export function createJuegos(env) {
   const DEFS = [];
   let M = null;                 // el minijuego en el que estoy jugando
   const busy = {};              // juego -> { m, t } (alguien lo está jugando)
+  const ended = new Set();      // ids de partidas ya terminadas (ignora heartbeats tardíos en red)
   const watch = new Map();      // partidas que miro de afuera (para esconder nombres en las escondidas, etc.)
   const results = [];           // últimos resultados (para el cartel de la plaza)
   const nameOfPl = (pl, id) => (pl.find(q => q[0] === id) || [])[1] || mp.getPeer?.(id)?.name || 'Jugador';
@@ -253,7 +254,7 @@ export function createJuegos(env) {
       return;
     }
     for (const k in busy) if (busy[k].m === e.m) busy[k].t = performance.now();
-    if (e.k === 'hb'){ const dd = def(e.g); if (dd && !busy[dd.id]) busy[dd.id] = { m: e.m, t: performance.now() }; return; }
+    if (e.k === 'hb'){ if (ended.has(e.m)) return; const dd = def(e.g); if (dd && !busy[dd.id]) busy[dd.id] = { m: e.m, t: performance.now() }; return; }
     if (e.k === 'ev'){
       const o = { ...e, k: e.ek };
       if (M && e.m === M.m) M.def.onEv?.(M, o, from);
@@ -262,13 +263,29 @@ export function createJuegos(env) {
     }
     if (e.k === 'quit'){
       const G = M && e.m === M.m ? M : watch.get(e.m); if (!G) return;
-      if (e.id === selfId() && G === M){ endLocal('Abandonaste'); return; }
       G.out.add(e.id); G.pl = G.pl.filter(p => p[0] !== e.id);
       if (G.host === e.id) G.host = [...G.pl.map(p => p[0])].sort()[0] || '';
+      if (e.id === selfId() && G === M){
+        // Si al abandonar quedaban menos jugadores que el mínimo (ej. jugando solo), liberar busy y avisar a la sala
+        if (G.pl.length < G.def.min){
+          ended.add(G.m);
+          for (const k in busy) if (busy[k].m === G.m) delete busy[k];
+          send({ k: 'end', m: G.m, g: G.def.id, txt: '' });
+        }
+        endLocal('Abandonaste');
+        return;
+      }
       if (G === M){ M.def.onQuit?.(M, e.id); if (M && M.pl.length < M.def.min) { if (M.isHost) M.finish('Se cortó: quedaron pocos jugadores'); } }
+      else if (G.pl.length < G.def.min){
+        ended.add(G.m);
+        for (const k in busy) if (busy[k].m === G.m) delete busy[k];
+        G.def.watch?.(G, false); watch.delete(e.m);
+      }
       return;
     }
     if (e.k === 'end'){
+      ended.add(e.m);
+      if (ended.size > 40) ended.delete(ended.values().next().value);
       for (const k in busy) if (busy[k].m === e.m) delete busy[k];
       const dd = def(e.g);
       if (dd && e.txt){ results.unshift({ icon: dd.icon, name: dd.name, txt: String(e.txt).slice(0, 90), at: Date.now() }); results.length = Math.min(results.length, 8); }
@@ -563,10 +580,31 @@ export function createJuegos(env) {
     }
     scene.add(goals);
     const fcy = ruralReliefY((FX0 + FX1) / 2, FZC);
-    fut = { b: { p: new THREE.Vector3((FX0 + FX1) / 2, fcy + 4, FZC), v: new THREE.Vector3() }, mesh, goals, sendT: 0, hold: 0, kickCd: 0, netCd: 0, sfxCd: 0, tgt: null };
+    // Jaula invisible pegada contra el alambrado olímpico de la cancha (A0..A1 × B0..B1) + techo para que no escapen las Kangoos
+    const cage = [];
+    const addWall = (cx, cy, cz, sx, sy, sz) => {
+      const b = new CANNON.Body({ mass: 0, material: matGround });
+      b.addShape(new CANNON.Box(new CANNON.Vec3(sx / 2, sy / 2, sz / 2)));
+      b.position.set(cx, cy, cz);
+      world.addBody(b);
+      cage.push(b);
+    };
+    const A0 = 108.4, A1 = 184.2, B0 = 81.6, B1 = 135.8;   // mismas coords del alambrado en sur_clubes_diablito.js
+    const WALL_H = 18, T = 1.0, CX = (A0 + A1) / 2, CZ = (B0 + B1) / 2, LENX = A1 - A0, LENZ = B1 - B0;
+    addWall(CX, fcy + WALL_H / 2, B0 - T / 2, LENX + T * 2, WALL_H, T);   // norte (contra alambrado B0)
+    addWall(CX, fcy + WALL_H / 2, B1 + T / 2, LENX + T * 2, WALL_H, T);   // sur (contra alambrado B1)
+    addWall(A0 - T / 2, fcy + WALL_H / 2, CZ, T, WALL_H, LENZ + T * 2);   // oeste (contra alambrado A0)
+    addWall(A1 + T / 2, fcy + WALL_H / 2, CZ, T, WALL_H, LENZ + T * 2);   // este (contra alambrado A1)
+    addWall(CX, fcy + WALL_H + T / 2, CZ, LENX + T * 2, T, LENZ + T * 2); // techo invisible
+    fut = { b: { p: new THREE.Vector3((FX0 + FX1) / 2, fcy + 4, FZC), v: new THREE.Vector3() }, mesh, goals, cage, sendT: 0, hold: 0, kickCd: 0, netCd: 0, sfxCd: 0, tgt: null };
     api.setRivaGoals(false);
   }
-  function futClear(){ if (!fut) return; scene.remove(fut.mesh); scene.remove(fut.goals); fut = null; api.setRivaGoals(true); }
+  function futClear(){
+    if (!fut) return;
+    scene.remove(fut.mesh); scene.remove(fut.goals);
+    if (fut.cage) for (const b of fut.cage) if (world.bodies.includes(b)) world.removeBody(b);
+    fut = null; api.setRivaGoals(true);
+  }
   const ballReset = () => { if (!fut) return; fut.b.p.set((FX0 + FX1) / 2, ruralReliefY((FX0 + FX1) / 2, FZC) + 4, FZC); fut.b.v.set(0, 0, 0); };
   // física de la pelota: controlable para arrastrar, con buen rebote y pique vivo
   function ballStep(dt){
@@ -744,7 +782,15 @@ export function createJuegos(env) {
       }
     },
     hud(G){ const D = G.d; return `<div class="jb"><span style="color:#ff6b5e">${D.sc[0]}</span> - <span style="color:#6aa8ff">${D.sc[1]}</span></div>${fmtT(D.dur - G.t)} · jugás para los <b style="color:${D.team ? '#6aa8ff' : '#ff6b5e'}">${D.team ? 'azules' : 'rojos'}</b> (atacás el arco ${D.team ? 'rojo' : 'azul'}) · Shift: turbo`; },
-    cleanup(G){ futClear(); api.setTempPaint(G.d.car, null); api.setTurbo(G.d.car, null); api.setBoost(G.d.car, 1, 1); api.setCarFriction?.(1); api.repairCar(G.d.car); },
+    cleanup(G){
+      futClear();
+      const c = G.d?.car;
+      if (c){
+        api.setTempPaint(c, null); api.setTurbo(c, null); api.setBoost(c, 1, 1);
+        api.repairCar(c); api.removeCar?.(c);
+      }
+      api.setCarFriction?.(1);
+    },
   });
 
   // ================================================================
