@@ -1427,8 +1427,8 @@ export function buildSurClubesDiablito(ctx) {
     addCol(t0 - .1, u0 - .1, t1 + .1, u1 + .1);
     mapRects.push([t0, u0, t1, u1, '#2f5aa8']); }
 
-  // ---- terreno de la casa azul sobre Independencia: tejido y portón de hierro ----
-  tejidoZ(XI + .1, ZR + .2, -23); pilarL(XI + .1, -22.8); portonHierro(XI + .1, -22.6, -19.8); pilarL(XI + .1, -19.6); tejidoZ(XI + .1, -19.4, ZBk); pilarL(XI + .1, ZBk);
+  // ---- terreno de la casa azul sobre Independencia: tejido hasta -21.0 donde empalma con el cerco de piedra y madera ----
+  tejidoZ(XI + .1, ZR + .2, -21.0); pilarL(XI + .1, -21.0);
   bx(g, (XI + XB) / 2, 0, ZBk, XB - XI, 1.9, .2, '#b9b2a4'); addCol(XI, ZBk - .1, XB, ZBk + .1);   // medianera del fondo
   flat.rect(XR, ZF, XB, ZR, .07, '#6e9a45'); flat.rect(XI, ZR, XB, ZBk, .07, '#6e9a45');
   flat.rect(-265.5, ZF, -263.9, -29.4, .072, '#b9b3a6'); flat.rect(XI, -22.4, -278.6, -20, .072, '#b9b3a6');   // caminitos a los portones
