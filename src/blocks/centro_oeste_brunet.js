@@ -2735,9 +2735,15 @@ export function buildCentroOesteBrunet(ctx) {
     };
     addCurb(pA, pB); addCurb(pB, pC); }
 
-  // GRAN PLAYÓN ABIERTO DE HORMIGÓN DE LA VIEJA ESTACIÓN DE SERVICIO (sin cordón en La Rioja, Córdoba ni Bv. FC, es4..es9!)
-  // Extiende 14 cm hasta el borde del asfalto (donde CAR_OPEN quita el cordón) para cero filo verde!
-  fillPoly([[-93.14, 54.38], [-73.0, 54.38], [-73.0, 78.15], [-93.14, 71.82]], .2070, '#c0bab0');
+  // GRAN PLAYÓN ABIERTO DE HORMIGÓN DE LA VIEJA ESTACIÓN DE SERVICIO (recortado con el arco del cordón amarillo de La Rioja × Córdoba!)
+  {
+    const arcNW = [];
+    for (let k = 0; k <= 8; k++) {
+      const a = Math.PI - (k / 8) * (Math.PI / 2);             // de (-92.92, 57.5) a (-90.0, 54.58)
+      arcNW.push([-90.0 + Math.cos(a) * 2.92, 57.5 - Math.sin(a) * 2.92]);
+    }
+    fillPoly([...arcNW, [-73.0, 54.50], [-73.0, 78.15], [-92.94, 71.82]], .2070, '#c0bab0');
+  }
   // Juntas de dilatación sutiles en el playón y mancha de tierra/ripio frente a la gomería (es4, es5, es6)
   for (const jx of [-89.0, -85.0, -81.0, -77.0]) flat.rect(jx - .03, 55.0, jx + .03, 72.2, .2086, '#9c968c');
   for (const jz of [58.5, 63.0, 67.5, 71.5]) flat.rect(-92.2, jz - .03, -73.5, jz + .03, .2086, '#9c968c');

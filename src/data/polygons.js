@@ -64,7 +64,7 @@ const BRUNET_S_POLY = [[-89.6, -39.6], [-44, -39.6], [-44, -18], [-89.6, -18]]; 
 const ARIGA_POLY =[[-54, -39.6], [-13.4, -39.6], [-13.4, -13], [-54, -13]];   // esquina Av. Centenario y Dr. Brunet (lado sur): vieja estación de servicio con el kiosco "Lo del Ariga" (armada a mano)
 const CENT_O_BRUNET_RIOJA_POLY = [[-43, -13], [-13.4, -13], [-13.4, 42.5], [-43, 42.5]];   // Av. Centenario lado oeste, de Lo del Ariga hasta La Rioja + casa de piedra sobre La Rioja (armada a mano)
 const CENT_E_BRUNET_RIOJA_POLY = [[13.0, -39.5], [42.0, -39.5], [42.0, -25.0], [38.0, -25.0], [38.0, 18.0], [46.0, 18.0], [46.0, 43.5], [13.0, 43.5]];   // Av. Centenario lado este, de Dr. Brunet hasta La Rioja (armado a mano)
-const CENT_E_RIOJA_CAT_POLY = [[13.0, 57.5], [81.0, 57.5], [81.0, 82.0], [50.0, 82.0], [50.0, 140.5], [13.0, 140.5]];   // Av. Centenario lado este, de La Rioja hasta Catamarca + toda la cuadra sur de La Rioja hasta Pilates Gym (armado a mano)
+const CENT_E_RIOJA_CAT_POLY = [[13.0, 57.5], [90.0, 57.5], [90.0, 140.5], [13.0, 140.5]];   // Manzana (5,7) completa: Av. Centenario, La Rioja, Entre Ríos (Pilates Gym + casas) y Catamarca (armada a mano)
 const CENT_O_RIOJA_CAT_POLY = [[-43.0, 57.5], [-13.0, 57.5], [-13.0, 140.5], [-43.0, 140.5]];   // Av. Centenario lado oeste, de La Rioja hasta Catamarca + vueltas por La Rioja y Catamarca (armado a mano)
 const BV_FC_CAT_POLY = [[-55.0, 82.0], [-38.0, 82.0], [-38.0, 141.0], [-65.0, 141.0], [-52.0, 95.0]];   // resto de la manzana Catamarca + Bv. Ferrocarril (SE VENDE, baldío, casa rosa, CCA, casa blanca, casona con balaustrada y tapial premoldeado)
 const LA_RIOJA_ESTACION_POLY = [[-93.5, 57.0], [-40.0, 57.0], [-40.0, 85.0], [-60.0, 85.0], [-93.5, 73.5]];   // La Rioja sur (x = -41..-93) + curva norte Bv. Ferrocarril + vieja estación de servicio y gomería (esquina La Rioja / Córdoba / Bv. FC)
@@ -164,7 +164,9 @@ const CAR_OPEN = [[8.8, -630.0, 13.7, -586],
   [-171.6, 42.0, -168.6, 46.0], [-158.8, 42.0, -155.4, 46.0], [-154.2, 42.0, -151.2, 46.0], [-141.3, 42.0, -138.3, 46.0], [-128.4, 42.0, -125.6, 46.0],
   [-105.5, 11.6, -101.5, 14.5], [-105.5, -3.5, -101.5, 0.3], [-105.5, -18.2, -101.5, -14.8], [-105.5, -21.8, -101.5, -18.2],
   // entradas vehiculares Manzana (2,6) Santa Fe oeste (garajes SW2, taller SW3, cochera SW4, cochera SW6, garaje SW7)
-  [-203.0, -27.2, -199.0, -24.8], [-203.0, -24.1, -199.0, -21.5], [-203.0, -21.5, -199.0, -15.8], [-203.0, -9.5, -199.0, -5.8], [-203.0, 10.2, -199.0, 13.8], [-203.0, 18.7, -199.0, 23.2]];
+  [-203.0, -27.2, -199.0, -24.8], [-203.0, -24.1, -199.0, -21.5], [-203.0, -21.5, -199.0, -15.8], [-203.0, -9.5, -199.0, -5.8], [-203.0, 10.2, -199.0, 13.8], [-203.0, 18.7, -199.0, 23.2],
+  // entradas vehiculares Manzana (5,7) Entre Ríos oeste (portón ER1, garaje ER1, cochera tinglado ER3) + Catamarca norte (portón ancho galpón, garaje CAT3)
+  [89.0, 81.0, 93.5, 84.8], [89.0, 94.0, 93.5, 97.0], [89.0, 118.2, 93.5, 122.0], [44.5, 139.2, 52.0, 143.5], [56.8, 139.2, 60.4, 143.5]];
 
 export {
   ACC_PTS,
