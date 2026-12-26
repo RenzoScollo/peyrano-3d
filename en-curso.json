@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "name": "Renzo Scollo",
+  "branch": "main",
+  "base": "3bb3d51b5e294b9c187efb7e74c43a972549ed8d",
+  "when": 1798306246,
+  "files": [
+    {
+      "route": "package-lock.json",
+      "state": "new",
+      "segments": []
+    }
+  ]
+}
