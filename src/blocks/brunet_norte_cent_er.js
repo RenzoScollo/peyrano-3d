@@ -635,7 +635,7 @@ export function buildBrunetNorteCentER(ctx) {
     poles.add(77.15, 0, -54.7, .15, 7.2, .15, 0, '#6c5a48'); addCol(77.0, -54.85, 77.3, -54.55);
     bx(g, 77.15, 6.75, -54.7, .95, .08, .08, '#584a3c');
     {
-      const coil = new THREE.Mesh(new THREE.TorusGeometry(.30, .035, 8, 16), flat('#222426'));
+      const coil = new THREE.Mesh(new THREE.TorusGeometry(.30, .035, 8, 16), lam({ color: '#222426' }));
       coil.position.set(77.15, 4.45, -54.58);
       g.add(coil);
     }
