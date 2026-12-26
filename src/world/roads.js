@@ -281,7 +281,24 @@ function drawSeg(s){
     }
   };
   const curbEnd = (u, offLo, offHi, h, col) => { const [x, z] = P(u, (offLo + offHi) / 2), w = Math.max(.05, offHi - offLo - .02); trims.add(x, 0, z, horiz ? .2 : w, h - .003, horiz ? w : .2, 0, col); };
-  const carBlock = (offLo, offHi, a0, a1) => { for (const [r0, r1] of freeRuns(offLo, offHi, a0, a1)){ if (horiz) addCarCol(r0, c + offLo, r1, c + offHi); else addCarCol(c + offLo, r0, c + offHi, r1); } };
+  const carBlock = (offLo, offHi, a0, a1) => {
+    const runs = freeRuns(offLo, offHi, a0, a1);
+    for (const [r0, r1] of runs){ if (horiz) addCarCol(r0, c + offLo, r1, c + offHi); else addCarCol(c + offLo, r0, c + offHi, r1); }
+    // En cortes de CAR_OPEN (entradas vehiculares) mantener colisión de piso de vereda a partir de 38 cm del cordón para no hundirse al caminar/manejar (salvo playón plano de la Shell)
+    const sg = offLo + offHi;
+    if (Math.abs(sg) > .5 && offHi - offLo > 1.2){
+      const iLo = sg > 0 ? offLo + .38 : offLo, iHi = sg > 0 ? offHi : offHi - .38;
+      let cur = a0;
+      const gaps = [];
+      for (const [r0, r1] of runs){ if (r0 > cur + .2) gaps.push([cur, r0]); cur = Math.max(cur, r1); }
+      if (a1 > cur + .2) gaps.push([cur, a1]);
+      for (const [g0, g1] of gaps){
+        const [mx, mz] = P((g0 + g1) / 2, (iLo + iHi) / 2);
+        if (mx >= 8.5 && mx <= 67.2 && mz >= -630.5 && mz <= -585.5) continue;
+        if (horiz) addCarCol(g0, c + iLo, g1, c + iHi); else addCarCol(c + iLo, g0, c + iHi, g1);
+      }
+    }
+  };
   if (s.reg === 'X') mapRoads.push({ pts: [P(u0,0), P(u1,0)], w: st.w, col: st.map, y: 1, top: true });
   if (r1 > r0 + .05){
     const lo = c - st.w / 2, hi = c + st.w / 2;

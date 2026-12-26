@@ -918,9 +918,9 @@ export function buildSurClubesDiablito(ctx) {
   barWin(5.8, -.04, true);  barWin(9.3, -.04, true);     // 2 ventanas sobre Jujuy
   barWin(-.04, 5.8, false); barWin(-.04, 9.4, false);    // 2 ventanas sobre Av. Centenario
 
-  // Extensión blanca hacia el este sobre Jujuy con alero verde menta y columnas finas (Foto 1 izquierda)
-  bx(g, 16.4, 0, 5.5, 8.4, 4.4, 11.0, WH);
-  bx(g, 16.4, 4.4, 5.5, 8.6, .45, 11.2, BRICK);
+  // Extensión blanca hacia el este sobre Jujuy con alero verde menta y columnas finas (termina en x = 31.5 donde empalma con J5 en brunet_norte_cent_er.js)
+  bx(g, 14.4, 0, 5.5, 4.4, 4.4, 11.0, WH);
+  bx(g, 14.4, 4.4, 5.5, 4.6, .45, 11.2, BRICK);
   bx(g, 14.8, 0, -.05, 2.2, 2.3, .12, '#d8ceb8');        // puerta doble beige
   bx(g, 12.9, 0, -.05, .95, 2.2, .12, '#3a4a3e');
   // Alero verde menta sobre la vereda de Jujuy con 2 caños de soporte
@@ -1139,26 +1139,49 @@ export function buildSurClubesDiablito(ctx) {
     bx(g, 1.2, 0, -.1, 2.6, .7, .2, '#f0eee8'); rectAt(g, -.1, 0, w / 2, -1.8, '#cfc6b4');
     colLocal(g, -.1, -.3, w / 2, 0, null);
   }
-  // 8) esquina con ochava: casa crema manchada, toldo verde sobre postes, ventanas con reja de rombos y frente largo sobre Dr. Brunet
+  // 8) esquina con ochava: casa crema manchada, toldo verde sobre postes, ventanas con reja de rombos y frente real sobre Dr. Brunet (cuadra_1, x = 13.5..28.5)
   {
-    const ZB = -55.5, CR = '#e6dcc4', H = 3.6;
-    const foot = [[13.5, -60.4], [13.5, -58], [16, ZB], [32, ZB], [32, -64.5], [19.5, -64.5], [19.5, -60.4]];
-    extrudePoly(foot, 0, H, CR); extrudePoly(foot, H, .16, '#d9cfb6');
-    addCol(13.5, -60.4, 19.5, -58); addCol(14.7, -58.6, 32, ZB); addCol(19.5, -64.5, 32, -58); mapRects.push([13.5, -64.5, 32, ZB, CR]);
-    bx(group(0, 0), 15.2, H + .16, -59.5, 1.2, .9, 1.0, CR);                                          // remate sobre el frente
+    const ZB = -55.5, CR = '#d8ccc2', H = 4.35;
+    const foot = [[13.5, -60.4], [13.5, -58], [16, ZB], [28.5, ZB], [28.5, -64.5], [19.5, -64.5], [19.5, -60.4]];
+    extrudePoly(foot, 0, H, CR); extrudePoly(foot, H, .14, '#c8bcb2');
+    addCol(13.5, -60.4, 19.5, -58); addCol(14.7, -58.6, 28.5, ZB); addCol(19.5, -64.5, 28.5, -58); mapRects.push([13.5, -64.5, 28.5, ZB, CR]);
+    bx(group(0, 0), 15.2, H + .14, -59.5, 1.2, .7, 1.0, CR);
     // frente a la avenida (2,4 m): puerta con reja blanca y ventana con reja de rombos
     { const g = group(XE, -59.2, -Math.PI / 2);
       puerta(g, -.6, 0, .85, 2.2, '#efefea'); rejaV(g, -.6, 0, .1, .85, 2.2, '#f4f4f2', .1);
       rombos(g, .55, .9, .02, .8, 1.2, '#7a4a30');
-      for (const [x, y, ww, hh] of [[.2, .1, .9, .7], [-1, 1.8, .5, .5]]) bx(g, x, y, .03, ww, hh, .02, '#cfc3a6'); }
+      for (const [x, y, ww, hh] of [[.2, .1, .9, .7], [-1, 1.8, .5, .5]]) bx(g, x, y, .03, ww, hh, .02, '#c4b8ae'); }
     // ochava con ventana grande con reja de rombos
-    { const g = group(14.75, -56.75, -Math.PI / 4); rombos(g, 0, .7, .03, 1.7, 1.6, '#7a4a30'); bx(g, .7, 0, .03, .6, .6, .02, '#cfc3a6'); }
-    // frente sobre Dr. Brunet (mira al +z)
+    { const g = group(14.75, -56.75, -Math.PI / 4); rombos(g, 0, .7, .03, 1.7, 1.6, '#7a4a30'); bx(g, .7, 0, .03, .6, .6, .02, '#c4b8ae'); }
+    // frente sobre Dr. Brunet fiel a cuadra_1 (x = 16.0..28.5, mira al +z): ventana 3 paños, puerta celeste-gris, portón 3 hojas con barras + ventanita alta 4 paños
     { const g = group(0, ZB, 0);
-      ventana(g, 18.2, 1.0, 0, 1.2, 1.2, '#e6e3dc', '#3a3a3a'); puerta(g, 20.3, 0, .85, 2.2, '#e9e9e6');
-      bx(g, 22.4, 0, .03, 1.6, 2.3, .05, '#d9dcdf'); for (const x of [21.8, 22.4, 23.0]) bx(g, x, 0, .07, .04, 2.3, .03, '#b9bec2');
-      ventana(g, 24.8, 1.0, 0, 1.2, 1.2, '#e6e3dc', '#3a3a3a'); puerta(g, 27.0, 0, .9, 2.2, '#e0a23a'); puerta(g, 29.4, 0, .85, 2.2, '#efefea'); ventana(g, 31, 1.0, 0, .9, 1.2, '#e6e3dc', '#3a3a3a');
-      for (const [x, y, ww, hh] of [[17, .2, 1.2, .6], [26, .3, .8, .8], [30.2, 1.5, .6, .4]]) bx(g, x, y, .03, ww, hh, .02, '#cfc3a6'); }
+      bx(g, 22.25, 0, .025, 12.5, .45, .04, '#bfb4aa');                                                // zócalo gastado
+      // ventana horizontal 3 paños con marco blanco y cortina/reja rojiza (x = 18.8)
+      bx(g, 18.8, 1.02, .03, 1.98, 1.08, .06, '#e2dfd8');
+      bx(g, 18.8, 1.07, .05, 1.86, .98, .04, '#7d4a3a');
+      for (const wx of [18.22, 18.80, 19.38]) bx(g, wx, 1.07, .07, .05, .98, .03, '#e2dfd8');
+      // puerta celeste-gris vidriada con dintel saliente (x = 23.6)
+      bx(g, 23.6, .04, .03, 1.06, 2.12, .06, '#a8b4bc');
+      bx(g, 23.6, .10, .05, .94, 2.02, .04, '#8b99a4');
+      bx(g, 23.6, 2.18, .05, 1.24, .08, .08, '#cfc5bc');
+      // portón 3 hojas celeste-gris con barrotes verticales arriba y chapa abajo (x = 26.5) + ventanita 4 paños arriba (y = 2.65..3.30)
+      bx(g, 26.5, .04, .03, 2.58, 2.16, .06, '#a8b6c0');
+      bx(g, 26.5, .72, .05, 2.46, 1.42, .04, '#36424c');
+      for (let gx = 25.35; gx <= 27.65; gx += .18) bx(g, gx, .72, .07, .03, 1.42, .03, '#b8c4cc');
+      for (const gx of [26.07, 26.93]) bx(g, gx, .06, .07, .05, 2.12, .04, '#92a0aa');
+      bx(g, 26.5, 2.22, .05, 2.74, .08, .08, '#cfc5bc');
+      bx(g, 26.5, 2.66, .03, .68, .66, .06, '#dedad2');                                                // ventanita cuadrada 4 paños arriba
+      bx(g, 26.5, 2.71, .05, .56, .56, .04, '#364048');
+      bx(g, 26.5, 2.71, .07, .04, .56, .03, '#dedad2'); bx(g, 26.5, 2.97, .07, .56, .04, .03, '#dedad2');
+      bx(g, 26.5, 3.34, .05, .80, .07, .07, '#cfc5bc');
+      // poste madera en esquina + columna alumbrado oxidada + arbolito vereda (cuadra_1)
+      poles.add(16.4, 0, ZB + .55, .15, 7.2, .15, 0, '#6e5c4a');
+      poleIn(g, [19.4, 0, 2.6], [19.4, 6.8, 2.6], .065, '#c46c52');
+      poleIn(g, [19.4, 6.8, 2.6], [19.4, 7.2, 4.3], .045, '#c46c52');
+      trunks.add(22.8, 0, ZB + 2.3, .16, 2.4, .16, 0, '#5a4938');
+      crowns.add(22.8, 3.4, ZB + 2.3, 1.25, 1.10, 1.25, 1.1, '#4c7832');
+      addCol(22.65, ZB + 2.15, 22.95, ZB + 2.45);
+    }
     // toldo verde de chapa sobre postes en la vereda de la avenida (delante del porche de la casita y de la esquina)
     { const g = group(0, 0);
       bx(g, 12.2, 2.75, -60.5, 2.7, .08, 5.6, '#3f8a5a'); for (const z of [-63.2, -60.5, -57.8]) { poleIn(g, [10.95, 0, z], [10.95, 2.75, z], .05, '#2f6b45'); addCol(10.85, z - .1, 11.05, z + .1); }

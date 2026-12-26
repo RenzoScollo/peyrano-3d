@@ -97,6 +97,7 @@ const {
   IRI_NO_POLY,
   LA_IMPERIAL_POLY,
   IND_BRUNET_SF_POLY,
+  BRUNET_N_55_POLY,
   CAR_OPEN
 } = POLYS;
 
@@ -1548,6 +1549,7 @@ export const ctx = {
   IRI_NO_POLY,
   LA_IMPERIAL_POLY,
   IND_BRUNET_SF_POLY,
+  BRUNET_N_55_POLY,
   CAR_OPEN,
   rnd,
   R,
