@@ -95,6 +95,7 @@ const IRI_NO_POLY = [[-76, -692], [-10, -692], [-10, -634], [-76, -634]];   // E
 const LA_IMPERIAL_POLY = [[-187.5, -40.0], [-105.0, -40.0], [-105.0, 42.5], [-187.5, 42.5]];   // Manzana (3,6) completa: Dr. Brunet, Santa Fe, La Rioja y Córdoba (armada a mano)
 const IND_BRUNET_SF_POLY = [[-220.0, -40.0], [-202.5, -40.0], [-202.5, 36.0], [-282.5, 36.0], [-282.5, -16.5], [-220.0, -16.5]];   // Manzana (2,6): Santa Fe oeste + Bv. Ferrocarril NE completa hasta BAR + cerco Bv. Independencia (cierra 100% con ESC_BRUNET y BRUNET_IND)
 const BRUNET_N_55_POLY = [[13.0, -137.5], [90.0, -137.5], [90.0, -55.0], [13.0, -55.0]];   // Manzana (5,5) completa: Av. Centenario, Dr. Brunet, Entre Ríos, Jujuy e interior (armada a mano)
+const BRUNET_SUR_INDBA_POLY = [[-383.0, -40.5], [-302.5, -40.5], [-302.5, 2.5], [-383.0, -25.0]];   // Manzana (1,6) completa: Dr. Brunet sur, Bv. Independencia oeste, Buenos Aires este y Bv. Ferrocarril NE (armada a mano)
 
 // rebajes de cordón: zonas [x0, z0, x1, z1] donde la vereda no frena al auto (entrada a la Shell)
 const CAR_OPEN = [[8.8, -630.0, 13.7, -586],
@@ -172,7 +173,9 @@ const CAR_OPEN = [[8.8, -630.0, 13.7, -586],
   [25.0, -55.8, 28.5, -51.5], [28.5, -55.8, 31.8, -51.5], [42.5, -55.8, 50.2, -51.5], [50.2, -55.8, 53.8, -51.5], [68.8, -55.8, 72.6, -51.5],
   [89.0, -68.6, 93.5, -65.8], [89.0, -72.8, 93.5, -69.5], [89.0, -79.0, 93.5, -76.0], [89.0, -104.2, 93.5, -101.0], [89.0, -117.5, 93.5, -113.8], [89.0, -131.2, 93.5, -128.4],
   // entradas vehiculares Manzana (5,5) Jujuy sur (portones J4 y peluquería J5)
-  [51.4, -140.8, 54.4, -136.8], [41.5, -140.8, 46.4, -136.8], [37.4, -140.8, 41.5, -136.8]];
+  [51.4, -140.8, 54.4, -136.8], [41.5, -140.8, 46.4, -136.8], [37.4, -140.8, 41.5, -136.8],
+  // entradas vehiculares Manzana (1,6) Dr. Brunet sur (portón amarillo, patio malla, tinglado, garaje blanco)
+  [-321.6, -43.5, -318.2, -39.2], [-332.8, -43.5, -329.0, -39.2], [-341.2, -43.5, -337.0, -39.2], [-354.4, -43.5, -351.8, -39.2]];
 
 export {
   ACC_PTS,
@@ -267,5 +270,6 @@ export {
   LA_IMPERIAL_POLY,
   IND_BRUNET_SF_POLY,
   BRUNET_N_55_POLY,
+  BRUNET_SUR_INDBA_POLY,
   CAR_OPEN
 };
